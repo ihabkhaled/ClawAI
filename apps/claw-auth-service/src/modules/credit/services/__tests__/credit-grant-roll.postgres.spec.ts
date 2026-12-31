@@ -1,6 +1,7 @@
 // The month's plan grant is given once, however many callers arrive together, run through the REAL grant and wallet
 // services on a REAL PostgreSQL. Opt-in: GRANT_ROLL_PG=1 starts two throwaway containers and removes them again (or
 // uses the throwaway DEEP_RESEARCH_MATRIX_PG_URL and _REDIS_URL); without it, or with no docker daemon, it is skipped.
+import { requireRow } from '@claw/shared-utilities';
 import {
   afterAll,
   afterEach,
@@ -78,10 +79,9 @@ describe.skipIf(!ENABLED)('the plan grant under parallel callers, on a real Post
   const together = async (userId: string) =>
     Promise.all(Array.from({ length: CALLERS }, async () => grants.ensureCurrentPeriod(userId)));
   const rowsOf = async (userId: string, kind: CreditLedgerKind): Promise<bigint[]> => {
-    const rows = await stack.prisma.creditLedgerEntry.findMany({
-      where: { userId, kind },
-      orderBy: { occurredAt: 'asc' },
-    });
+    const rows = await stack.prisma.orm.public.CreditLedgerEntry.where({ userId, kind })
+      .orderBy((row) => row.occurredAt.asc())
+      .all();
     return rows.map((row) => row.amountMicroUsd);
   };
   const debit = async (userId: string, amountMicroUsd: bigint): Promise<void> => {
@@ -102,10 +102,12 @@ describe.skipIf(!ENABLED)('the plan grant under parallel callers, on a real Post
     const userId = await userOn(slug);
     await stack.grants.ensureCurrentPeriod(userId);
     if (spent > 0n) await debit(userId, spent);
-    await stack.prisma.userCreditWallet.update({
-      where: { userId },
-      data: { periodKey: OLD_MONTH },
-    });
+    requireRow(
+      await stack.prisma.orm.public.UserCreditWallet.where({ userId }).updateFirst({
+        periodKey: OLD_MONTH,
+      }),
+      'UserCreditWallet',
+    );
     return userId;
   };
   const balanced = async (userId: string, grant: bigint, purchased = 0n): Promise<void> => {
@@ -228,10 +230,12 @@ describe.skipIf(!ENABLED)('the plan grant under parallel callers, on a real Post
 
   it('never goes back to an earlier month when one server clock is behind', async () => {
     const userId = await lastMonth('pro', DOLLAR);
-    await stack.prisma.userCreditWallet.update({
-      where: { userId },
-      data: { periodKey: '2099-01' },
-    });
+    requireRow(
+      await stack.prisma.orm.public.UserCreditWallet.where({ userId }).updateFirst({
+        periodKey: '2099-01',
+      }),
+      'UserCreditWallet',
+    );
     await together(userId);
     await grants.renewStalePeriods();
     await expect(rowsOf(userId, CreditLedgerKind.PLAN_GRANT)).resolves.toHaveLength(1);

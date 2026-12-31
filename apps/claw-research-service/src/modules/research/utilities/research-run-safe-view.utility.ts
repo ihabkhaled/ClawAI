@@ -1,28 +1,26 @@
+import type { JsonArray, JsonObject, JsonValue } from '../../../common/types/json.types';
 import {
   safeFailureText,
   safeStoredWarning,
   safeTraceEntry,
 } from '../../../common/utilities/stored-failure-text.utility';
-import type { Prisma, ResearchRun } from '../../../generated/prisma';
+import type { ResearchRun } from '../../../generated/prisma';
 import type { ResearchRunView } from '../types/research-run-view.types';
 import {
   researchRunErrorCodeOf,
   researchRunErrorMessageKeyOf,
 } from './research-run-error-code.utility';
 
-const isJsonObject = (value: unknown): value is Prisma.JsonObject =>
+const isJsonObject = (value: unknown): value is JsonObject =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /** `list` with `change` applied; the same array when nothing changed. */
-function changed(
-  list: Prisma.JsonArray,
-  change: (item: Prisma.JsonValue) => Prisma.JsonValue,
-): Prisma.JsonArray {
+function changed(list: JsonArray, change: (item: JsonValue) => JsonValue): JsonArray {
   const next = list.map(change);
   return next.some((item, index) => item !== list.at(index)) ? next : list;
 }
 
-function safeBundle(bundle: Prisma.JsonValue): Prisma.JsonValue {
+function safeBundle(bundle: JsonValue): JsonValue {
   if (!isJsonObject(bundle) || !Array.isArray(bundle['warnings'])) {
     return bundle;
   }

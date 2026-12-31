@@ -1,6 +1,6 @@
 # Backend Lessons
 
-Durable backend lessons (NestJS 11, Prisma 7, Zod 4, controller→service→repository/
+Durable backend lessons (NestJS 11, Prisma 8, Zod 4, controller→service→repository/
 manager layering). See [README](README.md) for format.
 
 ---

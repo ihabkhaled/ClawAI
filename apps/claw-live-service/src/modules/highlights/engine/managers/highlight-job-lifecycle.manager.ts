@@ -1,3 +1,4 @@
+import { requireRow } from '@claw/shared-utilities';
 import {
   HighlightErrorCode,
   HighlightJobStatus as WireJobStatus,
@@ -6,10 +7,11 @@ import {
 import { Injectable, Logger } from '@nestjs/common';
 
 import {
+  type HighlightJob,
   HighlightJobStatus,
+  type HighlightJobUpdateInput,
   HighlightPauseReason,
   HighlightStageStatus,
-  Prisma,
 } from '../../../../generated/prisma';
 import { HIGHLIGHT_MS_PER_HOUR } from '../../contracts/constants/highlight-policy.constants';
 import type { HighlightJobLease } from '../../contracts/types/highlight-job.types';
@@ -53,23 +55,21 @@ export class HighlightJobLifecycleManager {
       lease,
       [HighlightJobStatus.QUEUED, HighlightJobStatus.RUNNING],
       async (tx) => {
-        const row = await tx.highlightJob.findUnique({
-          where: { id: lease.jobId },
-          select: { startedAt: true },
-        });
+        const row = await tx.orm.public.HighlightJob.where({ id: lease.jobId })
+          .select('startedAt')
+          .first();
         // A unit left running with no attempts left cannot be run again.
         await this.state.failExhaustedUnits(tx, lease.jobId, HighlightErrorCode.HIGHLIGHT_POISON);
         await this.state.resetRunningUnits(tx, lease.jobId);
-        return tx.highlightJob.update({
-          where: { id: lease.jobId },
-          data: {
+        return tx.orm.public.HighlightJob.where({ id: lease.jobId })
+          .updateFirst({
             status: HighlightJobStatus.RUNNING,
             startedAt: row?.startedAt ?? new Date(),
             resumeAt: null,
             pauseReason: null,
             sourceExpiresAt: null,
-          },
-        });
+          })
+          .then((updated) => requireRow(updated, 'HighlightJob'));
       },
     );
     this.publish(job);
@@ -104,7 +104,7 @@ export class HighlightJobLifecycleManager {
           status: HighlightJobStatus.FAILED,
           failureCode: errorCode,
           // Additive (ADR-305): the named reasons beside the one headline code, which old clients still read.
-          failureReasons: reasons.length === 0 ? Prisma.DbNull : reasons,
+          failureReasons: reasons.length === 0 ? null : reasons,
         });
       },
     );
@@ -123,10 +123,9 @@ export class HighlightJobLifecycleManager {
           failureCode: HighlightErrorCode.HIGHLIGHT_NO_CLIPS,
         });
       }
-      const row = await tx.highlightJob.findUnique({
-        where: { id: lease.jobId },
-        select: { clipCount: true },
-      });
+      const row = await tx.orm.public.HighlightJob.where({ id: lease.jobId })
+        .select('clipCount')
+        .first();
       const status =
         ready < (row?.clipCount ?? 0)
           ? HighlightJobStatus.COMPLETED_PARTIAL
@@ -198,8 +197,8 @@ export class HighlightJobLifecycleManager {
     tx: FencedTx,
     lease: HighlightJobLease,
     retention: HighlightJobRetention,
-    data: Prisma.HighlightJobUpdateInput,
-  ): ReturnType<FencedTx['highlightJob']['update']> {
+    data: HighlightJobUpdateInput,
+  ): Promise<HighlightJob> {
     const now = new Date();
     const clipsExpireAt = highlightResultsExpireAt(now, retention.resultHours);
     const sourceUntil = now.getTime() + retention.sourceHours * HIGHLIGHT_MS_PER_HOUR;
@@ -220,19 +219,18 @@ export class HighlightJobLifecycleManager {
   private hand(
     tx: FencedTx,
     lease: HighlightJobLease,
-    data: Prisma.HighlightJobUpdateInput,
-  ): ReturnType<FencedTx['highlightJob']['update']> {
-    return tx.highlightJob.update({
-      where: { id: lease.jobId },
-      data: {
+    data: HighlightJobUpdateInput,
+  ): Promise<HighlightJob> {
+    return tx.orm.public.HighlightJob.where({ id: lease.jobId })
+      .updateFirst((job, { fns }) => ({
         ...data,
         leaseOwner: null,
         leaseExpiresAt: null,
         resumeAt: null,
         staleClaims: 0,
-        generation: { increment: 1 },
-      },
-    });
+        generation: fns.add(job.generation, 1),
+      }))
+      .then((row) => requireRow(row, 'HighlightJob'));
   }
 
   private async closeRunningStages(
@@ -240,10 +238,10 @@ export class HighlightJobLifecycleManager {
     jobId: string,
     status: HighlightStageStatus,
   ): Promise<void> {
-    await tx.highlightStageRun.updateMany({
-      where: { jobId, status: HighlightStageStatus.RUNNING },
-      data: { status },
-    });
+    await tx.orm.public.HighlightStageRun.where({
+      jobId,
+      status: HighlightStageStatus.RUNNING,
+    }).updateAndCount({ status });
   }
 
   private publish(job: {

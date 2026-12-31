@@ -351,7 +351,7 @@ describe('file-service, file-generation-service and auth-service agree on reserv
       it('takes over the hold of a run whose owner died, once, without a second slot', async () => {
         const first = await reserve('a');
         expire();
-        const restore = contend(ledger.prisma as unknown as LedgerClient, 2);
+        const restore = contend(ledger.client as LedgerClient, 2);
 
         // Either repeat may reach the server first, so the winner is found, not assumed.
         const owners = ['b', 'c'];

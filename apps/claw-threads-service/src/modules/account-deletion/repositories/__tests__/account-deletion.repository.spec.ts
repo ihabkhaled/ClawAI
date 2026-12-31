@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { hashReader } from '../../../publications/utilities/publication-viewer.utility';
 import { AccountDeletionRepository } from '../account-deletion.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const SECRET = 's'.repeat(40);
 const USER = 'account-private-1';
@@ -46,7 +47,8 @@ function build() {
   return prisma;
 }
 
-const sqlOf = (call: unknown[]): string => (call[0] as { strings: string[] }).strings.join('?');
+/** A raw statement reaches the handler as its text pieces followed by its values. */
+const sqlOf = (call: unknown[]): string => (call[0] as string[]).join('?');
 
 describe('Threads AccountDeletionRepository', () => {
   let prisma: ReturnType<typeof build>;
@@ -54,7 +56,7 @@ describe('Threads AccountDeletionRepository', () => {
 
   beforeEach(() => {
     prisma = build();
-    repository = new AccountDeletionRepository(prisma as never);
+    repository = new AccountDeletionRepository(prismaDouble(prisma));
   });
 
   it('records a digest-only tombstone first and reports a clean first pass', async () => {
@@ -140,7 +142,7 @@ describe('Threads AccountDeletionRepository', () => {
       .find((sql) => sql.includes('like_count'));
     expect(recompute).toContain('comment_count');
     const call = prisma.$executeRaw.mock.calls.find((c) => sqlOf(c).includes('like_count'));
-    expect((call?.[0] as { values: string[] }).values).toEqual(['other-1', 'other-2']);
+    expect(call?.slice(1)).toEqual([expect.objectContaining({ value: ['other-1', 'other-2'] })]);
   });
 
   it('deletes comments nobody answered and recomputes the count of that Thread', async () => {

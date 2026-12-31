@@ -1,7 +1,7 @@
 import { vi } from 'vitest';
 import { PlanModelAccessMode } from '../../../../generated/prisma';
-import { type PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { PlansRepository } from '../plans.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('PlansRepository model-access policy', () => {
   const plan = { id: 'plan-1', modelAccess: [] };
@@ -11,7 +11,7 @@ describe('PlansRepository model-access policy', () => {
   const findUnique = vi.fn();
   const transaction = vi.fn();
 
-  const prisma = {
+  const prisma = prismaDouble({
     $queryRaw: vi.fn().mockReturnValue('l'),
     plan: { update: planUpdate, findUnique },
     planModelAccess: {
@@ -19,14 +19,14 @@ describe('PlansRepository model-access policy', () => {
       createMany: accessCreateMany,
     },
     $transaction: transaction,
-  } as unknown as PrismaService;
+  });
 
   beforeEach(() => {
     vi.clearAllMocks();
     planUpdate.mockReturnValue(Promise.resolve(plan));
     accessDeleteMany.mockReturnValue(Promise.resolve({ count: 0 }));
     accessCreateMany.mockReturnValue(Promise.resolve({ count: 1 }));
-    transaction.mockResolvedValue([]);
+    transaction.mockImplementation((work: () => Promise<unknown>) => work());
     findUnique.mockResolvedValue(plan);
   });
 
@@ -75,7 +75,7 @@ describe('PlansRepository model-access policy', () => {
 describe('PlansRepository retirement', () => {
   it('excludes retired tombstones from the normal admin list', async () => {
     const findMany = vi.fn().mockResolvedValue([]);
-    const prisma = { plan: { findMany } } as unknown as PrismaService;
+    const prisma = prismaDouble({ plan: { findMany } });
     await new PlansRepository(prisma).findAll();
     expect(findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { lifecycleStatus: 'ACTIVE' } }),
@@ -104,7 +104,7 @@ describe('PlansRepository retirement', () => {
       user: { updateMany: vi.fn() },
     };
     const planUpdateMany = vi.fn().mockResolvedValue({ count: 1 });
-    const prisma = {
+    const prisma = prismaDouble({
       plan: { updateMany: planUpdateMany },
       planPriceVersion: { findUnique: vi.fn().mockResolvedValue(null) },
       userPlanAssignment: {
@@ -115,7 +115,7 @@ describe('PlansRepository retirement', () => {
       },
       planRetirementMigration: { count: vi.fn().mockResolvedValue(1) },
       $transaction: vi.fn((callback: (client: typeof tx) => Promise<unknown>) => callback(tx)),
-    } as unknown as PrismaService;
+    });
 
     const result = await new PlansRepository(prisma).retirePlan('plan-old', 'plan-upper', 100);
 
@@ -133,7 +133,6 @@ describe('PlansRepository retirement', () => {
           entitlementValidUntil: assignment.entitlementValidUntil,
         }),
       ],
-      select: { id: true, userId: true },
     });
     expect(tx.planRetirementMigration.createMany).toHaveBeenCalledWith({
       data: [expect.objectContaining({ status: 'BILLING_SCHEDULE_PENDING' })],
@@ -142,7 +141,7 @@ describe('PlansRepository retirement', () => {
   });
 
   it('replays the persisted replacement on an idempotent second removal', async () => {
-    const prisma = {
+    const prisma = prismaDouble({
       plan: {
         updateMany: vi.fn().mockResolvedValue({ count: 0 }),
         findUnique: vi.fn().mockResolvedValue({ replacementPlanId: 'plan-persisted' }),
@@ -150,7 +149,7 @@ describe('PlansRepository retirement', () => {
       planPriceVersion: { findUnique: vi.fn().mockResolvedValue(null) },
       userPlanAssignment: { findMany: vi.fn().mockResolvedValue([]) },
       planRetirementMigration: { count: vi.fn().mockResolvedValue(1) },
-    } as unknown as PrismaService;
+    });
     const result = await new PlansRepository(prisma).retirePlan(
       'plan-old',
       'plan-new-request',
@@ -161,7 +160,7 @@ describe('PlansRepository retirement', () => {
   });
 
   it('derives the pending replacement slug from the auth plan table', async () => {
-    const prisma = {
+    const prisma = prismaDouble({
       $queryRaw: vi.fn().mockReturnValue('l'),
       planRetirementMigration: {
         findMany: vi.fn().mockResolvedValue([
@@ -177,7 +176,7 @@ describe('PlansRepository retirement', () => {
       plan: {
         findMany: vi.fn().mockResolvedValue([{ id: 'plan-pro', slug: 'pro' }]),
       },
-    } as unknown as PrismaService;
+    });
     const result = await new PlansRepository(prisma).listPendingRetirementMigrations(10);
     expect(result[0]).toMatchObject({ replacementPlanId: 'plan-pro', replacementPlanSlug: 'pro' });
   });
@@ -188,14 +187,14 @@ describe('PlansRepository.assignDefaultPlan (signup grant)', () => {
     const updateMany = vi.fn().mockResolvedValue({ count: 0 });
     const create = vi.fn().mockResolvedValue({ id: 'assignment-new' });
     const userUpdate = vi.fn().mockResolvedValue({});
-    const transaction = vi.fn(async (ops: unknown[]) => ops);
-    const prisma = {
+    const transaction = vi.fn((work: () => Promise<unknown>) => work());
+    const prisma = prismaDouble({
       $queryRaw: vi.fn().mockReturnValue('l'),
       planPriceVersion: { findUnique: vi.fn().mockResolvedValue(null) },
       userPlanAssignment: { updateMany, create },
       user: { update: userUpdate },
       $transaction: transaction,
-    } as unknown as PrismaService;
+    });
     const repository = new PlansRepository(prisma);
 
     await repository.assignDefaultPlan('user-1', 'plan-free');
@@ -230,14 +229,14 @@ describe('PlansRepository.assignUserToPlan (admin grant)', () => {
     const updateMany = vi.fn().mockResolvedValue({ count: 1 });
     const create = vi.fn().mockResolvedValue({ id: 'assignment-new' });
     const userUpdate = vi.fn().mockResolvedValue({});
-    const transaction = vi.fn(async (ops: unknown[]) => ops);
-    const prisma = {
+    const transaction = vi.fn((work: () => Promise<unknown>) => work());
+    const prisma = prismaDouble({
       $queryRaw: vi.fn().mockReturnValue('l'),
       planPriceVersion: { findUnique: vi.fn().mockResolvedValue(null) },
       userPlanAssignment: { updateMany, create },
       user: { update: userUpdate },
       $transaction: transaction,
-    } as unknown as PrismaService;
+    });
     const repository = new PlansRepository(prisma);
     const now = new Date('2026-01-31T00:00:00.000Z');
 
@@ -277,11 +276,11 @@ describe('PlansRepository.assignUserToPlan (admin grant)', () => {
 describe('PlansRepository.findEffectiveForUser (admin grant expiry)', () => {
   it('excludes an admin grant whose entitlementValidUntil has passed, via the existing lazy filter', async () => {
     const findFirst = vi.fn().mockResolvedValue(null);
-    const prisma = {
+    const prisma = prismaDouble({
       $queryRaw: vi.fn().mockReturnValue('l'),
       planPriceVersion: { findUnique: vi.fn().mockResolvedValue(null) },
       userPlanAssignment: { findFirst },
-    } as unknown as PrismaService;
+    });
     const repository = new PlansRepository(prisma);
     const now = new Date('2026-05-01T00:00:00.000Z');
 
@@ -306,11 +305,11 @@ describe('PlansRepository.findEffectiveForUser (admin grant expiry)', () => {
     // plan through whatever already handles "no effective assignment found" —
     // proving no new expiry-enforcement code path is needed for this feature.
     const findFirst = vi.fn().mockResolvedValue(null);
-    const prisma = {
+    const prisma = prismaDouble({
       $queryRaw: vi.fn().mockReturnValue('l'),
       planPriceVersion: { findUnique: vi.fn().mockResolvedValue(null) },
       userPlanAssignment: { findFirst },
-    } as unknown as PrismaService;
+    });
     const repository = new PlansRepository(prisma);
     const result = await repository.findEffectiveForUser('user-1', new Date());
     expect(result).toBeNull();
@@ -322,10 +321,12 @@ describe('PlansRepository.findEffectiveProvenance (F108 billing mode)', () => {
 
   it('uses the same in-force selection as findEffectiveForUser', async () => {
     const findFirst = vi.fn().mockResolvedValue(null);
-    const repository = new PlansRepository({
-      planPriceVersion: { findUnique: vi.fn().mockResolvedValue(null) },
-      userPlanAssignment: { findFirst },
-    } as unknown as PrismaService);
+    const repository = new PlansRepository(
+      prismaDouble({
+        planPriceVersion: { findUnique: vi.fn().mockResolvedValue(null) },
+        userPlanAssignment: { findFirst },
+      }),
+    );
 
     await repository.findEffectiveProvenance('user-1', now);
 
@@ -345,10 +346,12 @@ describe('PlansRepository.findEffectiveProvenance (F108 billing mode)', () => {
     const findFirst = vi
       .fn()
       .mockResolvedValue({ grantType: 'PAID_SUBSCRIPTION', plan: { isTrial: false } });
-    const repository = new PlansRepository({
-      planPriceVersion: { findUnique: vi.fn().mockResolvedValue(null) },
-      userPlanAssignment: { findFirst },
-    } as unknown as PrismaService);
+    const repository = new PlansRepository(
+      prismaDouble({
+        planPriceVersion: { findUnique: vi.fn().mockResolvedValue(null) },
+        userPlanAssignment: { findFirst },
+      }),
+    );
 
     await expect(repository.findEffectiveProvenance('user-1', now)).resolves.toEqual({
       grantType: 'PAID_SUBSCRIPTION',
@@ -357,10 +360,12 @@ describe('PlansRepository.findEffectiveProvenance (F108 billing mode)', () => {
   });
 
   it('returns null when no assignment is in force', async () => {
-    const repository = new PlansRepository({
-      planPriceVersion: { findUnique: vi.fn().mockResolvedValue(null) },
-      userPlanAssignment: { findFirst: vi.fn().mockResolvedValue(null) },
-    } as unknown as PrismaService);
+    const repository = new PlansRepository(
+      prismaDouble({
+        planPriceVersion: { findUnique: vi.fn().mockResolvedValue(null) },
+        userPlanAssignment: { findFirst: vi.fn().mockResolvedValue(null) },
+      }),
+    );
     await expect(repository.findEffectiveProvenance('user-1', now)).resolves.toBeNull();
   });
 });
@@ -382,10 +387,10 @@ describe('PlansRepository.assignTrialPlanOnce (dynamic trial length)', () => {
       planTrialRedemption: { create: redemptionCreate },
       user: { update: userUpdate },
     };
-    const prisma = {
+    const prisma = prismaDouble({
       $queryRaw: vi.fn().mockReturnValue('l'),
       $transaction: vi.fn(async (fn: (client: typeof tx) => Promise<unknown>) => fn(tx)),
-    } as unknown as PrismaService;
+    });
     return { repository: new PlansRepository(prisma), planFindFirst, create, redemptionCreate };
   }
 
@@ -460,10 +465,10 @@ describe('PlansRepository admin trial grant and extension', () => {
       planTrialRedemption: { upsert },
       user: { update: userUpdate },
     };
-    const prisma = {
+    const prisma = prismaDouble({
       $queryRaw: vi.fn().mockReturnValue('l'),
       $transaction: vi.fn(async (fn: (client: typeof tx) => Promise<unknown>) => fn(tx)),
-    } as unknown as PrismaService;
+    });
 
     await new PlansRepository(prisma).assignAdminTrialGrant(
       'user-1',
@@ -497,18 +502,19 @@ describe('PlansRepository admin trial grant and extension', () => {
   });
 
   it('moves the end on both the redemption and the assignment', async () => {
+    const lock = vi.fn().mockReturnValue('l');
     const redemptionUpdate = vi.fn().mockReturnValue('r');
     const assignmentUpdate = vi.fn().mockReturnValue('a');
     const userUpdate = vi.fn().mockReturnValue('u');
-    const transaction = vi.fn(async (ops: unknown[]) => ops);
-    const prisma = {
-      $queryRaw: vi.fn().mockReturnValue('l'),
+    const transaction = vi.fn((work: () => Promise<unknown>) => work());
+    const prisma = prismaDouble({
+      $queryRaw: lock,
       planTrialRedemption: { update: redemptionUpdate },
       planPriceVersion: { findUnique: vi.fn().mockResolvedValue(null) },
       userPlanAssignment: { update: assignmentUpdate },
       user: { update: userUpdate },
       $transaction: transaction,
-    } as unknown as PrismaService;
+    });
 
     await new PlansRepository(prisma).extendTrial('user-1', 'a1', 'plan-free', expiresAt);
 
@@ -520,6 +526,10 @@ describe('PlansRepository admin trial grant and extension', () => {
       where: { id: 'a1' },
       data: { status: 'ACTIVE', endsAt: null, entitlementValidUntil: expiresAt },
     });
-    expect(transaction).toHaveBeenCalledWith(['l', 'r', 'a', 'u']);
+    expect(transaction).toHaveBeenCalledTimes(1);
+    const order = [lock, redemptionUpdate, assignmentUpdate, userUpdate].map(
+      (step) => step.mock.invocationCallOrder[0] ?? 0,
+    );
+    expect(order).toEqual([...order].sort((left, right) => left - right));
   });
 });

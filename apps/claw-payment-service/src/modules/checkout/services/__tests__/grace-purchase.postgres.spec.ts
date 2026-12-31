@@ -8,6 +8,7 @@ import {
   DAY_MS,
   insertSession,
   insertSubscription,
+  must,
   newUser,
   payment,
   type RealWorld,
@@ -33,12 +34,14 @@ describe.skipIf(URL === undefined)('buying during grace on a real PostgreSQL', (
   }, 60_000);
 
   afterAll(async () => {
-    await world.prisma.$disconnect();
+    await world.prisma.close();
   });
 
   const plans = async (userId: string): Promise<string[]> =>
     (
-      await world.prisma.subscription.findMany({ where: { userId }, orderBy: { createdAt: 'asc' } })
+      await world.prisma.orm.public.Subscription.where({ userId })
+        .orderBy((row) => row.createdAt.asc())
+        .all()
     ).map((row) => `${row.planSlug}:${row.status}`);
 
   it.each([
@@ -55,11 +58,15 @@ describe.skipIf(URL === undefined)('buying during grace on a real PostgreSQL', (
     await world.activation.activate(payment(session.id, `cap-${session.id}`));
 
     await expect(plans(userId)).resolves.toEqual(['max:EXPIRED', `${slug}:ACTIVE`]);
-    const bought = await world.prisma.subscription.findUniqueOrThrow({
-      where: { uniqueActiveKey: userId },
-    });
+    const bought = await must(
+      world.prisma.orm.public.Subscription.where({ uniqueActiveKey: userId }).first(),
+    );
     expect(bought.currentPeriodStart.getTime()).toBeGreaterThanOrEqual(before);
-    await expect(world.prisma.refund.count({ where: { userId } })).resolves.toBe(0);
+    await expect(
+      world.prisma.orm.public.Refund.where({ userId })
+        .aggregate((rows) => ({ total: rows.count() }))
+        .then((found) => found.total),
+    ).resolves.toBe(0);
   });
 
   it('keeps the refusal while a gateway subscription can still collect', async () => {

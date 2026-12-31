@@ -12,6 +12,7 @@ import { confirmDeliverySchema, prepareDeliverySchema } from '../dto/delivery.dt
 import { DeliveryChannel } from '../enums/delivery-channel.enum';
 import { DeliveryErrorCode } from '../enums/delivery-error-code.enum';
 import { DeliveryReceiptRepository } from '../repositories/delivery-receipt.repository';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import { DeliveryRepository } from '../repositories/delivery.repository';
 import { DeliveryAuditService } from '../services/delivery-audit.service';
 import { DeliveryDriveService } from '../services/delivery-drive.service';
@@ -174,7 +175,7 @@ function build(settings: Settings = DEFAULTS): DeliveryService {
     new DeliveryRepository(redis as never),
     new DeliveryAuditService({ publish } as never),
     settings,
-    new DeliveryReceiptRepository({ fileDeliveryReceipt: receipts } as never),
+    new DeliveryReceiptRepository(prismaDouble({ fileDeliveryReceipt: receipts })),
   );
 }
 

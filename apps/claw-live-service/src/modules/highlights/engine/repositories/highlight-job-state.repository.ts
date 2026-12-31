@@ -1,3 +1,5 @@
+import { requireRow } from '@claw/shared-utilities';
+import { and } from '@prisma/orm-postgres/orm-client';
 import {
   type HighlightErrorCode,
   HighlightStage,
@@ -9,7 +11,7 @@ import { Injectable } from '@nestjs/common';
 import {
   HighlightClipStatus,
   HighlightWorkUnitStatus,
-  Prisma,
+  type HighlightWorkUnitUpdateInput,
   HighlightStage as StoredStage,
   HighlightStageStatus as StoredStageStatus,
 } from '../../../../generated/prisma';
@@ -24,6 +26,7 @@ import { toEnumMember } from '../../contracts/utilities/highlight-enum.utility';
 import type {
   HighlightJobRow,
   HighlightStageRunRow,
+  HighlightUnitFields,
   HighlightUnitRow,
 } from '../types/highlight-engine.types';
 import type { HighlightStoredFailureReason } from '../../contracts/schemas/highlight-failure-reasons.schema';
@@ -40,46 +43,50 @@ export class HighlightJobStateRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   findJob(jobId: string): Promise<HighlightJobRow | null> {
-    return this.prisma.highlightJob.findUnique({ where: { id: jobId }, include: { models: true } });
+    return this.prisma.orm.public.HighlightJob.where({ id: jobId }).include('models').first();
   }
 
-  listStageRuns(jobId: string): Promise<HighlightStageRunRow[]> {
-    return this.prisma.highlightStageRun.findMany({ where: { jobId } });
+  async listStageRuns(jobId: string): Promise<HighlightStageRunRow[]> {
+    return this.prisma.orm.public.HighlightStageRun.where({ jobId }).all();
   }
 
-  listUnits(jobId: string, stage: HighlightStage): Promise<HighlightUnitRow[]> {
-    return this.prisma.highlightWorkUnit.findMany({
-      where: this.stageKey(jobId, stage),
-      orderBy: [{ phase: 'asc' }, { createdAt: 'asc' }, { unitKey: 'asc' }],
-    });
+  async listUnits(jobId: string, stage: HighlightStage): Promise<HighlightUnitRow[]> {
+    return this.prisma.orm.public.HighlightWorkUnit.where(this.stageKey(jobId, stage))
+      .orderBy([
+        (unit) => unit.phase.asc(),
+        (unit) => unit.createdAt.asc(),
+        (unit) => unit.unitKey.asc(),
+      ])
+      .all();
   }
 
   /** The named reasons a job failed (ADR-305), read inside the transaction that ends it. Never throws a value away unread. */
   async failureReasons(tx: FencedTx, jobId: string): Promise<HighlightStoredFailureReason[]> {
-    const stages = await tx.highlightStageRun.findMany({
-      where: { jobId, status: StoredStageStatus.FAILED },
-      select: { stage: true, errorCode: true },
-    });
+    const stages = await tx.orm.public.HighlightStageRun.where({
+      jobId,
+      status: StoredStageStatus.FAILED,
+    })
+      .select('stage', 'errorCode')
+      .all();
     if (stages.length === 0) return [];
-    const [units, picks] = await Promise.all([
-      tx.highlightWorkUnit.findMany({
-        where: {
-          jobId,
-          status: HighlightWorkUnitStatus.FAILED,
-          stage: { in: stages.map((run) => run.stage) },
-        },
-        select: { stage: true, unitKey: true, errorCode: true },
-      }),
-      tx.highlightJobModel.findMany({
-        where: { jobId },
-        select: { position: true, provider: true, model: true },
-      }),
-    ]);
+    // One statement at a time on a transaction.
+    const units = await tx.orm.public.HighlightWorkUnit.where({
+      jobId,
+      status: HighlightWorkUnitStatus.FAILED,
+    })
+      .where((unit) => unit.stage.in(stages.map((run) => run.stage)))
+      .select('stage', 'unitKey', 'errorCode')
+      .all();
+    const picks = await tx.orm.public.HighlightJobModel.where({ jobId })
+      .select('position', 'provider', 'model')
+      .all();
     return buildHighlightFailureReasons(stages, units, picks);
   }
 
   countReadyClips(tx: FencedTx, jobId: string): Promise<number> {
-    return tx.highlightClip.count({ where: { jobId, status: HighlightClipStatus.READY } });
+    return tx.orm.public.HighlightClip.where({ jobId, status: HighlightClipStatus.READY })
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 
   /** Creates the planned units that do not exist yet; an existing unit is never touched. */
@@ -93,29 +100,34 @@ export class HighlightJobStateRepository {
     // One millisecond apart, so a wave runs in the order the handler planned it: one statement
     // would otherwise give every row the same time and run `unit:10` before `unit:2`.
     const plannedAt = Date.now();
-    await tx.highlightWorkUnit.createMany({
-      data: specs.map((spec, index) => ({
+    await tx.orm.public.HighlightWorkUnit.createAndCount(
+      specs.map((spec, index) => ({
         ...key,
         createdAt: new Date(plannedAt + index),
         unitKey: spec.unitKey,
         phase: spec.phase,
         input: spec.input ?? {},
       })),
-      skipDuplicates: true,
-    });
+      { onConflict: 'skip' },
+    );
   }
 
   /** Marks the stage running and makes it the job's current stage. Its error code is left alone. */
   async startStage(tx: FencedTx, jobId: string, stage: HighlightStage): Promise<void> {
     const key = this.stageKey(jobId, stage);
-    const run = await tx.highlightStageRun.findUnique({ where: { jobId_stage: key } });
+    const run = await tx.orm.public.HighlightStageRun.where(key).first();
     const data = { status: StoredStageStatus.RUNNING, finishedAt: null };
-    await tx.highlightStageRun.upsert({
-      where: { jobId_stage: key },
+    await tx.orm.public.HighlightStageRun.upsert({
       create: { ...key, ...data, startedAt: new Date() },
       update: { ...data, startedAt: run?.startedAt ?? new Date() },
+      conflictOn: ['jobId', 'stage'],
     });
-    await tx.highlightJob.update({ where: { id: jobId }, data: { currentStage: key.stage } });
+    requireRow(
+      await tx.orm.public.HighlightJob.where({ id: jobId }).updateFirst({
+        currentStage: key.stage,
+      }),
+      'HighlightJob',
+    );
   }
 
   async finishStage(
@@ -130,10 +142,10 @@ export class HighlightJobStateRepository {
       errorCode: result.errorCode,
       finishedAt: new Date(),
     };
-    await tx.highlightStageRun.upsert({
-      where: { jobId_stage: key },
+    await tx.orm.public.HighlightStageRun.upsert({
       create: { ...key, ...data },
       update: data,
+      conflictOn: ['jobId', 'stage'],
     });
   }
 
@@ -142,30 +154,37 @@ export class HighlightJobStateRepository {
     jobId: string,
     stage: HighlightStage,
   ): Promise<HighlightStageRunRow | null> {
-    return tx.highlightStageRun.findUnique({
-      where: { jobId_stage: this.stageKey(jobId, stage) },
-    });
+    return tx.orm.public.HighlightStageRun.where(this.stageKey(jobId, stage)).first();
   }
 
   /** PENDING to RUNNING, counting the attempt. Null when the unit is no longer pending. */
   async startUnit(tx: FencedTx, unitId: string): Promise<HighlightUnitRow | null> {
-    const started = await tx.highlightWorkUnit.updateMany({
-      where: { id: unitId, status: HighlightWorkUnitStatus.PENDING },
-      data: {
-        status: HighlightWorkUnitStatus.RUNNING,
-        attempts: { increment: 1 },
-        nextAttemptAt: null,
-      },
-    });
-    return started.count === 0 ? null : tx.highlightWorkUnit.findUnique({ where: { id: unitId } });
+    const started = await tx.orm.public.HighlightWorkUnit.where({
+      id: unitId,
+      status: HighlightWorkUnitStatus.PENDING,
+    }).updateAndCount((unit, { fns }) => ({
+      status: HighlightWorkUnitStatus.RUNNING,
+      attempts: fns.add(unit.attempts, 1),
+      nextAttemptAt: null,
+    }));
+    return started === 0 ? null : tx.orm.public.HighlightWorkUnit.where({ id: unitId }).first();
   }
 
+  /** A null `result` is stored as JSON null. `giveBackAttempt` takes the attempt off the count. */
   async updateUnit(
     tx: FencedTx,
     unitId: string,
-    data: Prisma.HighlightWorkUnitUpdateInput,
+    data: HighlightWorkUnitUpdateInput,
+    giveBackAttempt = false,
   ): Promise<void> {
-    await tx.highlightWorkUnit.update({ where: { id: unitId }, data });
+    requireRow(
+      await tx.orm.public.HighlightWorkUnit.where({ id: unitId }).updateFirst((unit, { fns }) => ({
+        ...data,
+        ...(data.result === null ? { result: fns.raw`'null'::jsonb`.returns('pg/jsonb@1') } : {}),
+        ...(giveBackAttempt ? { attempts: fns.subtract(unit.attempts, 1) } : {}),
+      })),
+      'HighlightWorkUnit',
+    );
   }
 
   /**
@@ -179,33 +198,30 @@ export class HighlightJobStateRepository {
     mark: HighlightErrorCode,
   ): Promise<void> {
     const key = this.stageKey(jobId, stage);
-    await tx.highlightWorkUnit.updateMany({
-      where: key,
-      data: {
-        status: HighlightWorkUnitStatus.PENDING,
-        attempts: 0,
-        nextAttemptAt: null,
-        errorCode: null,
-        result: Prisma.DbNull,
-      },
+    await tx.orm.public.HighlightWorkUnit.where(key).updateAndCount({
+      status: HighlightWorkUnitStatus.PENDING,
+      attempts: 0,
+      nextAttemptAt: null,
+      errorCode: null,
+      result: null,
     });
-    await tx.highlightStageRun.update({
-      where: { jobId_stage: key },
-      data: {
+    requireRow(
+      await tx.orm.public.HighlightStageRun.where(key).updateFirst({
         status: StoredStageStatus.PENDING,
         unitsDone: 0,
         errorCode: mark,
         finishedAt: null,
-      },
-    });
+      }),
+      'HighlightStageRun',
+    );
   }
 
   /** Units that stopped without ending (a worker that died): back to pending. */
   async resetRunningUnits(tx: FencedTx, jobId: string): Promise<void> {
-    await tx.highlightWorkUnit.updateMany({
-      where: { jobId, status: HighlightWorkUnitStatus.RUNNING },
-      data: { status: HighlightWorkUnitStatus.PENDING },
-    });
+    await tx.orm.public.HighlightWorkUnit.where({
+      jobId,
+      status: HighlightWorkUnitStatus.RUNNING,
+    }).updateAndCount({ status: HighlightWorkUnitStatus.PENDING });
   }
 
   /**
@@ -218,17 +234,21 @@ export class HighlightJobStateRepository {
     errorCode: HighlightErrorCode,
   ): Promise<void> {
     const running = { jobId, status: HighlightWorkUnitStatus.RUNNING };
-    const ordinary = { ...running, attempts: { gte: HIGHLIGHT_MAX_UNIT_ATTEMPTS } };
-    for (const where of [
-      { ...running, attempts: { gte: HIGHLIGHT_MAX_UNIT_OUTAGE_ATTEMPTS } },
-      { ...ordinary, errorCode: null },
+    const conditions = [
+      (unit: HighlightUnitFields) => unit.attempts.gte(HIGHLIGHT_MAX_UNIT_OUTAGE_ATTEMPTS),
+      (unit: HighlightUnitFields) =>
+        and(unit.attempts.gte(HIGHLIGHT_MAX_UNIT_ATTEMPTS), unit.errorCode.isNull()),
       // `notIn` never matches a null, hence the line above.
-      { ...ordinary, errorCode: { notIn: [...HIGHLIGHT_OUTAGE_ERROR_CODES] } },
-    ]) {
-      await tx.highlightWorkUnit.updateMany({
-        where,
-        data: { status: HighlightWorkUnitStatus.FAILED, errorCode },
-      });
+      (unit: HighlightUnitFields) =>
+        and(
+          unit.attempts.gte(HIGHLIGHT_MAX_UNIT_ATTEMPTS),
+          unit.errorCode.notIn([...HIGHLIGHT_OUTAGE_ERROR_CODES]),
+        ),
+    ];
+    for (const condition of conditions) {
+      await tx.orm.public.HighlightWorkUnit.where(running)
+        .where(condition)
+        .updateAndCount({ status: HighlightWorkUnitStatus.FAILED, errorCode });
     }
   }
 
@@ -242,19 +262,19 @@ export class HighlightJobStateRepository {
     stage: HighlightStage,
   ): Promise<HighlightStageProgressData> {
     const key = this.stageKey(jobId, stage);
-    const unitsTotal = await tx.highlightWorkUnit.count({ where: key });
-    const unitsDone = await tx.highlightWorkUnit.count({
-      where: {
-        ...key,
-        status: { in: [HighlightWorkUnitStatus.DONE, HighlightWorkUnitStatus.FAILED] },
-      },
-    });
-    await tx.highlightStageRun.updateMany({ where: key, data: { unitsTotal, unitsDone } });
-    const runs = await tx.highlightStageRun.findMany({ where: { jobId } });
-    const job = await tx.highlightJob.findUnique({
-      where: { id: jobId },
-      select: { progressPercent: true },
-    });
+    const { total: unitsTotal } = await tx.orm.public.HighlightWorkUnit.where(key).aggregate(
+      (agg) => ({ total: agg.count() }),
+    );
+    const { total: unitsDone } = await tx.orm.public.HighlightWorkUnit.where(key)
+      .where((unit) =>
+        unit.status.in([HighlightWorkUnitStatus.DONE, HighlightWorkUnitStatus.FAILED]),
+      )
+      .aggregate((agg) => ({ total: agg.count() }));
+    await tx.orm.public.HighlightStageRun.where(key).updateAndCount({ unitsTotal, unitsDone });
+    const runs = await tx.orm.public.HighlightStageRun.where({ jobId }).all();
+    const job = await tx.orm.public.HighlightJob.where({ id: jobId })
+      .select('progressPercent')
+      .first();
     const stored = runs.find((run) => run.stage === key.stage)?.status;
     const status = asEnum(HighlightStageStatus, stored ?? StoredStageStatus.PENDING);
     const open = status === HighlightStageStatus.RUNNING || status === HighlightStageStatus.PENDING;
@@ -268,7 +288,10 @@ export class HighlightJobStateRepository {
       }),
       current: open ? { stage, unitsDone, unitsTotal } : null,
     });
-    await tx.highlightJob.update({ where: { id: jobId }, data: { progressPercent } });
+    requireRow(
+      await tx.orm.public.HighlightJob.where({ id: jobId }).updateFirst({ progressPercent }),
+      'HighlightJob',
+    );
     return { stage, status, unitsDone, unitsTotal, progressPercent, fraction: null };
   }
 

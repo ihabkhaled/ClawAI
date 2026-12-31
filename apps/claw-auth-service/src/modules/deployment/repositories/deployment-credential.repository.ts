@@ -15,24 +15,24 @@ export class DeploymentCredentialRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async find(): Promise<DeploymentCredential | null> {
-    return this.prisma.deploymentCredential.findUnique({
-      where: { id: DEPLOYMENT_CREDENTIAL_ID },
-    });
+    return this.prisma.orm.public.DeploymentCredential.where({
+      id: DEPLOYMENT_CREDENTIAL_ID,
+    }).first();
   }
 
   async upsert(data: DeploymentCredentialWrite): Promise<DeploymentCredential> {
-    return this.prisma.deploymentCredential.upsert({
-      where: { id: DEPLOYMENT_CREDENTIAL_ID },
+    return this.prisma.orm.public.DeploymentCredential.upsert({
       create: { id: DEPLOYMENT_CREDENTIAL_ID, ...data },
       update: data,
+      conflictOn: ['id'],
     });
   }
 
   /** Returns false when there was nothing stored, so the caller can say so. */
   async delete(): Promise<boolean> {
-    const { count } = await this.prisma.deploymentCredential.deleteMany({
-      where: { id: DEPLOYMENT_CREDENTIAL_ID },
-    });
+    const count = await this.prisma.orm.public.DeploymentCredential.where({
+      id: DEPLOYMENT_CREDENTIAL_ID,
+    }).deleteAndCount();
     return count > 0;
   }
 }

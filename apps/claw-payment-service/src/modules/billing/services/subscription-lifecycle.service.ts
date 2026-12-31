@@ -1,3 +1,5 @@
+import { and } from '@prisma/orm-postgres/orm-client';
+import { requireRow } from '@claw/shared-utilities';
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { CachedSettingsReader } from '@claw/shared-settings';
 import { randomUUID } from 'node:crypto';
@@ -19,7 +21,7 @@ import { resolveUniqueActiveKey } from '../../../common/utilities/subscription-s
 import { BILLING_EVENT_SCHEMA_VERSION, PAYMENT_PRODUCER } from '../constants/billing.constants';
 import { claimSessionCompletion } from '../utilities/claim-session-completion.utility';
 import { BillingRecordService } from './billing-record.service';
-import { paidTimeOverWhere } from '../utilities/paid-time.utility';
+import { paidTimeOverSubscription } from '../utilities/paid-time.utility';
 import { isReplacedSubscription } from '../utilities/replaced-subscription.utility';
 import { toPaidPeriodFields } from '../utilities/paid-period.utility';
 import {
@@ -30,7 +32,7 @@ import {
   type PaidPlanChangeState,
   type ReverseSubscriptionInput,
 } from '../types/subscription-lifecycle.types';
-import { type Prisma } from '../../../generated/prisma';
+import { type PrismaSession } from '../../../generated/prisma/client';
 import { type RecordedCharge } from '../types/billing-record.types';
 
 // Commits the subscription, the checkout session and the entitlement event in
@@ -62,7 +64,7 @@ export class SubscriptionLifecycleService {
       throw new BillingException(BillingErrorCode.PAYMENT_NOT_VERIFIED);
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    return this.prisma.transaction(async (tx) => {
       await claimSessionCompletion(tx, input.checkoutSessionId);
       const subscriptionId = await this.createActiveSubscription(tx, input);
       await this.completeCheckoutSession(tx, input, subscriptionId);
@@ -82,31 +84,29 @@ export class SubscriptionLifecycleService {
   }
 
   private async createActiveSubscription(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     input: ActivateSubscriptionInput,
   ): Promise<string> {
     await this.supersedeEndedSubscription(tx, input.userId);
-    const subscription = await tx.subscription.create({
-      data: {
-        userId: input.userId,
-        billingCustomerId: input.billingCustomerId,
-        planId: input.planId,
-        planSlug: input.planSlug,
-        planPriceVersionId: input.planPriceVersionId,
-        gateway: input.gateway,
-        status: SubscriptionStatus.ACTIVE,
-        billingInterval: input.billingInterval,
-        currency: input.baseCurrency,
-        amountMinor: input.baseAmountMinor,
-        currentPeriodStart: new Date(input.periodStartMs),
-        currentPeriodEnd: new Date(input.periodEndMs),
-        entitlementValidUntil: new Date(input.entitlementValidUntilMs),
-        encryptedGatewaySubscriptionId: input.encryptedGatewaySubscriptionId,
-        gatewaySubscriptionLookupHash: input.gatewaySubscriptionLookupHash,
-        // Derived, never caller-supplied: the database-level guarantee of one
-        // effective subscription per user.
-        uniqueActiveKey: resolveUniqueActiveKey(SubscriptionStatus.ACTIVE, input.userId),
-      },
+    const subscription = await tx.orm.public.Subscription.create({
+      userId: input.userId,
+      billingCustomerId: input.billingCustomerId,
+      planId: input.planId,
+      planSlug: input.planSlug,
+      planPriceVersionId: input.planPriceVersionId,
+      gateway: input.gateway,
+      status: SubscriptionStatus.ACTIVE,
+      billingInterval: input.billingInterval,
+      currency: input.baseCurrency,
+      amountMinor: input.baseAmountMinor,
+      currentPeriodStart: new Date(input.periodStartMs),
+      currentPeriodEnd: new Date(input.periodEndMs),
+      entitlementValidUntil: new Date(input.entitlementValidUntilMs),
+      encryptedGatewaySubscriptionId: input.encryptedGatewaySubscriptionId,
+      gatewaySubscriptionLookupHash: input.gatewaySubscriptionLookupHash,
+      // Derived, never caller-supplied: the database-level guarantee of one
+      // effective subscription per user.
+      uniqueActiveKey: resolveUniqueActiveKey(SubscriptionStatus.ACTIVE, input.userId),
     });
     return subscription.id;
   }
@@ -116,15 +116,11 @@ export class SubscriptionLifecycleService {
   // Its queued plan change goes with it, or it would later rewrite the plan just bought.
   // No EXPIRED event: the ACTIVATED event that follows replaces the assignment, and a revocation
   // delivered late must not undo it.
-  private async supersedeEndedSubscription(
-    tx: Prisma.TransactionClient,
-    userId: string,
-  ): Promise<void> {
+  private async supersedeEndedSubscription(tx: PrismaSession, userId: string): Promise<void> {
     // One conditional write, judged by the database on the row as it is at that moment, so a
     // concurrent write to the old row cannot make it miss and there is nothing to retry.
-    const ended = await tx.subscription.updateMany({
-      where: paidTimeOverWhere(userId, new Date()),
-      data: {
+    const ended = await paidTimeOverSubscription(tx.orm, userId, new Date()).updateAndCount(
+      (subscription, { fns }) => ({
         status: SubscriptionStatus.EXPIRED,
         uniqueActiveKey: null,
         scheduledPlanId: null,
@@ -134,28 +130,30 @@ export class SubscriptionLifecycleService {
         scheduledBillingInterval: null,
         scheduledEffectiveAt: null,
         scheduledChangeReason: null,
-        version: { increment: 1 },
-      },
-    });
-    if (ended.count > 0) {
+        version: fns.add(subscription.version, 1),
+      }),
+    );
+    if (ended > 0) {
       this.logger.log(`supersedeEndedSubscription: replaced an ended subscription user=${userId}`);
       return;
     }
-    const holder = await tx.subscription.findUnique({ where: { uniqueActiveKey: userId } });
+    const holder = await tx.orm.public.Subscription.where({ uniqueActiveKey: userId }).first();
     if (holder !== null) {
       throw new BillingException(BillingErrorCode.SUBSCRIPTION_ALREADY_ACTIVE, HttpStatus.CONFLICT);
     }
   }
 
   private async completeCheckoutSession(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     input: ActivateSubscriptionInput,
     subscriptionId: string,
   ): Promise<void> {
-    await tx.checkoutSession.update({
-      where: { id: input.checkoutSessionId },
-      data: { subscriptionId },
-    });
+    requireRow(
+      await tx.orm.public.CheckoutSession.where({ id: input.checkoutSessionId }).updateFirst({
+        subscriptionId,
+      }),
+      'CheckoutSession',
+    );
   }
 
   // The money, recorded in the same transaction as the subscription it paid
@@ -163,7 +161,7 @@ export class SubscriptionLifecycleService {
   // opens a paid subscription without also writing the charge and the invoice
   // that document it — that gap is why /billing/invoices returned nothing.
   private async recordActivationCharge(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     input: ActivateSubscriptionInput,
     subscriptionId: string,
   ): Promise<RecordedCharge> {
@@ -201,7 +199,7 @@ export class SubscriptionLifecycleService {
   // Same transaction as the state change in the caller. This is what makes the
   // entitlement event exactly as durable as the payment itself.
   private async enqueueActivation(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     input: ActivateSubscriptionInput,
     subscriptionId: string,
   ): Promise<void> {
@@ -238,7 +236,7 @@ export class SubscriptionLifecycleService {
       this.logger.error('activatePlanChangeFromVerifiedPayment: payment was not verified');
       throw new BillingException(BillingErrorCode.PAYMENT_NOT_VERIFIED);
     }
-    return this.prisma.$transaction(async (tx) => {
+    return this.prisma.transaction(async (tx) => {
       await claimSessionCompletion(tx, input.checkoutSessionId);
       const state = await this.requirePaidPlanChange(tx, input);
       await this.applyPaidPlanChange(tx, input, state);
@@ -253,13 +251,14 @@ export class SubscriptionLifecycleService {
   }
 
   private async requirePaidPlanChange(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     input: ActivatePlanChangeInput,
   ): Promise<PaidPlanChangeState> {
-    const [subscription, quote] = await Promise.all([
-      tx.subscription.findUnique({ where: { id: input.existingSubscriptionId } }),
-      tx.prorationQuote.findUnique({ where: { id: input.prorationQuoteId } }),
-    ]);
+    // One statement at a time on a transaction.
+    const subscription = await tx.orm.public.Subscription.where({
+      id: input.existingSubscriptionId,
+    }).first();
+    const quote = await tx.orm.public.ProrationQuote.where({ id: input.prorationQuoteId }).first();
     if (
       subscription === null ||
       quote === null ||
@@ -314,49 +313,48 @@ export class SubscriptionLifecycleService {
   }
 
   private async applyPaidPlanChange(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     input: ActivatePlanChangeInput,
     state: PaidPlanChangeState,
   ): Promise<void> {
-    const updated = await tx.subscription.updateMany({
-      where: {
-        id: state.subscription.id,
-        userId: input.userId,
-        planId: state.subscription.planId,
-        planPriceVersionId: state.subscription.planPriceVersionId,
-        uniqueActiveKey: input.userId,
-        version: state.subscription.version,
-      },
-      data: {
-        billingCustomerId: input.billingCustomerId,
-        planId: state.quote.targetPlanId,
-        planSlug: state.quote.targetPlanSlug,
-        planPriceVersionId: state.quote.targetPlanPriceVersionId,
-        gateway: input.gateway,
-        billingInterval: state.quote.targetBillingInterval,
-        currency: state.quote.currency,
-        amountMinor: state.quote.targetAmountMinor,
-        scheduledPlanId: null,
-        scheduledPlanSlug: null,
-        scheduledPlanPriceVersionId: null,
-        scheduledAmountMinor: null,
-        scheduledBillingInterval: null,
-        scheduledEffectiveAt: null,
-        scheduledChangeReason: null,
-        version: { increment: 1 },
-      },
-    });
-    if (updated.count === 0) {
+    const updated = await tx.orm.public.Subscription.where({
+      id: state.subscription.id,
+      userId: input.userId,
+      planId: state.subscription.planId,
+      planPriceVersionId: state.subscription.planPriceVersionId,
+      uniqueActiveKey: input.userId,
+      version: state.subscription.version,
+    }).updateAndCount((subscription, { fns }) => ({
+      billingCustomerId: input.billingCustomerId,
+      planId: state.quote.targetPlanId,
+      planSlug: state.quote.targetPlanSlug,
+      planPriceVersionId: state.quote.targetPlanPriceVersionId,
+      gateway: input.gateway,
+      billingInterval: state.quote.targetBillingInterval,
+      currency: state.quote.currency,
+      amountMinor: state.quote.targetAmountMinor,
+      scheduledPlanId: null,
+      scheduledPlanSlug: null,
+      scheduledPlanPriceVersionId: null,
+      scheduledAmountMinor: null,
+      scheduledBillingInterval: null,
+      scheduledEffectiveAt: null,
+      scheduledChangeReason: null,
+      version: fns.add(subscription.version, 1),
+    }));
+    if (updated === 0) {
       throw new BillingException(BillingErrorCode.SUBSCRIPTION_CHANGE_CONFLICT);
     }
-    await tx.checkoutSession.update({
-      where: { id: input.checkoutSessionId },
-      data: { subscriptionId: state.subscription.id },
-    });
+    requireRow(
+      await tx.orm.public.CheckoutSession.where({ id: input.checkoutSessionId }).updateFirst({
+        subscriptionId: state.subscription.id,
+      }),
+      'CheckoutSession',
+    );
   }
 
   private async recordPlanChangeCharge(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     input: ActivatePlanChangeInput,
     state: PaidPlanChangeState,
   ): Promise<RecordedCharge> {
@@ -390,7 +388,7 @@ export class SubscriptionLifecycleService {
   }
 
   private async enqueuePaidPlanChange(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     input: ActivatePlanChangeInput,
     state: PaidPlanChangeState,
   ): Promise<void> {
@@ -441,7 +439,7 @@ export class SubscriptionLifecycleService {
    */
   async reverseAndRevoke(input: ReverseSubscriptionInput): Promise<boolean> {
     this.logger.warn(`reverseAndRevoke: subscription=${input.subscriptionId} type=${input.type}`);
-    return this.prisma.$transaction(async (tx) => {
+    return this.prisma.transaction(async (tx) => {
       const reversalId = await this.records.recordReversal(tx, {
         userId: input.userId,
         subscriptionId: input.subscriptionId,
@@ -461,14 +459,16 @@ export class SubscriptionLifecycleService {
       }
 
       const replaced = await isReplacedSubscription(tx, input.userId, input.subscriptionId);
-      await tx.subscription.update({
-        where: { id: input.subscriptionId },
-        data: {
-          status: input.status,
-          uniqueActiveKey: resolveUniqueActiveKey(input.status, input.userId),
-          version: { increment: 1 },
-        },
-      });
+      requireRow(
+        await tx.orm.public.Subscription.where({ id: input.subscriptionId }).updateFirst(
+          (subscription, { fns }) => ({
+            status: input.status,
+            uniqueActiveKey: resolveUniqueActiveKey(input.status, input.userId),
+            version: fns.add(subscription.version, 1),
+          }),
+        ),
+        'Subscription',
+      );
       if (replaced) {
         // Auth revokes by USER, so this event would take away the newer plan that was paid for.
         this.logger.warn(`reverseAndRevoke: replaced subscription=${input.subscriptionId}, kept`);
@@ -480,7 +480,7 @@ export class SubscriptionLifecycleService {
   }
 
   private async enqueueRevocation(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     input: ReverseSubscriptionInput,
   ): Promise<void> {
     await this.outbox.enqueue(tx, {
@@ -522,24 +522,20 @@ export class SubscriptionLifecycleService {
     this.logger.warn(
       `markPastDue: subscription=${subscriptionId} graceEndsAt=${gracePeriodEndsAt.toISOString()}`,
     );
-    await this.prisma.$transaction(async (tx) => {
+    await this.prisma.transaction(async (tx) => {
       // Conditional: a late failure event never brings an ended or cancelled row back.
-      const written = await tx.subscription.updateMany({
-        where: {
-          id: subscriptionId,
-          status: { in: [SubscriptionStatus.ACTIVE, SubscriptionStatus.PAST_DUE] },
-        },
-        data: {
+      const written = await tx.orm.public.Subscription.where({ id: subscriptionId })
+        .where((subscription) =>
+          subscription.status.in([SubscriptionStatus.ACTIVE, SubscriptionStatus.PAST_DUE]),
+        )
+        .updateAndCount((subscription, { fns }) => ({
           status: SubscriptionStatus.PAST_DUE,
           pastDueAt: new Date(),
           gracePeriodEndsAt,
-          // Still the effective subscription: the customer keeps access, so the
-          // uniqueness key must stay claimed or they could open a second one.
           uniqueActiveKey: resolveUniqueActiveKey(SubscriptionStatus.PAST_DUE, userId),
-          version: { increment: 1 },
-        },
-      });
-      if (written.count === 0) {
+          version: fns.add(subscription.version, 1),
+        }));
+      if (written === 0) {
         this.logger.warn(`markPastDue: subscription=${subscriptionId} is not running, left as is`);
         return;
       }
@@ -575,16 +571,17 @@ export class SubscriptionLifecycleService {
     this.logger.warn(
       `revokeEntitlement: subscription=${params.subscriptionId} status=${params.status}`,
     );
-    await this.prisma.$transaction(async (tx) => {
-      await tx.subscription.update({
-        where: { id: params.subscriptionId },
-        data: {
-          status: params.status,
-          // Releasing the key is what frees the user to subscribe again.
-          uniqueActiveKey: resolveUniqueActiveKey(params.status, params.userId),
-          version: { increment: 1 },
-        },
-      });
+    await this.prisma.transaction(async (tx) => {
+      requireRow(
+        await tx.orm.public.Subscription.where({ id: params.subscriptionId }).updateFirst(
+          (subscription, { fns }) => ({
+            status: params.status,
+            uniqueActiveKey: resolveUniqueActiveKey(params.status, params.userId),
+            version: fns.add(subscription.version, 1),
+          }),
+        ),
+        'Subscription',
+      );
       await this.outbox.enqueue(tx, {
         pattern: params.pattern,
         eventId: randomUUID(),
@@ -614,21 +611,24 @@ export class SubscriptionLifecycleService {
     correlationId: string,
   ): Promise<boolean> {
     this.logger.warn(`expirePastDueIfVersionMatches: subscription=${subscriptionId}`);
-    return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.subscription.updateMany({
-        where: {
-          id: subscriptionId,
-          status: SubscriptionStatus.PAST_DUE,
-          version: expectedVersion,
-          gracePeriodEndsAt: { equals: graceDeadline, lte: now },
-        },
-        data: {
+    return this.prisma.transaction(async (tx) => {
+      const updated = await tx.orm.public.Subscription.where({
+        id: subscriptionId,
+        status: SubscriptionStatus.PAST_DUE,
+        version: expectedVersion,
+      })
+        .where((subscription) =>
+          and(
+            subscription.gracePeriodEndsAt.eq(graceDeadline),
+            subscription.gracePeriodEndsAt.lte(now),
+          ),
+        )
+        .updateAndCount((subscription, { fns }) => ({
           status: SubscriptionStatus.EXPIRED,
           uniqueActiveKey: resolveUniqueActiveKey(SubscriptionStatus.EXPIRED, userId),
-          version: { increment: 1 },
-        },
-      });
-      if (updated.count === 0) {
+          version: fns.add(subscription.version, 1),
+        }));
+      if (updated === 0) {
         return false;
       }
       await this.outbox.enqueue(tx, {
@@ -660,21 +660,24 @@ export class SubscriptionLifecycleService {
     correlationId: string,
   ): Promise<boolean> {
     this.logger.warn(`expireLapsedIfVersionMatches: subscription=${subscriptionId}`);
-    return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.subscription.updateMany({
-        where: {
-          id: subscriptionId,
-          version: expectedVersion,
-          uniqueActiveKey: userId,
-          entitlementValidUntil: { equals: entitlementDeadline, lte: now },
-        },
-        data: {
+    return this.prisma.transaction(async (tx) => {
+      const updated = await tx.orm.public.Subscription.where({
+        id: subscriptionId,
+        version: expectedVersion,
+        uniqueActiveKey: userId,
+      })
+        .where((subscription) =>
+          and(
+            subscription.entitlementValidUntil.eq(entitlementDeadline),
+            subscription.entitlementValidUntil.lte(now),
+          ),
+        )
+        .updateAndCount((subscription, { fns }) => ({
           status: SubscriptionStatus.EXPIRED,
           uniqueActiveKey: null,
-          version: { increment: 1 },
-        },
-      });
-      if (updated.count === 0) {
+          version: fns.add(subscription.version, 1),
+        }));
+      if (updated === 0) {
         return false;
       }
       await this.outbox.enqueue(tx, {

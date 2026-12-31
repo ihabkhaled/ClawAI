@@ -4,7 +4,7 @@ import { AiActionKind, AiActionPrivacyClass } from '../../../common/enums/ai-act
 import { WorkspaceProvider } from '../../../common/enums/workspace-provider.enum';
 import { BusinessException } from '../../../common/errors/business.exception';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
-import type { Prisma } from '../../../generated/prisma';
+import type { JsonValue } from '../../../common/types/database-json.types';
 import { AiActionApprovalManager } from '../../ai-actions/managers/ai-action-approval.manager';
 import { PLAN_MAX_SUBTASKS_DEFAULT } from '../constants/ticket-planning.constants';
 import type { DecomposeDraft, FanoutResult } from '../types/decompose-fanout.types';
@@ -25,9 +25,9 @@ export class DecomposeFanoutManager {
   ) {}
 
   async fanout(input: { queueId: string; userId: string }): Promise<FanoutResult> {
-    const queueEntry = await this.prisma.aiActionApprovalQueue.findUnique({
-      where: { id: input.queueId },
-    });
+    const queueEntry = await this.prisma.orm.public.AiActionApprovalQueue.where({
+      id: input.queueId,
+    }).first();
     if (queueEntry?.userId !== input.userId) {
       throw new BusinessException(
         'workspace.decompose.queueNotFound',
@@ -49,7 +49,7 @@ export class DecomposeFanoutManager {
         HttpStatus.UNPROCESSABLE_ENTITY,
       );
     }
-    const draftPayload = (queueEntry.editedPayload ?? queueEntry.draftPayload) as Prisma.JsonValue;
+    const draftPayload = (queueEntry.editedPayload ?? queueEntry.draftPayload) as JsonValue;
     const parsed = this.parseDraft(draftPayload);
     if (parsed?.subtasks === undefined) {
       throw new BusinessException(
@@ -99,7 +99,6 @@ export class DecomposeFanoutManager {
   private parseDraft(payload: unknown): DecomposeDraft | null {
     if (typeof payload !== 'object' || payload === null) return null;
     const draft = payload as DecomposeDraft;
-    if (!Array.isArray(draft.subtasks) || draft.subtasks.length === 0) return null;
-    return draft;
+    return !Array.isArray(draft.subtasks) || draft.subtasks.length === 0 ? null : draft;
   }
 }

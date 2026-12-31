@@ -4,6 +4,7 @@ import { LiveMode, LiveSourceKind } from '../../../../generated/prisma';
 import { LeaseLostError } from '../../errors/processing.errors';
 import { createRunMemory } from '../../utilities/run-memory.utility';
 import { TranscriptManager } from '../transcript.manager';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const context = {
   lease: { runId: 'run-1', generation: 1 },
@@ -28,14 +29,16 @@ const sttReply = {
 
 describe('TranscriptManager', () => {
   const tx = {
-    liveProcessingRun: { update: vi.fn() },
+    liveProcessingRun: { update: vi.fn().mockResolvedValue({ id: 'run-1' }) },
     liveTranscriptSegment: { create: vi.fn() },
     liveProviderCost: { upsert: vi.fn() },
     liveFeedEvent: { upsert: vi.fn() },
   };
   const stt = { transcribe: vi.fn() };
   const writer = {
-    commit: vi.fn((_lease: unknown, fn: (client: typeof tx) => Promise<unknown>) => fn(tx)),
+    commit: vi.fn((_lease: unknown, fn: (client: unknown) => Promise<unknown>) =>
+      fn(prismaDouble(tx)),
+    ),
   };
   const events = { emit: vi.fn() };
   const runs = { recordProviderCosts: vi.fn().mockResolvedValue(undefined) };

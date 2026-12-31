@@ -1,3 +1,4 @@
+import { and, or } from '@prisma/orm-postgres/orm-client';
 import { Injectable } from '@nestjs/common';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
@@ -10,18 +11,21 @@ export class AttackSourceRepository {
 
   async findUserIdsByIp(ip: string, since: Date): Promise<string[]> {
     const [sessions, devices] = await Promise.all([
-      this.prisma.session.findMany({
-        where: { ipAddress: ip, createdAt: { gte: since } },
-        select: { userId: true },
-        distinct: ['userId'],
-        take: ATTACK_BLOCK_MAX_ACCOUNTS,
-      }),
-      this.prisma.userDevice.findMany({
-        where: { OR: [{ firstIp: ip }, { lastIp: ip }], lastSeenAt: { gte: since } },
-        select: { userId: true },
-        distinct: ['userId'],
-        take: ATTACK_BLOCK_MAX_ACCOUNTS,
-      }),
+      this.prisma.orm.public.Session.where({ ipAddress: ip })
+        .where((session) => session.createdAt.gte(since))
+        .select('userId')
+        .orderBy((session) => session.userId.asc())
+        .distinctOn('userId')
+        .limit(ATTACK_BLOCK_MAX_ACCOUNTS)
+        .all(),
+      this.prisma.orm.public.UserDevice.where((device) =>
+        and(or(device.firstIp.eq(ip), device.lastIp.eq(ip)), device.lastSeenAt.gte(since)),
+      )
+        .select('userId')
+        .orderBy((device) => device.userId.asc())
+        .distinctOn('userId')
+        .limit(ATTACK_BLOCK_MAX_ACCOUNTS)
+        .all(),
     ]);
     return [...new Set([...sessions, ...devices].map((row) => row.userId))];
   }

@@ -1,11 +1,13 @@
+import { and, or } from '@prisma/orm-postgres/orm-client';
 import { Injectable } from '@nestjs/common';
 import { HighlightErrorCode } from '@claw/shared-types';
 
 import {
+  HighlightClipStatus,
   HighlightJobStatus,
   HighlightYoutubeAccountStatus,
-  type Prisma,
 } from '../../../../generated/prisma';
+import { type PrismaSession } from '../../../../generated/prisma/client';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { HIGHLIGHT_USER_CAUSED_FAILURE_CODES } from '../../contracts/constants/highlight-monthly-quota.constants';
 import { HIGHLIGHT_RETRYABLE_JOB_STATUSES } from '../../contracts/constants/highlight-retry.constants';
@@ -14,12 +16,11 @@ import {
   HIGHLIGHT_ADMISSION_LOCK_PREFIX,
   HIGHLIGHT_CANCELLABLE_JOB_STATUSES,
   HIGHLIGHT_CLIP_ASSET_KINDS,
-  HIGHLIGHT_JOB_DETAIL_INCLUDE,
-  HIGHLIGHT_JOB_SUMMARY_INCLUDE,
+  HIGHLIGHT_RESEARCH_NOTE_LIMIT,
   HIGHLIGHT_TERMINAL_JOB_STATUSES,
 } from '../constants/highlight-job.constants';
 import { HighlightAdmissionKind } from '../enums/highlight-admission-kind.enum';
-import { highlightJobSearchWhere } from '../utilities/highlight-job-search.utility';
+import { highlightJobSearchCondition } from '../utilities/highlight-job-search.utility';
 import type {
   HighlightAdmissionRequest,
   HighlightAdmissionResult,
@@ -42,95 +43,118 @@ export class HighlightJobRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   /** The refunds of these jobs (the caller already checked they are the user's own). */
-  listRefunds(
+  async listRefunds(
     jobIds: readonly string[],
   ): Promise<Array<{ jobId: string; refundedMicroUsd: bigint | null }>> {
-    return this.prisma.highlightJobRefund.findMany({
-      where: { jobId: { in: [...jobIds] } },
-      select: { jobId: true, refundedMicroUsd: true },
-    });
+    return this.prisma.orm.public.HighlightJobRefund.where((refund) => refund.jobId.in([...jobIds]))
+      .select('jobId', 'refundedMicroUsd')
+      .all();
   }
 
-  findOwned(userId: string, jobId: string): Promise<HighlightJobDetailRow | null> {
-    return this.prisma.highlightJob.findFirst({
-      where: { id: jobId, userId, status: { not: HighlightJobStatus.DELETING } },
-      include: HIGHLIGHT_JOB_DETAIL_INCLUDE,
-    });
+  async findOwned(userId: string, jobId: string): Promise<HighlightJobDetailRow | null> {
+    const row = await this.prisma.orm.public.HighlightJob.where({ id: jobId, userId })
+      .where((job) => job.status.neq(HighlightJobStatus.DELETING))
+      .include('clips', (clips) =>
+        clips.where((clip) => clip.status.eq(HighlightClipStatus.READY)).count(),
+      )
+      .include('models', (models) => models.orderBy((model) => model.position.asc()))
+      // ADR-255: a pick that was replaced is shown as the model that really answered.
+      .include('pickReplacements', (replacements) =>
+        replacements.orderBy([
+          (replacement) => replacement.position.asc(),
+          (replacement) => replacement.sequence.asc(),
+        ]),
+      )
+      .include('stageRuns')
+      .include('researchNotes', (notes) =>
+        notes.orderBy((note) => note.createdAt.asc()).limit(HIGHLIGHT_RESEARCH_NOTE_LIMIT),
+      )
+      .first();
+    if (row === null) return null;
+    const { clips, ...job } = row;
+    return { ...job, _count: { clips } };
   }
 
   /** For delete only: the owner's job in any status. */
   findOwnedStatus(userId: string, jobId: string): Promise<{ status: HighlightJobStatus } | null> {
-    return this.prisma.highlightJob.findFirst({
-      where: { id: jobId, userId },
-      select: { status: true },
-    });
+    return this.prisma.orm.public.HighlightJob.where({ id: jobId, userId })
+      .select('status')
+      .first();
   }
 
   async hasOwnedTombstone(userId: string, jobId: string): Promise<boolean> {
-    const count = await this.prisma.highlightTombstone.count({ where: { jobId, userId } });
+    const count = (
+      await this.prisma.orm.public.HighlightTombstone.where({ jobId, userId }).aggregate((agg) => ({
+        total: agg.count(),
+      }))
+    ).total;
     return count > 0;
   }
 
   /**
    * `scope` absent keeps today's behaviour (every non-DELETING job); `ACTIVE`/`PREVIOUS` swap it
-   * for the owner-facing tabs. `older` and a `search` match both use `OR`, so they are combined
-   * under one `AND` rather than spread into the same object (the second `OR` would win).
+   * for the owner-facing tabs. `after` is the last row of the previous page.
    */
-  listOwned(
+  async listOwned(
     userId: string,
     after: HighlightListPosition | null,
     take: number,
     scope?: HighlightJobListScope,
     search?: string,
   ): Promise<HighlightJobSummaryRow[]> {
-    const older: Prisma.HighlightJobWhereInput =
-      after === null
-        ? {}
-        : {
-            OR: [
-              { createdAt: { lt: after.createdAt } },
-              { createdAt: after.createdAt, id: { lt: after.id } },
-            ],
-          };
-    const conditions: Prisma.HighlightJobWhereInput[] = [
-      { userId },
-      this.scopeFilter(scope),
-      older,
-    ];
-    if (search !== undefined) conditions.push(highlightJobSearchWhere(search));
-    return this.prisma.highlightJob.findMany({
-      where: { AND: conditions },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      take,
-      include: HIGHLIGHT_JOB_SUMMARY_INCLUDE,
-    });
+    const statuses = this.scopeStatuses(scope);
+    const matches = search === undefined ? null : highlightJobSearchCondition(search);
+    const rows = await this.prisma.orm.public.HighlightJob.where((job) =>
+      and(
+        job.userId.eq(userId),
+        statuses === null ? job.status.neq(HighlightJobStatus.DELETING) : job.status.in(statuses),
+        ...(after === null
+          ? []
+          : [
+              or(
+                job.createdAt.lt(after.createdAt),
+                and(job.createdAt.eq(after.createdAt), job.id.lt(after.id)),
+              ),
+            ]),
+        ...(matches === null ? [] : [matches(job)]),
+      ),
+    )
+      .include('clips', (clips) =>
+        clips.where((clip) => clip.status.eq(HighlightClipStatus.READY)).count(),
+      )
+      .orderBy([(job) => job.createdAt.desc(), (job) => job.id.desc()])
+      .limit(take)
+      .all();
+    return rows.map(({ clips, ...job }) => ({ ...job, _count: { clips } }));
   }
 
-  private scopeFilter(scope: HighlightJobListScope | undefined): Prisma.HighlightJobWhereInput {
-    if (scope === 'ACTIVE') return { status: { in: [...HIGHLIGHT_ACTIVE_JOB_STATUSES] } };
-    if (scope === 'PREVIOUS') return { status: { in: [...HIGHLIGHT_TERMINAL_JOB_STATUSES] } };
-    return { status: { not: HighlightJobStatus.DELETING } };
+  /** The statuses a named scope lists; null lists everything not being deleted. */
+  private scopeStatuses(scope?: HighlightJobListScope): HighlightJobStatus[] | null {
+    if (scope === 'ACTIVE') return [...HIGHLIGHT_ACTIVE_JOB_STATUSES];
+    return scope === 'PREVIOUS' ? [...HIGHLIGHT_TERMINAL_JOB_STATUSES] : null;
   }
 
   findByIdempotencyKey(
     userId: string,
     idempotencyKey: string,
   ): Promise<HighlightIdempotentJob | null> {
-    return this.prisma.highlightJob.findUnique({
-      where: { userId_idempotencyKey: { userId, idempotencyKey } },
-      select: { id: true, requestHash: true },
-    });
+    return this.prisma.orm.public.HighlightJob.where({ userId, idempotencyKey })
+      .select('id', 'requestHash')
+      .first();
   }
 
   async ownedYoutubeAccountStatus(
     userId: string,
     accountId: string,
   ): Promise<HighlightYoutubeAccountStatus | null> {
-    const account = await this.prisma.highlightYoutubeAccount.findFirst({
-      where: { id: accountId, userId, status: { not: HighlightYoutubeAccountStatus.REVOKED } },
-      select: { status: true },
-    });
-    return account?.status ?? null;
+    const found = await this.prisma.orm.public.HighlightYoutubeAccount.where({
+      id: accountId,
+      userId,
+    })
+      .where((account) => account.status.neq(HighlightYoutubeAccountStatus.REVOKED))
+      .select('status')
+      .first();
+    return found?.status ?? null;
   }
 
   /** What the monthly limit has counted since `since`. */
@@ -144,12 +168,16 @@ export class HighlightJobRepository {
    */
   admit(request: HighlightAdmissionRequest): Promise<HighlightAdmissionResult> {
     const { userId, idempotencyKey } = request;
-    return this.prisma.$transaction(async (tx): Promise<HighlightAdmissionResult> => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${HIGHLIGHT_ADMISSION_LOCK_PREFIX}${userId}`}, 0))`;
-      const existing = await tx.highlightJob.findUnique({
-        where: { userId_idempotencyKey: { userId, idempotencyKey } },
-        select: { id: true, requestHash: true },
-      });
+    return this.prisma.transaction(async (tx): Promise<HighlightAdmissionResult> => {
+      await tx.execute(
+        tx.raw
+          .sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${HIGHLIGHT_ADMISSION_LOCK_PREFIX}${userId}`}, 0))`
+          .affectedCount()
+          .build(),
+      );
+      const existing = await tx.orm.public.HighlightJob.where({ userId, idempotencyKey })
+        .select('id', 'requestHash')
+        .first();
       if (existing !== null) {
         return {
           kind: HighlightAdmissionKind.EXISTING,
@@ -167,13 +195,21 @@ export class HighlightJobRepository {
           errorCode: HighlightErrorCode.HIGHLIGHT_PROBE_TOKEN_INVALID,
         };
       }
-      const job = await tx.highlightJob.create({
-        data: { ...request.data, userId, idempotencyKey, models: { create: request.models } },
-        select: { id: true },
+      const job = await tx.orm.public.HighlightJob.select('id').create({
+        ...request.data,
+        userId,
+        idempotencyKey,
+        // Prisma refuses a nested create of no rows.
+        ...(request.models.length === 0
+          ? {}
+          : { models: (models) => models.create(request.models) }),
       });
       if (request.attestation !== null) {
-        await tx.highlightRightsAttestation.create({
-          data: { ...request.attestation, userId, jobId: job.id, stage: 'CREATE' },
+        await tx.orm.public.HighlightRightsAttestation.create({
+          ...request.attestation,
+          userId,
+          jobId: job.id,
+          stage: 'CREATE',
         });
       }
       return { kind: HighlightAdmissionKind.CREATED, jobId: job.id };
@@ -186,84 +222,85 @@ export class HighlightJobRepository {
    * transaction, with a conditional update, so only one new job can win it.
    */
   private async uploadIsTaken(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     userId: string,
     uploadId: string,
   ): Promise<boolean> {
-    const job = await tx.highlightJob.findUnique({
-      where: { sourceUploadId: uploadId },
-      select: { id: true },
-    });
+    const job = await tx.orm.public.HighlightJob.where({ sourceUploadId: uploadId })
+      .select('id')
+      .first();
     if (job === null) return false;
-    const given = await tx.highlightJob.updateMany({
-      where: {
-        sourceUploadId: uploadId,
-        userId,
-        status: { in: [...HIGHLIGHT_RETRYABLE_JOB_STATUSES] },
-      },
-      data: { sourceUploadId: null },
-    });
-    return given.count !== 1;
+    const given = await tx.orm.public.HighlightJob.where({ sourceUploadId: uploadId, userId })
+      .where((row) => row.status.in([...HIGHLIGHT_RETRYABLE_JOB_STATUSES]))
+      .updateAndCount({ sourceUploadId: null });
+    return given !== 1;
   }
 
   /** False when the job left the cancellable statuses in the meantime. */
   async requestCancel(userId: string, jobId: string, at: Date): Promise<boolean> {
-    const result = await this.prisma.highlightJob.updateMany({
-      where: { id: jobId, userId, status: { in: [...HIGHLIGHT_CANCELLABLE_JOB_STATUSES] } },
-      data: {
+    const result = await this.prisma.orm.public.HighlightJob.where({ id: jobId, userId })
+      .where((job) => job.status.in([...HIGHLIGHT_CANCELLABLE_JOB_STATUSES]))
+      .updateAndCount({
         status: HighlightJobStatus.CANCELLING,
         cancelRequestedAt: at,
         resumeAt: null,
         pauseReason: null,
-      },
-    });
-    return result.count === 1;
+      });
+    return result === 1;
   }
 
   async resume(update: HighlightResumeUpdate): Promise<boolean> {
-    const result = await this.prisma.highlightJob.updateMany({
-      where: {
-        id: update.jobId,
-        userId: update.userId,
-        status: HighlightJobStatus.PAUSED_CREDITS,
-      },
-      data: {
-        status: update.hasStarted ? HighlightJobStatus.RUNNING : HighlightJobStatus.QUEUED,
-        approvedMaxMicroUsd: update.approvedMaxMicroUsd,
-        pauseReason: null,
-        resumeAt: null,
-        sourceExpiresAt: null,
-        staleClaims: 0,
-      },
+    const result = await this.prisma.orm.public.HighlightJob.where({
+      id: update.jobId,
+      userId: update.userId,
+      status: HighlightJobStatus.PAUSED_CREDITS,
+    }).updateAndCount({
+      status: update.hasStarted ? HighlightJobStatus.RUNNING : HighlightJobStatus.QUEUED,
+      approvedMaxMicroUsd: update.approvedMaxMicroUsd,
+      pauseReason: null,
+      resumeAt: null,
+      sourceExpiresAt: null,
+      staleClaims: 0,
     });
-    return result.count === 1;
+    return result === 1;
   }
 
   /** DELETING never sends a finished notification, so a pending marker is dropped with it. */
   async markDeleting(userId: string, jobId: string, at: Date): Promise<void> {
-    await this.prisma.highlightJob.updateMany({
-      where: { id: jobId, userId, status: { not: HighlightJobStatus.DELETING } },
-      data: {
+    await this.prisma.orm.public.HighlightJob.where({ id: jobId, userId })
+      .where((job) => job.status.neq(HighlightJobStatus.DELETING))
+      .updateAndCount({
         status: HighlightJobStatus.DELETING,
         deleteRequestedAt: at,
         resumeAt: null,
         pauseReason: null,
         finishedEventPendingAt: null,
-      },
-    });
+      });
   }
 
   /** Every job, whatever became of it, and every continue of a failed job: the daily limit. */
   private async countJobsSince(
-    client: Prisma.TransactionClient,
+    client: PrismaSession,
     userId: string,
     since: Date,
   ): Promise<number> {
     // A deleted job still counts: its tombstone keeps the day and month limits honest.
     const [live, deleted, continued] = [
-      await client.highlightJob.count({ where: { userId, createdAt: { gte: since } } }),
-      await client.highlightTombstone.count({ where: { userId, jobCreatedAt: { gte: since } } }),
-      await client.highlightJobContinue.count({ where: { userId, createdAt: { gte: since } } }),
+      (
+        await client.orm.public.HighlightJob.where({ userId })
+          .where((job) => job.createdAt.gte(since))
+          .aggregate((agg) => ({ total: agg.count() }))
+      ).total,
+      (
+        await client.orm.public.HighlightTombstone.where({ userId })
+          .where((tombstone) => tombstone.jobCreatedAt.gte(since))
+          .aggregate((agg) => ({ total: agg.count() }))
+      ).total,
+      (
+        await client.orm.public.HighlightJobContinue.where({ userId })
+          .where((row) => row.createdAt.gte(since))
+          .aggregate((agg) => ({ total: agg.count() }))
+      ).total,
     ];
     return live + deleted + continued;
   }
@@ -274,43 +311,57 @@ export class HighlightJobRepository {
    * after, so deleting never changes what counts.
    */
   private async countMonthlyJobsSince(
-    client: Prisma.TransactionClient,
+    client: PrismaSession,
     userId: string,
     since: Date,
   ): Promise<number> {
-    const counted = {
-      OR: [
-        { failureCode: null },
-        { failureCode: { in: [...HIGHLIGHT_USER_CAUSED_FAILURE_CODES] } },
-      ],
-    };
+    const userCaused = [...HIGHLIGHT_USER_CAUSED_FAILURE_CODES];
     const [live, deleted] = [
-      await client.highlightJob.count({ where: { userId, createdAt: { gte: since }, ...counted } }),
-      await client.highlightTombstone.count({
-        where: { userId, jobCreatedAt: { gte: since }, ...counted },
-      }),
+      (
+        await client.orm.public.HighlightJob.where({ userId })
+          .where((job) =>
+            and(
+              job.createdAt.gte(since),
+              or(job.failureCode.isNull(), job.failureCode.in(userCaused)),
+            ),
+          )
+          .aggregate((agg) => ({ total: agg.count() }))
+      ).total,
+      (
+        await client.orm.public.HighlightTombstone.where({ userId })
+          .where((tombstone) =>
+            and(
+              tombstone.jobCreatedAt.gte(since),
+              or(tombstone.failureCode.isNull(), tombstone.failureCode.in(userCaused)),
+            ),
+          )
+          .aggregate((agg) => ({ total: agg.count() }))
+      ).total,
     ];
     return live + deleted;
   }
 
   /** What the plan limits read. Call it under the user's admission lock. */
   async usage(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     userId: string,
     window: HighlightUsageWindow,
   ): Promise<HighlightPlanUsage> {
-    const activeJobs = await tx.highlightJob.count({
-      where: { userId, status: { in: [...HIGHLIGHT_ACTIVE_JOB_STATUSES] } },
-    });
-    const stored = await tx.highlightAsset.aggregate({
-      where: { job: { userId }, kind: { in: [...HIGHLIGHT_CLIP_ASSET_KINDS] }, deletedAt: null },
-      _sum: { bytes: true },
-    });
+    const activeJobs = (
+      await tx.orm.public.HighlightJob.where({ userId })
+        .where((job) => job.status.in([...HIGHLIGHT_ACTIVE_JOB_STATUSES]))
+        .aggregate((agg) => ({ total: agg.count() }))
+    ).total;
+    const stored = await tx.orm.public.HighlightAsset.where({ deletedAt: null })
+      .where((asset) =>
+        and(asset.job.some({ userId }), asset.kind.in([...HIGHLIGHT_CLIP_ASSET_KINDS])),
+      )
+      .aggregate((agg) => ({ sumBytes: agg.sumBigInt('bytes') }));
     return {
       activeJobs,
       jobsToday: await this.countJobsSince(tx, userId, window.dayStart),
       jobsThisMonth: await this.countMonthlyJobsSince(tx, userId, window.monthStart),
-      storedBytes: stored._sum.bytes ?? 0n,
+      storedBytes: stored.sumBytes ?? 0n,
     };
   }
 }

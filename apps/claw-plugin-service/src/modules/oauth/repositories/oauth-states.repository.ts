@@ -9,34 +9,37 @@ export class OAuthStatesRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async replaceFor(owner: OAuthOwner, record: OAuthStateRecord): Promise<void> {
-    await this.prisma.$transaction([
-      this.prisma.pluginOAuthState.deleteMany({
-        where: { userId: owner.userId, installId: record.installId, serverId: record.serverId },
-      }),
-      this.prisma.pluginOAuthState.create({ data: record }),
-    ]);
+    await this.prisma.transaction(async (tx) => {
+      await tx.orm.public.PluginOAuthState.where({
+        userId: owner.userId,
+        installId: record.installId,
+        serverId: record.serverId,
+      }).deleteAndCount();
+      await tx.orm.public.PluginOAuthState.create(record);
+    });
   }
 
-  find(stateHash: string): Promise<OAuthStateRecord | null> {
-    return this.prisma.pluginOAuthState.findUnique({
-      where: { stateHash },
-      select: {
-        stateHash: true,
-        userId: true,
-        installId: true,
-        serverId: true,
-        verifierCiphertext: true,
-        browserHash: true,
-        connectRequestId: true,
-        issuer: true,
-        expiresAt: true,
-      },
-    });
+  async find(stateHash: string): Promise<OAuthStateRecord | null> {
+    return this.prisma.orm.public.PluginOAuthState.where({ stateHash })
+      .select(
+        'stateHash',
+        'userId',
+        'installId',
+        'serverId',
+        'verifierCiphertext',
+        'browserHash',
+        'connectRequestId',
+        'issuer',
+        'expiresAt',
+      )
+      .first();
   }
 
   /** True for exactly one caller: a state is spent once. */
   async consume(stateHash: string): Promise<boolean> {
-    const result = await this.prisma.pluginOAuthState.deleteMany({ where: { stateHash } });
-    return result.count === 1;
+    const result = await this.prisma.orm.public.PluginOAuthState.where({
+      stateHash,
+    }).deleteAndCount();
+    return result === 1;
   }
 }

@@ -1,3 +1,4 @@
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable, Logger } from '@nestjs/common';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
@@ -5,7 +6,7 @@ import {
   IDEMPOTENCY_STATUS_COMPLETED,
   IDEMPOTENCY_STATUS_IN_PROGRESS,
 } from '../constants/idempotency.constants';
-import type { IdempotencyRecord, Prisma } from '../../../generated/prisma';
+import type { IdempotencyRecord, IdempotencyRecordCreateInput } from '../../../generated/prisma';
 import type { ClaimIdempotencyData } from '../types/idempotency-repository.types';
 
 // Pure data access for replay protection on financial writes.
@@ -22,11 +23,11 @@ export class IdempotencyRepository {
   // concurrent retries.
   async claim(data: ClaimIdempotencyData): Promise<IdempotencyRecord | null> {
     this.logger.debug(`claim: op=${data.operation} user=${data.userId}`);
-    const result = await this.prisma.idempotencyRecord.createMany({
-      data: [{ ...data, status: IDEMPOTENCY_STATUS_IN_PROGRESS }],
-      skipDuplicates: true,
-    });
-    if (result.count === 0) {
+    const result = await this.prisma.orm.public.IdempotencyRecord.createAndCount(
+      [{ ...data, status: IDEMPOTENCY_STATUS_IN_PROGRESS }],
+      { onConflict: 'skip' },
+    );
+    if (result === 0) {
       this.logger.warn(`claim: key already in use op=${data.operation} user=${data.userId}`);
       return null;
     }
@@ -35,43 +36,44 @@ export class IdempotencyRepository {
 
   async find(userId: string, operation: string, key: string): Promise<IdempotencyRecord | null> {
     this.logger.debug(`find: op=${operation} user=${userId}`);
-    return this.prisma.idempotencyRecord.findUnique({
-      where: { userId_operation_key: { userId, operation, key } },
-    });
+    return this.prisma.orm.public.IdempotencyRecord.where({ userId, operation, key }).first();
   }
 
   async complete(
     id: string,
-    responseJson: Prisma.InputJsonValue,
+    responseJson: IdempotencyRecordCreateInput['responseJson'],
     responseStatusCode: number,
   ): Promise<IdempotencyRecord> {
     this.logger.debug(`complete: ${id} status=${String(responseStatusCode)}`);
-    return this.prisma.idempotencyRecord.update({
-      where: { id },
-      data: { status: IDEMPOTENCY_STATUS_COMPLETED, responseJson, responseStatusCode },
-    });
+    return this.prisma.orm.public.IdempotencyRecord.where({ id })
+      .updateFirst({ status: IDEMPOTENCY_STATUS_COMPLETED, responseJson, responseStatusCode })
+      .then((row) => requireRow(row, 'IdempotencyRecord'));
   }
 
   // Releases a claim whose operation failed before producing a result, so the
   // caller can legitimately retry with the same key.
   async release(id: string): Promise<void> {
     this.logger.debug(`release: ${id}`);
-    await this.prisma.idempotencyRecord.delete({ where: { id } });
+    requireRow(
+      await this.prisma.orm.public.IdempotencyRecord.where({ id }).deleteFirst(),
+      'IdempotencyRecord',
+    );
   }
 
   async deleteExpired(now: Date, limit: number): Promise<number> {
     this.logger.debug(`deleteExpired: before=${now.toISOString()}`);
-    const expired = await this.prisma.idempotencyRecord.findMany({
-      where: { expiresAt: { lte: now } },
-      take: limit,
-      select: { id: true },
-    });
+    const expired = await this.prisma.orm.public.IdempotencyRecord.where((record) =>
+      record.expiresAt.lte(now),
+    )
+      .select('id')
+      .limit(limit)
+      .all();
     if (expired.length === 0) {
       return 0;
     }
-    const result = await this.prisma.idempotencyRecord.deleteMany({
-      where: { id: { in: expired.map((row) => row.id) } },
-    });
-    return result.count;
+    const result = await this.prisma.orm.public.IdempotencyRecord.where((record) =>
+      record.id.in(expired.map((row) => row.id)),
+    ).deleteAndCount();
+    return result;
   }
 }

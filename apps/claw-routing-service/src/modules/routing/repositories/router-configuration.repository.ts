@@ -1,5 +1,8 @@
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable, Logger } from '@nestjs/common';
-import { Prisma, RouterConfigurationStatus } from '../../../generated/prisma';
+import { optionalFilters } from '@prisma/orm-postgres/orm-client';
+import { RouterConfigurationStatus } from '../../../generated/prisma';
+import { toDecimal } from '../../../common/utilities/decimal.utility';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { ROUTER_CONFIGURATION_GLOBAL_SCOPE } from '../constants/router-chain.constants';
 import type {
@@ -39,11 +42,13 @@ export class RouterConfigurationRepository {
   ): Promise<RouterConfigurationSnapshot | null> {
     this.logger.debug(`findPublishedSnapshot: scope=${scope}`);
 
-    return this.prisma.$transaction(async (transaction) => {
-      const configuration = await transaction.routerConfiguration.findFirst({
-        where: { scope, status: RouterConfigurationStatus.PUBLISHED },
-        include: { entries: { orderBy: { order: 'asc' } } },
-      });
+    return this.prisma.transaction(async (transaction) => {
+      const configuration = await transaction.orm.public.RouterConfiguration.where({
+        scope,
+        status: RouterConfigurationStatus.PUBLISHED,
+      })
+        .include('entries', (entries) => entries.orderBy((entry) => entry.order.asc()))
+        .first();
 
       if (!configuration) {
         this.logger.debug(`findPublishedSnapshot: no published configuration for scope=${scope}`);
@@ -56,10 +61,11 @@ export class RouterConfigurationRepository {
 
       const deployments =
         deploymentIds.length > 0
-          ? await transaction.modelDeployment.findMany({
-              where: { id: { in: deploymentIds } },
-              select: { id: true, activationState: true, providerModelId: true },
-            })
+          ? await transaction.orm.public.ModelDeployment.where((deployment) =>
+              deployment.id.in(deploymentIds),
+            )
+              .select('id', 'activationState', 'providerModelId')
+              .all()
           : [];
 
       const byId = new Map(deployments.map((deployment) => [deployment.id, deployment]));
@@ -115,21 +121,19 @@ export class RouterConfigurationRepository {
   }): Promise<{ items: RouterConfigurationSummary[]; total: number }> {
     this.logger.debug(`listRevisions: scope=${params.scope} status=${params.status ?? 'any'}`);
 
-    const where: Prisma.RouterConfigurationWhereInput = { scope: params.scope };
-    if (params.status !== undefined) {
-      where.status = params.status;
-    }
-
-    const [rows, total] = await this.prisma.$transaction([
-      this.prisma.routerConfiguration.findMany({
-        where,
-        include: { entries: true },
-        orderBy: { revision: 'desc' },
-        skip: params.skip,
-        take: params.take,
-      }),
-      this.prisma.routerConfiguration.count({ where }),
-    ]);
+    const [rows, total] = await this.prisma.transaction(async (transaction) => {
+      const matching = transaction.orm.public.RouterConfiguration.where({
+        scope: params.scope,
+      }).with(optionalFilters({ status: params.status }));
+      const page = await matching
+        .include('entries')
+        .orderBy((configuration) => configuration.revision.desc())
+        .offset(params.skip)
+        .limit(params.take)
+        .all();
+      const counted = await matching.aggregate((agg) => ({ total: agg.count() }));
+      return [page, counted.total] as const;
+    });
 
     this.logger.debug(`listRevisions: total=${total} returned=${rows.length}`);
     return { items: rows.map((row) => mapConfigurationSummary(row)), total };
@@ -142,10 +146,9 @@ export class RouterConfigurationRepository {
    */
   async findRevisionById(id: string): Promise<RouterConfigurationDetail | null> {
     this.logger.debug(`findRevisionById: id=${id}`);
-    const row = await this.prisma.routerConfiguration.findUnique({
-      where: { id },
-      include: { entries: true },
-    });
+    const row = await this.prisma.orm.public.RouterConfiguration.where({ id })
+      .include('entries')
+      .first();
     return row ? mapConfigurationDetail(row) : null;
   }
 
@@ -158,10 +161,12 @@ export class RouterConfigurationRepository {
     scope: string = ROUTER_CONFIGURATION_GLOBAL_SCOPE,
   ): Promise<RouterConfigurationDetail | null> {
     this.logger.debug(`findPublishedRevision: scope=${scope}`);
-    const row = await this.prisma.routerConfiguration.findFirst({
-      where: { scope, status: RouterConfigurationStatus.PUBLISHED },
-      include: { entries: true },
-    });
+    const row = await this.prisma.orm.public.RouterConfiguration.where({
+      scope,
+      status: RouterConfigurationStatus.PUBLISHED,
+    })
+      .include('entries')
+      .first();
     return row ? mapConfigurationDetail(row) : null;
   }
 
@@ -182,66 +187,63 @@ export class RouterConfigurationRepository {
   async createDraft(scope: string): Promise<RouterConfigurationDetail> {
     this.logger.debug(`createDraft: scope=${scope}`);
 
-    return this.prisma.$transaction(async (transaction) => {
-      const [latest, source] = await Promise.all([
-        transaction.routerConfiguration.findFirst({
-          where: { scope },
-          orderBy: { revision: 'desc' },
-          select: { revision: true },
-        }),
-        transaction.routerConfiguration.findFirst({
-          where: { scope, status: RouterConfigurationStatus.PUBLISHED },
-          include: { entries: true },
-        }),
-      ]);
+    return this.prisma.transaction(async (transaction) => {
+      const latest = await transaction.orm.public.RouterConfiguration.where({ scope })
+        .select('revision')
+        .orderBy((configuration) => configuration.revision.desc())
+        .first();
+      const source = await transaction.orm.public.RouterConfiguration.where({
+        scope,
+        status: RouterConfigurationStatus.PUBLISHED,
+      })
+        .include('entries')
+        .first();
 
-      const configuration = await transaction.routerConfiguration.create({
-        data: {
-          scope,
-          revision: (latest?.revision ?? 0) + 1,
-          status: RouterConfigurationStatus.DRAFT,
-          mode: source?.mode,
-          enabled: source?.enabled,
-          totalDeadlineMs: source?.totalDeadlineMs,
-          maxAttempts: source?.maxAttempts,
-          maxRouterInputTokens: source?.maxRouterInputTokens,
-          maxRouterOutputTokens: source?.maxRouterOutputTokens,
-          minConfidence: source ? new Prisma.Decimal(source.minConfidence) : undefined,
-          lowConfidenceAction: source?.lowConfidenceAction,
-          failClosedWhenNoEligibleRouter: source?.failClosedWhenNoEligibleRouter,
-          skipProviderOnProviderWideFailure: source?.skipProviderOnProviderWideFailure,
-          safeTraceLevel: source?.safeTraceLevel,
-          legacyLocalRollbackEnabled: source?.legacyLocalRollbackEnabled,
-        },
+      const configuration = await transaction.orm.public.RouterConfiguration.create({
+        scope,
+        revision: (latest?.revision ?? 0) + 1,
+        status: RouterConfigurationStatus.DRAFT,
+        mode: source?.mode,
+        enabled: source?.enabled,
+        totalDeadlineMs: source?.totalDeadlineMs,
+        maxAttempts: source?.maxAttempts,
+        maxRouterInputTokens: source?.maxRouterInputTokens,
+        maxRouterOutputTokens: source?.maxRouterOutputTokens,
+        minConfidence: source?.minConfidence,
+        lowConfidenceAction: source?.lowConfidenceAction,
+        failClosedWhenNoEligibleRouter: source?.failClosedWhenNoEligibleRouter,
+        skipProviderOnProviderWideFailure: source?.skipProviderOnProviderWideFailure,
+        safeTraceLevel: source?.safeTraceLevel,
+        legacyLocalRollbackEnabled: source?.legacyLocalRollbackEnabled,
       });
 
       if (source) {
         for (const entry of source.entries) {
-          await transaction.routerChainEntry.create({
-            data: {
-              configurationId: configuration.id,
-              order: entry.order,
-              enabled: entry.enabled,
-              role: entry.role,
-              deploymentId: entry.deploymentId,
-              modelAlias: entry.modelAlias,
-              provider: entry.provider,
-              attemptTimeoutMs: entry.attemptTimeoutMs,
-              retries: entry.retries,
-              triggers: [...entry.triggers],
-              skipWhenProviderCircuitOpen: entry.skipWhenProviderCircuitOpen,
-              minConfidence: entry.minConfidence,
-              maxCostMicroUsd: entry.maxCostMicroUsd,
-              billingModel: entry.billingModel,
-            },
+          await transaction.orm.public.RouterChainEntry.create({
+            configurationId: configuration.id,
+            order: entry.order,
+            enabled: entry.enabled,
+            role: entry.role,
+            deploymentId: entry.deploymentId,
+            modelAlias: entry.modelAlias,
+            provider: entry.provider,
+            attemptTimeoutMs: entry.attemptTimeoutMs,
+            retries: entry.retries,
+            triggers: [...entry.triggers],
+            skipWhenProviderCircuitOpen: entry.skipWhenProviderCircuitOpen,
+            minConfidence: entry.minConfidence,
+            maxCostMicroUsd: entry.maxCostMicroUsd,
+            billingModel: entry.billingModel,
           });
         }
       }
 
-      const created = await transaction.routerConfiguration.findUniqueOrThrow({
-        where: { id: configuration.id },
-        include: { entries: true },
-      });
+      const created = requireRow(
+        await transaction.orm.public.RouterConfiguration.where({ id: configuration.id })
+          .include('entries')
+          .first(),
+        'RouterConfiguration',
+      );
       return mapConfigurationDetail(created);
     });
   }
@@ -263,38 +265,36 @@ export class RouterConfigurationRepository {
   ): Promise<RouterConfigurationDetail | null> {
     this.logger.debug(`replaceEntries: configurationId=${configurationId} count=${entries.length}`);
 
-    return this.prisma.$transaction(async (transaction) => {
-      await transaction.routerChainEntry.deleteMany({ where: { configurationId } });
+    return this.prisma.transaction(async (transaction) => {
+      await transaction.orm.public.RouterChainEntry.where({ configurationId }).deleteAndCount();
 
       let order = 1;
       for (const entry of entries) {
-        await transaction.routerChainEntry.create({
-          data: {
-            configurationId,
-            order,
-            enabled: entry.enabled,
-            role: entry.role,
-            deploymentId: entry.deploymentId ?? null,
-            modelAlias: entry.modelAlias,
-            provider: entry.provider,
-            attemptTimeoutMs: entry.attemptTimeoutMs,
-            retries: entry.retries,
-            triggers: [...entry.triggers],
-            skipWhenProviderCircuitOpen: entry.skipWhenProviderCircuitOpen,
-            minConfidence:
-              entry.minConfidence === undefined ? null : new Prisma.Decimal(entry.minConfidence),
-            maxCostMicroUsd:
-              entry.maxCostMicroUsd === undefined ? null : BigInt(entry.maxCostMicroUsd),
-            billingModel: entry.billingModel,
-          },
+        await transaction.orm.public.RouterChainEntry.create({
+          configurationId,
+          order,
+          enabled: entry.enabled,
+          role: entry.role,
+          deploymentId: entry.deploymentId ?? null,
+          modelAlias: entry.modelAlias,
+          provider: entry.provider,
+          attemptTimeoutMs: entry.attemptTimeoutMs,
+          retries: entry.retries,
+          triggers: [...entry.triggers],
+          skipWhenProviderCircuitOpen: entry.skipWhenProviderCircuitOpen,
+          minConfidence: toDecimal(entry.minConfidence ?? null),
+          maxCostMicroUsd:
+            entry.maxCostMicroUsd === undefined ? null : BigInt(entry.maxCostMicroUsd),
+          billingModel: entry.billingModel,
         });
         order += 1;
       }
 
-      const updated = await transaction.routerConfiguration.findUnique({
-        where: { id: configurationId },
-        include: { entries: true },
-      });
+      const updated = await transaction.orm.public.RouterConfiguration.where({
+        id: configurationId,
+      })
+        .include('entries')
+        .first();
       return updated ? mapConfigurationDetail(updated) : null;
     });
   }
@@ -326,29 +326,29 @@ export class RouterConfigurationRepository {
   ): Promise<RouterConfigurationDetail | null> {
     this.logger.debug(`updateFields: id=${id} fields=${Object.keys(fields).join(',')}`);
 
-    const existing = await this.prisma.routerConfiguration.findUnique({ where: { id } });
+    const existing = await this.prisma.orm.public.RouterConfiguration.where({ id }).first();
     if (!existing) {
       return null;
     }
 
-    const updated = await this.prisma.routerConfiguration.update({
-      where: { id },
-      data: {
-        mode: fields.mode,
-        totalDeadlineMs: fields.totalDeadlineMs,
-        maxAttempts: fields.maxAttempts,
-        maxRouterInputTokens: fields.maxRouterInputTokens,
-        maxRouterOutputTokens: fields.maxRouterOutputTokens,
-        minConfidence:
-          fields.minConfidence === undefined ? undefined : new Prisma.Decimal(fields.minConfidence),
-        lowConfidenceAction: fields.lowConfidenceAction,
-        failClosedWhenNoEligibleRouter: fields.failClosedWhenNoEligibleRouter,
-        skipProviderOnProviderWideFailure: fields.skipProviderOnProviderWideFailure,
-        safeTraceLevel: fields.safeTraceLevel,
-        legacyLocalRollbackEnabled: fields.legacyLocalRollbackEnabled,
-      },
-      include: { entries: true },
-    });
+    const updated = requireRow(
+      await this.prisma.orm.public.RouterConfiguration.where({ id })
+        .include('entries')
+        .updateFirst({
+          mode: fields.mode,
+          totalDeadlineMs: fields.totalDeadlineMs,
+          maxAttempts: fields.maxAttempts,
+          maxRouterInputTokens: fields.maxRouterInputTokens,
+          maxRouterOutputTokens: fields.maxRouterOutputTokens,
+          minConfidence: toDecimal(fields.minConfidence),
+          lowConfidenceAction: fields.lowConfidenceAction,
+          failClosedWhenNoEligibleRouter: fields.failClosedWhenNoEligibleRouter,
+          skipProviderOnProviderWideFailure: fields.skipProviderOnProviderWideFailure,
+          safeTraceLevel: fields.safeTraceLevel,
+          legacyLocalRollbackEnabled: fields.legacyLocalRollbackEnabled,
+        }),
+      'RouterConfiguration',
+    );
     return mapConfigurationDetail(updated);
   }
 
@@ -368,33 +368,37 @@ export class RouterConfigurationRepository {
   async publish(id: string, publishedBy: string): Promise<RouterConfigurationDetail | null> {
     this.logger.debug(`publish: id=${id} publishedBy=${publishedBy}`);
 
-    return this.prisma.$transaction(async (transaction) => {
-      const target = await transaction.routerConfiguration.findUnique({ where: { id } });
+    return this.prisma.transaction(async (transaction) => {
+      const target = await transaction.orm.public.RouterConfiguration.where({ id }).first();
       if (target?.status !== RouterConfigurationStatus.DRAFT) {
         return null;
       }
 
-      const currentlyPublished = await transaction.routerConfiguration.findFirst({
-        where: { scope: target.scope, status: RouterConfigurationStatus.PUBLISHED },
-      });
+      const currentlyPublished = await transaction.orm.public.RouterConfiguration.where({
+        scope: target.scope,
+        status: RouterConfigurationStatus.PUBLISHED,
+      }).first();
 
       if (currentlyPublished) {
-        await transaction.routerConfiguration.update({
-          where: { id: currentlyPublished.id },
-          data: { status: RouterConfigurationStatus.SUPERSEDED },
-        });
+        requireRow(
+          await transaction.orm.public.RouterConfiguration.where({
+            id: currentlyPublished.id,
+          }).updateFirst({ status: RouterConfigurationStatus.SUPERSEDED }),
+          'RouterConfiguration',
+        );
       }
 
-      const published = await transaction.routerConfiguration.update({
-        where: { id },
-        data: {
-          status: RouterConfigurationStatus.PUBLISHED,
-          publishedAt: new Date(),
-          publishedBy,
-          supersedesRevision: currentlyPublished?.revision ?? null,
-        },
-        include: { entries: true },
-      });
+      const published = requireRow(
+        await transaction.orm.public.RouterConfiguration.where({ id })
+          .include('entries')
+          .updateFirst({
+            status: RouterConfigurationStatus.PUBLISHED,
+            publishedAt: new Date(),
+            publishedBy,
+            supersedesRevision: currentlyPublished?.revision ?? null,
+          }),
+        'RouterConfiguration',
+      );
 
       return mapConfigurationDetail(published);
     });
@@ -411,19 +415,21 @@ export class RouterConfigurationRepository {
   async setEnabled(scope: string, enabled: boolean): Promise<RouterConfigurationDetail | null> {
     this.logger.debug(`setEnabled: scope=${scope} enabled=${String(enabled)}`);
 
-    return this.prisma.$transaction(async (transaction) => {
-      const published = await transaction.routerConfiguration.findFirst({
-        where: { scope, status: RouterConfigurationStatus.PUBLISHED },
-      });
+    return this.prisma.transaction(async (transaction) => {
+      const published = await transaction.orm.public.RouterConfiguration.where({
+        scope,
+        status: RouterConfigurationStatus.PUBLISHED,
+      }).first();
       if (!published) {
         return null;
       }
 
-      const updated = await transaction.routerConfiguration.update({
-        where: { id: published.id },
-        data: { enabled },
-        include: { entries: true },
-      });
+      const updated = requireRow(
+        await transaction.orm.public.RouterConfiguration.where({ id: published.id })
+          .include('entries')
+          .updateFirst({ enabled }),
+        'RouterConfiguration',
+      );
       return mapConfigurationDetail(updated);
     });
   }

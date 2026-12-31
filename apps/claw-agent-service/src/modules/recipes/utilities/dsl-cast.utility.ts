@@ -1,5 +1,5 @@
+import { type JsonValue } from '@prisma/orm-postgres/contract-types';
 import { recipeDslSchema } from '../dto/recipe-dsl.dto';
-import type { Prisma } from '../../../generated/prisma';
 import type { RecipeDsl } from '../types/recipe.types';
 
 /**
@@ -12,6 +12,6 @@ import type { RecipeDsl } from '../types/recipe.types';
  * cast. If the stored row is somehow malformed (e.g. legacy schema),
  * the Zod parser throws, which is the correct failure mode.
  */
-export function dslFromJson(value: Prisma.JsonValue): RecipeDsl {
+export function dslFromJson(value: JsonValue): RecipeDsl {
   return recipeDslSchema.parse(value);
 }

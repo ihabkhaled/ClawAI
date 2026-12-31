@@ -1,7 +1,8 @@
 import type { HighlightAdminUserUsage } from '@claw/shared-types';
 import type { z } from 'zod';
 
-import type { Prisma } from '../../../../generated/prisma';
+import type { HighlightJob } from '../../../../generated/prisma';
+import type { HighlightJobCondition } from '../../contracts/types/highlight-result-retention.types';
 import type { HIGHLIGHT_ADMIN_JOB_SELECT } from '../constants/highlight-admin.constants';
 import type {
   highlightPolicyRollbackBodySchema,
@@ -11,9 +12,9 @@ import type {
 export type HighlightPolicyUpdateBody = z.infer<typeof highlightPolicyUpdateBodySchema>;
 export type HighlightPolicyRollbackBody = z.infer<typeof highlightPolicyRollbackBodySchema>;
 
-export type HighlightAdminJobRow = Prisma.HighlightJobGetPayload<{
-  select: typeof HIGHLIGHT_ADMIN_JOB_SELECT;
-}>;
+export type HighlightAdminJobRow = Pick<HighlightJob, (typeof HIGHLIGHT_ADMIN_JOB_SELECT)[number]>;
+
+export type HighlightAdminJobCondition = HighlightJobCondition;
 
 export type HighlightAdminWindows = {
   /** Midnight UTC of today. */

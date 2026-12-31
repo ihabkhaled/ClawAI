@@ -1,0 +1,485 @@
+// use prisma-8
+
+capabilities {
+  conn.interactiveTransactions
+  db.checkConstraint
+  db.defaultInInsert
+  db.distinctOn
+  db.forKeyShare
+  db.forNoKeyUpdate
+  db.forShare
+  db.forUpdate
+  db.fullJoin
+  db.indexNullsOrder
+  db.insertOnConflictSkip
+  db.insertOnConflictTarget
+  db.insertOnConflictWithoutTarget
+  db.jsonAgg
+  db.jsonAggWithoutTruncation
+  db.lateral
+  db.lockNowait
+  db.lockOf
+  db.lockSkipLocked
+  db.outerReferencesInDerivedTables
+  db.returning
+  db.rightJoin
+  db.scalarList
+}
+
+namespace public {
+  model ChatThread {
+    id                    String                       @id @onCreate(cuid(2))
+    userId                String                       @map("user_id")
+    title                 String?
+    routingMode           pg.enum(RoutingMode)         @default("AUTO") @map("routing_mode")
+    lastProvider          String?                      @map("last_provider")
+    lastModel             String?                      @map("last_model")
+    isPinned              Boolean                      @default(false) @map("is_pinned")
+    origin                pg.enum(ThreadOrigin)        @default("WEB")
+    isArchived            Boolean                      @default(false) @map("is_archived")
+    preferredProvider     String?                      @map("preferred_provider")
+    preferredModel        String?                      @map("preferred_model")
+    contextPackIds        String[]                   @default([]) @map("context_pack_ids")
+    systemPrompt          String?                      @map("system_prompt")
+    temperature           Float?                       @default(0.7)
+    maxTokens             Int?                         @map("max_tokens")
+    judgeEnabled          Boolean                      @default(false) @map("judge_enabled")
+    judgeModel            String(storage: varchar, length: 255)?                      @map("judge_model")
+    criticEnabled         Boolean                      @default(false) @map("critic_enabled")
+    criticModel           String?                      @map("critic_model")
+    qualityThreshold      Float?                       @map("quality_threshold")
+    maxReRouteAttempts    Int?                         @map("max_reroute_attempts")
+    // === Integration V2 — per-thread memory/context switches ===
+    useMemory             Boolean                      @default(true) @map("use_memory")
+    useContext            Boolean                      @default(true) @map("use_context")
+    // === ADR-087 — cross-thread retrieval ===
+    // ON by default as of 2026-09-17, at the product owner's explicit direction:
+    // an assistant that forgets what you told it in another conversation is the
+    // complaint this feature exists to answer.
+    //
+    // The privacy boundary is unchanged and is the USER, not the thread. Every
+    // read filters on userId twice — once when choosing candidate threads, once
+    // when reading their messages — so this can surface your own past
+    // conversations and nothing else. Per-thread opt-OUT remains.
+    useCrossThreadContext Boolean                      @default(true) @map("use_cross_thread_context")
+    // === Branch lineage (chat-supremacy Batch 1) ===
+    // Plain ids, not relations: deleting the source must not delete or block its
+    // branches, and a branch whose source is gone says so rather than vanishing.
+    // `branchRootThreadId` is the first ancestor, copied down on every branch, so
+    // one indexed read finds the whole family — cross-thread retrieval excludes
+    // it, otherwise a branch could read what the original said AFTER the fork.
+    branchedFromThreadId  String?                      @map("branched_from_thread_id")
+    branchedFromMessageId String?                      @map("branched_from_message_id")
+    branchRootThreadId    String?                      @map("branch_root_thread_id")
+    // === F095 — the repository a coding-agent thread belongs to ===
+    // { name, remoteUrl?, branch? }. The remote is stored normalised and without
+    // credentials, query or fragment (see normalizeRepositoryRemote). Null for
+    // every thread that did not send one, which is every existing thread.
+    repositoryRef         Json(storage: jsonb)?        @map("repository_ref")
+    createdAt             DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt             DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    backgroundRuns        BackgroundRun[]
+    messages              ChatMessage[]
+
+    @@index([userId], map: "chat_threads_user_id_idx")
+    @@index([userId, origin], map: "chat_threads_user_id_origin_idx")
+    @@index([userId, branchedFromThreadId], map: "chat_threads_user_id_branched_from_thread_id_idx")
+    @@index([userId, branchRootThreadId], map: "chat_threads_user_id_branch_root_thread_id_idx")
+    @@index([createdAt], map: "chat_threads_created_at_idx")
+    @@map("chat_threads")
+  }
+
+  /// A lab or Compare run in progress (ADR-286). The replica running it refreshes
+  /// heartbeatAt; a row that stops being refreshed is reported as interrupted.
+  model BackgroundRun {
+    id          String                       @id
+    threadId    String                       @map("thread_id")
+    heartbeatAt DateTime(storage: timestamp) @map("heartbeat_at")
+    createdAt   DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    thread      ChatThread                   @relation(fields: [threadId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: false)
+
+    @@index([heartbeatAt], map: "chat_background_runs_heartbeat_at_idx")
+    @@map("chat_background_runs")
+  }
+
+  /// What a user has USED today of the plan's daily chat and message limits (UTC
+  /// day). A counter, never a COUNT of stored rows: deleting a thread or a message
+  /// must not give usage back. Written only under the per-user advisory lock.
+  model ChatDailyUsage {
+    userId    String                       @map("user_id")
+    day       String
+    kind      pg.enum(ChatDailyUsageKind)
+    used      Int                          @default(0)
+    updatedAt DateTime(storage: timestamp) @default(now()) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+    @@id([userId, day, kind])
+    @@map("chat_daily_usage")
+  }
+
+  model ChatMessage {
+    id                  String                            @id @onCreate(cuid(2))
+    threadId            String                            @map("thread_id")
+    role                pg.enum(MessageRole)
+    content             String
+    provider            String?
+    model               String?
+    routingMode         pg.enum(RoutingMode)?             @map("routing_mode")
+    routerModel         String?                           @map("router_model")
+    usedFallback        Boolean                           @default(false) @map("used_fallback")
+    inputTokens         Int?                              @map("input_tokens")
+    outputTokens        Int?                              @map("output_tokens")
+    estimatedCost       Decimal(precision: 12, scale: 8)? @map("estimated_cost")
+    latencyMs           Int?                              @map("latency_ms")
+    feedback            String?
+    metadata            Json(storage: jsonb)?
+    createdAt           DateTime(storage: timestamp)      @default(now()) @onCreate(now()) @map("created_at")
+    // Set the first time a message is edited, and never overwritten after that.
+    // The receipt on an assistant answer names the prompt that produced it; once
+    // the prompt can change, keeping the text as first sent is the only way that
+    // claim stays checkable.
+    originalContent     String?                           @map("original_content")
+    editedAt            DateTime(storage: timestamp)?     @map("edited_at")
+    attachments         MessageAttachment[]
+    fileDeliveryRecords FileDeliveryRecord[]
+    thread              ChatThread                        @relation(fields: [threadId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([threadId], map: "chat_messages_thread_id_idx")
+    @@index([createdAt], map: "chat_messages_created_at_idx")
+    // Cross-thread retrieval reads a user's recent messages across many threads.
+    // Without this the stage-2 read is a scan of every message in the table.
+    @@index([threadId, createdAt], map: "chat_messages_thread_id_created_at_idx")
+    @@map("chat_messages")
+  }
+
+  model ChatMessageContextReceipt {
+    id          String                       @id @onCreate(cuid(2))
+    messageId   String                       @map("message_id")
+    threadId    String                       @map("thread_id")
+    userId      String                       @map("user_id")
+    payloadJson Json(storage: jsonb)         @map("payload_json")
+    createdAt   DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+
+    @@index([messageId], map: "chat_message_context_receipts_message_id_unique", unique: true)
+    @@index([threadId], map: "chat_message_context_receipts_thread_id_idx")
+    @@index([userId, createdAt], map: "chat_message_context_receipts_userId_createdAt_idx")
+    @@map("chat_message_context_receipts")
+  }
+
+  model ChatShare {
+    id              String                         @id @onCreate(uuid())
+    /// One share per thread. Re-publishing reuses this row and bumps the version.
+    threadId        String                         @map("thread_id")
+    /// Always derived from the authenticated session, never from a request body.
+    ownerUserId     String                         @map("owner_user_id")
+    /// The only identifier that ever appears in a public URL. Cryptographically
+    /// random with >=128 bits of entropy, so the id space cannot be enumerated
+    /// and reveals nothing about the thread, the user, or when it was created.
+    publicShareId   String                         @map("public_share_id")
+    status          pg.enum(ChatShareStatus)       @default("ACTIVE")
+    visibility      pg.enum(ChatShareVisibility)
+    safetyStatus    pg.enum(ChatShareSafetyStatus) @default("PENDING") @map("safety_status")
+    /// Bumped on every refresh, so a stale cached page is identifiable.
+    snapshotVersion Int                            @default(1) @map("snapshot_version")
+    title           String
+    description     String?
+    messageCount    Int                            @map("message_count")
+    /// Server-derived. A URL matching /share/chat/* must never become an ad
+    /// surface on its own — eligibility is decided here and passed to the page.
+    adsEligible     Boolean                        @default(false) @map("ads_eligible")
+    indexEligible   Boolean                        @default(false) @map("index_eligible")
+    contentLocale   String                         @default("en") @map("content_locale")
+    publishedAt     DateTime(storage: timestamp)   @map("published_at")
+    lastSnapshotAt  DateTime(storage: timestamp)   @map("last_snapshot_at")
+    revokedAt       DateTime(storage: timestamp)?  @map("revoked_at")
+    createdAt       DateTime(storage: timestamp)   @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt       DateTime(storage: timestamp)   @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    messages        ChatShareMessage[]
+
+    @@index([threadId], map: "chat_shares_thread_id_key", unique: true)
+    @@index([publicShareId], map: "chat_shares_public_share_id_key", unique: true)
+    /// Drives the sitemap feed: active + indexed, ordered by recency.
+    @@index([status, visibility, safetyStatus, indexEligible, contentLocale, sort(updatedAt, Desc), sort(id, Desc)], map: "chat_shares_discovery_locale_cursor_idx")
+    @@index([ownerUserId], map: "chat_shares_owner_user_id_idx")
+    @@map("chat_shares")
+  }
+
+  /// A published copy of one message.
+  ///
+  /// A COPY, deliberately — not a foreign key to ChatMessage. Reading through to
+  /// the live message would republish later edits and undo the snapshot
+  /// guarantee, and it would put a private row one join away from a public
+  /// endpoint.
+  model ChatShareMessage {
+    id                String                       @id @onCreate(uuid())
+    chatShareId       String                       @map("chat_share_id")
+    /// A fresh id per published message. Private message ids are never reused in
+    /// public output — they are a handle onto private data.
+    publicMessageId   String                       @map("public_message_id")
+    sequence          Int
+    role              pg.enum(MessageRole)
+    content           String
+    /// Display labels only ("OpenAI", "gpt-4o"). Never a connector id or any
+    /// internal provider configuration identifier.
+    providerLabel     String?                      @map("provider_label")
+    modelLabel        String?                      @map("model_label")
+    /// The two things of an answer's metadata a reader must know: it is not complete.
+    answerStopped     Boolean                      @default(false) @map("answer_stopped")
+    answerTruncated   Boolean                      @default(false) @map("answer_truncated")
+    /// When the message was originally sent, so the published transcript reads
+    /// in real time rather than showing the moment it was copied.
+    originalCreatedAt DateTime(storage: timestamp) @map("original_created_at")
+    createdAt         DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    assets            ChatShareMessageAsset[]
+    share             ChatShare                    @relation(fields: [chatShareId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([chatShareId, sequence], map: "chat_share_messages_chat_share_id_sequence_key", unique: true)
+    @@index([publicMessageId], map: "chat_share_messages_public_message_id_key", unique: true)
+    @@index([chatShareId], map: "chat_share_messages_chat_share_id_idx")
+    @@map("chat_share_messages")
+  }
+
+  /// An image published with a shared message.
+  ///
+  /// The share owns a COPY of the file, not a reference to the user's. A
+  /// reference would rot: FileRetentionSweeperManager reaps files whose
+  /// retentionExpiresAt has passed, and the user may delete the original at any
+  /// time — either of which turns an already-indexed public page into a 404.
+  /// The copy is stored with no retention expiry and is deleted when the share is.
+  ///
+  /// `publicAssetId` is a fresh random id, like publicMessageId: the private file
+  /// id is a handle onto private storage and never appears in public output.
+  /// See docs/13-adr/adr-075-public-share-assets.md.
+  model ChatShareMessageAsset {
+    id                 String                            @id @onCreate(uuid())
+    chatShareMessageId String                            @map("chat_share_message_id")
+    /// The only asset identifier that appears in a public URL.
+    publicAssetId      String                            @map("public_asset_id")
+    /// The share-owned copy in file-service. Never returned to a public caller.
+    storedFileId       String                            @map("stored_file_id")
+    mimeType           String                            @map("mime_type")
+    byteSize           Int                               @map("byte_size")
+    /// Alt text, when the source turn carried one. Not invented.
+    altText            String?                           @map("alt_text")
+    sequence           Int
+    /// Until an image passes the publish-time scan the share is neither
+    /// ad-eligible nor index-eligible. It is still publishable and still readable
+    /// by anyone holding the link — the scan gates ClawAI's inventory, not the
+    /// user's ability to share their own image.
+    scanStatus         pg.enum(ChatShareAssetScanStatus) @default("PENDING") @map("scan_status")
+    scanReason         String?                           @map("scan_reason")
+    scannedAt          DateTime(storage: timestamp)?     @map("scanned_at")
+    createdAt          DateTime(storage: timestamp)      @default(now()) @onCreate(now()) @map("created_at")
+    message            ChatShareMessage                  @relation(fields: [chatShareMessageId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([chatShareMessageId, sequence], map: "chat_share_message_assets_message_sequence_key", unique: true)
+    @@index([publicAssetId], map: "chat_share_message_assets_public_asset_id_key", unique: true)
+    @@index([chatShareMessageId], map: "chat_share_message_assets_message_idx")
+    @@index([scanStatus], map: "chat_share_message_assets_scan_status_idx")
+    @@map("chat_share_message_assets")
+  }
+
+  model FileDeliveryRecord {
+    id             String                       @id @onCreate(uuid())
+    messageId      String                       @map("message_id")
+    threadId       String                       @map("thread_id")
+    userId         String                       @map("user_id")
+    fileId         String                       @map("file_id")
+    filename       String
+    mimeType       String                       @map("mime_type")
+    provider       String
+    model          String
+    mode           String
+    supportsVision Boolean                      @map("supports_vision")
+    createdAt      DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    message        ChatMessage                  @relation(fields: [messageId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([messageId], map: "file_delivery_records_message_id_idx")
+    @@index([fileId, provider, model], map: "file_delivery_records_file_id_provider_model_idx")
+    @@index([threadId, fileId], map: "file_delivery_records_thread_id_file_id_idx")
+    @@map("file_delivery_records")
+  }
+
+  model MessageAttachment {
+    id        String      @id @onCreate(cuid(2))
+    messageId String      @map("message_id")
+    fileId    String      @map("file_id")
+    type      String
+    message   ChatMessage @relation(fields: [messageId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([messageId], map: "message_attachments_message_id_idx")
+    @@map("message_attachments")
+  }
+
+  // A settle auth-service has not confirmed yet (shared-entitlements PaygFinalizeStore). Written when a settle fails to
+  // reach auth-service, read at boot so a restart or deploy cannot lose the charge, deleted when auth books it. Holds the
+  // reservation id, the body that was sent (ids and counts only) and the hold: no token, no key, no user id.
+  model PaygPendingFinalize {
+    reservationId String(storage: varchar, length: 64) @id @map("reservation_id")
+    body          String
+    hold          String
+    attempts      Int                                  @default(0)
+    firstFailedAt DateTime(storage: timestamp)         @map("first_failed_at")
+    createdAt     DateTime(storage: timestamp)         @default(now()) @onCreate(now()) @map("created_at")
+
+    @@index([createdAt], map: "payg_pending_finalizes_created_at_idx")
+    @@map("payg_pending_finalizes")
+  }
+
+  /// A per-user saved prompt with {{variables}}.
+  model PromptTemplate {
+    id         String                        @id @onCreate(uuid())
+    userId     String                        @map("user_id")
+    title      String
+    body       String
+    tags       String[]                    @default([])
+    isFavorite Boolean                       @default(false) @map("is_favorite")
+    usageCount Int                           @default(0) @map("usage_count")
+    lastUsedAt DateTime(storage: timestamp)? @map("last_used_at")
+    createdAt  DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt  DateTime(storage: timestamp)  @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+    @@index([userId, updatedAt], map: "prompt_templates_user_id_updated_at_idx")
+    @@index([userId, isFavorite], map: "prompt_templates_user_id_is_favorite_idx")
+    @@map("prompt_templates")
+  }
+
+  // ─── Admin-tunable settings registry (rule 76, ADR-295; shape of ADR-297) ─────────────
+  //
+  // The registry of the numbers chat-service owns. The definitions (key, default, bounds) live in code
+  // (`modules/tunable-settings/settings/chat.settings.ts`); these tables hold only what an admin changed
+  // and the history of every change. The actor is an opaque auth-service user id with NO foreign key (this
+  // database never joins to auth's). Account erasure nulls it (account-deletion), the same end state as
+  // auth's ON DELETE SET NULL (ADR-293).
+  model TunableSetting {
+    id              String                                @id @onCreate(cuid(2))
+    key             String(storage: varchar, length: 128)
+    value           String
+    version         Int                                   @default(1)
+    defaultHash     String(storage: varchar, length: 64)? @map("default_hash")
+    updatedAt       DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    updatedByUserId String?                               @map("updated_by_user_id")
+
+    @@index([key], map: "tunable_settings_key_key", unique: true)
+    @@map("tunable_settings")
+  }
+
+  // Append-only: one row per admin change or reset, written in the same transaction as the change. Never updated or
+  // deleted by code, except that account erasure nulls `actor_user_id`.
+  model TunableSettingHistory {
+    id          String                                @id @onCreate(cuid(2))
+    key         String(storage: varchar, length: 128)
+    action      String(storage: varchar, length: 16)
+    oldValue    String?                               @map("old_value")
+    newValue    String?                               @map("new_value")
+    version     Int
+    reason      String(storage: varchar, length: 500)
+    actorUserId String?                               @map("actor_user_id")
+    createdAt   DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @map("created_at")
+
+    @@index([key, createdAt], map: "tunable_setting_history_key_created_at_idx")
+    @@index([actorUserId], map: "tunable_setting_history_actor_user_id_idx")
+    @@map("tunable_setting_history")
+  }
+
+  /// One billed effect of one routed turn (ADR-286). A turn delivered again after a
+  /// restart finds the row and does not bill that effect a second time.
+  model TurnCharge {
+    turnKey   String                       @map("turn_key")
+    slot      String
+    runId     String                       @map("run_id")
+    createdAt DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+
+    @@id([turnKey, slot])
+    @@index([createdAt], map: "chat_turn_charges_created_at_idx")
+    @@map("chat_turn_charges")
+  }
+
+  /// The refund of a video story that came to nothing through our fault: kept until auth-service books it, so a
+  /// restart or an outage cannot lose it. FAILED rows are settled by hand. Keyed by the first request id.
+  model VideoStoryRefund {
+    id         String(storage: varchar, length: 128) @id
+    userId     String(storage: varchar, length: 64)  @map("user_id")
+    requestIds String[]                            @default([]) @map("request_ids")
+    state      pg.enum(VideoStoryRefundState)        @default("PENDING")
+    attempts   Int                                   @default(0)
+    createdAt  DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt  DateTime(storage: timestamp)          @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+    @@index([state, createdAt], map: "video_story_refunds_state_created_at_idx")
+    @@index([userId, createdAt], map: "video_story_refunds_user_id_created_at_idx")
+    @@map("video_story_refunds")
+  }
+
+  native_enum RoutingMode {
+    AUTO = "AUTO"
+    MANUAL_MODEL = "MANUAL_MODEL"
+    LOCAL_ONLY = "LOCAL_ONLY"
+    PRIVACY_FIRST = "PRIVACY_FIRST"
+    LOW_LATENCY = "LOW_LATENCY"
+    HIGH_REASONING = "HIGH_REASONING"
+    COST_SAVER = "COST_SAVER"
+  }
+
+  native_enum MessageRole {
+    SYSTEM = "SYSTEM"
+    USER = "USER"
+    ASSISTANT = "ASSISTANT"
+    TOOL = "TOOL"
+  }
+
+  /// Where a conversation was started, and therefore who may see it.
+  ///
+  /// The coding agent talks to the same chat API as the web app and as the same
+  /// user, so without this every agent run appeared in the user's chat list
+  /// beside their own conversations. WEB is the default so that every thread
+  /// that already exists stays exactly where it was.
+  ///
+  /// CODING_AGENT_CLI is the headless CLI. It is the same coding agent family as
+  /// CODING_AGENT (the VS Code extension): every read that admits CODING_AGENT
+  /// admits it too, so both surfaces share one history, while the value itself
+  /// lets each surface label where a thread was started.
+  native_enum ThreadOrigin {
+    WEB = "WEB"
+    CODING_AGENT = "CODING_AGENT"
+    CODING_AGENT_CLI = "CODING_AGENT_CLI"
+  }
+
+  native_enum ChatDailyUsageKind {
+    CHAT = "CHAT"
+    MESSAGE = "MESSAGE"
+  }
+
+  native_enum VideoStoryRefundState {
+    OPEN = "OPEN"
+    PENDING = "PENDING"
+    DONE = "DONE"
+    FAILED = "FAILED"
+  }
+
+  native_enum ChatShareVisibility {
+    PRIVATE = "PRIVATE"
+    PUBLIC_UNLISTED = "PUBLIC_UNLISTED"
+    PUBLIC_INDEXED = "PUBLIC_INDEXED"
+  }
+
+  native_enum ChatShareStatus {
+    ACTIVE = "ACTIVE"
+    REVOKED = "REVOKED"
+  }
+
+  native_enum ChatShareSafetyStatus {
+    PENDING = "PENDING"
+    APPROVED = "APPROVED"
+    REJECTED = "REJECTED"
+    REQUIRES_REVIEW = "REQUIRES_REVIEW"
+  }
+
+  native_enum ChatShareAssetScanStatus {
+    PENDING = "PENDING"
+    APPROVED = "APPROVED"
+    REJECTED = "REJECTED"
+    /// The scan could not run. Treated as not-approved: the share stays readable
+    /// and stays off the ad and index surfaces.
+    UNAVAILABLE = "UNAVAILABLE"
+  }
+}

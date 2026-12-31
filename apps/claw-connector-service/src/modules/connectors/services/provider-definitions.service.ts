@@ -8,7 +8,8 @@ import { type PaginatedResult } from '../../../common/types';
 import {
   type ConnectorProvider,
   type ConnectorProviderDefinition,
-  type Prisma,
+  type ConnectorProviderDefinitionCreateInput,
+  type ConnectorProviderDefinitionUpdateInput,
   ProviderAdapterFamily,
 } from '../../../generated/prisma';
 import { EventPattern, LogLevel } from '@claw/shared-types';
@@ -79,10 +80,11 @@ export class ProviderDefinitionsService {
     if (dto.adapterFamily !== ProviderAdapterFamily.OPENAI_COMPATIBLE) {
       throw new BusinessException('Unsupported adapter family', 'PROVIDER_ADAPTER_UNSUPPORTED');
     }
-    const data: Prisma.ConnectorProviderDefinitionCreateInput = {
+    const data: ConnectorProviderDefinitionCreateInput = {
       ...dto,
-      healthCheckEndpoint: dto.healthCheckEndpoint || null,
-      description: dto.description || null,
+      healthCheckEndpoint:
+        dto.healthCheckEndpoint === '' ? null : (dto.healthCheckEndpoint ?? null),
+      description: dto.description === '' ? null : (dto.description ?? null),
       adapterFamily: ProviderAdapterFamily.OPENAI_COMPATIBLE,
       isBuiltIn: false,
       createdBy: actor.id,
@@ -112,7 +114,7 @@ export class ProviderDefinitionsService {
         'PROVIDER_BUILT_IN',
       );
     }
-    const data: Prisma.ConnectorProviderDefinitionUpdateInput = {
+    const data: ConnectorProviderDefinitionUpdateInput = {
       ...dto,
       ...(dto.healthCheckEndpoint === undefined
         ? {}
@@ -225,15 +227,15 @@ export class ProviderDefinitionsService {
       updatedBy: row.updatedBy,
       createdAt: row.createdAt,
       updatedAt: row.updatedAt,
-      connectorCount: row._count.connectors,
-      modelCount: row.connectors.reduce((total, connector) => total + connector._count.models, 0),
+      connectorCount: row.connectors.length,
+      modelCount: row.connectors.reduce((total, connector) => total + connector.models, 0),
     };
   }
 
   private dependencies(row: ProviderDefinitionRecord): ProviderDefinitionDependencies {
     return {
-      connectorCount: row._count.connectors,
-      modelCount: row.connectors.reduce((total, connector) => total + connector._count.models, 0),
+      connectorCount: row.connectors.length,
+      modelCount: row.connectors.reduce((total, connector) => total + connector.models, 0),
     };
   }
 

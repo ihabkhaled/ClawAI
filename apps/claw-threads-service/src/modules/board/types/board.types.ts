@@ -36,6 +36,11 @@ export interface BoardRow {
   readonly viewerReaction: BoardReaction | null;
 }
 
+/** The row as the database answers it: the reaction enum is read as text. */
+export type BoardListDbRow = Omit<BoardRow, 'viewerReaction'> & {
+  readonly viewerReaction: string | null;
+};
+
 export interface BoardItem {
   readonly slug: string;
   /** The publisher's name; null when the account is gone or the name could not be read. */

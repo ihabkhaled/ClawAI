@@ -33,6 +33,7 @@ import {
   type StartCreditTopupInput,
 } from '../types/credit-topup.types';
 import { checkoutSessionExpiry } from '../utilities/checkout-session-expiry.utility';
+import { toScaledRate } from '../utilities/scaled-rate.utility';
 import { toCreditTopupSessionView } from '../utilities/checkout-view.utility';
 import { CreditChargeResolverService } from './credit-charge-resolver.service';
 
@@ -125,7 +126,7 @@ export class CreditTopupCheckoutService {
       chargeAmountMinor: charge.chargeAmountMinor,
       chargeCurrency: charge.chargeCurrency,
       fxQuoteId: charge.fxQuoteId,
-      fxFinalRateScaled: charge.fxFinalRateScaled,
+      fxFinalRateScaled: toScaledRate(charge.fxFinalRateScaled),
       creditPackageId: charge.packageId,
       creditPackageVersionId: charge.packageVersionId,
       creditMicroUsd: charge.creditMicroUsd,

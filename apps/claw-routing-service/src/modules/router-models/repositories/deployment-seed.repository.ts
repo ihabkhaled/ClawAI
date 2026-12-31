@@ -1,5 +1,6 @@
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable, Logger } from '@nestjs/common';
-import { Prisma } from '../../../generated/prisma';
+import { acquireTransactionLock } from '../../../common/utilities/advisory-lock.utility';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { DEPLOYMENT_SEED_LOCK_ID } from '../constants/deployment-seed.constants';
 import { SEED_STATUS_COMPLETED, SEED_STATUS_RUNNING } from '../constants/router-models.constants';
@@ -15,24 +16,23 @@ export class DeploymentSeedRepository {
   /** Every definition the backfill may derive an endpoint from. */
   async findDefinitionsForBackfill(): Promise<DeploymentSeedSourceRow[]> {
     this.logger.debug('findDefinitionsForBackfill: loading registry definitions');
-    const rows = await this.prisma.routerModelRegistry.findMany({
-      select: {
-        id: true,
-        provider: true,
-        modelKey: true,
-        connectorId: true,
-        runtimeId: true,
-        isLocal: true,
-        privacySupport: true,
-        contextWindowTokens: true,
-        maxOutputTokens: true,
-        supportsTools: true,
-        supportsStructuredOutput: true,
-        supportsStreaming: true,
-        supportsVision: true,
-      },
-      orderBy: { id: 'asc' },
-    });
+    const rows = await this.prisma.orm.public.RouterModelRegistry.select(
+      'id',
+      'provider',
+      'modelKey',
+      'connectorId',
+      'runtimeId',
+      'isLocal',
+      'privacySupport',
+      'contextWindowTokens',
+      'maxOutputTokens',
+      'supportsTools',
+      'supportsStructuredOutput',
+      'supportsStreaming',
+      'supportsVision',
+    )
+      .orderBy((registry) => registry.id.asc())
+      .all();
     this.logger.debug(`findDefinitionsForBackfill: loaded ${String(rows.length)} definitions`);
     return rows;
   }
@@ -53,14 +53,13 @@ export class DeploymentSeedRepository {
       `applyOnce: name=${input.name} version=${String(input.version)} deployments=${String(input.deployments.length)}`,
     );
 
-    return this.prisma.$transaction(async (transaction) => {
-      await transaction.$queryRaw(
-        Prisma.sql`SELECT pg_advisory_xact_lock(${DEPLOYMENT_SEED_LOCK_ID})::text`,
-      );
+    return this.prisma.transaction(async (transaction) => {
+      await acquireTransactionLock(transaction, DEPLOYMENT_SEED_LOCK_ID);
 
-      const execution = await transaction.seedExecution.findUnique({
-        where: { name_version: { name: input.name, version: input.version } },
-      });
+      const execution = await transaction.orm.public.SeedExecution.where({
+        name: input.name,
+        version: input.version,
+      }).first();
 
       if (execution?.status === SEED_STATUS_COMPLETED) {
         const outcome =
@@ -71,8 +70,7 @@ export class DeploymentSeedRepository {
         return outcome;
       }
 
-      await transaction.seedExecution.upsert({
-        where: { name_version: { name: input.name, version: input.version } },
+      await transaction.orm.public.SeedExecution.upsert({
         create: {
           name: input.name,
           version: input.version,
@@ -80,21 +78,24 @@ export class DeploymentSeedRepository {
           status: SEED_STATUS_RUNNING,
         },
         update: { checksum: input.checksum, status: SEED_STATUS_RUNNING, error: null },
+        conflictOn: ['name', 'version'],
       });
 
       for (const deployment of input.deployments) {
-        await transaction.modelDeployment.upsert({
-          where: { deploymentKey: deployment.deploymentKey },
+        await transaction.orm.public.ModelDeployment.upsert({
           create: deployment,
-          // Never clobber an existing endpoint. A replay fills gaps only.
           update: {},
+          conflictOn: ['deploymentKey'],
         });
       }
 
-      await transaction.seedExecution.update({
-        where: { name_version: { name: input.name, version: input.version } },
-        data: { status: SEED_STATUS_COMPLETED, completedAt: new Date(), error: null },
-      });
+      requireRow(
+        await transaction.orm.public.SeedExecution.where({
+          name: input.name,
+          version: input.version,
+        }).updateFirst({ status: SEED_STATUS_COMPLETED, completedAt: new Date(), error: null }),
+        'SeedExecution',
+      );
 
       this.logger.log(
         `applyOnce: applied ${String(input.deployments.length)} deployment(s) for ${input.name} v${String(input.version)}`,

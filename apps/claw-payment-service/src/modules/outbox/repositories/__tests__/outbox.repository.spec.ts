@@ -1,8 +1,8 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import { OutboxEventStatus } from '@claw/shared-types';
 
 import type { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
-import type { Prisma } from '../../../../generated/prisma';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import { OutboxRepository } from '../outbox.repository';
 
 type OutboxDelegate = {
@@ -21,7 +21,7 @@ function buildPrisma(): { prisma: PrismaService; outboxEvent: OutboxDelegate } {
     updateMany: vi.fn(async () => ({ count: 0 })),
     count: vi.fn(async () => 0),
   };
-  return { prisma: { outboxEvent } as unknown as PrismaService, outboxEvent };
+  return { prisma: prismaDouble({ outboxEvent }), outboxEvent };
 }
 
 const ENQUEUE = {
@@ -29,7 +29,7 @@ const ENQUEUE = {
   eventId: 'evt_1',
   aggregateType: 'Subscription',
   aggregateId: 'sub_1',
-  payloadJson: { userId: 'user_1' } as Prisma.InputJsonValue,
+  payloadJson: { userId: 'user_1' },
 };
 
 describe('OutboxRepository', () => {
@@ -53,7 +53,7 @@ describe('OutboxRepository', () => {
       // The whole point of an outbox: the event row commits atomically with the
       // state change it announces, or not at all.
       const txCreate = vi.fn(async (args: unknown) => args);
-      const tx = { outboxEvent: { create: txCreate } } as unknown as Prisma.TransactionClient;
+      const tx = prismaDouble({ outboxEvent: { create: txCreate } });
 
       await repository.enqueue(tx, ENQUEUE);
 

@@ -1,9 +1,19 @@
+import { and } from '@prisma/orm-postgres/orm-client';
 import { Injectable } from '@nestjs/common';
 
-import { Prisma, PublicationStatus } from '../../../generated/prisma';
+import { PublicationStatus } from '../../../generated/prisma';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
+import { sqlTag } from '../../../infrastructure/database/prisma/constants/sql.constants';
+import {
+  nullableBoolean,
+  nullableText,
+  timestampParam,
+} from '../../../infrastructure/database/prisma/sql.utility';
 import { OWNER_LIST_REVISION_WINDOW } from '../constants/publication-owner-list.constants';
-import { PUBLISHABLE_REVISION_WHERE } from '../constants/publication-publish.constants';
+import {
+  PUBLISHABLE_REVIEW_STATUSES,
+  PUBLISHABLE_REVISION_WHERE,
+} from '../constants/publication-publish.constants';
 import { UNTITLED_PUBLICATION_TITLE } from '../constants/publication-title.constants';
 import type {
   GenerationStateUpdate,
@@ -39,8 +49,8 @@ export class PublicationOwnerPageRepository {
     offset: number,
   ): Promise<{ ids: string[]; total: number }> {
     const [rows, counts] = await Promise.all([
-      this.prisma.$queryRaw<Array<{ id: string }>>(buildOwnerPageIdsQuery(filter, limit, offset)),
-      this.prisma.$queryRaw<Array<{ total: number }>>(buildOwnerPageCountQuery(filter)),
+      this.prisma.query(buildOwnerPageIdsQuery(filter, limit, offset)),
+      this.prisma.query(buildOwnerPageCountQuery(filter)),
     ]);
     return { ids: rows.map((row) => row.id), total: counts[0]?.total ?? 0 };
   }
@@ -53,32 +63,39 @@ export class PublicationOwnerPageRepository {
   async hydrate(ownerId: string, ids: readonly string[]): Promise<OwnerPageItem[]> {
     if (ids.length === 0) return [];
     const [rows, publishable] = await Promise.all([
-      this.prisma.threadPublication.findMany({
-        where: { id: { in: [...ids] }, ownerId },
-        select: {
-          id: true,
-          status: true,
-          slug: true,
-          createdAt: true,
-          updatedAt: true,
-          publishedAt: true,
-          generationJobId: true,
-          generationState: true,
-          generationFailureCode: true,
-          generationFailureStep: true,
-          generationFailureRetryable: true,
-          revisions: {
-            orderBy: { revision: 'desc' },
-            take: OWNER_LIST_REVISION_WINDOW,
-            select: { title: true, reviewStatus: true, safetyStatus: true, indexEligible: true },
-          },
-        },
-      }),
-      this.prisma.threadPublicationRevision.findMany({
-        where: { publicationId: { in: [...ids] }, ...PUBLISHABLE_REVISION_WHERE },
-        distinct: ['publicationId'],
-        select: { publicationId: true },
-      }),
+      this.prisma.orm.public.ThreadPublication.where({ ownerId })
+        .where((publication) => publication.id.in([...ids]))
+        .select(
+          'id',
+          'status',
+          'slug',
+          'createdAt',
+          'updatedAt',
+          'publishedAt',
+          'generationJobId',
+          'generationState',
+          'generationFailureCode',
+          'generationFailureStep',
+          'generationFailureRetryable',
+        )
+        .include('revisions', (revisions) =>
+          revisions
+            .select('title', 'reviewStatus', 'safetyStatus', 'indexEligible')
+            .orderBy((revision) => revision.revision.desc())
+            .limit(OWNER_LIST_REVISION_WINDOW),
+        )
+        .all(),
+      this.prisma.orm.public.ThreadPublicationRevision.where(PUBLISHABLE_REVISION_WHERE)
+        .where((revision) =>
+          and(
+            revision.publicationId.in([...ids]),
+            revision.reviewStatus.in(PUBLISHABLE_REVIEW_STATUSES),
+          ),
+        )
+        .select('publicationId')
+        .orderBy((revision) => revision.publicationId.asc())
+        .distinctOn('publicationId')
+        .all(),
     ]);
     const hasPublishable = new Set(publishable.map((row) => row.publicationId));
     const derived = await this.derivedTitles(
@@ -120,12 +137,13 @@ export class PublicationOwnerPageRepository {
   /** Rows still showing the placeholder title get the title derived from their article. */
   private async derivedTitles(ids: readonly string[]): Promise<Map<string, string>> {
     if (ids.length === 0) return new Map();
-    const rows = await this.prisma.threadPublicationRevision.findMany({
-      where: { publicationId: { in: [...ids] }, title: UNTITLED_PUBLICATION_TITLE },
-      orderBy: { revision: 'desc' },
-      distinct: ['publicationId'],
-      select: { publicationId: true, title: true, content: true },
-    });
+    const rows = await this.prisma.orm.public.ThreadPublicationRevision.where((revision) =>
+      and(revision.publicationId.in([...ids]), revision.title.eq(UNTITLED_PUBLICATION_TITLE)),
+    )
+      .select('publicationId', 'title', 'content')
+      .orderBy([(revision) => revision.publicationId.asc(), (revision) => revision.revision.desc()])
+      .distinctOn('publicationId')
+      .all();
     return new Map(
       rows.map((row) => [row.publicationId, resolvePublicationTitle(row.title, row.content)]),
     );
@@ -140,7 +158,7 @@ export class PublicationOwnerPageRepository {
     staleBefore: Date,
     limit: number,
   ): Promise<UnresolvedGeneration[]> {
-    return this.prisma.$queryRaw<UnresolvedGeneration[]>(Prisma.sql`
+    const plan = sqlTag`
       SELECT p."id" AS "id", p."generation_job_id" AS "generationJobId"
       FROM "thread_publications" p
       WHERE p."owner_id" = ${ownerId}
@@ -150,11 +168,14 @@ export class PublicationOwnerPageRepository {
           p."generation_state" IS NULL
           OR (
             p."generation_state" = 'GENERATING'
-            AND (p."generation_state_checked_at" IS NULL OR p."generation_state_checked_at" < ${staleBefore})
+            AND (p."generation_state_checked_at" IS NULL OR p."generation_state_checked_at" < ${timestampParam(staleBefore)})
           )
         )
       ORDER BY p."generation_state_checked_at" ASC NULLS FIRST, p."created_at" DESC
-      LIMIT ${limit}`);
+      LIMIT ${limit}`
+      .returnsRow({ id: 'pg/text@1', generationJobId: 'pg/text@1' })
+      .build();
+    return Promise.resolve(this.prisma.query(plan));
   }
 
   /**
@@ -167,16 +188,19 @@ export class PublicationOwnerPageRepository {
     jobId: string,
     update: GenerationStateUpdate,
   ): Promise<boolean> {
-    const changed = await this.prisma.$executeRaw(Prisma.sql`
+    const plan = sqlTag`
       UPDATE "thread_publications"
       SET "generation_state" = ${update.state}::"PublicationGenerationState",
-          "generation_failure_code" = ${update.failureCode},
-          "generation_failure_step" = ${update.failureStep},
-          "generation_failure_retryable" = ${update.failureRetryable},
+          "generation_failure_code" = ${nullableText(update.failureCode)},
+          "generation_failure_step" = ${nullableText(update.failureStep)},
+          "generation_failure_retryable" = ${nullableBoolean(update.failureRetryable)},
           "generation_state_checked_at" = NOW()
       WHERE "id" = ${publicationId}
         AND "generation_job_id" = ${jobId}
-        AND "status" = 'DRAFT'`);
-    return changed === 1;
+        AND "status" = 'DRAFT'`
+      .affectedCount()
+      .build();
+    const { affectedRows } = await this.prisma.execute(plan);
+    return affectedRows === 1;
   }
 }

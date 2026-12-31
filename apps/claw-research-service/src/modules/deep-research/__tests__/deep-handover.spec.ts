@@ -23,6 +23,7 @@ import { DEFAULT_DEEP_PLANNER_LIMITS as LIMITS } from '../utilities/deep-planner
 import { SOURCE_COLUMN_DEFAULTS } from './deep-research-row-defaults';
 import { makeJob } from './deep-research-harness';
 import type { EvidenceBundle } from '../../research/types/evidence-bundle.types';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 vi.mock('../constants/deep-price-policy.constants', async (original) => ({
   ...(await original<object>()),
@@ -107,7 +108,7 @@ function setup(over: Partial<ResearchJob> = {}) {
   });
   db.jobs.set(job.id, job);
   db.sources = [source('a', 1), source('b', 2), source('c', null)];
-  const repo = new ResearchJobEvidenceRepository(db as never);
+  const repo = new ResearchJobEvidenceRepository(prismaDouble(db));
   const jobs = {
     findOwned: vi.fn(async (id: string, userId: string) =>
       db.jobs.get(id)?.userId === userId ? (db.jobs.get(id) ?? null) : null,

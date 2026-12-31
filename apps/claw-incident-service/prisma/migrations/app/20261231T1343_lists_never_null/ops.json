@@ -1,0 +1,383 @@
+[
+  {
+    "id": "clean.incidents.affected_versions",
+    "label": "Turn a NULL list in \"incidents\".\"affected_versions\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"incidents\" SET \"affected_versions\" = COALESCE(array_remove(\"affected_versions\", NULL), '{}') WHERE \"affected_versions\" IS NULL OR array_position(\"affected_versions\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"incidents\" WHERE \"affected_versions\" IS NULL OR array_position(\"affected_versions\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.fix_requests.changed_files",
+    "label": "Turn a NULL list in \"fix_requests\".\"changed_files\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"fix_requests\" SET \"changed_files\" = COALESCE(array_remove(\"changed_files\", NULL), '{}') WHERE \"changed_files\" IS NULL OR array_position(\"changed_files\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"fix_requests\" WHERE \"changed_files\" IS NULL OR array_position(\"changed_files\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.incident_events.sanitizer_flags",
+    "label": "Turn a NULL list in \"incident_events\".\"sanitizer_flags\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"incident_events\" SET \"sanitizer_flags\" = COALESCE(array_remove(\"sanitizer_flags\", NULL), '{}') WHERE \"sanitizer_flags\" IS NULL OR array_position(\"sanitizer_flags\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"incident_events\" WHERE \"sanitizer_flags\" IS NULL OR array_position(\"sanitizer_flags\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.fix_requests.changed_files",
+    "label": "Set NOT NULL on \"fix_requests\".\"changed_files\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "changed_files",
+        "table": "fix_requests"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"changed_files\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "fix_requests",
+          "changed_files"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"changed_files\" on \"fix_requests\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"changed_files\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"fix_requests\" WHERE \"changed_files\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "fix_requests",
+            "column": "changed_files",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"changed_files\"",
+        "sql": "ALTER TABLE \"public\".\"fix_requests\" ALTER COLUMN \"changed_files\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"changed_files\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "fix_requests",
+          "changed_files",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.incident_events.sanitizer_flags",
+    "label": "Set NOT NULL on \"incident_events\".\"sanitizer_flags\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "sanitizer_flags",
+        "table": "incident_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"sanitizer_flags\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "incident_events",
+          "sanitizer_flags"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"sanitizer_flags\" on \"incident_events\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"sanitizer_flags\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"incident_events\" WHERE \"sanitizer_flags\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "incident_events",
+            "column": "sanitizer_flags",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"sanitizer_flags\"",
+        "sql": "ALTER TABLE \"public\".\"incident_events\" ALTER COLUMN \"sanitizer_flags\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"sanitizer_flags\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "incident_events",
+          "sanitizer_flags",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.incidents.affected_versions",
+    "label": "Set NOT NULL on \"incidents\".\"affected_versions\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "affected_versions",
+        "table": "incidents"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"affected_versions\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "incidents",
+          "affected_versions"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"affected_versions\" on \"incidents\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"affected_versions\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"incidents\" WHERE \"affected_versions\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "incidents",
+            "column": "affected_versions",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"affected_versions\"",
+        "sql": "ALTER TABLE \"public\".\"incidents\" ALTER COLUMN \"affected_versions\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"affected_versions\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "incidents",
+          "affected_versions",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.fix_requests.fix_requests_changed_files_elem_not_null_e3d7c994",
+    "label": "Add check constraint \"fix_requests_changed_files_elem_not_null_e3d7c994\" on \"fix_requests\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "fix_requests_changed_files_elem_not_null_e3d7c994",
+        "table": "fix_requests"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"fix_requests_changed_files_elem_not_null_e3d7c994\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "fix_requests_changed_files_elem_not_null_e3d7c994",
+          "public",
+          "\"public\".\"fix_requests\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"fix_requests_changed_files_elem_not_null_e3d7c994\" on \"fix_requests\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"fix_requests_changed_files_elem_not_null_e3d7c994\"",
+        "sql": "ALTER TABLE \"public\".\"fix_requests\" ADD CONSTRAINT \"fix_requests_changed_files_elem_not_null_e3d7c994\" CHECK (array_position(\"changed_files\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"fix_requests_changed_files_elem_not_null_e3d7c994\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "fix_requests_changed_files_elem_not_null_e3d7c994",
+          "public",
+          "\"public\".\"fix_requests\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.incident_events.incident_events_sanitizer_flags_elem_not_null_3f5de652",
+    "label": "Add check constraint \"incident_events_sanitizer_flags_elem_not_null_3f5de652\" on \"incident_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "incident_events_sanitizer_flags_elem_not_null_3f5de652",
+        "table": "incident_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"incident_events_sanitizer_flags_elem_not_null_3f5de652\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "incident_events_sanitizer_flags_elem_not_null_3f5de652",
+          "public",
+          "\"public\".\"incident_events\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"incident_events_sanitizer_flags_elem_not_null_3f5de652\" on \"incident_events\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"incident_events_sanitizer_flags_elem_not_null_3f5de652\"",
+        "sql": "ALTER TABLE \"public\".\"incident_events\" ADD CONSTRAINT \"incident_events_sanitizer_flags_elem_not_null_3f5de652\" CHECK (array_position(\"sanitizer_flags\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"incident_events_sanitizer_flags_elem_not_null_3f5de652\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "incident_events_sanitizer_flags_elem_not_null_3f5de652",
+          "public",
+          "\"public\".\"incident_events\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.incidents.incidents_affected_versions_elem_not_null_dad84145",
+    "label": "Add check constraint \"incidents_affected_versions_elem_not_null_dad84145\" on \"incidents\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "incidents_affected_versions_elem_not_null_dad84145",
+        "table": "incidents"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"incidents_affected_versions_elem_not_null_dad84145\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "incidents_affected_versions_elem_not_null_dad84145",
+          "public",
+          "\"public\".\"incidents\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"incidents_affected_versions_elem_not_null_dad84145\" on \"incidents\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"incidents_affected_versions_elem_not_null_dad84145\"",
+        "sql": "ALTER TABLE \"public\".\"incidents\" ADD CONSTRAINT \"incidents_affected_versions_elem_not_null_dad84145\" CHECK (array_position(\"affected_versions\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"incidents_affected_versions_elem_not_null_dad84145\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "incidents_affected_versions_elem_not_null_dad84145",
+          "public",
+          "\"public\".\"incidents\"",
+          "c"
+        ]
+      }
+    ]
+  }
+]

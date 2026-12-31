@@ -6,10 +6,11 @@ import {
   buildDictionaryUpsertQuery,
   buildTrendingRefreshQuery,
 } from '../utilities/board-maintenance-sql.utility';
+import { renderSql } from '../../../infrastructure/database/prisma/__tests__/support/render-sql.helper';
 
 describe('board maintenance SQL', () => {
   it('builds the dictionary from visible documents only, idempotently', () => {
-    const upsert = buildDictionaryUpsertQuery(VISIBLE_FROM, 3, 64);
+    const upsert = renderSql(buildDictionaryUpsertQuery(VISIBLE_FROM, 3, 64));
     expect(upsert.sql).toContain("p.status = 'PUBLISHED'");
     expect(upsert.sql).toContain('ON CONFLICT (lang, word) DO UPDATE');
     expect(upsert.sql).toContain('IS DISTINCT FROM');
@@ -17,14 +18,14 @@ describe('board maintenance SQL', () => {
   });
 
   it('removes words no visible title uses', () => {
-    const remove = buildDictionaryDeleteQuery(VISIBLE_FROM, 3, 64);
+    const remove = renderSql(buildDictionaryDeleteQuery(VISIBLE_FROM, 3, 64));
     expect(remove.sql).toContain('DELETE FROM thread_board_words');
     expect(remove.sql).toContain('NOT EXISTS');
     expect(remove.sql).toContain('index_eligible = true');
   });
 
   it('rewrites a trending score only when it moved materially', () => {
-    const refresh = buildTrendingRefreshQuery();
+    const refresh = renderSql(buildTrendingRefreshQuery());
     expect(refresh.sql).toContain('SET trending_score');
     expect(refresh.sql).toContain('POWER');
     expect(refresh.sql).toContain('abs(d.trending_score - s.score)');

@@ -13,17 +13,19 @@ export class CatalogBootstrapService implements OnApplicationBootstrap {
     try {
       await this.seed();
     } catch (error) {
-      this.logger.error(`onApplicationBootstrap: catalog seed failed — ${(error as Error).message}`);
+      this.logger.error(
+        `onApplicationBootstrap: catalog seed failed — ${(error as Error).message}`,
+      );
     }
   }
 
   private async seed(): Promise<void> {
     let upserted = 0;
     for (const entry of FRONTIER_CATALOG_ENTRIES) {
-      await this.prisma.frontierCatalogEntry.upsert({
-        where: { name_tag: { name: entry.name, tag: entry.tag } },
+      await this.prisma.orm.public.FrontierCatalogEntry.upsert({
         create: { ...entry },
         update: { ...entry },
+        conflictOn: ['name', 'tag'],
       });
       upserted += 1;
     }

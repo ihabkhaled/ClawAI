@@ -1,12 +1,8 @@
-import { type Prisma } from '../../../generated/prisma';
+import { type Invoice, type InvoiceDelivery, type InvoiceLine } from '../../../generated/prisma';
 
-export type InvoiceWithLines = Prisma.InvoiceGetPayload<{
-  include: { lines: true };
-}>;
+export type InvoiceWithLines = Invoice & { lines: InvoiceLine[] };
 
-export type InvoiceDeliveryCandidate = Prisma.InvoiceDeliveryGetPayload<{
-  include: { invoice: { select: { number: true } } };
-}>;
+export type InvoiceDeliveryCandidate = InvoiceDelivery & { invoice: Pick<Invoice, 'number'> };
 
 export type RenderedInvoiceDocument = {
   bytes: Uint8Array;

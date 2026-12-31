@@ -1,9 +1,8 @@
+import { openPgDatabase, type PgDatabase } from '../../__tests__/support/highlight-pg.helper';
 import 'reflect-metadata';
 
-import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { PrismaClient } from '../../../../generated/prisma';
 import { HighlightSourceFetchConfigRepository } from '../repositories/highlight-source-fetch-config.repository';
 import { HighlightSourceFetchDayRepository } from '../repositories/highlight-source-fetch-day.repository';
 
@@ -13,24 +12,26 @@ import { HighlightSourceFetchDayRepository } from '../repositories/highlight-sou
 const OWNER_URL = process.env['HIGHLIGHT_PG_SPEC_OWNER_URL'] ?? '';
 const DAY = '2099-01-01';
 
-let prisma: PrismaClient;
+let prisma: PgDatabase;
 let days: HighlightSourceFetchDayRepository;
 let configs: HighlightSourceFetchConfigRepository;
 
 describe.skipIf(OWNER_URL === '')('the paid fetch settings and counter on real Postgres', () => {
   beforeAll(() => {
-    prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: OWNER_URL }) });
+    prisma = openPgDatabase(OWNER_URL);
     days = new HighlightSourceFetchDayRepository(prisma as never);
     configs = new HighlightSourceFetchConfigRepository(prisma as never);
   });
 
   afterAll(async () => {
-    await prisma.$disconnect();
+    await prisma.close();
   });
 
   beforeEach(async () => {
-    await prisma.highlightSourceFetchDay.deleteMany({ where: { day: DAY } });
-    await prisma.highlightSourceFetchConfig.deleteMany({});
+    await prisma.orm.public.HighlightSourceFetchDay.where({ day: DAY }).deleteAndCount();
+    await prisma.orm.public.HighlightSourceFetchConfig.where((row) =>
+      row.id.isNotNull(),
+    ).deleteAndCount();
   });
 
   it('never lets twenty concurrent admits pass a cap of five, whatever the mix of kinds', async () => {
@@ -54,7 +55,7 @@ describe.skipIf(OWNER_URL === '')('the paid fetch settings and counter on real P
     await days.admit(DAY, 'link', 10);
     await days.admit(DAY, 'link', 10);
 
-    const row = await prisma.highlightSourceFetchDay.findUnique({ where: { day: DAY } });
+    const row = await prisma.orm.public.HighlightSourceFetchDay.where({ day: DAY }).first();
     expect(row).toMatchObject({ factsCalls: 1, linkCalls: 2 });
   });
 

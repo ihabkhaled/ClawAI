@@ -9,6 +9,7 @@ import {
 } from '../../../generated/prisma';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { RouterModelRegistryRepository } from '../repositories/router-model-registry.repository';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const baseFakeRow = {
   id: 'r1',
@@ -49,9 +50,27 @@ const baseFakeRow = {
   lastSyncedAt: null,
 };
 
+// A list column is asked with `ANY`; each value is its own raw condition.
+function rawConditions(where: Record<string, unknown>): unknown[] {
+  const parts = [where, ...((where['AND'] as Array<Record<string, unknown>> | undefined) ?? [])];
+  return parts.flatMap((part) =>
+    'raw' in part ? [{ raw: part['raw'], values: part['values'] }] : [],
+  );
+}
+
+const hasListValue = (value: string, column: string): object => ({
+  raw: '? = ANY(?::text[])',
+  values: [value, `<${column}>`],
+});
+
+const lacksModalityOut = (value: string): object => ({
+  raw: 'NOT (? = ANY(?::text[]))',
+  values: [value, '<modalitiesOut>'],
+});
+
 describe('RouterModelRegistryRepository', () => {
   let repo: RouterModelRegistryRepository;
-  let prisma: { routerModelRegistry: Record<string, Mock>; $transaction: Mock };
+  let prisma: { routerModelRegistry: Record<string, Mock> };
 
   beforeEach(async () => {
     prisma = {
@@ -63,11 +82,13 @@ describe('RouterModelRegistryRepository', () => {
         update: vi.fn(),
         upsert: vi.fn(),
       },
-      $transaction: vi.fn(),
     };
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [RouterModelRegistryRepository, { provide: PrismaService, useValue: prisma }],
+      providers: [
+        RouterModelRegistryRepository,
+        { provide: PrismaService, useValue: prismaDouble(prisma) },
+      ],
     }).compile();
 
     repo = module.get<RouterModelRegistryRepository>(RouterModelRegistryRepository);
@@ -134,28 +155,31 @@ describe('RouterModelRegistryRepository', () => {
       prisma.routerModelRegistry.findUnique!.mockResolvedValue(baseFakeRow);
       await repo.findByProviderAndModelKey('OPENAI', 'gpt-4o');
       expect(prisma.routerModelRegistry.findUnique).toHaveBeenCalledWith({
-        where: { provider_modelKey: { provider: 'OPENAI', modelKey: 'gpt-4o' } },
+        where: { provider: 'OPENAI', modelKey: 'gpt-4o' },
       });
     });
   });
 
   describe('list', () => {
     it('returns paginated payload', async () => {
-      prisma.$transaction!.mockResolvedValue([[baseFakeRow], 1]);
+      prisma.routerModelRegistry.findMany!.mockResolvedValue([baseFakeRow]);
+      prisma.routerModelRegistry.count!.mockResolvedValue(1);
       const result = await repo.list({ skip: 0, take: 10 });
       expect(result.total).toBe(1);
       expect(result.items).toHaveLength(1);
     });
 
     it('filters by provider', async () => {
-      prisma.$transaction!.mockResolvedValue([[], 0]);
+      prisma.routerModelRegistry.findMany!.mockResolvedValue([]);
+      prisma.routerModelRegistry.count!.mockResolvedValue(0);
       await repo.list({ skip: 0, take: 10, provider: 'ANTHROPIC' });
       const findManyCall = prisma.routerModelRegistry.findMany!.mock.calls[0]![0];
       expect(findManyCall.where).toMatchObject({ provider: 'ANTHROPIC' });
     });
 
     it('builds case-insensitive OR search clause', async () => {
-      prisma.$transaction!.mockResolvedValue([[], 0]);
+      prisma.routerModelRegistry.findMany!.mockResolvedValue([]);
+      prisma.routerModelRegistry.count!.mockResolvedValue(0);
       await repo.list({ skip: 0, take: 10, search: 'opus' });
       const findManyCall = prisma.routerModelRegistry.findMany!.mock.calls[0]![0];
       expect(findManyCall.where.OR).toBeDefined();
@@ -186,10 +210,12 @@ describe('RouterModelRegistryRepository', () => {
         requiredModalitiesIn: [ModalityKind.IMAGE_INPUT, ModalityKind.TEXT],
       });
       const call = prisma.routerModelRegistry.findMany!.mock.calls[0]![0];
-      expect(call.where.modalitiesIn.hasEvery).toEqual([
-        ModalityKind.IMAGE_INPUT,
-        ModalityKind.TEXT,
-      ]);
+      expect(rawConditions(call.where)).toEqual(
+        expect.arrayContaining([
+          hasListValue(ModalityKind.IMAGE_INPUT, 'modalitiesIn'),
+          hasListValue(ModalityKind.TEXT, 'modalitiesIn'),
+        ]),
+      );
     });
   });
 
@@ -204,21 +230,25 @@ describe('RouterModelRegistryRepository', () => {
       prisma.routerModelRegistry.findMany!.mockResolvedValue([]);
       await repo.findExecutionCandidates({});
       const call = prisma.routerModelRegistry.findMany!.mock.calls[0]![0];
-      expect(call.where.NOT).toEqual({ modalitiesOut: { hasSome: mediaKinds } });
+      expect(rawConditions(call.where)).toEqual(mediaKinds.map(lacksModalityOut));
     });
 
     it('keeps them when a media output is asked for', async () => {
       prisma.routerModelRegistry.findMany!.mockResolvedValue([]);
       await repo.findExecutionCandidates({ requiredModalitiesOut: [ModalityKind.VIDEO_OUTPUT] });
       const call = prisma.routerModelRegistry.findMany!.mock.calls[0]![0];
-      expect(call.where.NOT).toBeUndefined();
+      expect(rawConditions(call.where)).not.toEqual(
+        expect.arrayContaining([expect.objectContaining({ raw: 'NOT (? = ANY(?::text[]))' })]),
+      );
     });
 
     it('keeps them when includeMediaOutput is set', async () => {
       prisma.routerModelRegistry.findMany!.mockResolvedValue([]);
       await repo.findExecutionCandidates({ includeMediaOutput: true });
       const call = prisma.routerModelRegistry.findMany!.mock.calls[0]![0];
-      expect(call.where.NOT).toBeUndefined();
+      expect(rawConditions(call.where)).not.toEqual(
+        expect.arrayContaining([expect.objectContaining({ raw: 'NOT (? = ANY(?::text[]))' })]),
+      );
     });
   });
 
@@ -244,7 +274,7 @@ describe('RouterModelRegistryRepository', () => {
         displayName: 'GPT-4o (renamed)',
       });
       const call = prisma.routerModelRegistry.upsert!.mock.calls[0]![0];
-      expect(call.where.provider_modelKey).toEqual({
+      expect(call.where).toEqual({
         provider: 'OPENAI',
         modelKey: 'gpt-4o',
       });

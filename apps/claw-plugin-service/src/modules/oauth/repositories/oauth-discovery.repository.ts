@@ -9,10 +9,9 @@ export class OAuthDiscoveryRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async find(serverKey: string): Promise<StoredDiscovery | null> {
-    return this.prisma.pluginOAuthDiscovery.findUnique({
-      where: { serverKey },
-      select: { sealed: true, expiresAt: true },
-    });
+    return this.prisma.orm.public.PluginOAuthDiscovery.where({ serverKey })
+      .select('sealed', 'expiresAt')
+      .first();
   }
 
   /**
@@ -21,10 +20,10 @@ export class OAuthDiscoveryRepository {
    * the code exchange always use the same client id.
    */
   async insertIfAbsent(serverKey: string, value: DiscoveryWrite, now: Date): Promise<void> {
-    await this.prisma.pluginOAuthDiscovery.createMany({
-      data: [{ serverKey, ...value, fetchedAt: now }],
-      skipDuplicates: true,
-    });
+    await this.prisma.orm.public.PluginOAuthDiscovery.createAndCount(
+      [{ serverKey, ...value, fetchedAt: now }],
+      { onConflict: 'skip' },
+    );
   }
 
   /**
@@ -38,14 +37,14 @@ export class OAuthDiscoveryRepository {
     value: DiscoveryWrite,
     now: Date,
   ): Promise<boolean> {
-    const result = await this.prisma.pluginOAuthDiscovery.updateMany({
-      where: { serverKey, sealed: expectedSealed },
-      data: { ...value, fetchedAt: now },
-    });
-    return result.count > 0;
+    const result = await this.prisma.orm.public.PluginOAuthDiscovery.where({
+      serverKey,
+      sealed: expectedSealed,
+    }).updateAndCount({ ...value, fetchedAt: now });
+    return result > 0;
   }
 
   async delete(serverKey: string): Promise<void> {
-    await this.prisma.pluginOAuthDiscovery.deleteMany({ where: { serverKey } });
+    await this.prisma.orm.public.PluginOAuthDiscovery.where({ serverKey }).deleteAndCount();
   }
 }

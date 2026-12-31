@@ -9,7 +9,7 @@ import {
   PLUGIN_MARKETPLACE_LIMITS,
   SERVICE_JSON_BODY_LIMIT_BYTES,
 } from '../../constants/plugin-marketplace.constants';
-import { OrganizationRole, Prisma } from '../../../../generated/prisma';
+import { OrganizationRole } from '../../../../generated/prisma';
 import { OrganizationRepository } from '../../repositories/organization.repository';
 import { OrganizationAccessService } from '../../services/organization-access.service';
 import { OrganizationMembershipService } from '../../services/organization-membership.service';
@@ -50,10 +50,6 @@ describe('organization plugin marketplace allowlist over HTTP (F081, ADR-235)', 
   const upsertPolicy = vi.fn((organizationId: string, data: Record<string, unknown>) => {
     const row = {
       ...data,
-      allowedPluginMarketplaces:
-        data['allowedPluginMarketplaces'] === Prisma.DbNull
-          ? null
-          : data['allowedPluginMarketplaces'],
       allowedRunnerPlatforms: null,
     };
     stored.set(organizationId, row);

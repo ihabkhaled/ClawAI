@@ -1,6 +1,7 @@
 import { vi } from 'vitest';
 
 import { BoardIndexRepository } from '../board-index.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('BoardIndexRepository.deleteDoc', () => {
   const build = (deleted: number) => {
@@ -18,7 +19,7 @@ describe('BoardIndexRepository.deleteDoc', () => {
       },
     };
     const prisma = { $transaction: vi.fn((work: (client: typeof tx) => unknown) => work(tx)) };
-    return { calls, repository: new BoardIndexRepository(prisma as never), tx };
+    return { calls, repository: new BoardIndexRepository(prismaDouble(prisma)), tx };
   };
 
   it('removes the words only this doc contributed before the doc itself, in one transaction', async () => {

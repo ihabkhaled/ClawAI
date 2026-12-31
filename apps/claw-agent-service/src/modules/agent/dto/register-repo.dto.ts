@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 export const registerRepoSchema = z.object({
-  sessionId: z.string().cuid(),
+  sessionId: z.string().cuid2(),
   repoPath: z.string().min(1).max(1024),
   name: z.string().min(1).max(255),
   branch: z.string().max(255).optional(),

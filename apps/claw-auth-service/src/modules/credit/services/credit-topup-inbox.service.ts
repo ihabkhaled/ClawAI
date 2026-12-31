@@ -1,8 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { BillingErrorCode, EventPattern } from '@claw/shared-types';
+import { isUniqueViolation } from '@claw/shared-utilities';
 
 import { CreditLedgerKind } from '../../../generated/prisma';
-import { PRISMA_UNIQUE_VIOLATION_CODE } from '../../entitlements/constants/thread-job-budget-retry.constants';
 import { EntitlementInboxRepository } from '../../entitlements/repositories/entitlement-inbox.repository';
 import {
   CREDIT_TOPUP_PRODUCER,
@@ -182,7 +182,7 @@ export class CreditTopupInboxService {
    * other failure is recorded and thrown, so the broker delivers the top-up again and dead-letters it at last.
    */
   private async recordFailure(eventId: string, error: unknown): Promise<CreditInboxOutcome> {
-    if ((error as { code?: unknown } | null)?.code === PRISMA_UNIQUE_VIOLATION_CODE) {
+    if (isUniqueViolation(error)) {
       await this.inbox.markProcessed(eventId);
       return 'DUPLICATE';
     }

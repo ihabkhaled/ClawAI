@@ -5,6 +5,7 @@ import { buildCountQuery, buildOrderBy } from '../../../board/utilities/board-sq
 import { normalizeSearchText } from '../board-search-normalizer.utility';
 import { buildBoardIndexDoc } from '../board-index-doc.utility';
 import type { BoardIndexSource } from '../../types/board-index.types';
+import { renderSql } from '../../../../infrastructure/database/prisma/__tests__/support/render-sql.helper';
 
 const TITLE = 'คู่มือการเรียนรู้ภาษาไทยสำหรับผู้เริ่มต้น';
 const BODY = 'การค้นหาข้อความภาษาไทยต้องตัดคำก่อนจัดทำดัชนี [b9e5088333f64bee] เพื่อให้ค้นหาได้';
@@ -51,8 +52,8 @@ describe('Thai Board search', () => {
 
   it('gives a Thai query to the SQL builders as a bound parameter, never as SQL text', () => {
     const q = normalizeSearchText('ภาษาไทย');
-    const count = buildCountQuery({ q, lang: BOARD_ALL, type: BOARD_ALL });
-    const order = buildOrderBy('latest', q);
+    const count = renderSql(buildCountQuery({ q, lang: BOARD_ALL, type: BOARD_ALL }));
+    const order = renderSql(buildOrderBy('latest', q));
 
     expect(count.sql).toContain('plainto_tsquery');
     expect(count.sql).not.toContain('ภาษา');
@@ -63,14 +64,14 @@ describe('Thai Board search', () => {
 
   it('uses the trigram arms for a Thai query of three or more characters', () => {
     const q = normalizeSearchText('ภาษาไทย');
-    const { sql } = buildCountQuery({ q, lang: BOARD_ALL, type: BOARD_ALL });
+    const { sql } = renderSql(buildCountQuery({ q, lang: BOARD_ALL, type: BOARD_ALL }));
 
     expect(sql).toContain('d.title_norm %');
     expect(sql).toContain('<% d.title_norm');
   });
 
   it('keeps a one or two character Thai query on full-text plus title LIKE only', () => {
-    const { sql } = buildCountQuery({ q: 'ไท', lang: BOARD_ALL, type: BOARD_ALL });
+    const { sql } = renderSql(buildCountQuery({ q: 'ไท', lang: BOARD_ALL, type: BOARD_ALL }));
 
     expect(sql).toContain('plainto_tsquery');
     expect(sql).not.toContain('d.title_norm %');

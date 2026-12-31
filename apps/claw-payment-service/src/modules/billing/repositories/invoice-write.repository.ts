@@ -1,7 +1,9 @@
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable, Logger } from '@nestjs/common';
 import { InvoiceStatus } from '@claw/shared-types';
 
-import { type Invoice, type Prisma } from '../../../generated/prisma';
+import { type PrismaSession } from '../../../generated/prisma/client';
+import { type Invoice } from '../../../generated/prisma';
 import { sumInvoiceLines } from '../utilities/invoice-total.utility';
 import { type CreateInvoiceInput } from '../types/billing-record.types';
 
@@ -19,7 +21,7 @@ import { type CreateInvoiceInput } from '../types/billing-record.types';
 export class InvoiceWriteRepository {
   private readonly logger = new Logger(InvoiceWriteRepository.name);
 
-  async create(tx: Prisma.TransactionClient, input: CreateInvoiceInput): Promise<Invoice> {
+  async create(tx: PrismaSession, input: CreateInvoiceInput): Promise<Invoice> {
     const totals = sumInvoiceLines(input.lines);
     // PAID only when the money is already in. An invoice marked paid before
     // settlement is a document asserting something that has not happened.
@@ -28,35 +30,39 @@ export class InvoiceWriteRepository {
       `create: user=${input.userId} total=${String(totals.totalMinor)}${input.currency}`,
     );
 
-    return tx.invoice.create({
-      data: {
-        number: await InvoiceWriteRepository.nextNumber(tx),
-        userId: input.userId,
-        subscriptionId: input.subscriptionId,
-        status: isPaid ? InvoiceStatus.PAID : InvoiceStatus.OPEN,
-        currency: input.currency,
-        subtotalMinor: totals.subtotalMinor,
-        discountMinor: totals.discountMinor,
-        taxMinor: totals.taxMinor,
-        totalMinor: totals.totalMinor,
-        amountPaidMinor: input.amountPaidMinor,
-        periodStart: input.periodStart,
-        periodEnd: input.periodEnd,
-        paidAt: isPaid ? new Date() : null,
-        delivery:
-          input.recipientEmail === null
-            ? undefined
-            : { create: { recipientEmail: input.recipientEmail } },
-        lines: {
-          create: input.lines.map((line) => ({
-            kind: line.kind,
-            description: line.description,
-            quantity: line.quantity,
-            amountMinor: line.amountMinor,
-            sortOrder: line.sortOrder,
-          })),
-        },
-      },
+    const { recipientEmail } = input;
+    return tx.orm.public.Invoice.create({
+      number: await InvoiceWriteRepository.nextNumber(tx),
+      userId: input.userId,
+      subscriptionId: input.subscriptionId,
+      status: isPaid ? InvoiceStatus.PAID : InvoiceStatus.OPEN,
+      currency: input.currency,
+      subtotalMinor: totals.subtotalMinor,
+      discountMinor: totals.discountMinor,
+      taxMinor: totals.taxMinor,
+      totalMinor: totals.totalMinor,
+      amountPaidMinor: input.amountPaidMinor,
+      periodStart: input.periodStart,
+      periodEnd: input.periodEnd,
+      paidAt: isPaid ? new Date() : null,
+      ...(recipientEmail === null
+        ? {}
+        : { delivery: (delivery) => delivery.create({ recipientEmail }) }),
+      // Prisma refuses a nested create of no rows.
+      ...(input.lines.length === 0
+        ? {}
+        : {
+            lines: (lines) =>
+              lines.create(
+                input.lines.map((line) => ({
+                  kind: line.kind,
+                  description: line.description,
+                  quantity: line.quantity,
+                  amountMinor: line.amountMinor,
+                  sortOrder: line.sortOrder,
+                })),
+              ),
+          }),
     });
   }
 
@@ -67,27 +73,23 @@ export class InvoiceWriteRepository {
    * total accumulates and the status moves to PARTIALLY_REFUNDED or REFUNDED. The
    * original lines are untouched, so the document still shows what was charged.
    */
-  async applyRefund(
-    tx: Prisma.TransactionClient,
-    invoiceId: string,
-    refundMinor: number,
-  ): Promise<void> {
-    const invoice = await tx.invoice.findUnique({ where: { id: invoiceId } });
+  async applyRefund(tx: PrismaSession, invoiceId: string, refundMinor: number): Promise<void> {
+    const invoice = await tx.orm.public.Invoice.where({ id: invoiceId }).first();
     if (invoice === null) {
       return;
     }
     const refunded = invoice.amountRefundedMinor + refundMinor;
     this.logger.log(`applyRefund: invoice=${invoiceId} refunded=${String(refunded)}`);
-    await tx.invoice.update({
-      where: { id: invoiceId },
-      data: {
+    requireRow(
+      await tx.orm.public.Invoice.where({ id: invoiceId }).updateFirst({
         amountRefundedMinor: refunded,
         status:
           refunded >= invoice.totalMinor
             ? InvoiceStatus.REFUNDED
             : InvoiceStatus.PARTIALLY_REFUNDED,
-      },
-    });
+      }),
+      'Invoice',
+    );
   }
 
   /**
@@ -98,8 +100,8 @@ export class InvoiceWriteRepository {
    * serialises them. Zero-padded and prefixed so the number is recognisable in a
    * support conversation rather than being a bare integer.
    */
-  private static async nextNumber(tx: Prisma.TransactionClient): Promise<string> {
-    const count = await tx.invoice.count();
+  private static async nextNumber(tx: PrismaSession): Promise<string> {
+    const count = (await tx.orm.public.Invoice.aggregate((agg) => ({ total: agg.count() }))).total;
     return `CLAW-${String(count + 1).padStart(8, '0')}`;
   }
 }

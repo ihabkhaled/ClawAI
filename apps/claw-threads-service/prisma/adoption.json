@@ -1,0 +1,23 @@
+{
+  "prisma7Migrations": [
+    "20261005130000_threads_publications",
+    "20261005140000_threads_publication_safety",
+    "20261005150000_threads_edit_revalidation",
+    "20261005170000_threads_community",
+    "20261005180000_threads_account_deletion",
+    "20261005190000_threads_publication_discovery_metadata",
+    "20261007110000_threads_views",
+    "20261013120000_threads_start_idempotency",
+    "20261014090000_threads_board_search",
+    "20261014120000_threads_board_doc_version",
+    "20261014140000_board_search_perf",
+    "20261014180000_threads_comment_threads",
+    "20261015210000_threads_change_request_applied",
+    "20261016090000_threads_format_passes",
+    "20261016120000_threads_backfill_untitled_titles",
+    "20261031090000_threads_generation_state",
+    "20261102100000_threads_publication_translations",
+    "20261129120000_threads_safety_consents",
+    "20261212140000_tunable_settings"
+  ]
+}

@@ -168,11 +168,12 @@ for spec in "$research_db|claw-research-service" "$money_db|claw-auth-service"; 
   IFS='|' read -r db service <<<"$spec"
   echo "CREATE DATABASE $db" | psql_in cbproof-pg-a postgres
   applied=0
-  for migration in "$REPO/apps/$service/prisma/migrations"/*/migration.sql; do
-    psql_in cbproof-pg-a "$db" <"$migration" >/dev/null || { echo "migration failed: $migration" >&2; exit 1; }
+  for migration in "$REPO/apps/$service/prisma/migrations/app"/*/ops.json; do
+    [ -f "$migration" ] || continue
+    node "$REPO/tools/prisma/ops-to-sql.mjs" "$migration" | psql_in cbproof-pg-a "$db" >/dev/null ||
+      { echo "migration failed: $migration" >&2; exit 1; }
     applied=$((applied + 1))
   done
-  [ "$applied" -gt 0 ] || { echo "no migration found for $service" >&2; exit 1; }
   echo "$service: $applied migrations applied to $db"
 done
 psql_in cbproof-pg-a "$research_db" <<'SQL'

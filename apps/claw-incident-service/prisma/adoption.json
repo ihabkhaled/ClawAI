@@ -1,0 +1,6 @@
+{
+  "prisma7Migrations": [
+    "20261223120000_incident_foundation",
+    "20261224120000_incident_fix_requests"
+  ]
+}

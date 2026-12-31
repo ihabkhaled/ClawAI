@@ -8,7 +8,7 @@ export class HostStrategyMemoryRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async findByHost(host: string): Promise<HostStrategyMemory | null> {
-    return this.prisma.hostStrategyMemory.findUnique({ where: { host } });
+    return this.prisma.orm.public.HostStrategyMemory.where({ host }).first();
   }
 
   /**
@@ -16,15 +16,21 @@ export class HostStrategyMemoryRepository {
    * preferred strategy, bumps `successCount`, resets `consecutiveFailures`.
    */
   async recordSuccess(host: string, kind: FetchStrategyKind): Promise<void> {
-    await this.prisma.hostStrategyMemory.upsert({
-      where: { host },
-      create: { host, preferredKind: kind, successCount: 1, consecutiveFailures: 0 },
-      update: {
+    await this.prisma.transaction(async (tx) => {
+      // Insert first, so two first fetches of one host cannot both try to create it.
+      const created = await tx.orm.public.HostStrategyMemory.createAndCount(
+        [{ host, preferredKind: kind, successCount: 1, consecutiveFailures: 0 }],
+        { onConflict: 'skip' },
+      );
+      if (created > 0) {
+        return;
+      }
+      await tx.orm.public.HostStrategyMemory.where({ host }).updateAndCount((memory, { fns }) => ({
         preferredKind: kind,
-        successCount: { increment: 1 },
+        successCount: fns.raw`${memory.successCount} + ${1}`.returns('pg/int4@1'),
         consecutiveFailures: 0,
         lastBlockSignal: null,
-      },
+      }));
     });
   }
 
@@ -35,16 +41,26 @@ export class HostStrategyMemoryRepository {
    * blip does not thrash the memory.
    */
   async recordFailure(host: string, kind: FetchStrategyKind, blockSignal: string): Promise<void> {
-    await this.prisma.hostStrategyMemory.upsert({
-      where: { host },
-      create: {
-        host,
-        preferredKind: kind,
-        successCount: 0,
-        consecutiveFailures: 1,
+    await this.prisma.transaction(async (tx) => {
+      const created = await tx.orm.public.HostStrategyMemory.createAndCount(
+        [
+          {
+            host,
+            preferredKind: kind,
+            successCount: 0,
+            consecutiveFailures: 1,
+            lastBlockSignal: blockSignal,
+          },
+        ],
+        { onConflict: 'skip' },
+      );
+      if (created > 0) {
+        return;
+      }
+      await tx.orm.public.HostStrategyMemory.where({ host }).updateAndCount((memory, { fns }) => ({
+        consecutiveFailures: fns.raw`${memory.consecutiveFailures} + ${1}`.returns('pg/int4@1'),
         lastBlockSignal: blockSignal,
-      },
-      update: { consecutiveFailures: { increment: 1 }, lastBlockSignal: blockSignal },
+      }));
     });
   }
 }

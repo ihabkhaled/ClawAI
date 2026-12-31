@@ -32,13 +32,14 @@ import type { ChatContextBundle } from '../types/chat-context-gateway.types';
 import type { ResearchOrchestrationResult } from '../types/research-enricher.types';
 import type { PipelineResponse, PipelineStage, PipelineStageResult } from '../types/pipeline.types';
 import type { ResearchTranscript } from '../types/research-transcript.types';
-import { type Prisma } from '../../../generated/prisma';
+import {} from '../../../generated/prisma';
 import { PAYG_WORKFLOW_PIPELINE } from '../constants/payg.constants';
 
 import { resolveOrchestrationThread } from '../utilities/orchestration-thread.utility';
 import { resolveLabCallTarget } from '../utilities/lab-model-target.utility';
 import { userFacingErrorText } from '../utilities/provider-http-failure.utility';
 import { PROVIDER_REQUEST_FAILED_MESSAGE } from '../constants/provider-credit.constants';
+import type { InputJsonValue } from '../../../common/types/database-json.types';
 
 /**
  * Runs a multi-stage specialist pipeline (analyze → reason → format by default,
@@ -246,7 +247,7 @@ export class PipelineManager {
       model,
       latencyMs,
       usedFallback: false,
-      metadata: { ...metadata, ...labToolMetaPart(final ?? {}, context) } as Prisma.InputJsonValue,
+      metadata: { ...metadata, ...labToolMetaPart(final ?? {}, context) } as InputJsonValue,
     });
     void this.mediaFinalStep?.linkSaved(final, threadId, saved.id);
   }

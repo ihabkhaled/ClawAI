@@ -1,3 +1,5 @@
+-- Only for a database still on Prisma 7: once Prisma 8 has signed it, forgetting the migration does not run it again
+-- (docs/11-runbooks/runbook-prisma-8-migration.md).
 -- For file-service going back to an image from before picture cards (WEB_PICTURE, ADR-359). Needed only when
 -- chat.answerPictures.enabled was on: no other code writes such rows. A person runs it, once the older image is up:
 -- docs/11-runbooks/runbook-web-picture-rollback.md. scripts/deploy-prod.sh names it and never runs it.

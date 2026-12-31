@@ -7,10 +7,14 @@ export class SuggestionDeduplicationRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async exists(userId: string, sourceObjectId: string, actionKind: string): Promise<boolean> {
-    const found = await this.prisma.suggestionDeduplication.findFirst({
-      where: { userId, sourceObjectId, actionKind, expiresAt: { gt: new Date() } },
-      select: { id: true },
-    });
+    const found = await this.prisma.orm.public.SuggestionDeduplication.where({
+      userId,
+      sourceObjectId,
+      actionKind,
+    })
+      .where((deduplication) => deduplication.expiresAt.gt(new Date()))
+      .select('id')
+      .first();
     return found !== null;
   }
 
@@ -22,19 +26,17 @@ export class SuggestionDeduplicationRepository {
     ttlDays: number,
   ): Promise<void> {
     const expiresAt = new Date(Date.now() + ttlDays * 24 * 60 * 60 * 1000);
-    await this.prisma.suggestionDeduplication.upsert({
-      where: {
-        userId_sourceObjectId_actionKind: { userId, sourceObjectId, actionKind },
-      },
+    await this.prisma.orm.public.SuggestionDeduplication.upsert({
       create: { userId, sourceObjectId, actionKind, jobType, expiresAt },
       update: { jobType, expiresAt, suggestedAt: new Date() },
+      conflictOn: ['userId', 'sourceObjectId', 'actionKind'],
     });
   }
 
   async sweepExpired(now: Date, limit: number): Promise<number> {
-    const result = await this.prisma.suggestionDeduplication.deleteMany({
-      where: { expiresAt: { lt: now } },
-    });
-    return Math.min(result.count, limit);
+    const result = await this.prisma.orm.public.SuggestionDeduplication.where((deduplication) =>
+      deduplication.expiresAt.lt(now),
+    ).deleteAndCount();
+    return Math.min(result, limit);
   }
 }

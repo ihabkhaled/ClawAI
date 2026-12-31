@@ -152,7 +152,7 @@ describe('DeepResearchCreditService', () => {
   it('reads the refund that a parallel release landed instead of failing with the unique key', async () => {
     const h = build();
     h.refunds.refund
-      .mockRejectedValueOnce(Object.assign(new Error('unique'), { code: 'P2002' }))
+      .mockRejectedValueOnce(Object.assign(new Error('unique'), { sqlState: '23505' }))
       .mockResolvedValueOnce({ pending: false, refundedMicroUsd: 1_000_000 });
 
     const result = await h.service.refund({
@@ -174,7 +174,9 @@ describe('DeepResearchCreditService', () => {
     expect(down.refunds.refund).toHaveBeenCalledTimes(1);
 
     const twice = build();
-    twice.refunds.refund.mockRejectedValue(Object.assign(new Error('unique'), { code: 'P2002' }));
+    twice.refunds.refund.mockRejectedValue(
+      Object.assign(new Error('unique'), { sqlState: '23505' }),
+    );
     await expect(
       twice.service.refund({ userId: 'u1', creditRequestId: 'dr:adm-1', since: new Date() }),
     ).rejects.toThrow('unique');

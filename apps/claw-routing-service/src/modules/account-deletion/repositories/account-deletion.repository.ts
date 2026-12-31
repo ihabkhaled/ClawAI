@@ -1,4 +1,5 @@
 import { Injectable } from '@nestjs/common';
+import { or } from '@prisma/orm-postgres/orm-client';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 
@@ -14,26 +15,34 @@ export class AccountDeletionRepository {
    * decisions, because a feedback row can outlive its decision (its link is set to null).
    */
   async deleteDecisionBatch(userId: string, take: number): Promise<number> {
-    return this.prisma.$transaction(async (tx) => {
-      const decisions = await tx.routingDecision.findMany({
-        where: { userId },
-        select: { id: true, threadId: true },
-        orderBy: { id: 'asc' },
-        take,
-      });
+    return this.prisma.transaction(async (tx) => {
+      const decisions = await tx.orm.public.RoutingDecision.where({ userId })
+        .select('id', 'threadId')
+        .orderBy((decision) => decision.id.asc())
+        .limit(take)
+        .all();
       if (decisions.length === 0) return 0;
       const ids = decisions.map((decision) => decision.id);
       const threadIds = [...new Set(decisions.map((decision) => decision.threadId))];
-      const dependents = {
-        OR: [{ routingDecisionId: { in: ids } }, { threadId: { in: threadIds } }],
-      };
-      await tx.replayCase.deleteMany({ where: { decisionId: { in: ids } } });
-      await tx.routingFeedbackRecord.deleteMany({ where: dependents });
-      await tx.routingOutcomeRecord.deleteMany({ where: dependents });
-      await tx.routerProviderAttempt.deleteMany({ where: { decisionId: { in: ids } } });
-      await tx.routingCandidateScore.deleteMany({ where: { decisionId: { in: ids } } });
-      const removed = await tx.routingDecision.deleteMany({ where: { id: { in: ids }, userId } });
-      return removed.count;
+      await tx.orm.public.ReplayCase.where((caseRow) =>
+        caseRow.decisionId.in(ids),
+      ).deleteAndCount();
+      await tx.orm.public.RoutingFeedbackRecord.where((record) =>
+        or(record.routingDecisionId.in(ids), record.threadId.in(threadIds)),
+      ).deleteAndCount();
+      await tx.orm.public.RoutingOutcomeRecord.where((record) =>
+        or(record.routingDecisionId.in(ids), record.threadId.in(threadIds)),
+      ).deleteAndCount();
+      await tx.orm.public.RouterProviderAttempt.where((attempt) =>
+        attempt.decisionId.in(ids),
+      ).deleteAndCount();
+      await tx.orm.public.RoutingCandidateScore.where((score) =>
+        score.decisionId.in(ids),
+      ).deleteAndCount();
+      const removed = await tx.orm.public.RoutingDecision.where({ userId })
+        .where((decision) => decision.id.in(ids))
+        .deleteAndCount();
+      return removed;
     });
   }
 
@@ -43,29 +52,24 @@ export class AccountDeletionRepository {
    */
   async detachUserReferences(userId: string, placeholder: string): Promise<number> {
     const results = [
-      await this.prisma.modelCostVersion.updateMany({
-        where: { createdByUserId: userId },
-        data: { createdByUserId: null },
-      }),
-      await this.prisma.routerConfiguration.updateMany({
-        where: { publishedBy: userId },
-        data: { publishedBy: null },
-      }),
-      await this.prisma.routerAdminOverride.updateMany({
-        where: { setBy: userId },
-        data: { setBy: placeholder },
+      await this.prisma.orm.public.ModelCostVersion.where({
+        createdByUserId: userId,
+      }).updateAndCount({ createdByUserId: null }),
+      await this.prisma.orm.public.RouterConfiguration.where({
+        publishedBy: userId,
+      }).updateAndCount({ publishedBy: null }),
+      await this.prisma.orm.public.RouterAdminOverride.where({ setBy: userId }).updateAndCount({
+        setBy: placeholder,
       }),
       // An admin who edited a setting: the registry keeps the change, not the account (same end state as auth's
       // ON DELETE SET NULL). The history stays append-only otherwise.
-      await this.prisma.tunableSettingHistory.updateMany({
-        where: { actorUserId: userId },
-        data: { actorUserId: null },
-      }),
-      await this.prisma.tunableSetting.updateMany({
-        where: { updatedByUserId: userId },
-        data: { updatedByUserId: null },
-      }),
+      await this.prisma.orm.public.TunableSettingHistory.where({
+        actorUserId: userId,
+      }).updateAndCount({ actorUserId: null }),
+      await this.prisma.orm.public.TunableSetting.where({ updatedByUserId: userId }).updateAndCount(
+        { updatedByUserId: null },
+      ),
     ];
-    return results.reduce((total, result) => total + result.count, 0);
+    return results.reduce((total, count) => total + count, 0);
   }
 }

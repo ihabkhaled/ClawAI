@@ -1,3 +1,4 @@
+import { param } from '@prisma/orm-postgres/runtime';
 import { Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 
@@ -43,7 +44,9 @@ export class CreditFreeAllowanceRepository {
       return false;
     }
     this.logger.debug(`tryConsume: provider=${key.provider} period=${key.periodKey}`);
-    const rows = await this.prisma.$queryRaw<{ used_count: number }[]>`
+    const budget = param(budgetMicroUsd, { codecId: 'pg/int8@1' });
+    const rows = await this.prisma.query(
+      this.prisma.raw.sql`
       INSERT INTO credit_free_allowance_usage
         (id, user_id, provider, period_key, used_count, spent_micro_usd, created_at, updated_at)
       VALUES (${randomUUID()}, ${key.userId}, ${key.provider}, ${key.periodKey}, ${slot}::int, ${holdMicroUsd}::bigint, now(), now())
@@ -53,10 +56,13 @@ export class CreditFreeAllowanceRepository {
         spent_micro_usd = credit_free_allowance_usage.spent_micro_usd + ${holdMicroUsd}::bigint,
         updated_at = now()
       WHERE credit_free_allowance_usage.used_count < ${limit}
-        AND (${budgetMicroUsd}::bigint IS NULL
-          OR credit_free_allowance_usage.spent_micro_usd + ${holdMicroUsd}::bigint <= ${budgetMicroUsd}::bigint)
+        AND (${budget}::bigint IS NULL
+          OR credit_free_allowance_usage.spent_micro_usd + ${holdMicroUsd}::bigint <= ${budget}::bigint)
       RETURNING used_count
-    `;
+    `
+        .returnsRow({ used_count: 'pg/int4@1' })
+        .build(),
+    );
     return rows.length > 0;
   }
 
@@ -71,7 +77,8 @@ export class CreditFreeAllowanceRepository {
   ): Promise<void> {
     const slot = countsSlot ? 1 : 0;
     this.logger.debug(`giveBack: provider=${key.provider} period=${key.periodKey}`);
-    await this.prisma.$executeRaw`
+    await this.prisma.execute(
+      this.prisma.raw.sql`
       UPDATE credit_free_allowance_usage
       SET used_count = GREATEST(used_count - ${slot}::int, 0),
           spent_micro_usd = GREATEST(spent_micro_usd - ${holdMicroUsd}::bigint, 0),
@@ -79,7 +86,10 @@ export class CreditFreeAllowanceRepository {
       WHERE user_id = ${key.userId}
         AND provider = ${key.provider}
         AND period_key = ${key.periodKey}
-    `;
+    `
+        .affectedCount()
+        .build(),
+    );
   }
 
   /**
@@ -87,14 +97,18 @@ export class CreditFreeAllowanceRepository {
    * minus held, so a cheap call frees budget for the next one. Never below zero.
    */
   async adjustSpend(key: CreditFreeAllowanceCounterKey, deltaMicroUsd: bigint): Promise<void> {
-    await this.prisma.$executeRaw`
+    await this.prisma.execute(
+      this.prisma.raw.sql`
       UPDATE credit_free_allowance_usage
       SET spent_micro_usd = GREATEST(spent_micro_usd + ${deltaMicroUsd}::bigint, 0),
           updated_at = now()
       WHERE user_id = ${key.userId}
         AND provider = ${key.provider}
         AND period_key = ${key.periodKey}
-    `;
+    `
+        .affectedCount()
+        .build(),
+    );
   }
 
   /** The user's total for one month (the single `*` counter): requests and cost, zero when no row exists. */
@@ -102,16 +116,13 @@ export class CreditFreeAllowanceRepository {
     userId: string,
     periodKey: string,
   ): Promise<{ usedCount: number; spentMicroUsd: bigint }> {
-    const row = await this.prisma.creditFreeAllowanceUsage.findUnique({
-      where: {
-        userId_provider_periodKey: {
-          userId,
-          provider: FREE_ALLOWANCE_TOTAL_COUNTER_KEY,
-          periodKey,
-        },
-      },
-      select: { usedCount: true, spentMicroUsd: true },
-    });
+    const row = await this.prisma.orm.public.CreditFreeAllowanceUsage.where({
+      userId,
+      provider: FREE_ALLOWANCE_TOTAL_COUNTER_KEY,
+      periodKey,
+    })
+      .select('usedCount', 'spentMicroUsd')
+      .first();
     return { usedCount: row?.usedCount ?? 0, spentMicroUsd: row?.spentMicroUsd ?? 0n };
   }
 }

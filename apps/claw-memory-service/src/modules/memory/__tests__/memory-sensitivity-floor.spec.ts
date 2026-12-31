@@ -5,12 +5,8 @@ import { RabbitMQService } from '@claw/shared-rabbitmq';
 import { type Mock, vi } from 'vitest';
 import { GlobalExceptionFilter } from '../../../app/filters/global-exception.filter';
 import { ResourceEntitlementService } from '../../../common/services/resource-entitlement.service';
-import {
-  type MemoryRecord,
-  MemorySensitivity,
-  MemorySuggestionStatus,
-  MemoryType,
-} from '../../../generated/prisma';
+import { MemorySensitivity, MemorySuggestionStatus, MemoryType } from '../../../generated/prisma';
+import type { MemoryRecord } from '../../../infrastructure/database/prisma/visible-columns.types';
 import { MemoryAuditService } from '../../memory-audit/services/memory-audit.service';
 import { MemoryPreferenceService } from '../../memory-preferences/services/memory-preference.service';
 import { MemorySuggestionsController } from '../../memory-suggestions/controllers/memory-suggestions.controller';

@@ -1,7 +1,8 @@
 import { Body, Controller, Delete, Get, Param, Post, Query } from '@nestjs/common';
 import { Permission } from '@claw/shared-types';
 import { RequirePermissions } from '@claw/shared-entitlements';
-import type { MemoryRecord, MemorySuggestion } from '../../../generated/prisma';
+import type { MemorySuggestion } from '../../../generated/prisma';
+import type { MemoryRecord } from '../../../infrastructure/database/prisma/visible-columns.types';
 import { ZodValidationPipe } from '../../../app/pipes/zod-validation.pipe';
 import { CurrentUser } from '../../../app/decorators/current-user.decorator';
 import type { AuthenticatedUser, PaginatedResult } from '../../../common/types';

@@ -16,30 +16,32 @@ export class ChatConsentsRepository {
     toolName: string;
     now: Date;
   }): Promise<boolean> {
-    const row = await this.prisma.pluginChatConsent.findFirst({
-      where: {
-        userId: input.userId,
-        conversationId: input.conversationId,
-        targetKey: input.targetKey,
-        toolName: input.toolName,
-        expiresAt: { gt: input.now },
-      },
-      select: { id: true },
-    });
+    const row = await this.prisma.orm.public.PluginChatConsent.where({
+      userId: input.userId,
+      conversationId: input.conversationId,
+      targetKey: input.targetKey,
+      toolName: input.toolName,
+    })
+      .where((consent) => consent.expiresAt.gt(input.now))
+      .select('id')
+      .first();
     return row !== null;
   }
 
   async listActive(userId: string, now: Date, limit: number): Promise<ChatGrantRow[]> {
-    const rows = await this.prisma.pluginChatConsent.findMany({
-      where: { userId, expiresAt: { gt: now } },
-      orderBy: { grantedAt: 'desc' },
-      take: limit,
-    });
+    const rows = await this.prisma.orm.public.PluginChatConsent.where({ userId })
+      .where((consent) => consent.expiresAt.gt(now))
+      .orderBy((consent) => consent.grantedAt.desc())
+      .limit(limit)
+      .all();
     return rows.map(mapGrantRow);
   }
 
   async revoke(userId: string, id: string): Promise<boolean> {
-    const result = await this.prisma.pluginChatConsent.deleteMany({ where: { id, userId } });
-    return result.count > 0;
+    const result = await this.prisma.orm.public.PluginChatConsent.where({
+      id,
+      userId,
+    }).deleteAndCount();
+    return result > 0;
   }
 }

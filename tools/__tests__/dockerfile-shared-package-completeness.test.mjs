@@ -72,7 +72,10 @@ test('every service Dockerfile builds every shared package the service declares'
     }
   }
 
-  assert.ok(checkedDockerfiles >= 30, `expected at least 30 Dockerfiles, checked ${checkedDockerfiles}`);
+  assert.ok(
+    checkedDockerfiles >= 30,
+    `expected at least 30 Dockerfiles, checked ${checkedDockerfiles}`,
+  );
   assert.deepEqual(
     violations,
     [],
@@ -80,16 +83,16 @@ test('every service Dockerfile builds every shared package the service declares'
   );
 });
 
-test('Threads generation runner can resolve Prisma migration engines as non-root', () => {
+test('Threads generation runner can migrate as non-root', () => {
   const dockerfilePath = repoPath('apps/claw-thread-generation-service/Dockerfile');
   const source = readFileSync(dockerfilePath, 'utf8');
   const nodeModulesCopy = source.indexOf('COPY --from=prod-deps /app/node_modules ./node_modules');
-  const enginesOwnerChange = source.indexOf(
-    'RUN chown -R nestjs:nestjs /app/node_modules/@prisma/engines',
-  );
+  const migrateCopy = source.indexOf('COPY tools/prisma/migrate-service.mjs');
   const nonRootUser = source.indexOf('USER nestjs');
 
-  assert.ok(nodeModulesCopy >= 0, 'production image must include installed Prisma engines');
-  assert.ok(enginesOwnerChange > nodeModulesCopy, 'grant engine write access after copying dependencies');
-  assert.ok(nonRootUser > enginesOwnerChange, 'grant engine write access before dropping root');
+  assert.ok(nodeModulesCopy >= 0, 'production image must include the installed Prisma commands');
+  assert.ok(migrateCopy >= 0, 'production image must include the migration runner');
+  assert.ok(nonRootUser > migrateCopy && nonRootUser > nodeModulesCopy);
+  // Prisma 8 has no engine that writes beside itself at start, so nothing is handed to the user.
+  assert.doesNotMatch(source, /@prisma\/engines/u);
 });

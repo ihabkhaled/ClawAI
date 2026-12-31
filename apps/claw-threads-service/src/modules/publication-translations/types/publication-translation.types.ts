@@ -26,14 +26,6 @@ export type ReadyTranslation = { title: string; markdown: string };
 
 export type TranslatedSitemapItem = { slug: string; translatedAt: Date };
 
-/** One row of the due query before its strings become typed values. */
-export type DueTranslationRow = {
-  publicationId: string;
-  locale: string;
-  sourceLocale: string;
-  revision: number;
-};
-
 export type TranslationPassCounts = { claimed: number; ready: number; failed: number };
 
 /** One model reply: its text and the model that wrote it. */

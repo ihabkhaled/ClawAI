@@ -1,5 +1,10 @@
+import { and, or } from '@prisma/orm-postgres/orm-client';
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable, Logger } from '@nestjs/common';
-import { type File, FileIngestionStatus, FilePurpose, Prisma } from '../../../generated/prisma';
+import { type File, FileIngestionStatus, FilePurpose } from '../../../generated/prisma';
+import { containsPattern } from '../../../common/utilities/like-pattern.utility';
+import { FILE_METADATA_COLUMNS, FILE_ROW_COLUMNS } from '../constants/file-columns.constants';
+import type { FileCondition } from '../types/file-columns.types';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { ACCOUNT_WRITE_TRANSACTION_OPTIONS } from '../../../common/constants/account-write.constants';
 import { isOwnerDeleted } from '../../../common/utilities/account-lock.utility';
@@ -43,9 +48,9 @@ export class FilesRepository {
   /** The new row without its stored bytes; null when the owner's account was deleted (ADR-266). */
   async create(data: CreateFileData): Promise<FileRow | null> {
     this.logger.debug(`create: mimeType=${data.mimeType}`);
-    return this.prisma.$transaction(async (transaction) => {
+    return this.prisma.transaction(async (transaction) => {
       const deleted = await isOwnerDeleted(transaction, data.userId);
-      return deleted ? null : transaction.file.create({ data, omit: { content: true } });
+      return deleted ? null : transaction.orm.public.File.select(...FILE_ROW_COLUMNS).create(data);
     }, ACCOUNT_WRITE_TRANSACTION_OPTIONS);
   }
 
@@ -56,32 +61,34 @@ export class FilesRepository {
     id: string,
     options?: FindFileOptions,
   ): Promise<FileWithChunks | OwnerFileView | null> {
-    if (options?.metadataOnly === true) {
-      return this.prisma.file.findUnique({
-        where: { id },
-        omit: { content: true, extractedText: true },
-      });
-    }
-    return this.prisma.file.findUnique({
-      where: { id },
-      include: { chunks: { orderBy: { chunkIndex: 'asc' } } },
-    });
+    const row = this.prisma.orm.public.File.where({ id });
+    return options?.metadataOnly === true
+      ? row.select(...FILE_METADATA_COLUMNS).first()
+      : row
+          .include('chunks', (chunks) => chunks.orderBy((chunk) => chunk.chunkIndex.asc()))
+          .first();
   }
 
   /** The row with its text, without the stored bytes or the chunks. */
   async findRowById(id: string): Promise<FileRow | null> {
-    return this.prisma.file.findUnique({ where: { id }, omit: { content: true } });
+    return this.prisma.orm.public.File.where({ id })
+      .select(...FILE_ROW_COLUMNS)
+      .first();
   }
 
   /** Whether the row keeps a base64 copy, asked without reading it. Archive children keep none. */
   async hasStoredContent(id: string): Promise<boolean> {
-    const rows = await this.prisma.file.count({ where: { id, content: { not: null } } });
+    const rows = (
+      await this.prisma.orm.public.File.where({ id })
+        .where((file) => file.content.isNotNull())
+        .aggregate((agg) => ({ total: agg.count() }))
+    ).total;
     return rows > 0;
   }
 
   /** The stored base64 copy alone, for when the copy on disk cannot be read. */
   async findStoredContent(id: string): Promise<string | null> {
-    const row = await this.prisma.file.findUnique({ where: { id }, select: { content: true } });
+    const row = await this.prisma.orm.public.File.where({ id }).select('content').first();
     return row?.content ?? null;
   }
 
@@ -93,10 +100,10 @@ export class FilesRepository {
     if (ids.length === 0) {
       return new Set();
     }
-    const rows = await this.prisma.file.findMany({
-      where: { AND: [{ id: { in: [...ids] } }, placeholderRowWhere()] },
-      select: { id: true },
-    });
+    const rows = await this.prisma.orm.public.File.where((file) => file.id.in([...ids]))
+      .where(placeholderRowWhere())
+      .select('id')
+      .all();
     return new Set(rows.map((row) => row.id));
   }
 
@@ -105,24 +112,21 @@ export class FilesRepository {
    * as both, so one page of large files is hundreds of megabytes.
    */
   async findAll(filters: FileFilters, page: number, limit: number): Promise<OwnerFileView[]> {
-    const where = this.buildWhereClause(filters);
-    const skip = (page - 1) * limit;
-
-    return this.prisma.file.findMany({
-      where,
-      skip,
-      take: limit,
-      orderBy: { createdAt: 'desc' },
-      omit: { content: true, extractedText: true },
-    });
+    return this.matching(filters)
+      .select(...FILE_METADATA_COLUMNS)
+      .orderBy((file) => file.createdAt.desc())
+      .offset((page - 1) * limit)
+      .limit(limit)
+      .all();
   }
 
   async updateIngestionStatus(id: string, status: FileIngestionStatus): Promise<void> {
-    await this.prisma.file.update({
-      where: { id },
-      data: { ingestionStatus: status },
-      select: { id: true },
-    });
+    requireRow(
+      await this.prisma.orm.public.File.where({ id })
+        .select('id')
+        .updateFirst({ ingestionStatus: status }),
+      'File',
+    );
   }
 
   /**
@@ -141,15 +145,14 @@ export class FilesRepository {
       status: FileIngestionStatus;
     },
   ): Promise<void> {
-    await this.prisma.file.update({
-      where: { id },
-      data: {
+    requireRow(
+      await this.prisma.orm.public.File.where({ id }).select('id').updateFirst({
         extractedText: result.extractedText,
         extractionError: result.extractionError,
         ingestionStatus: result.status,
-      },
-      select: { id: true },
-    });
+      }),
+      'File',
+    );
   }
 
   /**
@@ -166,20 +169,18 @@ export class FilesRepository {
    * wrote the row; the caller publishes its event only when it did.
    */
   async saveVideoExtractionResult(id: string, write: VideoExtractionWrite): Promise<boolean> {
-    const { count } = await this.prisma.file.updateMany({
-      where: {
-        id,
-        ingestionStatus: FileIngestionStatus.COMPLETED,
-        extractionError: null,
-        extractedText: { startsWith: VIDEO_PLACEHOLDER_PREFIX },
-      },
-      data: {
+    const count = await this.prisma.orm.public.File.where({
+      id,
+      ingestionStatus: FileIngestionStatus.COMPLETED,
+      extractionError: null,
+    })
+      .where((file) => file.extractedText.like(`${VIDEO_PLACEHOLDER_PREFIX}%`))
+      .updateAndCount({
         extractedText: write.extractedText,
         extractionError: write.extractionError,
         ingestionStatus: write.status,
         extractionMetadata: write.metadata,
-      },
-    });
+      });
     return count === 1;
   }
 
@@ -191,11 +192,11 @@ export class FilesRepository {
    * sweeper uses this to close them out.
    */
   async findStaleProcessingBefore(cutoff: Date, limit: number): Promise<File[]> {
-    return this.prisma.file.findMany({
-      where: { ingestionStatus: 'PROCESSING', updatedAt: { lt: cutoff } },
-      take: limit,
-      orderBy: { updatedAt: 'asc' },
-    });
+    return this.prisma.orm.public.File.where({ ingestionStatus: 'PROCESSING' })
+      .where((file) => file.updatedAt.lt(cutoff))
+      .orderBy((file) => file.updatedAt.asc())
+      .limit(limit)
+      .all();
   }
 
   /**
@@ -203,13 +204,11 @@ export class FilesRepository {
    * COMPLETED or FAILED keeps what it has. Returns whether this call wrote.
    */
   async failIfUnfinished(id: string, reason: string): Promise<boolean> {
-    const { count } = await this.prisma.file.updateMany({
-      where: {
-        id,
-        ingestionStatus: { in: [FileIngestionStatus.PENDING, FileIngestionStatus.PROCESSING] },
-      },
-      data: { extractionError: reason, ingestionStatus: FileIngestionStatus.FAILED },
-    });
+    const count = await this.prisma.orm.public.File.where({ id })
+      .where((file) =>
+        file.ingestionStatus.in([FileIngestionStatus.PENDING, FileIngestionStatus.PROCESSING]),
+      )
+      .updateAndCount({ extractionError: reason, ingestionStatus: FileIngestionStatus.FAILED });
     return count === 1;
   }
 
@@ -232,12 +231,14 @@ export class FilesRepository {
     limit: number,
     archiveReason: string,
   ): Promise<StalePendingOutcome> {
-    const stale = await this.prisma.file.findMany({
-      where: { ingestionStatus: FileIngestionStatus.PENDING, createdAt: { lt: cutoff } },
-      select: { id: true, mimeType: true },
-      take: limit,
-      orderBy: { createdAt: 'asc' },
-    });
+    const stale = await this.prisma.orm.public.File.where({
+      ingestionStatus: FileIngestionStatus.PENDING,
+    })
+      .where((file) => file.createdAt.lt(cutoff))
+      .select('id', 'mimeType')
+      .orderBy((file) => file.createdAt.asc())
+      .limit(limit)
+      .all();
     const archiveIds = stale
       .filter((row) => ARCHIVE_MIME_TYPES.includes(row.mimeType))
       .map((row) => row.id);
@@ -246,19 +247,20 @@ export class FilesRepository {
       .map((row) => row.id);
     const failed =
       archiveIds.length === 0
-        ? { count: 0 }
-        : await this.prisma.file.updateMany({
-            where: { id: { in: archiveIds }, ingestionStatus: FileIngestionStatus.PENDING },
-            data: { extractionError: archiveReason, ingestionStatus: FileIngestionStatus.FAILED },
-          });
+        ? 0
+        : await this.prisma.orm.public.File.where({ ingestionStatus: FileIngestionStatus.PENDING })
+            .where((file) => file.id.in(archiveIds))
+            .updateAndCount({
+              extractionError: archiveReason,
+              ingestionStatus: FileIngestionStatus.FAILED,
+            });
     const completed =
       otherIds.length === 0
-        ? { count: 0 }
-        : await this.prisma.file.updateMany({
-            where: { id: { in: otherIds }, ingestionStatus: FileIngestionStatus.PENDING },
-            data: { ingestionStatus: FileIngestionStatus.COMPLETED },
-          });
-    return { failed: failed.count, completed: completed.count };
+        ? 0
+        : await this.prisma.orm.public.File.where({ ingestionStatus: FileIngestionStatus.PENDING })
+            .where((file) => file.id.in(otherIds))
+            .updateAndCount({ ingestionStatus: FileIngestionStatus.COMPLETED });
+    return { failed, completed };
   }
 
   /**
@@ -270,18 +272,19 @@ export class FilesRepository {
     skipIds: ReadonlyArray<string>,
     limit: number,
   ): Promise<FileRow[]> {
-    return this.prisma.file.findMany({
-      where: {
-        ingestionStatus: FileIngestionStatus.PENDING,
-        mimeType: { in: [...ARCHIVE_MIME_TYPES] },
-        createdAt: { lt: before },
-        id: { notIn: [...skipIds] },
-        ...this.notExpiredWhere(),
-      },
-      omit: { content: true },
-      take: limit,
-      orderBy: { createdAt: 'asc' },
-    });
+    return this.prisma.orm.public.File.where({ ingestionStatus: FileIngestionStatus.PENDING })
+      .where((file) =>
+        and(
+          file.mimeType.in([...ARCHIVE_MIME_TYPES]),
+          file.createdAt.lt(before),
+          file.id.notIn([...skipIds]),
+        ),
+      )
+      .where(this.notExpired())
+      .select(...FILE_ROW_COLUMNS)
+      .orderBy((file) => file.createdAt.asc())
+      .limit(limit)
+      .all();
   }
 
   /**
@@ -289,17 +292,20 @@ export class FilesRepository {
    * and untouched since `cutoff` — what the stale-video recovery re-queues.
    */
   async findStaleVideoPlaceholders(cutoff: Date, limit: number): Promise<File[]> {
-    return this.prisma.file.findMany({
-      where: {
-        mimeType: { startsWith: 'video/' },
-        ingestionStatus: FileIngestionStatus.COMPLETED,
-        extractionError: null,
-        extractedText: { startsWith: VIDEO_PLACEHOLDER_PREFIX },
-        updatedAt: { lt: cutoff },
-      },
-      take: limit,
-      orderBy: { updatedAt: 'asc' },
-    });
+    return this.prisma.orm.public.File.where({
+      ingestionStatus: FileIngestionStatus.COMPLETED,
+      extractionError: null,
+    })
+      .where((file) =>
+        and(
+          file.mimeType.like('video/%'),
+          file.extractedText.like(`${VIDEO_PLACEHOLDER_PREFIX}%`),
+          file.updatedAt.lt(cutoff),
+        ),
+      )
+      .orderBy((file) => file.updatedAt.asc())
+      .limit(limit)
+      .all();
   }
 
   /**
@@ -308,51 +314,42 @@ export class FilesRepository {
    * awaiting its job: a job that just landed is never touched.
    */
   async touchVideoPlaceholder(id: string): Promise<boolean> {
-    const { count } = await this.prisma.file.updateMany({
-      where: {
-        id,
-        ingestionStatus: FileIngestionStatus.COMPLETED,
-        extractionError: null,
-        extractedText: { startsWith: VIDEO_PLACEHOLDER_PREFIX },
-      },
-      data: { updatedAt: new Date() },
-    });
+    const count = await this.prisma.orm.public.File.where({
+      id,
+      ingestionStatus: FileIngestionStatus.COMPLETED,
+      extractionError: null,
+    })
+      .where((file) => file.extractedText.like(`${VIDEO_PLACEHOLDER_PREFIX}%`))
+      .updateAndCount({ updatedAt: new Date() });
     return count === 1;
   }
 
   /** Writes `REMOVAL_REQUESTED_EXPIRY`: no entry can be linked to this row from now on. */
   async markForRemoval(id: string): Promise<void> {
-    await this.prisma.file.updateMany({
-      where: { id },
-      data: { retentionExpiresAt: REMOVAL_REQUESTED_EXPIRY },
+    await this.prisma.orm.public.File.where({ id }).updateAndCount({
+      retentionExpiresAt: REMOVAL_REQUESTED_EXPIRY,
     });
   }
 
   /** Every file extracted from `parentFileId` that belongs to the same owner. */
   async findChildrenForRemoval(parentFileId: string, userId: string): Promise<RemovableFile[]> {
-    return this.prisma.file.findMany({
-      where: { parentFileId, userId },
-      select: {
-        id: true,
-        userId: true,
-        filename: true,
-        storagePath: true,
-        sizeBytes: true,
-        retentionExpiresAt: true,
-      },
-    });
+    return this.prisma.orm.public.File.where({ parentFileId, userId })
+      .select('id', 'userId', 'filename', 'storagePath', 'sizeBytes', 'retentionExpiresAt')
+      .all();
   }
 
   /** Deletes the row (chunks cascade). False when another removal already did. */
   async deleteIfPresent(id: string): Promise<boolean> {
-    const { count } = await this.prisma.file.deleteMany({ where: { id } });
+    const count = await this.prisma.orm.public.File.where({ id }).deleteAndCount();
     return count > 0;
   }
 
   /** Whether the row exists and is neither expired nor being removed. */
   async isLiveRow(id: string): Promise<boolean> {
-    const rows = await this.prisma.file.count({ where: { id, ...this.notExpiredWhere() } });
-    return rows > 0;
+    const { total } = await this.prisma.orm.public.File.where({ id })
+      .where(this.notExpired())
+      .aggregate((agg) => ({ total: agg.count() }));
+    return total > 0;
   }
 
   /**
@@ -367,33 +364,37 @@ export class FilesRepository {
     archivePath: string,
   ): Promise<FileRow | null> {
     this.logger.debug(`createExtractedChild: parentFileId=${parentFileId}`);
-    return this.prisma.$transaction(async (transaction) => {
+    return this.prisma.transaction(async (transaction) => {
       if (await isOwnerDeleted(transaction, data.userId)) {
         return null;
       }
-      const { count } = await transaction.file.updateMany({
-        where: { id: parentFileId, userId: data.userId, ...this.notExpiredWhere() },
-        data: { updatedAt: new Date() },
-      });
+      // The write locks the archive's row until commit.
+      const count = await transaction.orm.public.File.where({
+        id: parentFileId,
+        userId: data.userId,
+      })
+        .where(this.notExpired())
+        .updateAndCount({ updatedAt: new Date() });
       if (count === 0) {
         return null;
       }
-      return transaction.file.create({
-        data: { ...data, parentFileId, isExtracted: true, archivePath },
-        omit: { content: true },
+      return transaction.orm.public.File.select(...FILE_ROW_COLUMNS).create({
+        ...data,
+        parentFileId,
+        isExtracted: true,
+        archivePath,
       });
     }, ACCOUNT_WRITE_TRANSACTION_OPTIONS);
   }
 
   /** The next owners that have a file, in id order after `afterUserId`, for the orphan-owner sweep. */
   async findOwnerIdsAfter(afterUserId: string, limit: number): Promise<string[]> {
-    const rows = await this.prisma.file.findMany({
-      where: { userId: { gt: afterUserId } },
-      distinct: ['userId'],
-      select: { userId: true },
-      orderBy: { userId: 'asc' },
-      take: limit,
-    });
+    const rows = await this.prisma.orm.public.File.where((file) => file.userId.gt(afterUserId))
+      .select('userId')
+      .distinct('userId')
+      .orderBy((file) => file.userId.asc())
+      .limit(limit)
+      .all();
     return rows.map((row) => row.userId);
   }
 
@@ -403,28 +404,23 @@ export class FilesRepository {
     afterId: string,
     limit: number,
   ): Promise<RemovableFile[]> {
-    return this.prisma.file.findMany({
-      where: { userId, id: { gt: afterId } },
-      select: {
-        id: true,
-        userId: true,
-        filename: true,
-        storagePath: true,
-        sizeBytes: true,
-        retentionExpiresAt: true,
-      },
-      take: limit,
-      orderBy: { id: 'asc' },
-    });
+    return this.prisma.orm.public.File.where({ userId })
+      .where((file) => file.id.gt(afterId))
+      .select('id', 'userId', 'filename', 'storagePath', 'sizeBytes', 'retentionExpiresAt')
+      .orderBy((file) => file.id.asc())
+      .limit(limit)
+      .all();
   }
 
   /** Every row of one account, archive entries included. */
   async countByOwner(userId: string): Promise<number> {
-    return this.prisma.file.count({ where: { userId } });
+    return this.prisma.orm.public.File.where({ userId })
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 
-  private notExpiredWhere(): Prisma.FileWhereInput {
-    return { OR: [{ retentionExpiresAt: null }, { retentionExpiresAt: { gt: new Date() } }] };
+  private notExpired(): FileCondition {
+    return (file) => or(file.retentionExpiresAt.isNull(), file.retentionExpiresAt.gt(new Date()));
   }
 
   /**
@@ -432,23 +428,14 @@ export class FilesRepository {
    * The archive manifest reads this once per child to classify it.
    */
   async findExtractionState(id: string): Promise<ChildExtractionState | null> {
-    return this.prisma.file.findUnique({
-      where: { id },
-      select: {
-        mimeType: true,
-        extractedText: true,
-        extractionError: true,
-        ingestionStatus: true,
-      },
-    });
+    return this.prisma.orm.public.File.where({ id })
+      .select('mimeType', 'extractedText', 'extractionError', 'ingestionStatus')
+      .first();
   }
 
   /** Only the extracted text of one row — what the archive manifest packs. */
   async findExtractedText(id: string): Promise<string | null> {
-    const row = await this.prisma.file.findUnique({
-      where: { id },
-      select: { extractedText: true },
-    });
+    const row = await this.prisma.orm.public.File.where({ id }).select('extractedText').first();
     return row?.extractedText ?? null;
   }
 
@@ -460,16 +447,17 @@ export class FilesRepository {
       `recordExtractionMetadata: id=${id} children=${String(metadata.childFileCount)} bytes=${String(metadata.totalExtractedBytes)}`,
     );
     // The parent is the archive itself, whose row holds the whole upload as base64.
-    await this.prisma.file.update({
-      where: { id },
-      data: { extractionMetadata: metadata },
-      select: { id: true },
-    });
+    requireRow(
+      await this.prisma.orm.public.File.where({ id })
+        .select('id')
+        .updateFirst({ extractionMetadata: metadata }),
+      'File',
+    );
   }
 
   async countAll(filters: FileFilters): Promise<number> {
-    const where = this.buildWhereClause(filters);
-    return this.prisma.file.count({ where });
+    const { total } = await this.matching(filters).aggregate((agg) => ({ total: agg.count() }));
+    return total;
   }
 
   /**
@@ -481,14 +469,14 @@ export class FilesRepository {
     if (parentIds.length === 0) {
       return counts;
     }
-    const groups = await this.prisma.file.groupBy({
-      by: ['parentFileId'],
-      where: { parentFileId: { in: [...parentIds] } },
-      _count: { _all: true },
-    });
+    const groups = await this.prisma.orm.public.File.where((file) =>
+      file.parentFileId.in([...parentIds]),
+    )
+      .groupBy('parentFileId')
+      .aggregate((agg) => ({ total: agg.count() }));
     for (const group of groups) {
       if (group.parentFileId !== null) {
-        counts.set(group.parentFileId, group._count._all);
+        counts.set(group.parentFileId, group.total);
       }
     }
     return counts;
@@ -501,64 +489,46 @@ export class FilesRepository {
    * chunks.
    */
   async findForUnlockRetry(id: string): Promise<File | null> {
-    return this.prisma.file.findUnique({ where: { id } });
+    return this.prisma.orm.public.File.where({ id }).first();
   }
 
   /** Who owns a file and whether it is an archive waiting for a password. */
   async findArchiveState(id: string): Promise<ArchiveStateRow | null> {
-    return this.prisma.file.findUnique({
-      where: { id },
-      select: {
-        userId: true,
-        filename: true,
-        mimeType: true,
-        ingestionStatus: true,
-        extractionError: true,
-        extractionMetadata: true,
-        storagePath: true,
-      },
-    });
+    return this.prisma.orm.public.File.where({ id })
+      .select(
+        'userId',
+        'filename',
+        'mimeType',
+        'ingestionStatus',
+        'extractionError',
+        'extractionMetadata',
+        'storagePath',
+      )
+      .first();
   }
 
   /** An archive's own row, without its original bytes or chunks. */
   async findArchiveParent(id: string): Promise<ArchiveParentRow | null> {
-    return this.prisma.file.findUnique({
-      where: { id },
-      select: {
-        id: true,
-        userId: true,
-        filename: true,
-        extractedText: true,
-        extractionError: true,
-        ingestionStatus: true,
-      },
-    });
+    return this.prisma.orm.public.File.where({ id })
+      .select('id', 'userId', 'filename', 'extractedText', 'extractionError', 'ingestionStatus')
+      .first();
   }
 
   /** The files extracted from one archive, in path order, capped at `limit`. */
   async findArchiveChildren(parentFileId: string, limit: number): Promise<ArchiveChildRow[]> {
-    return this.prisma.file.findMany({
-      where: { parentFileId },
-      select: {
-        id: true,
-        archivePath: true,
-        filename: true,
-        sizeBytes: true,
-        mimeType: true,
-        ingestionStatus: true,
-      },
-      orderBy: { archivePath: 'asc' },
-      take: limit,
-    });
+    return this.prisma.orm.public.File.where({ parentFileId })
+      .select('id', 'archivePath', 'filename', 'sizeBytes', 'mimeType', 'ingestionStatus')
+      .orderBy((file) => file.archivePath.asc())
+      .limit(limit)
+      .all();
   }
 
   /** The path inside the archive of every file already extracted from it, owner-scoped. */
   async findExtractedChildPaths(parentFileId: string, userId: string): Promise<ArchiveChildPath[]> {
-    return this.prisma.file.findMany({
-      where: { parentFileId, userId },
-      select: { id: true, archivePath: true },
-      orderBy: { createdAt: 'asc' },
-    });
+    return this.prisma.orm.public.File.where({ parentFileId, userId })
+      .select('id', 'archivePath')
+      .orderBy((file) => file.createdAt.asc())
+      .all();
   }
 
   /** Every file extracted from one archive with where its bytes are, in path order, capped. */
@@ -567,16 +537,17 @@ export class FilesRepository {
     userId: string,
     limit: number,
   ): Promise<ArchiveChildFile[]> {
-    return this.prisma.file.findMany({
-      where: { parentFileId, userId },
-      select: { id: true, archivePath: true, filename: true, sizeBytes: true, storagePath: true },
-      orderBy: { archivePath: 'asc' },
-      take: limit,
-    });
+    return this.prisma.orm.public.File.where({ parentFileId, userId })
+      .select('id', 'archivePath', 'filename', 'sizeBytes', 'storagePath')
+      .orderBy((file) => file.archivePath.asc())
+      .limit(limit)
+      .all();
   }
 
   async countArchiveChildren(parentFileId: string): Promise<number> {
-    return this.prisma.file.count({ where: { parentFileId } });
+    return this.prisma.orm.public.File.where({ parentFileId })
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 
   // Slice C foundation 3 — file retention sweeper.
@@ -585,41 +556,39 @@ export class FilesRepository {
   // tick never holds the connection longer than necessary).
   async findExpiredBefore(cutoff: Date, limit: number): Promise<File[]> {
     this.logger.debug(`findExpiredBefore: cutoff=${cutoff.toISOString()} limit=${String(limit)}`);
-    return this.prisma.file.findMany({
-      where: {
-        retentionExpiresAt: {
-          not: null,
-          lt: cutoff,
-        },
-      },
-      take: limit,
-      orderBy: { retentionExpiresAt: 'asc' },
-    });
+    return this.prisma.orm.public.File.where((file) =>
+      and(file.retentionExpiresAt.isNotNull(), file.retentionExpiresAt.lt(cutoff)),
+    )
+      .orderBy((file) => file.retentionExpiresAt.asc())
+      .limit(limit)
+      .all();
   }
 
-  private buildWhereClause(filters: FileFilters): Prisma.FileWhereInput {
+  private matching(filters: FileFilters): PrismaService['orm']['public']['File'] {
+    const { ingestionStatus, now, search } = filters;
     // Top-level rows unless a parent is named: an archive's children are listed
     // under it, not on the page beside it, where 500 of them would fill every
     // page of the list.
     // Library files only: an image mask is part of one edit, not a file the owner
     // keeps. Reads by id (download, content, delete) do not filter on this.
-    const where: Prisma.FileWhereInput = {
+    // The status filter is the one the OWNER sees, not the stored column: a
+    // placeholder audio / video row stored COMPLETED is listed under PROCESSING
+    // (or FAILED) exactly as the response shows it (rule 42 items 10 + 12).
+    return this.prisma.orm.public.File.where({
       userId: filters.userId,
       parentFileId: filters.parentFileId ?? null,
       purpose: FilePurpose.LIBRARY,
-    };
-
-    // The status the OWNER sees, not the stored column: a placeholder audio /
-    // video row stored COMPLETED is listed under PROCESSING (or FAILED) exactly
-    // as the response shows it (rule 42 items 10 + 12). Query-level only.
-    if (filters.ingestionStatus !== undefined) {
-      where.AND = [effectiveIngestionStatusWhere(filters.ingestionStatus, filters.now)];
-    }
-
-    if (filters.search) {
-      where.filename = { contains: filters.search, mode: 'insensitive' };
-    }
-
-    return where;
+    })
+      .with(
+        (query) =>
+          ingestionStatus !== undefined &&
+          query.where(effectiveIngestionStatusWhere(ingestionStatus, now)),
+      )
+      .with(
+        (query) =>
+          search !== undefined &&
+          search !== '' &&
+          query.where((file) => file.filename.ilike(containsPattern(search))),
+      );
   }
 }

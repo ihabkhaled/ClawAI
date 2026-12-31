@@ -1,4 +1,5 @@
-import type { Prisma, PublicationCommentStatus } from '../../../generated/prisma';
+import type { PublicationCommentStatus } from '../../../generated/prisma';
+import type { PrismaSession } from '../../../generated/prisma/client';
 import type { PublicAuthor } from '../../author-identity/types/author-identity.types';
 
 export type CommentReactionValue = 'LIKE' | 'DISLIKE';
@@ -103,8 +104,8 @@ export type CommentReactionOutcome = {
   comment: { id: string; authorId: string | null; content: string };
 };
 
-/** A Prisma client or the transaction client inside `$transaction`. */
-export type CommentDbClient = Prisma.TransactionClient;
+/** The service's database client or an open transaction. */
+export type CommentDbClient = PrismaSession;
 
 export type PublicCommentPage = {
   items: PublicComment[];

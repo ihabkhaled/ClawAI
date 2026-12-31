@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
 
-import type { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import { CatalogBlockRepository } from '../catalog-block.repository';
 
 describe('CatalogBlockRepository', () => {
@@ -12,9 +12,11 @@ describe('CatalogBlockRepository', () => {
       create: vi.fn(() => Promise.resolve(row)),
       delete: vi.fn(() => Promise.resolve(row)),
     };
-    const repository = new CatalogBlockRepository({
-      researchBlockedDomain: table,
-    } as unknown as PrismaService);
+    const repository = new CatalogBlockRepository(
+      prismaDouble({
+        researchBlockedDomain: table,
+      }),
+    );
 
     await repository.list(10);
     await repository.findByDomain('a.example');
@@ -30,9 +32,7 @@ describe('CatalogBlockRepository', () => {
 
   it('purges cached pages of the domain and its subdomains and returns the count', async () => {
     const deleteMany = vi.fn(() => Promise.resolve({ count: 4 }));
-    const repository = new CatalogBlockRepository({
-      pageCache: { deleteMany },
-    } as unknown as PrismaService);
+    const repository = new CatalogBlockRepository(prismaDouble({ pageCache: { deleteMany } }));
 
     expect(await repository.purgeCachedPages('a.example')).toBe(4);
     expect(deleteMany).toHaveBeenCalledWith({

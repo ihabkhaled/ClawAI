@@ -1,3 +1,4 @@
+import { and } from '@prisma/orm-postgres/orm-client';
 import { Injectable, Logger } from '@nestjs/common';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
@@ -10,7 +11,8 @@ import {
 } from '../constants/digest.constants';
 import { DigestRepository } from '../repositories/digest.repository';
 import type { DigestSection } from '../types/digest.types';
-import type { DigestScope, DigestSnapshot, Prisma } from '../../../generated/prisma';
+import type { InputJsonValue } from '../../../common/types/database-json.types';
+import type { DigestScope, DigestSnapshot } from '../../../generated/prisma';
 
 @Injectable()
 export class DigestBuilderManager {
@@ -41,7 +43,7 @@ export class DigestBuilderManager {
         userId: input.userId,
         scope: input.scope,
         snapshotDate: input.snapshotDate,
-        sections: JSON.parse(JSON.stringify(sections)) as Prisma.InputJsonValue,
+        sections: JSON.parse(JSON.stringify(sections)) as InputJsonValue,
         actionItemSuggestionIds: [],
         modelUsed: DIGEST_DEFAULT_MODEL,
         durationMs: Date.now() - start,
@@ -69,25 +71,33 @@ export class DigestBuilderManager {
     scope: DigestScope,
     snapshotDate: Date,
   ): Promise<DigestSection[]> {
-    const lookbackHours = scope === 'WEEKLY' ? DIGEST_WEEKLY_LOOKBACK_HOURS : DIGEST_DAILY_LOOKBACK_HOURS;
-    const cap = scope === 'WEEKLY' ? DIGEST_MAX_OBJECTS_PER_WEEKLY_PROVIDER : DIGEST_MAX_OBJECTS_PER_PROVIDER;
+    const lookbackHours =
+      scope === 'WEEKLY' ? DIGEST_WEEKLY_LOOKBACK_HOURS : DIGEST_DAILY_LOOKBACK_HOURS;
+    const cap =
+      scope === 'WEEKLY' ? DIGEST_MAX_OBJECTS_PER_WEEKLY_PROVIDER : DIGEST_MAX_OBJECTS_PER_PROVIDER;
     const since = new Date(snapshotDate.getTime() - lookbackHours * 3_600_000);
-    const grouped = await this.prisma.workspaceObject.groupBy({
-      by: ['provider'],
-      where: { userId, externalUpdatedAt: { gte: since, lte: snapshotDate } },
-      _count: { id: true },
-    });
+    const grouped = await this.prisma.orm.public.WorkspaceObject.where({ userId })
+      .where((object) =>
+        and(object.externalUpdatedAt.gte(since), object.externalUpdatedAt.lte(snapshotDate)),
+      )
+      .groupBy('provider')
+      .aggregate((agg) => ({ total: agg.count() }));
     const sections: DigestSection[] = [];
     for (const row of grouped) {
-      const recent = await this.prisma.workspaceObject.findMany({
-        where: { userId, provider: row.provider, externalUpdatedAt: { gte: since, lte: snapshotDate } },
-        orderBy: { externalUpdatedAt: 'desc' },
-        take: cap,
-        select: { id: true, title: true, externalUpdatedAt: true },
-      });
+      const recent = await this.prisma.orm.public.WorkspaceObject.where({
+        userId,
+        provider: row.provider,
+      })
+        .where((object) =>
+          and(object.externalUpdatedAt.gte(since), object.externalUpdatedAt.lte(snapshotDate)),
+        )
+        .select('id', 'title', 'externalUpdatedAt')
+        .orderBy((object) => object.externalUpdatedAt.desc())
+        .limit(cap)
+        .all();
       sections.push({
         provider: row.provider,
-        summary: `${String(row._count.id)} item${row._count.id === 1 ? '' : 's'} updated in the last ${String(lookbackHours)}h.`,
+        summary: `${String(row.total)} item${row.total === 1 ? '' : 's'} updated in the last ${String(lookbackHours)}h.`,
         highlights: recent.slice(0, 3).map((r) => r.title),
         actionItems: [],
       });

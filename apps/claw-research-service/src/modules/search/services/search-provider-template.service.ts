@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
+import { toInputJson } from '../../../common/utilities/prisma-json.utility';
 import { SearchProviderAuditEvent } from '../../../common/enums/search-provider-audit-event.enum';
 import { EntityNotFoundException } from '../../../common/errors/entity-not-found.exception';
 import { SearchProviderRepository } from '../repositories/search-provider.repository';
@@ -29,7 +30,7 @@ import type {
   SearchProviderTemplateView,
   TemplateConfig,
 } from '../types/search-provider-template.types';
-import type { Prisma, SearchProviderTemplate } from '../../../generated/prisma';
+import type { SearchProviderTemplate } from '../../../generated/prisma';
 
 @Injectable()
 export class SearchProviderTemplateService {
@@ -106,7 +107,7 @@ export class SearchProviderTemplateService {
       costMicroUsdPerCall: dto.costMicroUsdPerCall,
       deepResearchOnly: dto.deepResearchOnly,
       enabled: dto.enabled,
-      config: dto.config as Prisma.InputJsonValue | undefined,
+      config: toInputJson(dto.config),
     });
     this.audit.record(SearchProviderAuditEvent.TEMPLATE_UPDATED, actorId, {
       templateSlug: updated.slug,

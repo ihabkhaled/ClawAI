@@ -8,7 +8,7 @@
 // suppressed finding.
 declare module '*/plan-catalog.seeder.cjs' {
   export function computeDiscountedIntervalMinor(monthlyMinor: number, months: number): number;
-  /** The slice of the Prisma client the seeder's run() touches; a spec passes an in-memory fake. */
+  /** The handlers the seeder's run() reaches; a spec wraps them in `prismaDouble`. */
   export type PlanSeederDb = {
     plan: {
       findUnique(args: { where: { slug: string } }): Promise<Record<string, unknown> | null>;
@@ -20,7 +20,10 @@ declare module '*/plan-catalog.seeder.cjs' {
       create(args: { data: Record<string, unknown> }): Promise<unknown>;
     };
     planFeatureRule: {
-      upsert(args: Record<string, unknown>): Promise<unknown>;
+      createMany(args: {
+        data: Record<string, unknown>[];
+        skipDuplicates?: boolean;
+      }): Promise<{ count: number }>;
       count(args: { where: { planId: string } }): Promise<number>;
     };
     planModelAccess: { count(args: { where: { planId: string } }): Promise<number> };
@@ -28,7 +31,7 @@ declare module '*/plan-catalog.seeder.cjs' {
   };
 
   export function run(
-    prisma: PlanSeederDb,
+    prisma: unknown,
   ): Promise<{ created: string[]; upgraded: string[]; preserved: string[] }>;
 
   /** A plan's `media` block in plan-catalog.json (ADR-122). */

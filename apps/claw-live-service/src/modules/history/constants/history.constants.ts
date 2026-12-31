@@ -20,8 +20,6 @@ export const CAPTION_TRANSLATION_BATCH = 1_000;
 export const GAP_EVENT_ID_PREFIX = 'gap:';
 export const VERSIONS_MAX_ROWS = 200;
 
-export const SESSION_INCLUDE = {
-  stream: { select: { title: true, sourceKind: true, sourceUrl: true, accessScope: true } },
-  run: { select: { startedAt: true } },
-} as const;
+/** The lowest int8: a keyset position before every card. */
+export const MIN_POSITION_AT = -(2n ** 63n); // invariant(db-column): the lowest value a PostgreSQL int8 column can hold
 export const EVENT_CURSOR_DIGITS = /^\d{1,19}$/;

@@ -51,7 +51,7 @@ Look for:
 
 - `Error: listen EADDRINUSE` -- port conflict
 - `Error: connect ECONNREFUSED` -- dependency not ready
-- `PrismaClientInitializationError` -- database connection failed
+- `[migrate] FAILED: ...` or a driver connection error -- database connection failed or the database was refused
 - `SIGTERM` / `SIGKILL` -- container was killed
 - `JavaScript heap out of memory` -- OOM in Node.js
 
@@ -118,16 +118,17 @@ If `package.json` or `Dockerfile` changed:
 
 ### Database Migration Issue
 
-If the crash is caused by a schema mismatch. The commands below are for the development stack. A production image
-has no `npx` ([ADR-246](../13-adr/adr-246-production-images-install-from-the-lockfile.md)): use
-`./node_modules/.bin/prisma` in its place, with `--prod`.
+If the crash is caused by a schema mismatch. A `[migrate] FAILED: ...` line names the cause; see the
+[Prisma 8 runbook](runbook-prisma-8-migration.md#when-a-service-refuses). The commands below are for the development
+stack. In a production image, run them from `/app` as `node tools/prisma/orm-cli.mjs ...` and
+`node tools/prisma/migrate-service.mjs`.
 
 ```bash
 # Check migration status
-docker exec claw-chat-service-1 npx prisma migrate status
+docker exec claw-chat-service-1 node ../../tools/prisma/orm-cli.mjs migration status
 
 # Run pending migrations
-docker exec claw-chat-service-1 npx prisma migrate deploy
+docker exec claw-chat-service-1 npm run migrate
 ```
 
 ### OOM Kill Recovery

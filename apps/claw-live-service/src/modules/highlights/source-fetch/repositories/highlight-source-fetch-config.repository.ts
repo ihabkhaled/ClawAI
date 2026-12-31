@@ -12,19 +12,19 @@ export class HighlightSourceFetchConfigRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async find(): Promise<HighlightStoredSourceFetchConfig | null> {
-    const row = await this.prisma.highlightSourceFetchConfig.findUnique({
-      where: { id: HIGHLIGHT_SOURCE_FETCH_CONFIG_ID },
-    });
+    const row = await this.prisma.orm.public.HighlightSourceFetchConfig.where({
+      id: HIGHLIGHT_SOURCE_FETCH_CONFIG_ID,
+    }).first();
     return row === null
       ? null
       : { ...row, quality: highlightSourceFetchStoredQuality(row.quality) };
   }
 
   async save(write: HighlightSourceFetchConfigWrite): Promise<HighlightStoredSourceFetchConfig> {
-    const row = await this.prisma.highlightSourceFetchConfig.upsert({
-      where: { id: HIGHLIGHT_SOURCE_FETCH_CONFIG_ID },
+    const row = await this.prisma.orm.public.HighlightSourceFetchConfig.upsert({
       create: { id: HIGHLIGHT_SOURCE_FETCH_CONFIG_ID, ...write },
       update: write,
+      conflictOn: ['id'],
     });
     return { ...row, quality: highlightSourceFetchStoredQuality(row.quality) };
   }

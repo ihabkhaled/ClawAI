@@ -7,12 +7,21 @@ import { parsePluginManifest } from '../../../catalog/utilities/parse-plugin-man
 import { WEATHER_MANIFEST } from '../../constants/manifests/weather.manifest';
 import { type SeedEntryContent, type SeedVersionData } from '../../types/seeding.types';
 import { CatalogSeedRepository } from '../catalog-seed.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 function buildPrisma() {
   const prisma = {
-    pluginCatalogEntry: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
-    pluginVersion: { findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
-    pluginTool: { deleteMany: vi.fn(), upsert: vi.fn() },
+    pluginCatalogEntry: {
+      findUnique: vi.fn(),
+      create: vi.fn().mockResolvedValue({ id: 'e1' }),
+      update: vi.fn().mockResolvedValue({}),
+    },
+    pluginVersion: {
+      findUnique: vi.fn(),
+      create: vi.fn().mockResolvedValue({ id: 'v1' }),
+      update: vi.fn(),
+    },
+    pluginTool: { createMany: vi.fn().mockResolvedValue({ count: 2 }) },
     $transaction: vi.fn(),
   };
   prisma.$transaction.mockImplementation((callback: (tx: unknown) => Promise<unknown>) =>
@@ -53,7 +62,7 @@ describe('CatalogSeedRepository', () => {
       prisma.pluginCatalogEntry.findUnique.mockResolvedValue(null);
 
       await expect(
-        new CatalogSeedRepository(prisma as never).findEntryBySlug('x'),
+        new CatalogSeedRepository(prismaDouble(prisma)).findEntryBySlug('x'),
       ).resolves.toBeNull();
       expect(prisma.pluginVersion.findUnique).not.toHaveBeenCalled();
     });
@@ -69,7 +78,9 @@ describe('CatalogSeedRepository', () => {
       });
       prisma.pluginVersion.findUnique.mockResolvedValue({ id: 'v1', version: '1.0.0' });
 
-      const entry = await new CatalogSeedRepository(prisma as never).findEntryBySlug('weather');
+      const entry = await new CatalogSeedRepository(prismaDouble(prisma)).findEntryBySlug(
+        'weather',
+      );
 
       expect(entry).toEqual({
         id: 'e1',
@@ -88,7 +99,9 @@ describe('CatalogSeedRepository', () => {
         currentVersionId: null,
       });
 
-      const entry = await new CatalogSeedRepository(prisma as never).findEntryBySlug('weather');
+      const entry = await new CatalogSeedRepository(prismaDouble(prisma)).findEntryBySlug(
+        'weather',
+      );
 
       expect(entry?.currentVersion).toBeNull();
       expect(prisma.pluginVersion.findUnique).not.toHaveBeenCalled();
@@ -98,9 +111,7 @@ describe('CatalogSeedRepository', () => {
   describe('createEntryWithVersion', () => {
     it('creates a published first-party entry with its version and tools, then points at it', async () => {
       const prisma = buildPrisma();
-      prisma.pluginCatalogEntry.create.mockResolvedValue({ id: 'e1', versions: [{ id: 'v1' }] });
-
-      await new CatalogSeedRepository(prisma as never).createEntryWithVersion(
+      await new CatalogSeedRepository(prismaDouble(prisma)).createEntryWithVersion(
         'weather',
         content,
         version,
@@ -116,11 +127,14 @@ describe('CatalogSeedRepository', () => {
       });
       expect(data).not.toHaveProperty('globallyEnabled');
       expect(data).not.toHaveProperty('featured');
-      expect(data.versions.create[0]).toMatchObject({
+      expect(prisma.pluginVersion.create.mock.calls[0]?.[0].data).toMatchObject({
+        entryId: 'e1',
         version: '1.0.0',
         runtimeKind: 'BUILTIN',
         manifestHash: version.manifestHash,
-        tools: { create: version.tools },
+      });
+      expect(prisma.pluginTool.createMany).toHaveBeenCalledWith({
+        data: version.tools.map((tool) => ({ ...tool, versionId: 'v1' })),
       });
       expect(prisma.pluginCatalogEntry.update).toHaveBeenCalledWith({
         where: { id: 'e1' },
@@ -128,24 +142,24 @@ describe('CatalogSeedRepository', () => {
       });
     });
 
-    it('does not point at a version when none came back', async () => {
+    it('does not point at a version when creating it fails', async () => {
       const prisma = buildPrisma();
-      prisma.pluginCatalogEntry.create.mockResolvedValue({ id: 'e1', versions: [] });
+      prisma.pluginVersion.create.mockRejectedValue(new Error('refused'));
 
-      await new CatalogSeedRepository(prisma as never).createEntryWithVersion(
-        'weather',
-        content,
-        version,
-      );
+      await expect(
+        new CatalogSeedRepository(prismaDouble(prisma)).createEntryWithVersion(
+          'weather',
+          content,
+          version,
+        ),
+      ).rejects.toThrow('refused');
 
       expect(prisma.pluginCatalogEntry.update).not.toHaveBeenCalled();
     });
 
     it('stores JSON copies, not live references to the manifest', async () => {
       const prisma = buildPrisma();
-      prisma.pluginCatalogEntry.create.mockResolvedValue({ id: 'e1', versions: [{ id: 'v1' }] });
-
-      await new CatalogSeedRepository(prisma as never).createEntryWithVersion(
+      await new CatalogSeedRepository(prismaDouble(prisma)).createEntryWithVersion(
         'weather',
         content,
         version,
@@ -161,7 +175,7 @@ describe('CatalogSeedRepository', () => {
     it('writes only descriptive columns', async () => {
       const prisma = buildPrisma();
 
-      await new CatalogSeedRepository(prisma as never).updateEntryContent('e1', content);
+      await new CatalogSeedRepository(prismaDouble(prisma)).updateEntryContent('e1', content);
 
       const call = prisma.pluginCatalogEntry.update.mock.calls[0]?.[0];
       expect(call.where).toEqual({ id: 'e1' });
@@ -177,13 +191,13 @@ describe('CatalogSeedRepository', () => {
       prisma.pluginVersion.findUnique.mockResolvedValue({ id: 'v1', manifestHash: 'h' });
 
       await expect(
-        new CatalogSeedRepository(prisma as never).findVersion('e1', '1.0.0'),
+        new CatalogSeedRepository(prismaDouble(prisma)).findVersion('e1', '1.0.0'),
       ).resolves.toEqual({
         id: 'v1',
         manifestHash: 'h',
       });
       expect(prisma.pluginVersion.findUnique).toHaveBeenCalledWith({
-        where: { entryId_version: { entryId: 'e1', version: '1.0.0' } },
+        where: { entryId: 'e1', version: '1.0.0' },
         select: { id: true, manifestHash: true },
       });
     });
@@ -194,12 +208,14 @@ describe('CatalogSeedRepository', () => {
       const prisma = buildPrisma();
       prisma.pluginVersion.create.mockResolvedValue({ id: 'v2' });
 
-      await new CatalogSeedRepository(prisma as never).addVersion('e1', version, true);
+      await new CatalogSeedRepository(prismaDouble(prisma)).addVersion('e1', version, true);
 
       expect(prisma.pluginVersion.create.mock.calls[0]?.[0].data).toMatchObject({
         entryId: 'e1',
         version: '1.0.0',
-        tools: { create: version.tools },
+      });
+      expect(prisma.pluginTool.createMany).toHaveBeenCalledWith({
+        data: version.tools.map((tool) => ({ ...tool, versionId: 'v2' })),
       });
       expect(prisma.pluginCatalogEntry.update).toHaveBeenCalledWith({
         where: { id: 'e1' },
@@ -211,7 +227,7 @@ describe('CatalogSeedRepository', () => {
       const prisma = buildPrisma();
       prisma.pluginVersion.create.mockResolvedValue({ id: 'v2' });
 
-      await new CatalogSeedRepository(prisma as never).addVersion('e1', version, false);
+      await new CatalogSeedRepository(prismaDouble(prisma)).addVersion('e1', version, false);
 
       expect(prisma.pluginCatalogEntry.update).not.toHaveBeenCalled();
     });
@@ -221,7 +237,7 @@ describe('CatalogSeedRepository', () => {
     it('points the entry at the version', async () => {
       const prisma = buildPrisma();
 
-      await new CatalogSeedRepository(prisma as never).setCurrentVersion('e1', 'v3');
+      await new CatalogSeedRepository(prismaDouble(prisma)).setCurrentVersion('e1', 'v3');
 
       expect(prisma.pluginCatalogEntry.update).toHaveBeenCalledWith({
         where: { id: 'e1' },

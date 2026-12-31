@@ -1,5 +1,6 @@
 import { GenerationJobsRepository } from '../generation-jobs.repository';
 import { repositoryDeps } from './support/repository-deps.helper';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('saved model checkpoints', () => {
   it('replaces a stale input checkpoint and keeps an already matching one', async () => {
@@ -36,10 +37,10 @@ describe('saved model checkpoints', () => {
       threadModelCommunication: communication,
     };
     const repository = new GenerationJobsRepository(
-      {
+      prismaDouble({
         threadModelCommunication: communication,
         $transaction: (run: (value: typeof tx) => unknown) => run(tx),
-      } as never,
+      }),
       ...repositoryDeps(),
     );
     const input = {

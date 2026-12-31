@@ -21,7 +21,7 @@ import {
   WRITE_PERMISSION_KEY,
 } from './support/module-options.helper';
 import { demoRegistry } from './support/demo-registry.helper';
-import { InMemoryPrisma } from './support/in-memory-prisma.helper';
+import { InMemorySettingsDatabase } from '../testing';
 
 const BASE = 'admin/demo/tunable-settings';
 
@@ -43,12 +43,12 @@ class MetadataPermissionGuard implements CanActivate {
 type Booted = {
   app: INestApplication;
   url: string;
-  prisma: InMemoryPrisma;
+  prisma: InMemorySettingsDatabase;
   registrar: { registerSection: ReturnType<typeof vi.fn> };
 };
 
 async function boot(): Promise<Booted> {
-  const prisma = new InMemoryPrisma();
+  const prisma = new InMemorySettingsDatabase();
   const registrar = { registerSection: vi.fn() };
 
   @Global()
@@ -292,7 +292,7 @@ describe('TunableSettingsModule.register (a real Nest app over an in-memory Pris
 
 describe('the adoption pattern: one wrapper module per service that re-exports the reader', () => {
   it('lets other modules inject CachedSettingsReader by class from the service wrapper, and shares one reader', async () => {
-    const prisma = new InMemoryPrisma();
+    const prisma = new InMemorySettingsDatabase();
     const registrar = { registerSection: vi.fn() };
 
     @Global()

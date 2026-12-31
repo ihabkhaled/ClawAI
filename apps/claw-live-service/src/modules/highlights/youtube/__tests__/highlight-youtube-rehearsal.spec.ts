@@ -12,11 +12,12 @@ import { createHash, randomUUID } from 'node:crypto';
 
 import { Logger } from '@nestjs/common';
 import { MODULE_METADATA } from '@nestjs/common/constants';
-import { PrismaPg } from '@prisma/adapter-pg';
 import { decryptWithAad } from '@claw/shared-utilities';
 import { EventPattern, HIGHLIGHT_YOUTUBE_CONSENT_VERSION } from '@claw/shared-types';
 
-import { PrismaClient } from '../../../../generated/prisma';
+import { createPrismaDatabase, type PrismaDatabase } from '../../../../generated/prisma/client';
+import type { HighlightClipCreateInput } from '../../../../generated/prisma';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import {
   HIGHLIGHT_DEFAULT_GOOGLE_ENDPOINTS,
   HIGHLIGHT_YOUTUBE_ENDPOINTS,
@@ -54,107 +55,98 @@ type Backend = {
   client: () => object | null;
 };
 
-let prisma: PrismaClient | null = null;
+let prisma: PrismaDatabase | null = null;
 
 const BACKENDS: Backend[] = [
   { name: 'the in-memory database', skip: false, isReal: false, client: () => null },
   { name: 'real Postgres', skip: OWNER_URL === '', isReal: true, client: () => prisma },
 ];
 
-async function emptyYoutubeTables(client: PrismaClient): Promise<void> {
-  await client.highlightPublication.deleteMany({});
-  await client.highlightYoutubeAccount.deleteMany({});
-  await client.highlightOauthState.deleteMany({});
-  await client.highlightYoutubeAppConfig.deleteMany({});
-  await client.highlightYoutubeQuotaDay.deleteMany({});
-  await client.highlightYoutubeUserQuotaDay.deleteMany({});
-  await client.highlightJob.deleteMany({ where: { userId: { in: [ALICE, BOB] } } });
+async function emptyYoutubeTables(client: PrismaDatabase): Promise<void> {
+  const db = client.orm.public;
+  await db.HighlightPublication.where((row) => row.id.isNotNull()).deleteAndCount();
+  await db.HighlightYoutubeAccount.where((row) => row.id.isNotNull()).deleteAndCount();
+  await db.HighlightOauthState.where((row) => row.id.isNotNull()).deleteAndCount();
+  await db.HighlightYoutubeAppConfig.where((row) => row.id.isNotNull()).deleteAndCount();
+  await db.HighlightYoutubeQuotaDay.where((row) => row.day.isNotNull()).deleteAndCount();
+  await db.HighlightYoutubeUserQuotaDay.where((row) => row.day.isNotNull()).deleteAndCount();
+  await db.HighlightJob.where((job) => job.userId.in([ALICE, BOB])).deleteAndCount();
 }
 
 /** A finished job with ready portrait clips, written the way the real database requires it. */
 async function seedRealJob(
-  client: PrismaClient,
+  client: PrismaDatabase,
   world: YoutubeHarness,
   userId: string,
   clips: number,
 ): Promise<Seeded> {
   const jobId = `job-${randomUUID()}`;
-  await client.highlightJob.create({
-    data: {
-      id: jobId,
-      userId,
-      planSlug: 'pro',
-      status: 'COMPLETED',
-      idempotencyKey: jobId,
-      requestHash: 'hash',
-      sourceUrl: 'https://www.twitch.tv/videos/1',
-      sourceIdentity: jobId,
-      platform: 'TWITCH',
-      watchUrl: 'https://www.twitch.tv/videos/1',
-      durationMs: 600_000,
-      outputLanguage: 'en',
-      aspect: 'PORTRAIT',
-      clipCount: clips,
-      clipMinMs: 15_000,
-      clipMaxMs: 60_000,
-      policyVersion: 1,
-      estimateLowMicroUsd: 0n,
-      estimateHighMicroUsd: 0n,
-      approvedMaxMicroUsd: 0n,
-    },
+  await client.orm.public.HighlightJob.create({
+    id: jobId,
+    userId,
+    planSlug: 'pro',
+    status: 'COMPLETED',
+    idempotencyKey: jobId,
+    requestHash: 'hash',
+    sourceUrl: 'https://www.twitch.tv/videos/1',
+    sourceIdentity: jobId,
+    platform: 'TWITCH',
+    watchUrl: 'https://www.twitch.tv/videos/1',
+    durationMs: 600_000,
+    outputLanguage: 'en',
+    aspect: 'PORTRAIT',
+    clipCount: clips,
+    clipMinMs: 15_000,
+    clipMaxMs: 60_000,
+    policyVersion: 1,
+    estimateLowMicroUsd: 0n,
+    estimateHighMicroUsd: 0n,
+    approvedMaxMicroUsd: 0n,
   });
   const clipIds: string[] = [];
   for (let rank = 1; rank <= clips; rank += 1) {
     const clipId = `${jobId}-clip${String(rank)}`;
     clipIds.push(clipId);
-    const candidate = await client.highlightCandidate.create({
-      data: {
-        jobId,
-        candidateKey: `c${String(rank)}`,
-        startMs: 0,
-        endMs: 20_000,
-        category: 'FUNNY',
-        reason: 'A clear moment',
-      },
+    const candidate = await client.orm.public.HighlightCandidate.create({
+      jobId,
+      candidateKey: `c${String(rank)}`,
+      startMs: 0,
+      endMs: 20_000,
+      category: 'FUNNY',
+      reason: 'A clear moment',
     });
     const assetId = `${clipId}-asset`;
     const relativePath = `clips/${jobId}/${assetId}.mp4`;
     world.files.set(relativePath, Buffer.from(FILE));
-    await client.highlightClip.create({
-      data: {
-        id: clipId,
-        jobId,
-        rank,
-        candidateId: candidate.id,
-        startMs: 0,
-        endMs: 20_000,
-        category: 'FUNNY',
-        status: 'READY',
-        title: `Title ${String(rank)}`,
-        description: 'What happened',
-        tags: 'one,two words',
-        language: 'en',
-        explanation: cleanExplanation() as object,
-      },
+    await client.orm.public.HighlightClip.create({
+      id: clipId,
+      jobId,
+      rank,
+      candidateId: candidate.id,
+      startMs: 0,
+      endMs: 20_000,
+      category: 'FUNNY',
+      status: 'READY',
+      title: `Title ${String(rank)}`,
+      description: 'What happened',
+      tags: 'one,two words',
+      language: 'en',
+      explanation: cleanExplanation() as HighlightClipCreateInput['explanation'],
     });
-    await client.highlightAsset.create({
-      data: {
-        id: assetId,
-        jobId,
-        kind: 'CLIP_VIDEO',
-        relativePath,
-        bytes: BigInt(FILE.length),
-        sha256: createHash('sha256').update(FILE).digest('hex'),
-      },
+    await client.orm.public.HighlightAsset.create({
+      id: assetId,
+      jobId,
+      kind: 'CLIP_VIDEO',
+      relativePath,
+      bytes: BigInt(FILE.length),
+      sha256: createHash('sha256').update(FILE).digest('hex'),
     });
-    await client.highlightRendition.create({
-      data: {
-        id: `${clipId}-PORTRAIT`,
-        clipId,
-        aspect: 'PORTRAIT',
-        status: 'READY',
-        videoAssetId: assetId,
-      },
+    await client.orm.public.HighlightRendition.create({
+      id: `${clipId}-PORTRAIT`,
+      clipId,
+      aspect: 'PORTRAIT',
+      status: 'READY',
+      videoAssetId: assetId,
     });
   }
   return { jobId, clipIds };
@@ -188,11 +180,11 @@ function rehearseOn(backend: Backend): void {
     beforeAll(async () => {
       if (!backend.isReal) return;
       expect(new URL(OWNER_URL).pathname).not.toBe('/claw_live');
-      prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: OWNER_URL }) });
+      prisma = createPrismaDatabase(OWNER_URL);
     });
 
     afterAll(async () => {
-      if (backend.isReal) await prisma?.$disconnect();
+      if (backend.isReal) await prisma?.close();
     });
 
     beforeEach(async () => {
@@ -213,12 +205,19 @@ function rehearseOn(backend: Backend): void {
     });
 
     /** The tables, read the same way on both databases. */
-    function tables(): PrismaClient {
-      return (backend.client() ?? world.db) as unknown as PrismaClient;
+    function tables(): PrismaDatabase['orm']['public'] {
+      return ((backend.client() ?? prismaDouble(world.db)) as PrismaDatabase).orm.public;
+    }
+
+    async function accountCount(): Promise<number> {
+      return (await tables().HighlightYoutubeAccount.aggregate((agg) => ({ total: agg.count() })))
+        .total;
     }
 
     async function publications(): Promise<FakeRow[]> {
-      const rows = await tables().highlightPublication.findMany({ orderBy: { createdAt: 'asc' } });
+      const rows = await tables()
+        .HighlightPublication.orderBy((publication) => publication.createdAt.asc())
+        .all();
       return rows as unknown as FakeRow[];
     }
 
@@ -229,7 +228,7 @@ function rehearseOn(backend: Backend): void {
     }
 
     async function account(): Promise<FakeRow> {
-      const [row] = await tables().highlightYoutubeAccount.findMany({ where: { userId: ALICE } });
+      const [row] = await tables().HighlightYoutubeAccount.where({ userId: ALICE }).all();
       return row as unknown as FakeRow;
     }
 
@@ -293,7 +292,7 @@ function rehearseOn(backend: Backend): void {
       const saved = await world.configureApp();
       expect(saved.body).toMatchObject({ state: 'READY', missing: [] });
       expect(saved.text).not.toContain(world.google.clientSecret);
-      const [app] = await tables().highlightYoutubeAppConfig.findMany({});
+      const [app] = await tables().HighlightYoutubeAppConfig.all();
       expect(String(app?.clientSecretCipher)).not.toContain(world.google.clientSecret);
 
       // 3. The sign-in: another user cannot finish it, and ten tabs finish it once.
@@ -439,7 +438,7 @@ function rehearseOn(backend: Backend): void {
       });
       expect(gone.status).toBe(204);
       expect(world.google.revoked.at(-1)).toBe(newGrant);
-      await expect(tables().highlightYoutubeAccount.count({})).resolves.toBe(0);
+      await expect(accountCount()).resolves.toBe(0);
       await expect(publications()).resolves.toEqual([]);
 
       // Nothing secret reached a log line.
@@ -467,7 +466,7 @@ function rehearseOn(backend: Backend): void {
         'HIGHLIGHT_YOUTUBE_CHANNEL_TAKEN',
       );
       expect(world.google.revoked).toEqual([]);
-      await expect(tables().highlightYoutubeAccount.count({})).resolves.toBe(1);
+      await expect(accountCount()).resolves.toBe(1);
     }, 60_000);
 
     it('never passes a daily cap when many uploads reserve at once', async () => {
@@ -488,9 +487,9 @@ function rehearseOn(backend: Backend): void {
       expect(
         results.filter((result) => result === HighlightQuotaReservation.RESERVED),
       ).toHaveLength(7);
-      const [project] = await tables().highlightYoutubeQuotaDay.findMany({});
+      const [project] = await tables().HighlightYoutubeQuotaDay.all();
       expect(project?.insertCount).toBe(7);
-      const perUser = await tables().highlightYoutubeUserQuotaDay.findMany({});
+      const perUser = await tables().HighlightYoutubeUserQuotaDay.all();
       expect(perUser.reduce((total, row) => total + row.insertCount, 0)).toBe(7);
       expect(Math.max(...perUser.map((row) => row.insertCount))).toBeLessThanOrEqual(2);
     }, 60_000);
@@ -504,19 +503,17 @@ function rehearseOn(backend: Backend): void {
         const channels = ['UC-a', 'UC-b', 'UC-c'];
         const accounts = await Promise.all(
           channels.map((channelId) =>
-            tables().highlightYoutubeAccount.create({
-              data: {
-                userId: ALICE,
-                channelId,
-                channelTitle: channelId,
-                refreshTokenCipher: 'unused',
-                scopes: [],
-              },
+            tables().HighlightYoutubeAccount.create({
+              userId: ALICE,
+              channelId,
+              channelTitle: channelId,
+              refreshTokenCipher: 'unused',
+              scopes: [],
             }),
           ),
         );
-        await tables().highlightPublication.createMany({
-          data: alice.clipIds.map((clipId, index) => ({
+        await tables().HighlightPublication.createAndCount(
+          alice.clipIds.map((clipId, index) => ({
             jobId: alice.jobId,
             clipId,
             renditionId: `${clipId}-PORTRAIT`,
@@ -532,7 +529,7 @@ function rehearseOn(backend: Backend): void {
             paidPromotion: false,
             syntheticMedia: false,
           })),
-        });
+        );
         const queue = world.testing.get(HighlightUploadQueueRepository);
         const now = new Date();
         const candidates = await queue.listClaimable(now);
@@ -542,9 +539,7 @@ function rehearseOn(backend: Backend): void {
         );
 
         expect(claims.filter(Boolean)).toHaveLength(2);
-        const running = await tables().highlightPublication.findMany({
-          where: { status: 'UPLOADING' },
-        });
+        const running = await tables().HighlightPublication.where({ status: 'UPLOADING' }).all();
         expect(new Set(running.map((row) => row.accountId)).size).toBe(2);
 
         const repository = world.testing.get(HighlightYoutubeAccountRepository);

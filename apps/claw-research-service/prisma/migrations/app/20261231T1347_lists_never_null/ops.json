@@ -1,0 +1,1725 @@
+[
+  {
+    "id": "clean.fetch_jobs.links",
+    "label": "Turn a NULL list in \"fetch_jobs\".\"links\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"fetch_jobs\" SET \"links\" = COALESCE(array_remove(\"links\", NULL), '{}') WHERE \"links\" IS NULL OR array_position(\"links\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"fetch_jobs\" WHERE \"links\" IS NULL OR array_position(\"links\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.page_cache.links",
+    "label": "Turn a NULL list in \"page_cache\".\"links\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"page_cache\" SET \"links\" = COALESCE(array_remove(\"links\", NULL), '{}') WHERE \"links\" IS NULL OR array_position(\"links\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"page_cache\" WHERE \"links\" IS NULL OR array_position(\"links\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.research_catalog_sources.countries",
+    "label": "Turn a NULL list in \"research_catalog_sources\".\"countries\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"research_catalog_sources\" SET \"countries\" = COALESCE(array_remove(\"countries\", NULL), '{}') WHERE \"countries\" IS NULL OR array_position(\"countries\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"research_catalog_sources\" WHERE \"countries\" IS NULL OR array_position(\"countries\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.research_catalog_sources.languages",
+    "label": "Turn a NULL list in \"research_catalog_sources\".\"languages\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"research_catalog_sources\" SET \"languages\" = COALESCE(array_remove(\"languages\", NULL), '{}') WHERE \"languages\" IS NULL OR array_position(\"languages\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"research_catalog_sources\" WHERE \"languages\" IS NULL OR array_position(\"languages\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.research_disclosure_consents.recipientCategories",
+    "label": "Turn a NULL list in \"research_disclosure_consents\".\"recipientCategories\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"research_disclosure_consents\" SET \"recipientCategories\" = COALESCE(array_remove(\"recipientCategories\", NULL), '{}') WHERE \"recipientCategories\" IS NULL OR array_position(\"recipientCategories\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"research_disclosure_consents\" WHERE \"recipientCategories\" IS NULL OR array_position(\"recipientCategories\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.research_disclosure_consents.categories",
+    "label": "Turn a NULL list in \"research_disclosure_consents\".\"categories\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"research_disclosure_consents\" SET \"categories\" = COALESCE(array_remove(\"categories\", NULL), '{}') WHERE \"categories\" IS NULL OR array_position(\"categories\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"research_disclosure_consents\" WHERE \"categories\" IS NULL OR array_position(\"categories\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.research_jobs.questions",
+    "label": "Turn a NULL list in \"research_jobs\".\"questions\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"research_jobs\" SET \"questions\" = COALESCE(array_remove(\"questions\", NULL), '{}') WHERE \"questions\" IS NULL OR array_position(\"questions\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"research_jobs\" WHERE \"questions\" IS NULL OR array_position(\"questions\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.research_jobs.languages",
+    "label": "Turn a NULL list in \"research_jobs\".\"languages\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"research_jobs\" SET \"languages\" = COALESCE(array_remove(\"languages\", NULL), '{}') WHERE \"languages\" IS NULL OR array_position(\"languages\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"research_jobs\" WHERE \"languages\" IS NULL OR array_position(\"languages\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.research_jobs.countries",
+    "label": "Turn a NULL list in \"research_jobs\".\"countries\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"research_jobs\" SET \"countries\" = COALESCE(array_remove(\"countries\", NULL), '{}') WHERE \"countries\" IS NULL OR array_position(\"countries\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"research_jobs\" WHERE \"countries\" IS NULL OR array_position(\"countries\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.research_platforms.domains",
+    "label": "Turn a NULL list in \"research_platforms\".\"domains\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"research_platforms\" SET \"domains\" = COALESCE(array_remove(\"domains\", NULL), '{}') WHERE \"domains\" IS NULL OR array_position(\"domains\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"research_platforms\" WHERE \"domains\" IS NULL OR array_position(\"domains\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.research_platforms.languages",
+    "label": "Turn a NULL list in \"research_platforms\".\"languages\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"research_platforms\" SET \"languages\" = COALESCE(array_remove(\"languages\", NULL), '{}') WHERE \"languages\" IS NULL OR array_position(\"languages\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"research_platforms\" WHERE \"languages\" IS NULL OR array_position(\"languages\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.search_providers.allowlistDomains",
+    "label": "Turn a NULL list in \"search_providers\".\"allowlistDomains\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"search_providers\" SET \"allowlistDomains\" = COALESCE(array_remove(\"allowlistDomains\", NULL), '{}') WHERE \"allowlistDomains\" IS NULL OR array_position(\"allowlistDomains\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"search_providers\" WHERE \"allowlistDomains\" IS NULL OR array_position(\"allowlistDomains\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.search_providers.blocklistDomains",
+    "label": "Turn a NULL list in \"search_providers\".\"blocklistDomains\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"search_providers\" SET \"blocklistDomains\" = COALESCE(array_remove(\"blocklistDomains\", NULL), '{}') WHERE \"blocklistDomains\" IS NULL OR array_position(\"blocklistDomains\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"search_providers\" WHERE \"blocklistDomains\" IS NULL OR array_position(\"blocklistDomains\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.fetch_jobs.links",
+    "label": "Set NOT NULL on \"fetch_jobs\".\"links\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "links",
+        "table": "fetch_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"links\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "fetch_jobs",
+          "links"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"links\" on \"fetch_jobs\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"links\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"fetch_jobs\" WHERE \"links\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "fetch_jobs",
+            "column": "links",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"links\"",
+        "sql": "ALTER TABLE \"public\".\"fetch_jobs\" ALTER COLUMN \"links\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"links\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "fetch_jobs",
+          "links",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.page_cache.links",
+    "label": "Set NOT NULL on \"page_cache\".\"links\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "links",
+        "table": "page_cache"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"links\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "page_cache",
+          "links"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"links\" on \"page_cache\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"links\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"page_cache\" WHERE \"links\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "page_cache",
+            "column": "links",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"links\"",
+        "sql": "ALTER TABLE \"public\".\"page_cache\" ALTER COLUMN \"links\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"links\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "page_cache",
+          "links",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.research_catalog_sources.countries",
+    "label": "Set NOT NULL on \"research_catalog_sources\".\"countries\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "countries",
+        "table": "research_catalog_sources"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"countries\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "research_catalog_sources",
+          "countries"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"countries\" on \"research_catalog_sources\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"countries\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"research_catalog_sources\" WHERE \"countries\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "research_catalog_sources",
+            "column": "countries",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"countries\"",
+        "sql": "ALTER TABLE \"public\".\"research_catalog_sources\" ALTER COLUMN \"countries\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"countries\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "research_catalog_sources",
+          "countries",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.research_catalog_sources.languages",
+    "label": "Set NOT NULL on \"research_catalog_sources\".\"languages\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "languages",
+        "table": "research_catalog_sources"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"languages\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "research_catalog_sources",
+          "languages"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"languages\" on \"research_catalog_sources\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"languages\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"research_catalog_sources\" WHERE \"languages\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "research_catalog_sources",
+            "column": "languages",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"languages\"",
+        "sql": "ALTER TABLE \"public\".\"research_catalog_sources\" ALTER COLUMN \"languages\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"languages\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "research_catalog_sources",
+          "languages",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.research_disclosure_consents.categories",
+    "label": "Set NOT NULL on \"research_disclosure_consents\".\"categories\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "categories",
+        "table": "research_disclosure_consents"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"categories\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "research_disclosure_consents",
+          "categories"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"categories\" on \"research_disclosure_consents\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"categories\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"research_disclosure_consents\" WHERE \"categories\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "research_disclosure_consents",
+            "column": "categories",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"categories\"",
+        "sql": "ALTER TABLE \"public\".\"research_disclosure_consents\" ALTER COLUMN \"categories\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"categories\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "research_disclosure_consents",
+          "categories",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "setDefault.research_disclosure_consents.categories",
+    "label": "Set default on \"research_disclosure_consents\".\"categories\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "categories",
+        "table": "research_disclosure_consents"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"categories\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "research_disclosure_consents",
+          "categories"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"categories\" on \"research_disclosure_consents\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set default on \"categories\"",
+        "sql": "ALTER TABLE \"public\".\"research_disclosure_consents\" ALTER COLUMN \"categories\" SET DEFAULT '{}'"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "alterNullability.setNotNull.research_disclosure_consents.recipientCategories",
+    "label": "Set NOT NULL on \"research_disclosure_consents\".\"recipientCategories\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "recipientCategories",
+        "table": "research_disclosure_consents"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"recipientCategories\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "research_disclosure_consents",
+          "recipientCategories"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"recipientCategories\" on \"research_disclosure_consents\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"recipientCategories\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"research_disclosure_consents\" WHERE \"recipientCategories\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "research_disclosure_consents",
+            "column": "recipientCategories",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"recipientCategories\"",
+        "sql": "ALTER TABLE \"public\".\"research_disclosure_consents\" ALTER COLUMN \"recipientCategories\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"recipientCategories\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "research_disclosure_consents",
+          "recipientCategories",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "setDefault.research_disclosure_consents.recipientCategories",
+    "label": "Set default on \"research_disclosure_consents\".\"recipientCategories\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "recipientCategories",
+        "table": "research_disclosure_consents"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"recipientCategories\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "research_disclosure_consents",
+          "recipientCategories"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"recipientCategories\" on \"research_disclosure_consents\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set default on \"recipientCategories\"",
+        "sql": "ALTER TABLE \"public\".\"research_disclosure_consents\" ALTER COLUMN \"recipientCategories\" SET DEFAULT '{}'"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "alterNullability.setNotNull.research_jobs.countries",
+    "label": "Set NOT NULL on \"research_jobs\".\"countries\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "countries",
+        "table": "research_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"countries\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "research_jobs",
+          "countries"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"countries\" on \"research_jobs\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"countries\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"research_jobs\" WHERE \"countries\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "research_jobs",
+            "column": "countries",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"countries\"",
+        "sql": "ALTER TABLE \"public\".\"research_jobs\" ALTER COLUMN \"countries\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"countries\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "research_jobs",
+          "countries",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.research_jobs.languages",
+    "label": "Set NOT NULL on \"research_jobs\".\"languages\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "languages",
+        "table": "research_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"languages\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "research_jobs",
+          "languages"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"languages\" on \"research_jobs\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"languages\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"research_jobs\" WHERE \"languages\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "research_jobs",
+            "column": "languages",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"languages\"",
+        "sql": "ALTER TABLE \"public\".\"research_jobs\" ALTER COLUMN \"languages\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"languages\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "research_jobs",
+          "languages",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.research_jobs.questions",
+    "label": "Set NOT NULL on \"research_jobs\".\"questions\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "questions",
+        "table": "research_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"questions\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "research_jobs",
+          "questions"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"questions\" on \"research_jobs\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"questions\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"research_jobs\" WHERE \"questions\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "research_jobs",
+            "column": "questions",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"questions\"",
+        "sql": "ALTER TABLE \"public\".\"research_jobs\" ALTER COLUMN \"questions\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"questions\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "research_jobs",
+          "questions",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.research_platforms.domains",
+    "label": "Set NOT NULL on \"research_platforms\".\"domains\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "domains",
+        "table": "research_platforms"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"domains\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "research_platforms",
+          "domains"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"domains\" on \"research_platforms\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"domains\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"research_platforms\" WHERE \"domains\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "research_platforms",
+            "column": "domains",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"domains\"",
+        "sql": "ALTER TABLE \"public\".\"research_platforms\" ALTER COLUMN \"domains\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"domains\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "research_platforms",
+          "domains",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.research_platforms.languages",
+    "label": "Set NOT NULL on \"research_platforms\".\"languages\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "languages",
+        "table": "research_platforms"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"languages\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "research_platforms",
+          "languages"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"languages\" on \"research_platforms\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"languages\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"research_platforms\" WHERE \"languages\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "research_platforms",
+            "column": "languages",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"languages\"",
+        "sql": "ALTER TABLE \"public\".\"research_platforms\" ALTER COLUMN \"languages\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"languages\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "research_platforms",
+          "languages",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.search_providers.allowlistDomains",
+    "label": "Set NOT NULL on \"search_providers\".\"allowlistDomains\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "allowlistDomains",
+        "table": "search_providers"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"allowlistDomains\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "search_providers",
+          "allowlistDomains"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"allowlistDomains\" on \"search_providers\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"allowlistDomains\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"search_providers\" WHERE \"allowlistDomains\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "search_providers",
+            "column": "allowlistDomains",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"allowlistDomains\"",
+        "sql": "ALTER TABLE \"public\".\"search_providers\" ALTER COLUMN \"allowlistDomains\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"allowlistDomains\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "search_providers",
+          "allowlistDomains",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.search_providers.blocklistDomains",
+    "label": "Set NOT NULL on \"search_providers\".\"blocklistDomains\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "blocklistDomains",
+        "table": "search_providers"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"blocklistDomains\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "search_providers",
+          "blocklistDomains"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"blocklistDomains\" on \"search_providers\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"blocklistDomains\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"search_providers\" WHERE \"blocklistDomains\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "search_providers",
+            "column": "blocklistDomains",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"blocklistDomains\"",
+        "sql": "ALTER TABLE \"public\".\"search_providers\" ALTER COLUMN \"blocklistDomains\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"blocklistDomains\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "search_providers",
+          "blocklistDomains",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.fetch_jobs.fetch_jobs_links_elem_not_null_2bed5629",
+    "label": "Add check constraint \"fetch_jobs_links_elem_not_null_2bed5629\" on \"fetch_jobs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "fetch_jobs_links_elem_not_null_2bed5629",
+        "table": "fetch_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"fetch_jobs_links_elem_not_null_2bed5629\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "fetch_jobs_links_elem_not_null_2bed5629",
+          "public",
+          "\"public\".\"fetch_jobs\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"fetch_jobs_links_elem_not_null_2bed5629\" on \"fetch_jobs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"fetch_jobs_links_elem_not_null_2bed5629\"",
+        "sql": "ALTER TABLE \"public\".\"fetch_jobs\" ADD CONSTRAINT \"fetch_jobs_links_elem_not_null_2bed5629\" CHECK (array_position(\"links\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"fetch_jobs_links_elem_not_null_2bed5629\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "fetch_jobs_links_elem_not_null_2bed5629",
+          "public",
+          "\"public\".\"fetch_jobs\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.page_cache.page_cache_links_elem_not_null_2bed5629",
+    "label": "Add check constraint \"page_cache_links_elem_not_null_2bed5629\" on \"page_cache\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "page_cache_links_elem_not_null_2bed5629",
+        "table": "page_cache"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"page_cache_links_elem_not_null_2bed5629\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "page_cache_links_elem_not_null_2bed5629",
+          "public",
+          "\"public\".\"page_cache\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"page_cache_links_elem_not_null_2bed5629\" on \"page_cache\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"page_cache_links_elem_not_null_2bed5629\"",
+        "sql": "ALTER TABLE \"public\".\"page_cache\" ADD CONSTRAINT \"page_cache_links_elem_not_null_2bed5629\" CHECK (array_position(\"links\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"page_cache_links_elem_not_null_2bed5629\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "page_cache_links_elem_not_null_2bed5629",
+          "public",
+          "\"public\".\"page_cache\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.research_catalog_sources.research_catalog_sources_countries_elem_not_null_7182bde5",
+    "label": "Add check constraint \"research_catalog_sources_countries_elem_not_null_7182bde5\" on \"research_catalog_sources\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "research_catalog_sources_countries_elem_not_null_7182bde5",
+        "table": "research_catalog_sources"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"research_catalog_sources_countries_elem_not_null_7182bde5\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "research_catalog_sources_countries_elem_not_null_7182bde5",
+          "public",
+          "\"public\".\"research_catalog_sources\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"research_catalog_sources_countries_elem_not_null_7182bde5\" on \"research_catalog_sources\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"research_catalog_sources_countries_elem_not_null_7182bde5\"",
+        "sql": "ALTER TABLE \"public\".\"research_catalog_sources\" ADD CONSTRAINT \"research_catalog_sources_countries_elem_not_null_7182bde5\" CHECK (array_position(\"countries\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"research_catalog_sources_countries_elem_not_null_7182bde5\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "research_catalog_sources_countries_elem_not_null_7182bde5",
+          "public",
+          "\"public\".\"research_catalog_sources\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.research_catalog_sources.research_catalog_sources_languages_elem_not_null_d4aa0a00",
+    "label": "Add check constraint \"research_catalog_sources_languages_elem_not_null_d4aa0a00\" on \"research_catalog_sources\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "research_catalog_sources_languages_elem_not_null_d4aa0a00",
+        "table": "research_catalog_sources"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"research_catalog_sources_languages_elem_not_null_d4aa0a00\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "research_catalog_sources_languages_elem_not_null_d4aa0a00",
+          "public",
+          "\"public\".\"research_catalog_sources\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"research_catalog_sources_languages_elem_not_null_d4aa0a00\" on \"research_catalog_sources\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"research_catalog_sources_languages_elem_not_null_d4aa0a00\"",
+        "sql": "ALTER TABLE \"public\".\"research_catalog_sources\" ADD CONSTRAINT \"research_catalog_sources_languages_elem_not_null_d4aa0a00\" CHECK (array_position(\"languages\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"research_catalog_sources_languages_elem_not_null_d4aa0a00\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "research_catalog_sources_languages_elem_not_null_d4aa0a00",
+          "public",
+          "\"public\".\"research_catalog_sources\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.research_disclosure_consents.research_disclosure_consents_categories_elem_not_null_959d4498",
+    "label": "Add check constraint \"research_disclosure_consents_categories_elem_not_null_959d4498\" on \"research_disclosure_consents\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "research_disclosure_consents_categories_elem_not_null_959d4498",
+        "table": "research_disclosure_consents"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"research_disclosure_consents_categories_elem_not_null_959d4498\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "research_disclosure_consents_categories_elem_not_null_959d4498",
+          "public",
+          "\"public\".\"research_disclosure_consents\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"research_disclosure_consents_categories_elem_not_null_959d4498\" on \"research_disclosure_consents\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"research_disclosure_consents_categories_elem_not_null_959d4498\"",
+        "sql": "ALTER TABLE \"public\".\"research_disclosure_consents\" ADD CONSTRAINT \"research_disclosure_consents_categories_elem_not_null_959d4498\" CHECK (array_position(\"categories\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"research_disclosure_consents_categories_elem_not_null_959d4498\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "research_disclosure_consents_categories_elem_not_null_959d4498",
+          "public",
+          "\"public\".\"research_disclosure_consents\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.research_disclosure_consents.research_disclosure_consents_recipientCategories_elem__6431550a",
+    "label": "Add check constraint \"research_disclosure_consents_recipientCategories_elem__6431550a\" on \"research_disclosure_consents\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "research_disclosure_consents_recipientCategories_elem__6431550a",
+        "table": "research_disclosure_consents"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"research_disclosure_consents_recipientCategories_elem__6431550a\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "research_disclosure_consents_recipientCategories_elem__6431550a",
+          "public",
+          "\"public\".\"research_disclosure_consents\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"research_disclosure_consents_recipientCategories_elem__6431550a\" on \"research_disclosure_consents\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"research_disclosure_consents_recipientCategories_elem__6431550a\"",
+        "sql": "ALTER TABLE \"public\".\"research_disclosure_consents\" ADD CONSTRAINT \"research_disclosure_consents_recipientCategories_elem__6431550a\" CHECK (array_position(\"recipientCategories\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"research_disclosure_consents_recipientCategories_elem__6431550a\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "research_disclosure_consents_recipientCategories_elem__6431550a",
+          "public",
+          "\"public\".\"research_disclosure_consents\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.research_jobs.research_jobs_countries_elem_not_null_7182bde5",
+    "label": "Add check constraint \"research_jobs_countries_elem_not_null_7182bde5\" on \"research_jobs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "research_jobs_countries_elem_not_null_7182bde5",
+        "table": "research_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"research_jobs_countries_elem_not_null_7182bde5\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "research_jobs_countries_elem_not_null_7182bde5",
+          "public",
+          "\"public\".\"research_jobs\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"research_jobs_countries_elem_not_null_7182bde5\" on \"research_jobs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"research_jobs_countries_elem_not_null_7182bde5\"",
+        "sql": "ALTER TABLE \"public\".\"research_jobs\" ADD CONSTRAINT \"research_jobs_countries_elem_not_null_7182bde5\" CHECK (array_position(\"countries\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"research_jobs_countries_elem_not_null_7182bde5\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "research_jobs_countries_elem_not_null_7182bde5",
+          "public",
+          "\"public\".\"research_jobs\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.research_jobs.research_jobs_languages_elem_not_null_d4aa0a00",
+    "label": "Add check constraint \"research_jobs_languages_elem_not_null_d4aa0a00\" on \"research_jobs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "research_jobs_languages_elem_not_null_d4aa0a00",
+        "table": "research_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"research_jobs_languages_elem_not_null_d4aa0a00\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "research_jobs_languages_elem_not_null_d4aa0a00",
+          "public",
+          "\"public\".\"research_jobs\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"research_jobs_languages_elem_not_null_d4aa0a00\" on \"research_jobs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"research_jobs_languages_elem_not_null_d4aa0a00\"",
+        "sql": "ALTER TABLE \"public\".\"research_jobs\" ADD CONSTRAINT \"research_jobs_languages_elem_not_null_d4aa0a00\" CHECK (array_position(\"languages\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"research_jobs_languages_elem_not_null_d4aa0a00\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "research_jobs_languages_elem_not_null_d4aa0a00",
+          "public",
+          "\"public\".\"research_jobs\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.research_jobs.research_jobs_questions_elem_not_null_5358838e",
+    "label": "Add check constraint \"research_jobs_questions_elem_not_null_5358838e\" on \"research_jobs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "research_jobs_questions_elem_not_null_5358838e",
+        "table": "research_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"research_jobs_questions_elem_not_null_5358838e\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "research_jobs_questions_elem_not_null_5358838e",
+          "public",
+          "\"public\".\"research_jobs\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"research_jobs_questions_elem_not_null_5358838e\" on \"research_jobs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"research_jobs_questions_elem_not_null_5358838e\"",
+        "sql": "ALTER TABLE \"public\".\"research_jobs\" ADD CONSTRAINT \"research_jobs_questions_elem_not_null_5358838e\" CHECK (array_position(\"questions\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"research_jobs_questions_elem_not_null_5358838e\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "research_jobs_questions_elem_not_null_5358838e",
+          "public",
+          "\"public\".\"research_jobs\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.research_platforms.research_platforms_domains_elem_not_null_8447c83c",
+    "label": "Add check constraint \"research_platforms_domains_elem_not_null_8447c83c\" on \"research_platforms\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "research_platforms_domains_elem_not_null_8447c83c",
+        "table": "research_platforms"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"research_platforms_domains_elem_not_null_8447c83c\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "research_platforms_domains_elem_not_null_8447c83c",
+          "public",
+          "\"public\".\"research_platforms\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"research_platforms_domains_elem_not_null_8447c83c\" on \"research_platforms\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"research_platforms_domains_elem_not_null_8447c83c\"",
+        "sql": "ALTER TABLE \"public\".\"research_platforms\" ADD CONSTRAINT \"research_platforms_domains_elem_not_null_8447c83c\" CHECK (array_position(\"domains\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"research_platforms_domains_elem_not_null_8447c83c\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "research_platforms_domains_elem_not_null_8447c83c",
+          "public",
+          "\"public\".\"research_platforms\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.research_platforms.research_platforms_languages_elem_not_null_d4aa0a00",
+    "label": "Add check constraint \"research_platforms_languages_elem_not_null_d4aa0a00\" on \"research_platforms\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "research_platforms_languages_elem_not_null_d4aa0a00",
+        "table": "research_platforms"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"research_platforms_languages_elem_not_null_d4aa0a00\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "research_platforms_languages_elem_not_null_d4aa0a00",
+          "public",
+          "\"public\".\"research_platforms\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"research_platforms_languages_elem_not_null_d4aa0a00\" on \"research_platforms\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"research_platforms_languages_elem_not_null_d4aa0a00\"",
+        "sql": "ALTER TABLE \"public\".\"research_platforms\" ADD CONSTRAINT \"research_platforms_languages_elem_not_null_d4aa0a00\" CHECK (array_position(\"languages\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"research_platforms_languages_elem_not_null_d4aa0a00\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "research_platforms_languages_elem_not_null_d4aa0a00",
+          "public",
+          "\"public\".\"research_platforms\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.search_providers.search_providers_allowlistDomains_elem_not_null_828e7f5d",
+    "label": "Add check constraint \"search_providers_allowlistDomains_elem_not_null_828e7f5d\" on \"search_providers\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "search_providers_allowlistDomains_elem_not_null_828e7f5d",
+        "table": "search_providers"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"search_providers_allowlistDomains_elem_not_null_828e7f5d\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "search_providers_allowlistDomains_elem_not_null_828e7f5d",
+          "public",
+          "\"public\".\"search_providers\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"search_providers_allowlistDomains_elem_not_null_828e7f5d\" on \"search_providers\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"search_providers_allowlistDomains_elem_not_null_828e7f5d\"",
+        "sql": "ALTER TABLE \"public\".\"search_providers\" ADD CONSTRAINT \"search_providers_allowlistDomains_elem_not_null_828e7f5d\" CHECK (array_position(\"allowlistDomains\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"search_providers_allowlistDomains_elem_not_null_828e7f5d\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "search_providers_allowlistDomains_elem_not_null_828e7f5d",
+          "public",
+          "\"public\".\"search_providers\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.search_providers.search_providers_blocklistDomains_elem_not_null_edc0a4e3",
+    "label": "Add check constraint \"search_providers_blocklistDomains_elem_not_null_edc0a4e3\" on \"search_providers\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "search_providers_blocklistDomains_elem_not_null_edc0a4e3",
+        "table": "search_providers"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"search_providers_blocklistDomains_elem_not_null_edc0a4e3\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "search_providers_blocklistDomains_elem_not_null_edc0a4e3",
+          "public",
+          "\"public\".\"search_providers\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"search_providers_blocklistDomains_elem_not_null_edc0a4e3\" on \"search_providers\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"search_providers_blocklistDomains_elem_not_null_edc0a4e3\"",
+        "sql": "ALTER TABLE \"public\".\"search_providers\" ADD CONSTRAINT \"search_providers_blocklistDomains_elem_not_null_edc0a4e3\" CHECK (array_position(\"blocklistDomains\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"search_providers_blocklistDomains_elem_not_null_edc0a4e3\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "search_providers_blocklistDomains_elem_not_null_edc0a4e3",
+          "public",
+          "\"public\".\"search_providers\"",
+          "c"
+        ]
+      }
+    ]
+  }
+]

@@ -68,7 +68,7 @@ export class OrganizationMembershipService {
       throw new ConflictException('That user is already a member of this organization');
     }
     return this.repo.addMember({
-      organization: { connect: { id: organizationId } },
+      organizationId,
       userId: dto.userId,
       role: dto.role,
     });

@@ -1,7 +1,7 @@
 import { vi } from 'vitest';
 
-import type { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { ResearchCatalogProbeRunStatus } from '../../../../generated/prisma';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import { CatalogProbeRunRepository } from '../catalog-probe-run.repository';
 
 function build(count = 1) {
@@ -12,9 +12,11 @@ function build(count = 1) {
     findMany: vi.fn(() => Promise.resolve([])),
     updateMany: vi.fn(() => Promise.resolve({ count })),
   };
-  const repository = new CatalogProbeRunRepository({
-    researchCatalogProbeRun: table,
-  } as unknown as PrismaService);
+  const repository = new CatalogProbeRunRepository(
+    prismaDouble({
+      researchCatalogProbeRun: table,
+    }),
+  );
   return { table, repository };
 }
 

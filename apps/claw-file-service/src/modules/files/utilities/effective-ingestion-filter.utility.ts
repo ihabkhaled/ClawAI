@@ -1,52 +1,46 @@
-import { FileIngestionStatus, type Prisma } from '../../../generated/prisma';
+import { and, not, or } from '@prisma/orm-postgres/orm-client';
+
+import { FileIngestionStatus } from '../../../generated/prisma';
 import { OWNER_PLACEHOLDER_PROCESSING_CEILING_MS } from '../constants/effective-ingestion.constants';
 import { AUDIO_PLACEHOLDER_PREFIX } from '../constants/transcription.constants';
 import { VIDEO_PLACEHOLDER_PREFIX } from '../constants/video-processing.constants';
+import type { FileCondition } from '../types/file-columns.types';
 
 // The owner-facing file list's `?ingestionStatus=` filter, expressed as a
 // query-level condition that selects exactly the rows
 // `withOwnerFacingIngestionStatus` would SHOW with that status. No migration,
 // no bulk update (rule 42 item 10): the stored column is never touched; the
 // condition reads the same placeholder prefixes and ceiling the mapping reads.
-// Pure — it builds a filter object, it does not query.
+// Pure — it builds a condition, it does not query.
 
 /** An audio or video row still carrying its placeholder (stored COMPLETED). */
-export function placeholderRowWhere(): Prisma.FileWhereInput {
-  return {
-    OR: [
-      {
-        mimeType: { startsWith: 'video/' },
-        extractedText: { startsWith: VIDEO_PLACEHOLDER_PREFIX },
-      },
-      {
-        mimeType: { startsWith: 'audio/' },
-        extractedText: { startsWith: AUDIO_PLACEHOLDER_PREFIX },
-      },
-    ],
-  };
+export function placeholderRowWhere(): FileCondition {
+  return (file) =>
+    or(
+      and(file.mimeType.like('video/%'), file.extractedText.like(`${VIDEO_PLACEHOLDER_PREFIX}%`)),
+      and(file.mimeType.like('audio/%'), file.extractedText.like(`${AUDIO_PLACEHOLDER_PREFIX}%`)),
+    );
 }
 
 /** A placeholder row the owner view reports as PROCESSING: no error, inside the ceiling. */
-function placeholderShownProcessing(cutoff: Date): Prisma.FileWhereInput {
-  return {
-    AND: [
-      { ingestionStatus: FileIngestionStatus.COMPLETED },
-      placeholderRowWhere(),
-      { extractionError: null },
-      { updatedAt: { gte: cutoff } },
-    ],
-  };
+function placeholderShownProcessing(cutoff: Date): FileCondition {
+  return (file) =>
+    and(
+      file.ingestionStatus.eq(FileIngestionStatus.COMPLETED),
+      placeholderRowWhere()(file),
+      file.extractionError.isNull(),
+      file.updatedAt.gte(cutoff),
+    );
 }
 
 /** A placeholder row the owner view reports as FAILED: it carries a reason. */
-function placeholderShownFailed(): Prisma.FileWhereInput {
-  return {
-    AND: [
-      { ingestionStatus: FileIngestionStatus.COMPLETED },
-      placeholderRowWhere(),
-      { extractionError: { not: null } },
-    ],
-  };
+function placeholderShownFailed(): FileCondition {
+  return (file) =>
+    and(
+      file.ingestionStatus.eq(FileIngestionStatus.COMPLETED),
+      placeholderRowWhere()(file),
+      file.extractionError.isNotNull(),
+    );
 }
 
 /**
@@ -67,42 +61,37 @@ function placeholderShownFailed(): Prisma.FileWhereInput {
 export function effectiveIngestionStatusWhere(
   status: FileIngestionStatus,
   now: number = Date.now(),
-): Prisma.FileWhereInput {
+): FileCondition {
   const cutoff = new Date(now - OWNER_PLACEHOLDER_PROCESSING_CEILING_MS);
   switch (status) {
     case FileIngestionStatus.PROCESSING: {
-      return {
-        OR: [
-          { ingestionStatus: FileIngestionStatus.PROCESSING },
-          placeholderShownProcessing(cutoff),
-        ],
-      };
+      return (file) =>
+        or(
+          file.ingestionStatus.eq(FileIngestionStatus.PROCESSING),
+          placeholderShownProcessing(cutoff)(file),
+        );
     }
     case FileIngestionStatus.FAILED: {
-      return { OR: [{ ingestionStatus: FileIngestionStatus.FAILED }, placeholderShownFailed()] };
+      return (file) =>
+        or(file.ingestionStatus.eq(FileIngestionStatus.FAILED), placeholderShownFailed()(file));
     }
     case FileIngestionStatus.COMPLETED: {
-      return {
-        AND: [
-          { ingestionStatus: FileIngestionStatus.COMPLETED },
-          {
-            OR: [
-              { extractedText: null },
-              { NOT: placeholderRowWhere() },
-              {
-                AND: [
-                  placeholderRowWhere(),
-                  { extractionError: null },
-                  { updatedAt: { lt: cutoff } },
-                ],
-              },
-            ],
-          },
-        ],
-      };
+      return (file) =>
+        and(
+          file.ingestionStatus.eq(FileIngestionStatus.COMPLETED),
+          or(
+            file.extractedText.isNull(),
+            not(placeholderRowWhere()(file)),
+            and(
+              placeholderRowWhere()(file),
+              file.extractionError.isNull(),
+              file.updatedAt.lt(cutoff),
+            ),
+          ),
+        );
     }
     case FileIngestionStatus.PENDING: {
-      return { ingestionStatus: FileIngestionStatus.PENDING };
+      return (file) => file.ingestionStatus.eq(FileIngestionStatus.PENDING);
     }
   }
 }

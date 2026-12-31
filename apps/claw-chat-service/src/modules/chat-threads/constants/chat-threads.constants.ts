@@ -8,9 +8,4 @@ export const THREAD_CREATED_EVENT = 'thread.created';
 export const THREAD_LINEAGE_BRANCH_LIMIT = 50;
 
 /** Fields a lineage entry needs — the select shared by every lineage read. */
-export const THREAD_LINEAGE_SELECT = {
-  id: true,
-  title: true,
-  createdAt: true,
-  branchedFromMessageId: true,
-} as const;
+export const THREAD_LINEAGE_SELECT = ['id', 'title', 'createdAt', 'branchedFromMessageId'] as const;

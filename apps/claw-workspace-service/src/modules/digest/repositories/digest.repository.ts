@@ -1,11 +1,13 @@
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
+import type { InputJsonValue } from '../../../common/types/database-json.types';
 import type {
   DigestScope,
   DigestSnapshot,
-  Prisma,
   UserDigestPreference,
+  UserDigestPreferenceCreateInput,
 } from '../../../generated/prisma';
 
 @Injectable()
@@ -13,41 +15,35 @@ export class DigestRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async findToday(userId: string, scope: DigestScope, date: Date): Promise<DigestSnapshot | null> {
-    return this.prisma.digestSnapshot.findUnique({
-      where: { userId_scope_snapshotDate: { userId, scope, snapshotDate: this.atMidnight(date) } },
-    });
+    return this.prisma.orm.public.DigestSnapshot.where({
+      userId,
+      scope,
+      snapshotDate: this.toDay(date),
+    }).first();
   }
 
   async listForUser(userId: string, scope: DigestScope, limit: number): Promise<DigestSnapshot[]> {
-    return this.prisma.digestSnapshot.findMany({
-      where: { userId, scope },
-      orderBy: { snapshotDate: 'desc' },
-      take: Math.min(100, Math.max(1, limit)),
-    });
+    return this.prisma.orm.public.DigestSnapshot.where({ userId, scope })
+      .orderBy((snapshot) => snapshot.snapshotDate.desc())
+      .limit(Math.min(100, Math.max(1, limit)))
+      .all();
   }
 
   async upsert(input: {
     userId: string;
     scope: DigestScope;
     snapshotDate: Date;
-    sections: Prisma.InputJsonValue;
-    actionItemSuggestionIds: Prisma.InputJsonValue;
+    sections: InputJsonValue;
+    actionItemSuggestionIds: InputJsonValue;
     modelUsed: string;
     durationMs: number;
     errorMessage: string | null;
   }): Promise<DigestSnapshot> {
-    return this.prisma.digestSnapshot.upsert({
-      where: {
-        userId_scope_snapshotDate: {
-          userId: input.userId,
-          scope: input.scope,
-          snapshotDate: this.atMidnight(input.snapshotDate),
-        },
-      },
+    return this.prisma.orm.public.DigestSnapshot.upsert({
       create: {
         userId: input.userId,
         scope: input.scope,
-        snapshotDate: this.atMidnight(input.snapshotDate),
+        snapshotDate: this.toDay(input.snapshotDate),
         sections: input.sections,
         actionItemSuggestionIds: input.actionItemSuggestionIds,
         modelUsed: input.modelUsed,
@@ -62,26 +58,28 @@ export class DigestRepository {
         errorMessage: input.errorMessage,
         generatedAt: new Date(),
       },
+      conflictOn: ['userId', 'scope', 'snapshotDate'],
     });
   }
 
   async findPreferenceByUserId(userId: string): Promise<UserDigestPreference | null> {
-    return this.prisma.userDigestPreference.findUnique({ where: { userId } });
+    return this.prisma.orm.public.UserDigestPreference.where({ userId }).first();
   }
 
   async linkActionItemSuggestions(snapshotId: string, queueIds: string[]): Promise<void> {
-    await this.prisma.digestSnapshot.update({
-      where: { id: snapshotId },
-      data: { actionItemSuggestionIds: queueIds as Prisma.InputJsonValue },
-    });
+    requireRow(
+      await this.prisma.orm.public.DigestSnapshot.where({ id: snapshotId }).updateFirst({
+        actionItemSuggestionIds: queueIds as InputJsonValue,
+      }),
+      'DigestSnapshot',
+    );
   }
 
   async upsertPreference(
     userId: string,
-    data: Prisma.UserDigestPreferenceUpdateInput,
+    data: Partial<UserDigestPreferenceCreateInput>,
   ): Promise<UserDigestPreference> {
-    return this.prisma.userDigestPreference.upsert({
-      where: { userId },
+    return this.prisma.orm.public.UserDigestPreference.upsert({
       create: {
         userId,
         dailyEnabled: typeof data.dailyEnabled === 'boolean' ? data.dailyEnabled : true,
@@ -90,16 +88,15 @@ export class DigestRepository {
         weeklyDayOfWeek: typeof data.weeklyDayOfWeek === 'number' ? data.weeklyDayOfWeek : 5,
         weeklyHourLocal: typeof data.weeklyHourLocal === 'number' ? data.weeklyHourLocal : 8,
         timezone: typeof data.timezone === 'string' ? data.timezone : 'UTC',
-        providers:
-          (data.providers as Prisma.InputJsonValue | undefined) ?? ([] as Prisma.InputJsonValue),
+        providers: (data.providers as InputJsonValue | undefined) ?? ([] as InputJsonValue),
       },
       update: data,
+      conflictOn: ['userId'],
     });
   }
 
-  private atMidnight(date: Date): Date {
-    const out = new Date(date);
-    out.setUTCHours(0, 0, 0, 0);
-    return out;
+  // The column is a calendar date: the UTC day of the moment.
+  private toDay(date: Date): string {
+    return date.toISOString().slice(0, 10);
   }
 }

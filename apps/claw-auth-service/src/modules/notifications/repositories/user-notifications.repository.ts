@@ -18,8 +18,8 @@ export class UserNotificationsRepository {
 
   /** True when this call made the row; false when the (user, dedupe key) pair already existed. */
   async createIfAbsent(input: NewNotificationInput): Promise<boolean> {
-    const result = await this.prisma.userNotification.createMany({
-      data: [
+    const result = await this.prisma.orm.public.UserNotification.createAndCount(
+      [
         {
           userId: input.userId,
           dedupeKey: input.dedupeKey,
@@ -29,48 +29,55 @@ export class UserNotificationsRepository {
           readAt: input.readAt,
         },
       ],
-      skipDuplicates: true,
-    });
-    return result.count === 1;
+      { onConflict: 'skip' },
+    );
+    return result === 1;
   }
 
   /** Newest first. Returns one row more than `limit` so the caller knows whether another page exists. */
   async findPage(userId: string, cursor: string | null, limit: number): Promise<NotificationRow[]> {
-    return this.prisma.userNotification.findMany({
-      where: { userId },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      take: limit + 1,
-      ...(cursor === null ? {} : { cursor: { id: cursor }, skip: 1 }),
-      select: { id: true, kind: true, link: true, params: true, readAt: true, createdAt: true },
-    });
+    const page = this.prisma.orm.public.UserNotification.where({ userId })
+      .select('id', 'kind', 'link', 'params', 'readAt', 'createdAt')
+      .orderBy([(row) => row.createdAt.desc(), (row) => row.id.desc()])
+      .limit(limit + 1);
+    if (cursor === null) {
+      return page.all();
+    }
+    // The keyset is (createdAt, id), so the cursor row's time is read first; it is left out of the page.
+    const after = await this.prisma.orm.public.UserNotification.where({ id: cursor })
+      .select('createdAt')
+      .first();
+    return after === null ? [] : page.cursor({ createdAt: after.createdAt, id: cursor }).all();
   }
 
   async countUnread(userId: string): Promise<number> {
-    return this.prisma.userNotification.count({ where: { userId, readAt: null } });
+    return this.prisma.orm.public.UserNotification.where({ userId, readAt: null })
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 
   /** Marks one of this person's notifications read. Returns false if it is not theirs or is already read. */
   async markRead(userId: string, id: string): Promise<boolean> {
-    const result = await this.prisma.userNotification.updateMany({
-      where: { id, userId, readAt: null },
-      data: { readAt: new Date() },
-    });
-    return result.count === 1;
+    const result = await this.prisma.orm.public.UserNotification.where({
+      id,
+      userId,
+      readAt: null,
+    }).updateAndCount({ readAt: new Date() });
+    return result === 1;
   }
 
   async markAllRead(userId: string): Promise<number> {
-    const result = await this.prisma.userNotification.updateMany({
-      where: { userId, readAt: null },
-      data: { readAt: new Date() },
-    });
-    return result.count;
+    const result = await this.prisma.orm.public.UserNotification.where({
+      userId,
+      readAt: null,
+    }).updateAndCount({ readAt: new Date() });
+    return result;
   }
 
   async getPreferences(userId: string): Promise<NotificationPreferencesView> {
-    const row = await this.prisma.userNotificationPreference.findUnique({
-      where: { userId },
-      select: { inAppEnabled: true, emailEnabled: true, pushEnabled: true },
-    });
+    const row = await this.prisma.orm.public.UserNotificationPreference.where({ userId })
+      .select('inAppEnabled', 'emailEnabled', 'pushEnabled')
+      .first();
     return row ?? DEFAULT_NOTIFICATION_PREFERENCES;
   }
 
@@ -78,36 +85,33 @@ export class UserNotificationsRepository {
     userId: string,
     patch: Partial<NotificationPreferencesView>,
   ): Promise<NotificationPreferencesView> {
-    const row = await this.prisma.userNotificationPreference.upsert({
-      where: { userId },
+    const row = await this.prisma.orm.public.UserNotificationPreference.select(
+      'inAppEnabled',
+      'emailEnabled',
+      'pushEnabled',
+    ).upsert({
       create: { userId, ...DEFAULT_NOTIFICATION_PREFERENCES, ...patch },
       update: patch,
-      select: { inAppEnabled: true, emailEnabled: true, pushEnabled: true },
+      conflictOn: ['userId'],
     });
     return row;
   }
 
   /** Every active administrator, for a notice that is for all of them. */
   async findActiveAdminIds(): Promise<string[]> {
-    const admins = await this.prisma.user.findMany({
-      where: { role: UserRole.ADMIN, status: UserStatus.ACTIVE },
-      select: { id: true },
-    });
+    const admins = await this.prisma.orm.public.User.where({
+      role: UserRole.ADMIN,
+      status: UserStatus.ACTIVE,
+    })
+      .select('id')
+      .all();
     return admins.map((admin) => admin.id);
   }
 
   async findRecipient(userId: string): Promise<NotificationRecipientRecord | null> {
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: {
-        id: true,
-        email: true,
-        firstName: true,
-        languagePreference: true,
-        status: true,
-        emailVerifiedAt: true,
-      },
-    });
+    const user = await this.prisma.orm.public.User.where({ id: userId })
+      .select('id', 'email', 'firstName', 'languagePreference', 'status', 'emailVerifiedAt')
+      .first();
     if (user === null) {
       return null;
     }
@@ -128,51 +132,61 @@ export class UserNotificationsRepository {
    * redirect it. Returns false when the endpoint belongs to someone else and the secret differs.
    */
   async saveSubscription(userId: string, input: PushSubscriptionInput): Promise<boolean> {
-    const existing = await this.prisma.pushSubscription.findUnique({
-      where: { endpoint: input.endpoint },
-      select: { userId: true, auth: true },
-    });
+    const existing = await this.prisma.orm.public.PushSubscription.where({
+      endpoint: input.endpoint,
+    })
+      .select('userId', 'auth')
+      .first();
     if (existing !== null && existing.userId !== userId && existing.auth !== input.auth) {
       return false;
     }
-    await this.prisma.pushSubscription.upsert({
-      where: { endpoint: input.endpoint },
+    await this.prisma.orm.public.PushSubscription.upsert({
       create: { userId, ...input },
       update: { userId, p256dh: input.p256dh, auth: input.auth },
+      conflictOn: ['endpoint'],
     });
     return true;
   }
 
   async countSubscriptions(userId: string): Promise<number> {
-    return this.prisma.pushSubscription.count({ where: { userId } });
+    return this.prisma.orm.public.PushSubscription.where({ userId })
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 
   async hasSubscription(userId: string, endpoint: string): Promise<boolean> {
-    return (await this.prisma.pushSubscription.count({ where: { userId, endpoint } })) > 0;
+    return (
+      (
+        await this.prisma.orm.public.PushSubscription.where({ userId, endpoint }).aggregate(
+          (agg) => ({ total: agg.count() }),
+        )
+      ).total > 0
+    );
   }
 
   async findSubscriptions(userId: string): Promise<PushSubscriptionInput[]> {
-    return this.prisma.pushSubscription.findMany({
-      where: { userId },
-      select: { endpoint: true, p256dh: true, auth: true },
-    });
+    return this.prisma.orm.public.PushSubscription.where({ userId })
+      .select('endpoint', 'p256dh', 'auth')
+      .all();
   }
 
   /** Only the caller's own row: another person's endpoint reads as "nothing to remove". */
   async deleteSubscription(userId: string, endpoint: string): Promise<boolean> {
-    const result = await this.prisma.pushSubscription.deleteMany({ where: { userId, endpoint } });
-    return result.count === 1;
+    const result = await this.prisma.orm.public.PushSubscription.where({
+      userId,
+      endpoint,
+    }).deleteAndCount();
+    return result === 1;
   }
 
   /** The push service said this subscription is gone; drop it whoever it belonged to. */
   async deleteGoneSubscription(endpoint: string): Promise<void> {
-    await this.prisma.pushSubscription.deleteMany({ where: { endpoint } });
+    await this.prisma.orm.public.PushSubscription.where({ endpoint }).deleteAndCount();
   }
 
   async touchSubscription(endpoint: string): Promise<void> {
-    await this.prisma.pushSubscription.updateMany({
-      where: { endpoint },
-      data: { lastUsedAt: new Date() },
+    await this.prisma.orm.public.PushSubscription.where({ endpoint }).updateAndCount({
+      lastUsedAt: new Date(),
     });
   }
 }

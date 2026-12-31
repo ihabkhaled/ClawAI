@@ -1,4 +1,5 @@
 import { PublicationsRepository } from '../publications.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('PublicationsRepository community data', () => {
   it('upserts one reaction per user and returns aggregate counts', async () => {
@@ -12,14 +13,14 @@ describe('PublicationsRepository community data', () => {
     const prisma = {
       $transaction: vi.fn((callback: (tx: unknown) => unknown) => callback(transaction)),
     };
-    const repository = new PublicationsRepository(prisma as never);
+    const repository = new PublicationsRepository(prismaDouble(prisma));
 
     await expect(
       repository.setPublicReaction('public-slug', 'user-1', { value: 'LIKE' }),
     ).resolves.toEqual({ likes: 4, dislikes: 2, viewerReaction: 'LIKE' });
     expect(transaction.threadPublicationReaction.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { publicationId_userId: { publicationId: 'publication-1', userId: 'user-1' } },
+        where: { publicationId: 'publication-1', userId: 'user-1' },
       }),
     );
   });
@@ -35,7 +36,7 @@ describe('PublicationsRepository community data', () => {
     const prisma = {
       $transaction: vi.fn((callback: (tx: unknown) => unknown) => callback(transaction)),
     };
-    const repository = new PublicationsRepository(prisma as never);
+    const repository = new PublicationsRepository(prismaDouble(prisma));
 
     await expect(repository.removePublicReaction('public-slug', 'user-1')).resolves.toEqual({
       likes: 3,
@@ -51,7 +52,7 @@ describe('PublicationsRepository community data', () => {
     const prisma = {
       threadPublicationChangeRequest: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
     };
-    const repository = new PublicationsRepository(prisma as never);
+    const repository = new PublicationsRepository(prismaDouble(prisma));
 
     await expect(
       repository.resolveOwnedChangeRequest(
@@ -93,7 +94,7 @@ describe('PublicationsRepository community data', () => {
       const prisma = {
         $transaction: vi.fn((callback: (tx: unknown) => unknown) => callback(transaction)),
       };
-      return { transaction, repository: new PublicationsRepository(prisma as never) };
+      return { transaction, repository: new PublicationsRepository(prismaDouble(prisma)) };
     }
 
     it('saves a suggestion under the publication row lock', async () => {
@@ -178,7 +179,7 @@ describe('PublicationsRepository community data', () => {
         ]),
       },
     };
-    const repository = new PublicationsRepository(prisma as never);
+    const repository = new PublicationsRepository(prismaDouble(prisma));
 
     const [item] = await repository.findOwnedPublications('owner-1');
 
@@ -194,7 +195,7 @@ describe('PublicationsRepository community data', () => {
     const prisma = {
       threadPublicationReport: { findMany: vi.fn().mockResolvedValue([]) },
     };
-    const repository = new PublicationsRepository(prisma as never);
+    const repository = new PublicationsRepository(prismaDouble(prisma));
 
     await repository.findOpenModerationReports();
 

@@ -40,7 +40,7 @@ test('auth-service settles codeRuns at the model code-run rate', () => {
 
 test('routing stores and serves the code-run rate in its own column', () => {
   assert.match(
-    read('apps', 'claw-routing-service', 'prisma', 'schema.prisma'),
+    read('apps', 'claw-routing-service', 'prisma', 'contract.prisma'),
     /codeRunPerUnitMicroUsd\s+BigInt\?/u,
   );
 });

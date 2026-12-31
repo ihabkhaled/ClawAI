@@ -4,8 +4,13 @@ export const PDF_TEXT_NOT_STORED_MESSAGE = 'The text of this PDF could not be sa
 export const PDF_PASSWORD_PROTECTED_MESSAGE =
   'The PDF is password protected, so its text cannot be read.';
 
-/** Prisma's error classes all start with this; nothing else is treated as a database refusal. */
-export const DATABASE_ERROR_NAME_PREFIX = 'PrismaClient';
+/** The names of the database layer's errors; nothing else is treated as a database refusal. */
+export const DATABASE_ERROR_NAMES: readonly string[] = [
+  'SqlQueryError',
+  'SqlConnectionError',
+  'StructuredError',
+  'RecordNotFoundError',
+];
 
 /** PostgreSQL refuses this character in text (22021). */
 export const NUL_CHARACTER = String.fromCharCode(0);

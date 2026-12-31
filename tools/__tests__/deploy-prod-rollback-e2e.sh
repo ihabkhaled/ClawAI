@@ -428,10 +428,10 @@ WORKER_V1="$(latest_of worker)"
 
 # ─── 3. Several services at once, one single-replica service unhealthy ───────
 # web is fine and applies a "migration"; worker is deliberately unhealthy.
-write_service web healthy v2 'Applying migration `20261210000000_rbproof_column`'
+write_service web healthy v2 '[migrate] applied 20261210000000_rbproof_column'
 write_service worker broken v2
-mkdir -p "$SRC/apps/claw-web/prisma/migrations/20261210000000_rbproof_column"
-printf 'ALTER TABLE t ADD COLUMN c int;\n' >"$SRC/apps/claw-web/prisma/migrations/20261210000000_rbproof_column/migration.sql"
+mkdir -p "$SRC/apps/claw-web/prisma/migrations/app/20261210000000_rbproof_column"
+printf '[{"execute":[{"sql":"ALTER TABLE t ADD COLUMN c int"}]}]\n' >"$SRC/apps/claw-web/prisma/migrations/app/20261210000000_rbproof_column/ops.json"
 SHA_V2="$(commit 'v2: web fine with a migration, worker broken')"
 out="$(deploy "$SHA_V2")"
 status=$?
@@ -551,8 +551,8 @@ write_service extra healthy v1
 write_service web healthy v1
 SHA_V8="$(commit 'v8: all good again')"
 deploy "$SHA_V8" >/dev/null
-mkdir -p "$SRC/apps/claw-web/prisma/migrations/$MIGRATION" "$SRC/scripts/rollback"
-printf "ALTER TYPE kind ADD VALUE 'NEW';\nINSERT 1;\n" >"$SRC/apps/claw-web/prisma/migrations/$MIGRATION/migration.sql"
+mkdir -p "$SRC/apps/claw-web/prisma/migrations/app/$MIGRATION" "$SRC/scripts/rollback"
+printf '[{"execute":[{"sql":"ALTER TYPE kind ADD VALUE \x27NEW\x27"}]}]\n' >"$SRC/apps/claw-web/prisma/migrations/app/$MIGRATION/ops.json"
 printf '%s\n' "$SQL" >"$SRC/scripts/rollback/$MIGRATION.sql"
 write_service web healthy v9
 write_service worker broken v9

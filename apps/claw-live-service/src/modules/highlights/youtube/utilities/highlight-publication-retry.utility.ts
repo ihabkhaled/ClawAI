@@ -9,6 +9,7 @@ import type {
  * because the queue's expiry counts from it.
  */
 export function highlightRetryPatch(
+  row: { generation: number },
   text: HighlightYoutubeText,
   activeKey: string,
 ): HighlightPublicationPatch {
@@ -26,7 +27,7 @@ export function highlightRetryPatch(
     finishedEventPendingAt: null,
     leaseOwner: null,
     leaseExpiresAt: null,
-    generation: { increment: 1 },
+    generation: row.generation + 1,
     createdAt: new Date(),
   };
 }

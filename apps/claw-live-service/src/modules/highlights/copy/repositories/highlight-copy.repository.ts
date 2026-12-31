@@ -1,9 +1,10 @@
+import { withRelation } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import type { FencedTx } from '../../contracts/types/highlight-stage.types';
 import {
-  HIGHLIGHT_COPY_CLIP_SELECT,
+  HIGHLIGHT_COPY_CLIP_FIELDS,
   HIGHLIGHT_COPY_GONE_CLIP_STATUSES,
 } from '../constants/highlight-copy-query.constants';
 import type { HighlightClipCopy, HighlightCopyClip } from '../types/highlight-copy.types';
@@ -14,19 +15,22 @@ export class HighlightCopyRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   /** The clips that still exist, best first. */
-  listClips(jobId: string): Promise<HighlightCopyClip[]> {
-    return this.prisma.highlightClip.findMany({
-      where: { jobId, status: { notIn: [...HIGHLIGHT_COPY_GONE_CLIP_STATUSES] } },
-      orderBy: { rank: 'asc' },
-      select: HIGHLIGHT_COPY_CLIP_SELECT,
-    });
+  async listClips(jobId: string): Promise<HighlightCopyClip[]> {
+    const rows = await this.prisma.orm.public.HighlightClip.where({ jobId })
+      .select(...HIGHLIGHT_COPY_CLIP_FIELDS)
+      .include('candidate', (candidate) => candidate.select('reason'))
+      .where((clip) => clip.status.notIn([...HIGHLIGHT_COPY_GONE_CLIP_STATUSES]))
+      .orderBy((clip) => clip.rank.asc())
+      .all();
+    return rows.map((row) => withRelation(row, 'candidate'));
   }
 
-  findClip(jobId: string, clipId: string): Promise<HighlightCopyClip | null> {
-    return this.prisma.highlightClip.findFirst({
-      where: { id: clipId, jobId },
-      select: HIGHLIGHT_COPY_CLIP_SELECT,
-    });
+  async findClip(jobId: string, clipId: string): Promise<HighlightCopyClip | null> {
+    const row = await this.prisma.orm.public.HighlightClip.where({ id: clipId, jobId })
+      .select(...HIGHLIGHT_COPY_CLIP_FIELDS)
+      .include('candidate', (candidate) => candidate.select('reason'))
+      .first();
+    return row === null ? null : withRelation(row, 'candidate');
   }
 
   /**
@@ -41,15 +45,17 @@ export class HighlightCopyRepository {
     copy: HighlightClipCopy,
     language: string,
   ): Promise<boolean> {
-    const result = await tx.highlightClip.updateMany({
-      where: {
-        id: clipId,
-        jobId,
-        editedByUser: false,
-        status: { notIn: [...HIGHLIGHT_COPY_GONE_CLIP_STATUSES] },
-      },
-      data: { ...copy, language, copyVersion: { increment: 1 } },
-    });
-    return result.count === 1;
+    const result = await tx.orm.public.HighlightClip.where({
+      id: clipId,
+      jobId,
+      editedByUser: false,
+    })
+      .where((clip) => clip.status.notIn([...HIGHLIGHT_COPY_GONE_CLIP_STATUSES]))
+      .updateAndCount((clip, { fns }) => ({
+        ...copy,
+        language,
+        copyVersion: fns.add(clip.copyVersion, 1),
+      }));
+    return result === 1;
   }
 }

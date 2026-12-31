@@ -135,9 +135,9 @@ describe('PluginConsentsService', () => {
     expect(secrets.saveConsent).not.toHaveBeenCalled();
   });
 
-  it('answers 404 PLUGIN_INSTALL_NOT_FOUND when an uninstall wins the race (P2003)', async () => {
+  it('answers 404 PLUGIN_INSTALL_NOT_FOUND when an uninstall wins the race (23503)', async () => {
     const { service, secrets } = buildService();
-    secrets.saveConsent.mockRejectedValue({ code: 'P2003' });
+    secrets.saveConsent.mockRejectedValue({ sqlState: '23503' });
 
     const failure = await failureOf(
       service.grant(OWNER_ID, INSTALL_ID, { toolName: 'write_note', level: RiskLevel.WRITE }),

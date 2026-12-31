@@ -10,7 +10,7 @@ PostgreSQL database for the file generation service (port 5449). Stores file gen
 Database: claw_file_generations
 Port: 5449 (host) / 5432 (container)
 URL: postgresql://claw:claw_secret@pg-file-generations:5432/claw_file_generations?schema=public
-Prisma schema: apps/claw-file-generation-service/prisma/schema.prisma
+Prisma contract: apps/claw-file-generation-service/prisma/contract.prisma
 ```
 
 ---
@@ -158,7 +158,7 @@ FAILED, TIMED_OUT, CANCELLED -> QUEUED (the user retries)
 `20261222120000_file_studio_kinds_and_settings` (columns and settings tables) and the code that writes such rows, so the release before
 the feature reads all of them. Both only add and can run twice. Going back one release needs nothing.
 
-An image from before `20261222110000` cannot read a row that holds one of the new formats. After a rollback that far, run
+An image from before `20261222110000` cannot read a row that holds one of the new formats. After a rollback that far (Prisma 7 releases, only on a database Prisma 8 has not signed), run
 `scripts/rollback/20261222120000_file_studio_kinds_and_settings.sql`
 ([commands](../11-runbooks/runbook-convert-worker.md#rollback)): it keeps the real format, name and content in
 `rolled_back_file_generations`, shows the file as TXT meanwhile, and the migration, run again by the next release, restores it.

@@ -22,59 +22,57 @@ export class AccountDeletionRepository {
     const images = await purgeInBatches(
       async (take) =>
         (
-          await this.prisma.imageGeneration.findMany({
-            where: { userId },
-            select: { id: true },
-            take,
-          })
+          await this.prisma.orm.public.ImageGeneration.where({ userId })
+            .select('id')
+            .limit(take)
+            .all()
         ).map((row) => row.id),
       async (ids) =>
-        (await this.prisma.imageGeneration.deleteMany({ where: { userId, id: { in: ids } } }))
-          .count,
+        this.prisma.orm.public.ImageGeneration.where({ userId })
+          .where((generation) => generation.id.in(ids))
+          .deleteAndCount(),
       ACCOUNT_DELETION_BATCH_SIZE,
       ACCOUNT_DELETION_MAX_BATCHES,
     );
     const videos = await purgeInBatches(
       async (take) =>
         (
-          await this.prisma.videoGeneration.findMany({
-            where: { userId },
-            select: { id: true },
-            take,
-          })
+          await this.prisma.orm.public.VideoGeneration.where({ userId })
+            .select('id')
+            .limit(take)
+            .all()
         ).map((row) => row.id),
       async (ids) =>
-        (await this.prisma.videoGeneration.deleteMany({ where: { userId, id: { in: ids } } }))
-          .count,
+        this.prisma.orm.public.VideoGeneration.where({ userId })
+          .where((generation) => generation.id.in(ids))
+          .deleteAndCount(),
       ACCOUNT_DELETION_BATCH_SIZE,
       ACCOUNT_DELETION_MAX_BATCHES,
     );
     const audios = await purgeInBatches(
       async (take) =>
         (
-          await this.prisma.audioGeneration.findMany({
-            where: { userId },
-            select: { id: true },
-            take,
-          })
+          await this.prisma.orm.public.AudioGeneration.where({ userId })
+            .select('id')
+            .limit(take)
+            .all()
         ).map((row) => row.id),
       async (ids) =>
-        (await this.prisma.audioGeneration.deleteMany({ where: { userId, id: { in: ids } } }))
-          .count,
+        this.prisma.orm.public.AudioGeneration.where({ userId })
+          .where((generation) => generation.id.in(ids))
+          .deleteAndCount(),
       ACCOUNT_DELETION_BATCH_SIZE,
       ACCOUNT_DELETION_MAX_BATCHES,
     );
     const videoProjects = await purgeInBatches(
       async (take) =>
         (
-          await this.prisma.videoProject.findMany({
-            where: { userId },
-            select: { id: true },
-            take,
-          })
+          await this.prisma.orm.public.VideoProject.where({ userId }).select('id').limit(take).all()
         ).map((row) => row.id),
       async (ids) =>
-        (await this.prisma.videoProject.deleteMany({ where: { userId, id: { in: ids } } })).count,
+        this.prisma.orm.public.VideoProject.where({ userId })
+          .where((project) => project.id.in(ids))
+          .deleteAndCount(),
       ACCOUNT_DELETION_BATCH_SIZE,
       ACCOUNT_DELETION_MAX_BATCHES,
     );

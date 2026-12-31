@@ -1,11 +1,10 @@
+import { and } from '@prisma/orm-postgres/orm-client';
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 
 import { AudioGenerationStatus } from '../../../generated/prisma';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
-import {
-  AUDIO_ACTIVE_STATUSES,
-  AUDIO_ASSETS_INCLUDE,
-} from '../constants/audio-generation.constants';
+import { AUDIO_ACTIVE_STATUSES } from '../constants/audio-generation.constants';
 import type {
   AudioAnswer,
   AudioGenerationRecord,
@@ -15,10 +14,16 @@ import type {
 
 @Injectable()
 export class AudioGenerationRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly generations;
+
+  constructor(private readonly prisma: PrismaService) {
+    this.generations = prisma.orm.public.AudioGeneration.include('assets', (assets) =>
+      assets.orderBy((asset) => asset.createdAt.asc()),
+    );
+  }
 
   async create(data: CreateAudioGenerationData): Promise<AudioGenerationRecord> {
-    return this.prisma.audioGeneration.create({ data, include: AUDIO_ASSETS_INCLUDE });
+    return this.generations.create(data);
   }
 
   /**
@@ -30,37 +35,40 @@ export class AudioGenerationRepository {
     predecessorId: string,
     data: CreateAudioGenerationData,
   ): Promise<AudioGenerationRecord> {
-    return this.prisma.$transaction(async (tx) => {
-      const successor = await tx.audioGeneration.create({ data, include: AUDIO_ASSETS_INCLUDE });
-      await tx.audioGeneration.update({
-        where: { id: predecessorId },
-        data: { supersededById: successor.id },
-      });
+    return this.prisma.transaction(async (tx) => {
+      const successor = await tx.orm.public.AudioGeneration.include('assets', (assets) =>
+        assets.orderBy((asset) => asset.createdAt.asc()),
+      ).create(data);
+      requireRow(
+        await tx.orm.public.AudioGeneration.where({ id: predecessorId }).updateFirst({
+          supersededById: successor.id,
+        }),
+        'AudioGeneration',
+      );
       return successor;
     });
   }
 
   async findById(id: string): Promise<AudioGenerationRecord | null> {
-    return this.prisma.audioGeneration.findUnique({
-      where: { id },
-      include: AUDIO_ASSETS_INCLUDE,
-    });
+    return this.generations.where({ id }).first();
   }
 
   /** RUNNING, with the start time. Only while the row is still QUEUED. */
   async markRunning(id: string): Promise<boolean> {
-    const result = await this.prisma.audioGeneration.updateMany({
-      where: { id, status: AudioGenerationStatus.QUEUED },
-      data: { status: AudioGenerationStatus.RUNNING, startedAt: new Date() },
-    });
-    return result.count > 0;
+    const result = await this.prisma.orm.public.AudioGeneration.where({
+      id,
+      status: AudioGenerationStatus.QUEUED,
+    }).updateAndCount({ status: AudioGenerationStatus.RUNNING, startedAt: new Date() });
+    return result > 0;
   }
 
   async setReservation(id: string, reservationId: string): Promise<void> {
-    await this.prisma.audioGeneration.update({
-      where: { id },
-      data: { paygReservationId: reservationId },
-    });
+    requireRow(
+      await this.prisma.orm.public.AudioGeneration.where({ id }).updateFirst({
+        paygReservationId: reservationId,
+      }),
+      'AudioGeneration',
+    );
   }
 
   async addOutputAsset(input: {
@@ -71,24 +79,22 @@ export class AudioGenerationRepository {
     durationSeconds: number | null;
   }): Promise<void> {
     const downloadUrl = `/api/v1/files/download/${input.storageKey}`;
-    await this.prisma.audioGenerationAsset.create({
-      data: {
-        generationId: input.generationId,
-        storageKey: input.storageKey,
-        url: downloadUrl,
-        downloadUrl,
-        mimeType: input.mimeType,
-        sizeBytes: input.sizeBytes,
-        durationSeconds: input.durationSeconds,
-      },
+    await this.prisma.orm.public.AudioGenerationAsset.create({
+      generationId: input.generationId,
+      storageKey: input.storageKey,
+      url: downloadUrl,
+      downloadUrl,
+      mimeType: input.mimeType,
+      sizeBytes: input.sizeBytes,
+      durationSeconds: input.durationSeconds,
     });
   }
 
   /** COMPLETED with who answered, but only while the row is still ACTIVE (a cancel wins the race). */
   async complete(id: string, latencyMs: number, answered: AudioAnswer): Promise<boolean> {
-    const result = await this.prisma.audioGeneration.updateMany({
-      where: { id, status: { in: [...AUDIO_ACTIVE_STATUSES] } },
-      data: {
+    const result = await this.prisma.orm.public.AudioGeneration.where({ id })
+      .where((generation) => generation.status.in([...AUDIO_ACTIVE_STATUSES]))
+      .updateAndCount({
         status: AudioGenerationStatus.COMPLETED,
         completedAt: new Date(),
         latencyMs,
@@ -96,9 +102,8 @@ export class AudioGenerationRepository {
         answeredProvider: answered.provider,
         answeredModel: answered.model,
         answeredVoice: answered.voice,
-      },
-    });
-    return result.count > 0;
+      });
+    return result > 0;
   }
 
   async fail(
@@ -107,27 +112,28 @@ export class AudioGenerationRepository {
     errorCode: string,
     errorMessage: string,
   ): Promise<boolean> {
-    const result = await this.prisma.audioGeneration.updateMany({
-      where: { id, status: { in: [...AUDIO_ACTIVE_STATUSES] } },
-      data: { status, errorCode, errorMessage, completedAt: new Date(), paygReservationId: null },
-    });
-    return result.count > 0;
+    const result = await this.prisma.orm.public.AudioGeneration.where({ id })
+      .where((generation) => generation.status.in([...AUDIO_ACTIVE_STATUSES]))
+      .updateAndCount({
+        status,
+        errorCode,
+        errorMessage,
+        completedAt: new Date(),
+        paygReservationId: null,
+      });
+    return result > 0;
   }
 
   /** CANCELLED, only while ACTIVE. Returns whether this call cancelled it. */
   async cancelIfActive(id: string): Promise<boolean> {
-    const result = await this.prisma.audioGeneration.updateMany({
-      where: { id, status: { in: [...AUDIO_ACTIVE_STATUSES] } },
-      data: { status: AudioGenerationStatus.CANCELLED, completedAt: new Date() },
-    });
-    return result.count > 0;
+    const result = await this.prisma.orm.public.AudioGeneration.where({ id })
+      .where((generation) => generation.status.in([...AUDIO_ACTIVE_STATUSES]))
+      .updateAndCount({ status: AudioGenerationStatus.CANCELLED, completedAt: new Date() });
+    return result > 0;
   }
 
   async isCancelled(id: string): Promise<boolean> {
-    const row = await this.prisma.audioGeneration.findUnique({
-      where: { id },
-      select: { status: true },
-    });
+    const row = await this.prisma.orm.public.AudioGeneration.where({ id }).select('status').first();
     return row?.status === AudioGenerationStatus.CANCELLED;
   }
 
@@ -136,11 +142,11 @@ export class AudioGenerationRepository {
     userId: string,
     assistantMessageId: string,
   ): Promise<number> {
-    const result = await this.prisma.audioGeneration.updateMany({
-      where: { id, userId },
-      data: { assistantMessageId },
-    });
-    return result.count;
+    const result = await this.prisma.orm.public.AudioGeneration.where({
+      id,
+      userId,
+    }).updateAndCount({ assistantMessageId });
+    return result;
   }
 
   /** TIMED_OUT, only while still ACTIVE and untouched since `cutoff` (a live write wins). */
@@ -149,24 +155,26 @@ export class AudioGenerationRepository {
     cutoff: Date,
     failure: { errorCode: string; errorMessage: string },
   ): Promise<boolean> {
-    const result = await this.prisma.audioGeneration.updateMany({
-      where: { id, status: { in: [...AUDIO_ACTIVE_STATUSES] }, updatedAt: { lt: cutoff } },
-      data: {
+    const result = await this.prisma.orm.public.AudioGeneration.where({ id })
+      .where((generation) =>
+        and(generation.status.in([...AUDIO_ACTIVE_STATUSES]), generation.updatedAt.lt(cutoff)),
+      )
+      .updateAndCount({
         status: AudioGenerationStatus.TIMED_OUT,
         errorCode: failure.errorCode,
         errorMessage: failure.errorMessage,
         completedAt: new Date(),
         paygReservationId: null,
-      },
-    });
-    return result.count > 0;
+      });
+    return result > 0;
   }
 
   async findStale(updatedBefore: Date): Promise<AudioStaleJobRecord[]> {
-    return this.prisma.audioGeneration.findMany({
-      where: { status: { in: [...AUDIO_ACTIVE_STATUSES] }, updatedAt: { lt: updatedBefore } },
-      select: { id: true, paygReservationId: true },
-      take: 100,
-    });
+    return this.prisma.orm.public.AudioGeneration.where((generation) =>
+      and(generation.status.in([...AUDIO_ACTIVE_STATUSES]), generation.updatedAt.lt(updatedBefore)),
+    )
+      .select('id', 'paygReservationId')
+      .limit(100)
+      .all();
   }
 }

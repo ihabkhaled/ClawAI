@@ -34,8 +34,8 @@ home; this page only collects them. Routed from [`AGENTS.md`](../AGENTS.md).
 - **Generated artifacts are a hard gate.** `.ai/**`, workspace `AGENTS.md`, the
   per-model routers and the inventory snapshot are generated; the pre-commit hook
   regenerates and stages them ([rules/24](../rules/24-generated-files-and-knowledge-freshness.md)).
-- **A dev container's `dist/generated/prisma` is copied, not compiled.** After a
-  schema change the entrypoint refreshes it; a stale copy shows up as
+- **A dev container emits its Prisma client at start.** After a `contract.prisma`
+  change restart it, or its stale `src/generated/prisma` shows up as
   `z.nativeEnum(undefined)` at boot.
 - **A new service needs the production `.env` too.** The live stack reads
   `/srv/clawai/.env`, written before the service existed; the deploy never starts

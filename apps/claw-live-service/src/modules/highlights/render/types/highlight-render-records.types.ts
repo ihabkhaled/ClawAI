@@ -1,6 +1,7 @@
 import type { HighlightRenditionAspect } from '@claw/shared-types';
 
-import type { HighlightClipStatus, Prisma } from '../../../../generated/prisma';
+import type { HighlightClipStatus } from '../../../../generated/prisma';
+import type { InputJsonObject, JsonValue } from '../../contracts/types/highlight-json.types';
 
 export type HighlightRenderClip = {
   id: string;
@@ -10,7 +11,7 @@ export type HighlightRenderClip = {
   endMs: number;
   status: HighlightClipStatus;
   /** Stored caption cues, validated by the reader. */
-  captions: Prisma.JsonValue;
+  captions: JsonValue;
 };
 
 export type HighlightRenderableClip = {
@@ -39,7 +40,7 @@ export type HighlightRenditionReady = {
   durationMs: number;
   width: number;
   height: number;
-  spec: Prisma.InputJsonObject;
+  spec: InputJsonObject;
 };
 
 export type HighlightTranscriptLine = {

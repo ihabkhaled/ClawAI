@@ -107,8 +107,11 @@ export const DEEP_ALLOWANCE_OUTAGE_STATUSES: ReadonlySet<number> = new Set([
 /** The gauge the dashboard alert reads: how long the oldest finished job has waited for its settlement. */
 export const DEEP_OLDEST_OWED_METRIC = 'claw_research_deep_oldest_unsettled_age_seconds';
 
-// invariant(wire): Prisma's code for a transaction that could not start, or ran out of time.
-export const DEEP_TRANSACTION_UNAVAILABLE_PRISMA_CODE = 'P2028';
+// invariant(wire): Prisma's codes for a transaction that ran out of time, or that no pool connection came free for.
+export const DEEP_TRANSACTION_UNAVAILABLE_CODES: ReadonlySet<unknown> = new Set([
+  'RUNTIME.TRANSACTION_TIMEOUT',
+  'DRIVER.CONNECTION_FAILED',
+]);
 
 // invariant(wire): how often a repeated press re-reads the first press's row while it waits (the wait itself is the setting).
 export const DEEP_PENDING_POLL_MS = 250;

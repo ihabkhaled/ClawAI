@@ -1,4 +1,11 @@
-import { type Prisma, type RouterProvider } from '../../../generated/prisma';
+import type { ModelAccessor } from '@prisma/orm-postgres/orm-client';
+
+import {
+  type Contract,
+  type ModelDeploymentCreateInput,
+  type RouterModelRegistryCreateInput,
+  type RouterProvider,
+} from '../../../generated/prisma';
 
 /** A deployment considered when resolving a chain alias. */
 export interface AliasMatchCandidate {
@@ -38,6 +45,12 @@ export interface UnresolvedAlias {
 
 /** The two rows one discovered model stores. */
 export type ModelImportRow = {
-  definition: Prisma.RouterModelRegistryCreateManyInput;
-  deployment: Omit<Prisma.ModelDeploymentCreateManyInput, 'definitionId'>;
+  definition: RouterModelRegistryCreateInput;
+  deployment: Omit<ModelDeploymentCreateInput, 'definitionId'>;
 };
+
+/** The two columns of a model a key filter reads; every keyed table types them as the registry does. */
+export type KeyedModel = Pick<
+  ModelAccessor<Contract, 'RouterModelRegistry', 'public'>,
+  'provider' | 'modelKey'
+>;

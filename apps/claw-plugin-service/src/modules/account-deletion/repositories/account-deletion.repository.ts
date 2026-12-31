@@ -13,37 +13,37 @@ export class AccountDeletionRepository {
    * event is harmless. Install counts on the catalog entries are brought back down.
    */
   async deleteAllForUser(userId: string): Promise<AccountDeletionCounts> {
-    return this.prisma.$transaction(async (tx) => {
-      const installs = await tx.pluginInstall.findMany({
-        where: { userId },
-        select: { pluginId: true },
-      });
-      const credentials = await tx.pluginCredential.deleteMany({ where: { userId } });
-      const consents = await tx.pluginToolConsent.deleteMany({ where: { install: { userId } } });
-      const invocations = await tx.pluginInvocation.deleteMany({ where: { userId } });
-      const removed = await tx.pluginInstall.deleteMany({ where: { userId } });
-      await tx.pluginConsentRequest.deleteMany({ where: { userId } });
-      await tx.pluginChatConsent.deleteMany({ where: { userId } });
-      await tx.pluginConnectRequest.deleteMany({ where: { userId } });
-      await tx.pluginRunClaim.deleteMany({ where: { userId } });
-      await tx.pluginOAuthState.deleteMany({ where: { userId } });
-      await tx.mcpServerCredential.deleteMany({ where: { userId } });
-      const servers = await tx.mcpServer.deleteMany({ where: { ownerUserId: userId } });
-      await tx.importedPlugin.deleteMany({ where: { userId } });
-      await tx.pluginImportDraft.deleteMany({ where: { userId } });
-      await tx.pluginImportAudit.deleteMany({ where: { userId } });
+    return this.prisma.transaction(async (tx) => {
+      const installs = await tx.orm.public.PluginInstall.where({ userId }).select('pluginId').all();
+      const credentials = await tx.orm.public.PluginCredential.where({ userId }).deleteAndCount();
+      const consents = await tx.orm.public.PluginToolConsent.where((consent) =>
+        consent.install.some({ userId }),
+      ).deleteAndCount();
+      const invocations = await tx.orm.public.PluginInvocation.where({ userId }).deleteAndCount();
+      const removed = await tx.orm.public.PluginInstall.where({ userId }).deleteAndCount();
+      await tx.orm.public.PluginConsentRequest.where({ userId }).deleteAndCount();
+      await tx.orm.public.PluginChatConsent.where({ userId }).deleteAndCount();
+      await tx.orm.public.PluginConnectRequest.where({ userId }).deleteAndCount();
+      await tx.orm.public.PluginRunClaim.where({ userId }).deleteAndCount();
+      await tx.orm.public.PluginOAuthState.where({ userId }).deleteAndCount();
+      await tx.orm.public.McpServerCredential.where({ userId }).deleteAndCount();
+      const servers = await tx.orm.public.McpServer.where({ ownerUserId: userId }).deleteAndCount();
+      await tx.orm.public.ImportedPlugin.where({ userId }).deleteAndCount();
+      await tx.orm.public.PluginImportDraft.where({ userId }).deleteAndCount();
+      await tx.orm.public.PluginImportAudit.where({ userId }).deleteAndCount();
       for (const pluginId of new Set(installs.map((install) => install.pluginId))) {
-        await tx.pluginCatalogEntry.updateMany({
-          where: { id: pluginId, installCount: { gt: 0 } },
-          data: { installCount: { decrement: 1 } },
-        });
+        await tx.orm.public.PluginCatalogEntry.where({ id: pluginId })
+          .where((entry) => entry.installCount.gt(0))
+          .updateAndCount((entry, { fns }) => ({
+            installCount: fns.subtract(entry.installCount, 1),
+          }));
       }
       return {
-        installs: removed.count,
-        credentials: credentials.count,
-        consents: consents.count,
-        invocations: invocations.count,
-        servers: servers.count,
+        installs: removed,
+        credentials,
+        consents,
+        invocations,
+        servers,
       };
     });
   }
@@ -60,15 +60,14 @@ export class AccountDeletionRepository {
   ): Promise<InvocationPurge> {
     let removed = 0;
     for (let batch = 0; batch < maxBatches; batch += 1) {
-      const rows = await this.prisma.pluginInvocation.findMany({
-        where: { userId },
-        select: { id: true },
-        take: batchSize,
-      });
+      const rows = await this.prisma.orm.public.PluginInvocation.where({ userId })
+        .select('id')
+        .limit(batchSize)
+        .all();
       if (rows.length === 0) return { removed, complete: true };
-      const { count } = await this.prisma.pluginInvocation.deleteMany({
-        where: { userId, id: { in: rows.map((row) => row.id) } },
-      });
+      const count = await this.prisma.orm.public.PluginInvocation.where({ userId })
+        .where((invocation) => invocation.id.in(rows.map((row) => row.id)))
+        .deleteAndCount();
       removed += count;
     }
     return { removed, complete: false };
@@ -81,23 +80,19 @@ export class AccountDeletionRepository {
    * allows it. A second run matches nothing.
    */
   async anonymiseAdminReferences(userId: string, placeholder: string): Promise<void> {
-    await this.prisma.$transaction([
-      this.prisma.pluginAdminAudit.updateMany({
-        where: { actorId: userId },
-        data: { actorId: placeholder },
-      }),
-      this.prisma.pluginHostRule.updateMany({
-        where: { createdBy: userId },
-        data: { createdBy: placeholder },
-      }),
-      this.prisma.mcpServer.updateMany({
-        where: { decidedBy: userId },
-        data: { decidedBy: null },
-      }),
-      this.prisma.pluginSetting.updateMany({
-        where: { updatedBy: userId },
-        data: { updatedBy: null },
-      }),
-    ]);
+    await this.prisma.transaction(async (tx) => {
+      await tx.orm.public.PluginAdminAudit.where({ actorId: userId }).updateAndCount({
+        actorId: placeholder,
+      });
+      await tx.orm.public.PluginHostRule.where({ createdBy: userId }).updateAndCount({
+        createdBy: placeholder,
+      });
+      await tx.orm.public.McpServer.where({ decidedBy: userId }).updateAndCount({
+        decidedBy: null,
+      });
+      await tx.orm.public.PluginSetting.where({ updatedBy: userId }).updateAndCount({
+        updatedBy: null,
+      });
+    });
   }
 }

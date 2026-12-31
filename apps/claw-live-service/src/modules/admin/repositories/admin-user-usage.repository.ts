@@ -10,26 +10,25 @@ import type { AdminUserUsageMonth } from '../types/admin-user-usage.types';
 export class AdminUserUsageRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  months(userId: string): Promise<AdminUserUsageMonth[]> {
-    return this.prisma.liveUsageMonth.findMany({
-      where: { userId },
-      orderBy: { month: 'desc' },
-      take: ADMIN_USER_USAGE_MONTHS,
-      select: { month: true, freeSecondsUsed: true, paidSeconds: true },
-    });
+  async months(userId: string): Promise<AdminUserUsageMonth[]> {
+    return this.prisma.orm.public.LiveUsageMonth.where({ userId })
+      .select('month', 'freeSecondsUsed', 'paidSeconds')
+      .orderBy((month) => month.month.desc())
+      .limit(ADMIN_USER_USAGE_MONTHS)
+      .all();
   }
 
   async chargedSince(userId: string, since: Date): Promise<bigint> {
-    const sum = await this.prisma.liveUsageCharge.aggregate({
-      where: { userId, createdAt: { gte: since } },
-      _sum: { microUsd: true },
-    });
-    return sum._sum.microUsd ?? 0n;
+    const sum = await this.prisma.orm.public.LiveUsageCharge.where({ userId })
+      .where((charge) => charge.createdAt.gte(since))
+      .aggregate((agg) => ({ sumMicroUsd: agg.sumBigInt('microUsd') }));
+    return sum.sumMicroUsd ?? 0n;
   }
 
   countOpenSessions(userId: string): Promise<number> {
-    return this.prisma.liveViewerSession.count({
-      where: { userId, state: { in: [...LIVE_OPEN_SESSION_STATES] } },
-    });
+    return this.prisma.orm.public.LiveViewerSession.where({ userId })
+      .where((session) => session.state.in([...LIVE_OPEN_SESSION_STATES]))
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 }

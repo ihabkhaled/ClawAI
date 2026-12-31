@@ -1,6 +1,7 @@
 import { Inject, Injectable, Logger } from '@nestjs/common';
 import type { PaygHold } from '@claw/shared-entitlements';
 import { PaygSurface } from '@claw/shared-types';
+import { isUniqueViolation } from '@claw/shared-utilities';
 
 import { LiveCreditRefusal } from '../../../common/enums/live-credit-refusal.enum';
 import { LiveSettleOutcome } from '../../../common/enums/live-settle-outcome.enum';
@@ -27,7 +28,6 @@ import type {
   LiveTx,
 } from '../types/live-billing.types';
 import {
-  isUniqueViolation,
   liveBlockCostMicroUsd,
   liveBlockKey,
   spendingCapLeft,

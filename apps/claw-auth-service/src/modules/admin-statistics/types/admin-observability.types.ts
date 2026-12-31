@@ -1,4 +1,4 @@
-import { type Prisma } from '../../../generated/prisma';
+import { type SqlFragment } from './sql-fragment.types';
 import {
   type ObservabilityEntity,
   type ObservabilitySortField,
@@ -24,10 +24,10 @@ export type ObservabilitySumsRow = ExplorerSumsRow & {
 
 /** SQL pieces that differ per entity. Static fragments: no caller text is ever interpolated. */
 export type ObservabilityDimensionSql = {
-  key: Prisma.Sql;
-  groupBy: Prisma.Sql;
+  key: SqlFragment;
+  groupBy: SqlFragment;
   /** Always the same columns, in the same order, so one row type fits every entity. */
-  extras: Prisma.Sql;
+  extras: SqlFragment;
 };
 
 /** The entity and search text of a grouped query: all `countGroups` needs besides the scope. */

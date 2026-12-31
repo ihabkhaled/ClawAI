@@ -578,6 +578,16 @@ describe('sanitizeUserFacingErrorMessage', () => {
     'invalid input syntax for type json',
     'duplicate key value violates unique constraint "x"',
     'P2002 something',
+    'Database connection failed',
+    'Transaction callback exceeded its timeout',
+    'connect ECONNREFUSED 10.0.0.5:5432',
+    'Connection terminated unexpectedly',
+    'timeout exceeded when trying to connect',
+    'The Postgres driver evicted an idle pooled connection that failed its liveness check.',
+    'deadlock detected',
+    'could not serialize access due to concurrent update',
+    'canceling statement due to statement timeout',
+    'value too long for type character varying(10)',
     'relation "chat_messages" does not exist',
   ])('never repeats database error text: %s', (text) => {
     expect(sanitizeUserFacingErrorMessage(text, 'fallback')).toBe(DATABASE_FAILURE_MESSAGE);

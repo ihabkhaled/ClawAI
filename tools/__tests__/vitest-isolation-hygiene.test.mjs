@@ -33,11 +33,11 @@ test('a package global stays for the next spec file, a spec global does not', ()
   const spec = `
     test('globals left by the file before', () => {
       if (process.__firstDone) {
-        expect(globalThis.PRISMA_WASM_PANIC_REGISTRY).toBeDefined();
+        expect(globalThis.$ark).toBeDefined();
         expect(globalThis.leakedBySpec).toBeUndefined();
       }
       process.__firstDone = true;
-      globalThis.PRISMA_WASM_PANIC_REGISTRY = { set_message: () => undefined };
+      globalThis.$ark = {};
       globalThis.leakedBySpec = true;
     });
   `;

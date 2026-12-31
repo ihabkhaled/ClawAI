@@ -1,4 +1,4 @@
-import { vi, type Mocked } from 'vitest';
+import { type Mocked, vi } from 'vitest';
 import { HttpStatus } from '@nestjs/common';
 
 import { CapabilityClass } from '../../../../common/enums/capability-class.enum';
@@ -111,7 +111,8 @@ describe('RecipeService', () => {
 
       expect(repo.update).toHaveBeenCalledWith(
         'r1',
-        expect.objectContaining({ name: 'New Name', version: { increment: 1 } }),
+        expect.objectContaining({ name: 'New Name' }),
+        true,
       );
     });
 
@@ -126,6 +127,7 @@ describe('RecipeService', () => {
       const callArg = repo.update.mock.calls[0]?.[1];
       expect(callArg).toBeDefined();
       expect(callArg).not.toHaveProperty('version');
+      expect(repo.update.mock.calls[0]?.[2]).toBe(false);
       expect(callArg).toHaveProperty('isEnabled', false);
     });
 

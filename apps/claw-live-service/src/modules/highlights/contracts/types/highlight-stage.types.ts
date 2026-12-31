@@ -6,13 +6,13 @@ import type {
   HighlightStage,
 } from '@claw/shared-types';
 
-import type { Prisma } from '../../../../generated/prisma';
+import type { PrismaSession } from '../../../../generated/prisma/client';
 import type { HighlightUnitOutcomeKind } from '../enums/highlight-unit-outcome-kind.enum';
 import type { HighlightJobLease, HighlightJobRuntime } from './highlight-job.types';
 import type { HighlightJsonValue } from './highlight-json.types';
 
 /** The interactive-transaction client of a fenced write. */
-export type FencedTx = Prisma.TransactionClient;
+export type FencedTx = PrismaSession;
 
 export type HighlightStageRule = {
   weight: number;

@@ -1,4 +1,4 @@
-import { vi, type Mocked } from 'vitest';
+import { type Mocked, vi } from 'vitest';
 import { createHmac } from 'node:crypto';
 
 import { EventPattern } from '@claw/shared-types';
@@ -33,7 +33,7 @@ function githubHeaders(body: Buffer, deliveryId = 'gh-delivery-1', event = 'push
   };
 }
 
-function mockRow(overrides: Partial<WebhookDelivery> = {}): WebhookDelivery {
+function mockRow(overrides: Record<string, unknown> = {}): WebhookDelivery {
   return {
     id: 'row-1',
     connectorId: null,

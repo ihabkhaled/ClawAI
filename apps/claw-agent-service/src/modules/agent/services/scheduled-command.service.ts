@@ -49,7 +49,7 @@ export class ScheduledCommandService {
     return this.repo.create({
       userId,
       kind: ScheduledCommandKind.COMMAND,
-      device: { connect: { id: dto.deviceId } },
+      deviceId: dto.deviceId,
       name: dto.name,
       command: dto.command,
       workingDir: dto.workingDir,

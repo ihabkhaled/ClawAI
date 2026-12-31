@@ -5,7 +5,7 @@ import { RabbitMQService } from '@claw/shared-rabbitmq';
 import { CachedSettingsReader } from '@claw/shared-settings';
 import { EventPattern, type TurnIntentPayload } from '@claw/shared-types';
 
-import { type ChatMessage, MessageRole, type Prisma, RoutingMode } from '../../../generated/prisma';
+import { type ChatMessage, MessageRole, RoutingMode } from '../../../generated/prisma';
 import { THREAD_HISTORY_FETCH_LIMIT } from '../../../common/constants';
 import { TurnIntentClient } from '../../file-turn/clients/turn-intent.client';
 import { FILE_TURN_MODEL, FILE_TURN_PROVIDER } from '../../file-turn/constants/file-turn.constants';
@@ -33,6 +33,7 @@ import { currentLocalOnlyTurn } from '../utilities/local-only-turn.utility';
 import { pluginRefsMetadata } from '../utilities/plugin-refs.utility';
 import { previousTurnKind } from '../utilities/turn-intent.utility';
 import { appLanguageField } from '../utilities/user-message-metadata.utility';
+import type { InputJsonValue } from '../../../common/types/database-json.types';
 
 /**
  * The file turn of normal chat for Compare, Consensus, Escalation and the labs (rule 59). A file is
@@ -143,7 +144,7 @@ export class SurfaceFileTurnManager {
       threadId,
       role: 'USER',
       content: send.content,
-      metadata: draft.metadata as Prisma.InputJsonValue,
+      metadata: draft.metadata as InputJsonValue,
     });
     // Saved before the event goes out: the answer has no token to read it from.
     await this.turnClients?.remember(user.id);
@@ -181,7 +182,7 @@ export class SurfaceFileTurnManager {
       provider: response.provider,
       model: response.model,
       latencyMs: response.latencyMs,
-      metadata: metadata as Prisma.InputJsonValue,
+      metadata: metadata as InputJsonValue,
     });
     this.stream.emitCompletion(threadId, response.provider, response.model);
   }

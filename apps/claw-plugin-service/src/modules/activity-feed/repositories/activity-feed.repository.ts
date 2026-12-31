@@ -1,5 +1,7 @@
 import { Injectable } from '@nestjs/common';
+import { and, or } from '@prisma/orm-postgres/orm-client';
 
+import { type PrismaModels } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import {
   type FeedCursor,
@@ -13,75 +15,73 @@ import {
 export class ActivityFeedRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  listInvocations(
+  async listInvocations(
     after: FeedCursor | null,
     since: Date | null,
     limit: number,
   ): Promise<InvocationFeedRow[]> {
-    return this.prisma.pluginInvocation.findMany({
-      where: this.where(after, since),
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      take: limit,
-      select: {
-        id: true,
-        userId: true,
-        serverId: true,
-        toolName: true,
-        riskLevel: true,
-        status: true,
-        errorCode: true,
-        durationMs: true,
-        createdAt: true,
-      },
-    });
+    return this.invocationsFrom(after, since)
+      .select(
+        'id',
+        'userId',
+        'serverId',
+        'toolName',
+        'riskLevel',
+        'status',
+        'errorCode',
+        'durationMs',
+        'createdAt',
+      )
+      .orderBy([(row) => row.createdAt.asc(), (row) => row.id.asc()])
+      .limit(limit)
+      .all();
   }
 
-  listServers(
+  async listServers(
     after: FeedCursor | null,
     since: Date | null,
     limit: number,
   ): Promise<ServerFeedRow[]> {
-    return this.prisma.mcpServer.findMany({
-      where: this.where(after, since),
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      take: limit,
-      select: {
-        id: true,
-        ownerUserId: true,
-        name: true,
-        urlHost: true,
-        status: true,
-        authKind: true,
-        createdAt: true,
-      },
-    });
+    return this.serversFrom(after, since)
+      .select('id', 'ownerUserId', 'name', 'urlHost', 'status', 'authKind', 'createdAt')
+      .orderBy([(row) => row.createdAt.asc(), (row) => row.id.asc()])
+      .limit(limit)
+      .all();
   }
 
-  findServers(ids: string[]): Promise<ServerLookupRow[]> {
-    if (ids.length === 0) return Promise.resolve([]);
-    return this.prisma.mcpServer.findMany({
-      where: { id: { in: ids } },
-      select: { id: true, name: true, urlHost: true },
-    });
+  async findServers(ids: string[]): Promise<ServerLookupRow[]> {
+    return ids.length === 0
+      ? []
+      : this.prisma.orm.public.McpServer.where((server) => server.id.in(ids))
+          .select('id', 'name', 'urlHost')
+          .all();
   }
 
   /** A cursor wins over `since`; with neither the whole table is read. */
-  private where(
+  private invocationsFrom(
     after: FeedCursor | null,
     since: Date | null,
-  ):
-    | ReturnType<ActivityFeedRepository['afterWhere']>
-    | { createdAt: { gte: Date } }
-    | Record<string, never> {
-    if (after !== null) return this.afterWhere(after);
-    return since === null ? {} : { createdAt: { gte: since } };
+  ): PrismaModels['PluginInvocation'] {
+    return this.prisma.orm.public.PluginInvocation.with(
+      (query) => after === null && since !== null && query.where((row) => row.createdAt.gte(since)),
+    ).with(
+      (query) =>
+        after !== null &&
+        query.where((row) =>
+          or(row.createdAt.gt(after.at), and(row.createdAt.eq(after.at), row.id.gt(after.id))),
+        ),
+    );
   }
 
-  private afterWhere(after: FeedCursor): {
-    OR: ({ createdAt: { gt: Date } } | { createdAt: Date; id: { gt: string } })[];
-  } {
-    return {
-      OR: [{ createdAt: { gt: after.at } }, { createdAt: after.at, id: { gt: after.id } }],
-    };
+  private serversFrom(after: FeedCursor | null, since: Date | null): PrismaModels['McpServer'] {
+    return this.prisma.orm.public.McpServer.with(
+      (query) => after === null && since !== null && query.where((row) => row.createdAt.gte(since)),
+    ).with(
+      (query) =>
+        after !== null &&
+        query.where((row) =>
+          or(row.createdAt.gt(after.at), and(row.createdAt.eq(after.at), row.id.gt(after.id))),
+        ),
+    );
   }
 }

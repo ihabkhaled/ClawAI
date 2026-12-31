@@ -1,8 +1,9 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import { WebhookEventStatus } from '@claw/shared-types';
 
 import type { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { WebhookEventRepository } from '../webhook-event.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 type WebhookDelegate = {
   createMany: Mock;
@@ -20,7 +21,7 @@ function buildPrisma(): { prisma: PrismaService; webhookEvent: WebhookDelegate }
     update: vi.fn(async () => ({ id: 'wh_1' })),
     count: vi.fn(async () => 0),
   };
-  return { prisma: { webhookEvent } as unknown as PrismaService, webhookEvent };
+  return { prisma: prismaDouble({ webhookEvent }), webhookEvent };
 }
 
 const EVENT = {
@@ -79,7 +80,7 @@ describe('WebhookEventRepository', () => {
   it('finds an event by its provider id', async () => {
     await repository.findByProviderEventId('PAYPAL', 'WH-123');
     expect(webhookEvent.findUnique).toHaveBeenCalledWith({
-      where: { gateway_providerEventId: { gateway: 'PAYPAL', providerEventId: 'WH-123' } },
+      where: { gateway: 'PAYPAL', providerEventId: 'WH-123' },
     });
   });
 

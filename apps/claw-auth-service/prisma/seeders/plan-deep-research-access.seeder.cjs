@@ -15,19 +15,21 @@ function startAllowedFor(plan) {
   return plan.deepResearchJobsPerMonth !== 0;
 }
 
-async function run(prisma) {
-  const plans = await prisma.plan.findMany({
-    select: { id: true, slug: true, isDefault: true, deepResearchJobsPerMonth: true },
-  });
+async function run(db) {
+  const plans = await db.orm.public.Plan.select(
+    'id',
+    'slug',
+    'isDefault',
+    'deepResearchJobsPerMonth',
+  ).all();
   let switches = 0;
   // Paid plans this run switched OFF: each one is a person's decision to check before the policy is turned on.
   const switchedOff = [];
   for (const plan of plans) {
     const allowed = startAllowedFor(plan);
-    const { count } = await prisma.plan.updateMany({
-      where: { id: plan.id, deepResearchStartAllowed: null },
-      data: { deepResearchStartAllowed: allowed },
-    });
+    const count = await db.orm.public.Plan.where({ id: plan.id })
+      .where((row) => row.deepResearchStartAllowed.isNull())
+      .updateAndCount({ deepResearchStartAllowed: allowed });
     switches += count;
     if (count > 0 && !allowed && plan.slug !== FREE_SLUG && !plan.isDefault) {
       switchedOff.push(plan.slug);

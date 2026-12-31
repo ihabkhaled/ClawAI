@@ -1,3 +1,4 @@
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 import { createHash, randomUUID } from 'node:crypto';
 import { type UserDeletionOutboxEvent } from '../../../generated/prisma';
@@ -21,58 +22,58 @@ export class UserDeletionOutboxRepository {
    * write the outbox event. Returns the ids of the sessions that were open, for the revocation cache.
    */
   async deleteAccount(userId: string, deletedAt = new Date()): Promise<string[]> {
-    return this.prisma.$transaction(async (transaction) => {
-      const open = await transaction.session.findMany({
-        where: { userId, revokedAt: null },
-        select: { id: true },
+    return this.prisma.transaction(async (transaction) => {
+      const open = await transaction.orm.public.Session.where({ userId, revokedAt: null })
+        .select('id')
+        .all();
+      await transaction.orm.public.Session.where({ userId, revokedAt: null }).updateAndCount({
+        revokedAt: deletedAt,
       });
-      await transaction.session.updateMany({
-        where: { userId, revokedAt: null },
-        data: { revokedAt: deletedAt },
-      });
-      await transaction.user.delete({ where: { id: userId } });
+      requireRow(await transaction.orm.public.User.where({ id: userId }).deleteFirst(), 'User');
       await this.erasure.erase(
         transaction,
         userId,
         `${ERASED_USER_PLACEHOLDER_PREFIX}${randomUUID()}`,
         deletedAt,
       );
-      await transaction.userDeletionOutboxEvent.create({
-        data: {
-          eventId: randomUUID(),
-          userId,
-          userIdDigest: this.digestUserId(userId),
-          deletedAt,
-        },
+      await transaction.orm.public.UserDeletionOutboxEvent.create({
+        eventId: randomUUID(),
+        userId,
+        userIdDigest: this.digestUserId(userId),
+        deletedAt,
       });
       return open.map((session) => session.id);
     });
   }
 
   async recoverStalled(stalledBefore: Date): Promise<void> {
-    await this.prisma.userDeletionOutboxEvent.updateMany({
-      where: { status: 'PUBLISHING', updatedAt: { lte: stalledBefore } },
-      data: { status: 'PENDING' },
-    });
+    await this.prisma.orm.public.UserDeletionOutboxEvent.where({ status: 'PUBLISHING' })
+      .where((event) => event.updatedAt.lte(stalledBefore))
+      .updateAndCount({ status: 'PENDING' });
   }
 
   async claimBatch(now: Date): Promise<UserDeletionOutboxEvent[]> {
-    const candidates = await this.prisma.userDeletionOutboxEvent.findMany({
-      where: { status: 'PENDING', availableAt: { lte: now } },
-      orderBy: { createdAt: 'asc' },
-      take: USER_DELETION_OUTBOX_BATCH_SIZE,
-      select: { id: true },
-    });
+    const candidates = await this.prisma.orm.public.UserDeletionOutboxEvent.where({
+      status: 'PENDING',
+    })
+      .where((event) => event.availableAt.lte(now))
+      .select('id')
+      .orderBy((event) => event.createdAt.asc())
+      .limit(USER_DELETION_OUTBOX_BATCH_SIZE)
+      .all();
     const claimed: UserDeletionOutboxEvent[] = [];
     for (const candidate of candidates) {
-      const result = await this.prisma.userDeletionOutboxEvent.updateMany({
-        where: { id: candidate.id, status: 'PENDING' },
-        data: { status: 'PUBLISHING', attempts: { increment: 1 } },
-      });
-      if (result.count !== 1) continue;
-      const event = await this.prisma.userDeletionOutboxEvent.findUnique({
-        where: { id: candidate.id },
-      });
+      const result = await this.prisma.orm.public.UserDeletionOutboxEvent.where({
+        id: candidate.id,
+        status: 'PENDING',
+      }).updateAndCount((event, { fns }) => ({
+        status: 'PUBLISHING',
+        attempts: fns.raw`${event.attempts} + ${1}`.returns('pg/int4@1'),
+      }));
+      if (result !== 1) continue;
+      const event = await this.prisma.orm.public.UserDeletionOutboxEvent.where({
+        id: candidate.id,
+      }).first();
       if (event) claimed.push(event);
     }
     return claimed;
@@ -85,41 +86,41 @@ export class UserDeletionOutboxRepository {
   async scheduleNextRound(event: UserDeletionOutboxEvent): Promise<void> {
     const next = event.round + 1;
     const delay = USER_DELETION_DELIVERY_DELAYS_MS.at(next) ?? 0;
-    await this.prisma.userDeletionOutboxEvent.update({
-      where: { id: event.id },
-      data: {
+    requireRow(
+      await this.prisma.orm.public.UserDeletionOutboxEvent.where({ id: event.id }).updateFirst({
         status: 'PENDING',
         round: next,
         attempts: 0,
         lastErrorCode: null,
         availableAt: new Date(event.deletedAt.getTime() + delay),
-      },
-    });
+      }),
+      'UserDeletionOutboxEvent',
+    );
   }
 
   /** The last delivery succeeded: forget the user id, keep only the fact that it was published. */
   async markPublished(id: string): Promise<void> {
-    await this.prisma.userDeletionOutboxEvent.update({
-      where: { id },
-      data: {
+    requireRow(
+      await this.prisma.orm.public.UserDeletionOutboxEvent.where({ id }).updateFirst({
         status: 'PUBLISHED',
         userId: null,
         userIdDigest: null,
         publishedAt: new Date(),
-      },
-    });
+      }),
+      'UserDeletionOutboxEvent',
+    );
   }
 
   async markFailed(id: string, attempts: number, retryAt: Date): Promise<void> {
-    await this.prisma.userDeletionOutboxEvent.update({
-      where: { id },
-      data: {
+    requireRow(
+      await this.prisma.orm.public.UserDeletionOutboxEvent.where({ id }).updateFirst({
         status: 'PENDING',
         attempts,
         availableAt: retryAt,
         lastErrorCode: 'PUBLISH_FAILED',
-      },
-    });
+      }),
+      'UserDeletionOutboxEvent',
+    );
   }
 
   private digestUserId(userId: string): string {

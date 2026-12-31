@@ -10,18 +10,23 @@ import { ZeroRetentionRepository } from '../../repositories/zero-retention.repos
 import type { ZeroRetentionRunStore } from '../../repositories/zero-retention-run.store';
 import type {
   ZeroRetentionMessageRow,
-  ZeroRetentionPrismaPort,
   ZeroRetentionRedisPort,
 } from '../../types/zero-retention.types';
 import type { RuntimeV2TerminalNotice } from '../../types/runtime-v2-terminal-listener.types';
 import type { ChatStreamBusService } from '../chat-stream-bus.service';
 import { ZeroRetentionService } from '../zero-retention.service';
+import {
+  type FindTurnMessages,
+  type RedactMessage,
+  zeroRetentionPrisma,
+} from '../../repositories/__tests__/support-zero-retention-prisma.helper';
+import { metadataIs } from '../../../../common/utilities/__tests__/support/metadata-condition.helper';
 
 interface Harness {
   readonly service: ZeroRetentionService;
   readonly markers: Map<string, string>;
-  readonly findMany: ReturnType<typeof vi.fn<ZeroRetentionPrismaPort['chatMessage']['findMany']>>;
-  readonly update: ReturnType<typeof vi.fn<ZeroRetentionPrismaPort['chatMessage']['update']>>;
+  readonly findMany: ReturnType<typeof vi.fn<FindTurnMessages>>;
+  readonly update: ReturnType<typeof vi.fn<RedactMessage>>;
   readonly redis: { failSet: boolean; failGet: boolean };
   readonly logs: string[];
   readonly runs: RunsFake;
@@ -47,8 +52,8 @@ function harness(rows: ZeroRetentionMessageRow[] = [{ id: 'msg-1', metadata: nul
       markers.set(key, value);
     },
   };
-  const findMany = vi.fn<ZeroRetentionPrismaPort['chatMessage']['findMany']>(async () => rows);
-  const update = vi.fn<ZeroRetentionPrismaPort['chatMessage']['update']>(async () => ({}));
+  const findMany = vi.fn<FindTurnMessages>(async () => rows);
+  const update = vi.fn<RedactMessage>(async () => ({}));
   const runs: RunsFake = {
     track: vi.fn<ZeroRetentionRunStore['track']>(async () => {}),
     due: vi.fn<ZeroRetentionRunStore['due']>(async () => []),
@@ -59,7 +64,7 @@ function harness(rows: ZeroRetentionMessageRow[] = [{ id: 'msg-1', metadata: nul
   const resetReplay = vi.fn<(threadId: string) => Promise<void>>(async () => {});
   const service = new ZeroRetentionService(
     new ZeroRetentionMarkerStore(redis),
-    new ZeroRetentionRepository({ chatMessage: { findMany, update } }),
+    new ZeroRetentionRepository(zeroRetentionPrisma(findMany, update)),
     new RuntimeV2Store(new RuntimeV2RedisStateMachine()),
     runs as unknown as ZeroRetentionRunStore,
     { resetReplay } as unknown as ChatStreamBusService,
@@ -156,10 +161,7 @@ describe('ZeroRetentionService — Runtime V2 runs', () => {
       await h.service.purgeRuntimeRun(notice(status));
       expect(h.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: {
-            threadId: 'thread-1',
-            metadata: { path: ['runtimeV2', 'runId'], equals: 'run-1' },
-          },
+          where: { threadId: 'thread-1', ...metadataIs(['runtimeV2', 'runId'], 'run-1') },
         }),
       );
       expect(h.update).toHaveBeenCalledTimes(1);

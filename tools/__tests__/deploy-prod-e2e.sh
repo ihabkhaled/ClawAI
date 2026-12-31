@@ -1256,12 +1256,12 @@ release_commit() {
 }
 backup_count() { grep -c "^backup --kind $1" "$CLAW_STUB_LOG" || true; }
 line_of() { grep -n "$1" "$CLAW_STUB_LOG" | "${2:-head}" -n 1 | cut -d: -f1; }
-MIGRATIONS="apps/claw-payment-service/prisma/migrations"
+MIGRATIONS="apps/claw-payment-service/prisma/migrations/app"
 
 start_from_head
 release_commit 10.0.0 apps/claw-payment-service/src/main.ts 'the old release' >/dev/null
 start_from_head
-SHA_NOT_INSTALLED="$(release_commit 10.1.0 "$MIGRATIONS/001_first/migration.sql" '-- first')"
+SHA_NOT_INSTALLED="$(release_commit 10.1.0 "$MIGRATIONS/001_first/ops.json" '-- first')"
 reset_docker_log
 out="$(deploy "$SHA_NOT_INSTALLED")"
 assert_contains "without the backup tool a migration release still deploys" "$out" "Deployment successful"
@@ -1272,7 +1272,7 @@ assert_equals "without the backup tool nothing is run" "$(backup_count '')" "0"
 mkdir -p "$CLAW_DEPLOY_BACKUP_CONF_DIR"
 
 start_from_head
-SHA_MIGRATION="$(release_commit 10.2.0 "$MIGRATIONS/002_second/migration.sql" '-- second')"
+SHA_MIGRATION="$(release_commit 10.2.0 "$MIGRATIONS/002_second/ops.json" '-- second')"
 reset_docker_log
 out="$(deploy "$SHA_MIGRATION")"
 assert_contains "a migration release with backups succeeds" "$out" "Deployment successful"
@@ -1317,7 +1317,7 @@ out="$(deploy "$SHA_NO_ROOM")"
 assert_contains "the same release deploys once the backup works" "$out" "Deployment successful"
 
 start_from_head
-SHA_BLOCKED="$(release_commit 10.4.0 "$MIGRATIONS/003_third/migration.sql" '-- third')"
+SHA_BLOCKED="$(release_commit 10.4.0 "$MIGRATIONS/003_third/ops.json" '-- third')"
 reset_docker_log
 out="$(CLAW_STUB_BACKUP_FAIL=pre-release CLAW_STUB_BACKUP_EXIT=124 deploy "$SHA_BLOCKED")"
 assert_contains "a failed pre-release backup aborts a migration release" "$out" "the pre-release backup failed (exit 124)"

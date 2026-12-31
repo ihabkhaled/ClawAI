@@ -1,16 +1,15 @@
-// The daily file allowance against a REAL PostgreSQL: the plan rows the migration writes, a reseed after an
+// The daily file allowance against a REAL PostgreSQL: a reseed after an
 // admin edit, the per-user lock, and the plan API. Runs only when FILE_ALLOWANCE_PG_URL names a THROWAWAY
 // database with every auth migration applied (never prod or dev data). Run it on its own: other specs in a
 // shared worker mock the generated client.
 import { randomUUID } from 'node:crypto';
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { join } from 'node:path';
 
-import { PrismaPg } from '@prisma/adapter-pg';
+import { requireRow } from '@claw/shared-utilities';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { PlanFeatureKey, PrismaClient } from '../../../generated/prisma';
+import { PlanFeatureKey } from '../../../generated/prisma';
+import { createPrismaDatabase, type PrismaDatabase } from '../../../generated/prisma/client';
 import { PlanBillingRepository } from '../../plans/repositories/plan-billing.repository';
 import { PlansRepository } from '../../plans/repositories/plans.repository';
 import { toFileAllowanceFields } from '../../plans/utilities/file-allowance-rule.utility';
@@ -24,28 +23,23 @@ import { FeaturePolicyService } from '../services/feature-policy.service';
 
 const planCatalogSeeder = createRequire(import.meta.url)(
   '../../../../prisma/seeders/plan-catalog.seeder.cjs',
-) as { run: (client: PrismaClient) => Promise<unknown> };
+) as { run: (client: PrismaDatabase) => Promise<unknown> };
 
 const URL = process.env['FILE_ALLOWANCE_PG_URL'];
-const ALLOWANCE_SQL = readFileSync(
-  join(
-    import.meta.dirname,
-    '../../../../prisma/migrations/20261222100100_plan_file_transform_allowance/migration.sql',
-  ),
-  'utf8',
-);
 const FILE_TRANSFORM = PlanFeatureKey.FILE_TRANSFORM;
 
 describe.skipIf(URL === undefined)('file allowance on a real PostgreSQL', () => {
-  let prisma: PrismaClient;
+  let prisma: PrismaDatabase;
   let plans: PlansRepository;
   let policy: FeaturePolicyService;
 
   const ruleOf = async (slug: string) => {
-    const plan = await prisma.plan.findUniqueOrThrow({
-      where: { slug },
-      include: { featureRules: { where: { feature: FILE_TRANSFORM } } },
-    });
+    const plan = requireRow(
+      await prisma.orm.public.Plan.where({ slug })
+        .include('featureRules', (rules) => rules.where({ feature: FILE_TRANSFORM }))
+        .first(),
+      'Plan',
+    );
     const rule = plan.featureRules[0];
     return rule === undefined ? null : [rule.accessMode, rule.limit, rule.window];
   };
@@ -55,15 +49,19 @@ describe.skipIf(URL === undefined)('file allowance on a real PostgreSQL', () => 
   };
   const newUser = async (): Promise<string> => {
     const id = `pg-${randomUUID()}`;
-    await prisma.$executeRaw`INSERT INTO users (id, email, username, password_hash, updated_at)
-      VALUES (${id}, ${`${id}@example.test`}, ${id}, 'x', now())`;
+    await prisma.orm.public.User.create({
+      id,
+      email: `${id}@example.test`,
+      username: id,
+      passwordHash: 'x',
+    });
     return id;
   };
   const reserve = (userId: string, planId: string, requestId: string) =>
     policy.reserve({ userId, planId, feature: FILE_TRANSFORM, requestId, billingPeriodKey: null });
 
   beforeAll(async () => {
-    prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: URL as string }) });
+    prisma = createPrismaDatabase(URL as string);
     plans = new PlansRepository(prisma as never);
     policy = new FeaturePolicyService(
       new PlanBillingRepository(prisma as never),
@@ -76,36 +74,15 @@ describe.skipIf(URL === undefined)('file allowance on a real PostgreSQL', () => 
     await planCatalogSeeder.run(prisma);
   });
   afterAll(async () => {
-    await prisma.$disconnect();
-  });
-
-  it('the migration fills a system and a custom plan that has no rule, and never rewrites one', async () => {
-    const custom = await newPlan();
-    const edited = await newPlan({ maxFileTransformsPerDay: 7 });
-    const off = await newPlan({ maxFileTransformsPerDay: 0 });
-    const uncapped = await newPlan({ maxFileTransformsPerDay: null });
-    await prisma.planFeatureRule.deleteMany({
-      where: { feature: FILE_TRANSFORM, plan: { slug: { in: ['pro', 'unlimited'] } } },
-    });
-
-    await prisma.$executeRawUnsafe(ALLOWANCE_SQL);
-    await prisma.$executeRawUnsafe(ALLOWANCE_SQL);
-
-    await expect(ruleOf('pro')).resolves.toEqual(['LIMITED', 500, 'DAY']);
-    await expect(ruleOf('unlimited')).resolves.toEqual(['LIMITED', 2000, 'DAY']);
-    await expect(ruleOf(custom.slug)).resolves.toEqual(['LIMITED', 20, 'DAY']);
-    await expect(ruleOf(edited.slug)).resolves.toEqual(['LIMITED', 7, 'DAY']);
-    await expect(ruleOf(off.slug)).resolves.toEqual(['DISABLED', null, 'DAY']);
-    await expect(ruleOf(uncapped.slug)).resolves.toEqual(['ENABLED', null, 'DAY']);
+    await prisma.close();
   });
 
   it('a reseed keeps the number an admin set through the plan API', async () => {
-    const free = await prisma.plan.findUniqueOrThrow({ where: { slug: 'free' } });
+    const free = requireRow(await prisma.orm.public.Plan.where({ slug: 'free' }).first(), 'Plan');
     const saved = await plans.update(free.id, { maxFileTransformsPerDay: 5 });
     expect(toFileAllowanceFields(saved.featureRules).maxFileTransformsPerDay).toBe(5);
 
     await planCatalogSeeder.run(prisma);
-    await prisma.$executeRawUnsafe(ALLOWANCE_SQL);
 
     await expect(ruleOf('free')).resolves.toEqual(['LIMITED', 5, 'DAY']);
     // An edit of something else leaves the file rule alone.
@@ -115,7 +92,7 @@ describe.skipIf(URL === undefined)('file allowance on a real PostgreSQL', () => 
   });
 
   it('DEFAULT removes the number, the platform default applies, and a reseed does not put it back', async () => {
-    const pro = await prisma.plan.findUniqueOrThrow({ where: { slug: 'pro' } });
+    const pro = requireRow(await prisma.orm.public.Plan.where({ slug: 'pro' }).first(), 'Plan');
     const userId = await newUser();
 
     const saved = await plans.update(pro.id, { maxFileTransformsPerDay: 'DEFAULT' });
@@ -145,9 +122,8 @@ describe.skipIf(URL === undefined)('file allowance on a real PostgreSQL', () => 
       limit: 2,
       window: 'HOUR',
     });
-    await prisma.featureUsageRecord.updateMany({
-      where: { userId },
-      data: { releasedAt: new Date(Date.now() - 2 * 60 * 60 * 1000) },
+    await prisma.orm.public.FeatureUsageRecord.where({ userId }).updateAndCount({
+      releasedAt: new Date(Date.now() - 2 * 60 * 60 * 1000),
     });
     await expect(reserve(userId, plan.id, 'file:fail:2:0')).resolves.toMatchObject({ ok: true });
   });
@@ -219,9 +195,8 @@ describe.skipIf(URL === undefined)('file allowance on a real PostgreSQL', () => 
     const first = await leased('dead');
     const id = first.ok ? first.reservationId : '';
     await expect(leased('early')).resolves.toMatchObject({ existing: 'RESERVED' });
-    await prisma.featureUsageRecord.update({
-      where: { id },
-      data: { leaseExpiresAt: new Date(Date.now() - 1) },
+    await prisma.orm.public.FeatureUsageRecord.where({ id }).updateFirst({
+      leaseExpiresAt: new Date(Date.now() - 1),
     });
 
     const repeats = await Promise.all(
@@ -250,10 +225,9 @@ describe.skipIf(URL === undefined)('file allowance on a real PostgreSQL', () => 
     const first = await reserve(userId, plan.id, 'file:crashed:0:0');
     await expect(reserve(userId, plan.id, 'file:next:0:0')).resolves.toMatchObject({ ok: false });
 
-    await prisma.featureUsageRecord.update({
-      where: { id: first.ok ? first.reservationId : '' },
-      data: { reservedAt: new Date(Date.now() - 2 * 60 * 60 * 1000) },
-    });
+    await prisma.orm.public.FeatureUsageRecord.where({
+      id: first.ok ? first.reservationId : '',
+    }).updateFirst({ reservedAt: new Date(Date.now() - 2 * 60 * 60 * 1000) });
 
     await expect(reserve(userId, plan.id, 'file:next:0:0')).resolves.toMatchObject({ ok: true });
   });

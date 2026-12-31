@@ -2,7 +2,8 @@ import { ConflictException, Injectable, Logger, NotFoundException } from '@nestj
 
 import { ChainRepository } from '../repositories/chain.repository';
 import type { CreateChainDto, UpdateChainDto } from '../dto/chain.dto';
-import type { Prisma, WorkspaceChain } from '../../../generated/prisma';
+import type { InputJsonValue } from '../../../common/types/database-json.types';
+import type { WorkspaceChain } from '../../../generated/prisma';
 
 // v3 round 12 (2026-05-14) — Prompt 11: cross-workspace chain CRUD.
 // Mirrors the email-signature/template service shape: ownership-scoped,
@@ -36,7 +37,7 @@ export class ChainService {
       userId,
       name: dto.name,
       description: dto.description ?? null,
-      dsl: dto.dsl as unknown as Prisma.InputJsonValue,
+      dsl: dto.dsl as unknown as InputJsonValue,
       isEnabled: dto.isEnabled ?? true,
       version: 1,
     });
@@ -54,13 +55,16 @@ export class ChainService {
     // renaming is not a behavioural change.
     const dslChanged =
       dto.dsl !== undefined && JSON.stringify(dto.dsl) !== JSON.stringify(existing.dsl);
-    return this.repo.update(id, {
-      ...(dto.name !== undefined ? { name: dto.name } : {}),
-      ...(dto.description !== undefined ? { description: dto.description } : {}),
-      ...(dto.dsl !== undefined ? { dsl: dto.dsl as unknown as Prisma.InputJsonValue } : {}),
-      ...(dto.isEnabled !== undefined ? { isEnabled: dto.isEnabled } : {}),
-      ...(dslChanged ? { version: { increment: 1 } } : {}),
-    });
+    return this.repo.update(
+      id,
+      {
+        ...(dto.name !== undefined ? { name: dto.name } : {}),
+        ...(dto.description !== undefined ? { description: dto.description } : {}),
+        ...(dto.dsl !== undefined ? { dsl: dto.dsl as unknown as InputJsonValue } : {}),
+        ...(dto.isEnabled !== undefined ? { isEnabled: dto.isEnabled } : {}),
+      },
+      { bumpVersion: dslChanged },
+    );
   }
 
   async deleteById(userId: string, id: string): Promise<void> {

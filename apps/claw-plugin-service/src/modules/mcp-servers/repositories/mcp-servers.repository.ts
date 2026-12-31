@@ -2,7 +2,11 @@ import { Injectable } from '@nestjs/common';
 
 import { toJsonValue } from '../../../common/utilities/to-json-value.utility';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
-import { SERVER_SELECT } from '../constants/server-query.constants';
+import {
+  SERVER_COLUMNS,
+  SERVER_CREDENTIAL_COLUMNS,
+  SERVER_TOOL_COLUMNS,
+} from '../constants/server-query.constants';
 import {
   type CreateServerInput,
   type CreateServerOutcome,
@@ -18,24 +22,32 @@ export class McpServersRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async findOwned(id: string, userId: string): Promise<ServerRecord | null> {
-    const row = await this.prisma.mcpServer.findFirst({
-      where: { id, ownerUserId: userId },
-      select: SERVER_SELECT,
-    });
+    const row = await this.prisma.orm.public.McpServer.where({ id, ownerUserId: userId })
+      .select(...SERVER_COLUMNS)
+      .include('credential', (credential) => credential.select(...SERVER_CREDENTIAL_COLUMNS))
+      .include('tools', (tools) =>
+        tools.select(...SERVER_TOOL_COLUMNS).orderBy((tool) => tool.localName.asc()),
+      )
+      .first();
     return row === null ? null : mapServerRow(row);
   }
 
-  countOwned(userId: string): Promise<number> {
-    return this.prisma.mcpServer.count({ where: { ownerUserId: userId } });
+  async countOwned(userId: string): Promise<number> {
+    return this.prisma.orm.public.McpServer.where({ ownerUserId: userId })
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 
   async findAllOwned(userId: string, limit: number): Promise<ServerRecord[]> {
-    const rows = await this.prisma.mcpServer.findMany({
-      where: { ownerUserId: userId },
-      select: SERVER_SELECT,
-      orderBy: [{ createdAt: 'desc' }, { id: 'asc' }],
-      take: limit,
-    });
+    const rows = await this.prisma.orm.public.McpServer.where({ ownerUserId: userId })
+      .select(...SERVER_COLUMNS)
+      .include('credential', (credential) => credential.select(...SERVER_CREDENTIAL_COLUMNS))
+      .include('tools', (tools) =>
+        tools.select(...SERVER_TOOL_COLUMNS).orderBy((tool) => tool.localName.asc()),
+      )
+      .orderBy([(server) => server.createdAt.desc(), (server) => server.id.asc()])
+      .limit(limit)
+      .all();
     return rows.map(mapServerRow);
   }
 
@@ -48,44 +60,57 @@ export class McpServersRepository {
     input: CreateServerInput,
     cap: number | null,
   ): Promise<CreateServerOutcome> {
-    return this.prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`mcp:${input.ownerUserId}`}))`;
-      const duplicate = await tx.mcpServer.findUnique({
-        where: { ownerUserId_url: { ownerUserId: input.ownerUserId, url: input.url } },
-        select: { id: true },
-      });
+    return this.prisma.transaction(async (tx) => {
+      const lockKey = `mcp:${input.ownerUserId}`;
+      await tx.execute(
+        tx.raw.sql`SELECT pg_advisory_xact_lock(hashtext(${lockKey}))`.affectedCount().build(),
+      );
+      const duplicate = await tx.orm.public.McpServer.where({
+        ownerUserId: input.ownerUserId,
+        url: input.url,
+      })
+        .select('id')
+        .first();
       if (duplicate !== null) return { kind: 'DUPLICATE' } as const;
-      const current = await tx.mcpServer.count({ where: { ownerUserId: input.ownerUserId } });
+      const current = (
+        await tx.orm.public.McpServer.where({ ownerUserId: input.ownerUserId }).aggregate(
+          (agg) => ({ total: agg.count() }),
+        )
+      ).total;
       if (cap !== null && current >= cap) return { kind: 'LIMIT', current } as const;
-      await tx.mcpServer.create({
-        data: {
-          id: input.id,
-          ownerUserId: input.ownerUserId,
-          slug: input.slug,
-          name: input.name,
-          url: input.url,
-          urlHost: input.urlHost,
-          authKind: input.authKind,
-          status: input.status,
-          serverInfo: input.serverInfo === null ? undefined : toJsonValue(input.serverInfo),
-          toolsHash: input.toolsHash,
-          oauthConfig: input.oauthConfig === undefined ? undefined : toJsonValue(input.oauthConfig),
-          lastCheckedAt: new Date(),
-          tools: {
-            create: input.tools.map((tool) => ({
-              name: tool.name,
-              localName: tool.localName,
-              description: tool.description,
-              inputSchema: toJsonValue(tool.inputSchema),
-              schemaHash: tool.schemaHash,
-            })),
-          },
-          credential:
-            input.credential === undefined
-              ? undefined
-              : { create: { userId: input.ownerUserId, ...input.credential } },
-        },
+      await tx.orm.public.McpServer.create({
+        id: input.id,
+        ownerUserId: input.ownerUserId,
+        slug: input.slug,
+        name: input.name,
+        url: input.url,
+        urlHost: input.urlHost,
+        authKind: input.authKind,
+        status: input.status,
+        serverInfo: input.serverInfo === null ? null : toJsonValue(input.serverInfo),
+        toolsHash: input.toolsHash,
+        oauthConfig: input.oauthConfig === undefined ? null : toJsonValue(input.oauthConfig),
+        lastCheckedAt: new Date(),
       });
+      if (input.tools.length > 0) {
+        await tx.orm.public.McpServerTool.createAndCount(
+          input.tools.map((tool) => ({
+            serverId: input.id,
+            name: tool.name,
+            localName: tool.localName,
+            description: tool.description,
+            inputSchema: toJsonValue(tool.inputSchema),
+            schemaHash: tool.schemaHash,
+          })),
+        );
+      }
+      if (input.credential !== undefined) {
+        await tx.orm.public.McpServerCredential.create({
+          userId: input.ownerUserId,
+          serverId: input.id,
+          ...input.credential,
+        });
+      }
       return { kind: 'CREATED' } as const;
     });
   }
@@ -95,11 +120,11 @@ export class McpServersRepository {
     userId: string,
     data: { name?: string; status?: ServerRecord['status'] },
   ): Promise<boolean> {
-    const result = await this.prisma.mcpServer.updateMany({
-      where: { id, ownerUserId: userId },
-      data,
-    });
-    return result.count > 0;
+    const result = await this.prisma.orm.public.McpServer.where({
+      id,
+      ownerUserId: userId,
+    }).updateAndCount(data);
+    return result > 0;
   }
 
   async updateTool(
@@ -108,30 +133,29 @@ export class McpServersRepository {
     localName: string,
     data: ToolUpdate,
   ): Promise<boolean> {
-    const result = await this.prisma.mcpServerTool.updateMany({
-      where: { serverId, localName, server: { ownerUserId: userId } },
-      data,
-    });
-    return result.count > 0;
+    const result = await this.prisma.orm.public.McpServerTool.where({ serverId, localName })
+      .where((tool) => tool.server.some({ ownerUserId: userId }))
+      .updateAndCount(data);
+    return result > 0;
   }
 
   /** Replaces the whole tool snapshot in one transaction. False when the server is not the user's. */
   async replaceSnapshot(serverId: string, userId: string, write: SnapshotWrite): Promise<boolean> {
-    return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.mcpServer.updateMany({
-        where: { id: serverId, ownerUserId: userId },
-        data: {
-          toolsHash: write.toolsHash,
-          status: write.status,
-          lastCheckedAt: new Date(),
-          lastErrorCode: null,
-          ...(write.serverInfo === null ? {} : { serverInfo: toJsonValue(write.serverInfo) }),
-        },
+    return this.prisma.transaction(async (tx) => {
+      const updated = await tx.orm.public.McpServer.where({
+        id: serverId,
+        ownerUserId: userId,
+      }).updateAndCount({
+        toolsHash: write.toolsHash,
+        status: write.status,
+        lastCheckedAt: new Date(),
+        lastErrorCode: null,
+        ...(write.serverInfo === null ? {} : { serverInfo: toJsonValue(write.serverInfo) }),
       });
-      if (updated.count === 0) return false;
-      await tx.mcpServerTool.deleteMany({ where: { serverId } });
-      await tx.mcpServerTool.createMany({
-        data: write.tools.map((tool) => ({
+      if (updated === 0) return false;
+      await tx.orm.public.McpServerTool.where({ serverId }).deleteAndCount();
+      await tx.orm.public.McpServerTool.createAndCount(
+        write.tools.map((tool) => ({
           serverId,
           name: tool.name,
           localName: tool.localName,
@@ -142,26 +166,26 @@ export class McpServersRepository {
           enabled: tool.enabled,
           consentGranted: tool.consentGranted,
         })),
-      });
+      );
       return true;
     });
   }
 
   async deleteOwned(id: string, userId: string): Promise<boolean> {
-    const result = await this.prisma.mcpServer.deleteMany({ where: { id, ownerUserId: userId } });
-    return result.count > 0;
+    const result = await this.prisma.orm.public.McpServer.where({
+      id,
+      ownerUserId: userId,
+    }).deleteAndCount();
+    return result > 0;
   }
 
   /** The server answered: the breaker closes and the failure streak resets. */
   async recordSuccess(serverId: string): Promise<void> {
-    await this.prisma.mcpServer.updateMany({
-      where: { id: serverId },
-      data: {
-        failureCount: 0,
-        breakerOpenedAt: null,
-        lastErrorCode: null,
-        lastCheckedAt: new Date(),
-      },
+    await this.prisma.orm.public.McpServer.where({ id: serverId }).updateAndCount({
+      failureCount: 0,
+      breakerOpenedAt: null,
+      lastErrorCode: null,
+      lastCheckedAt: new Date(),
     });
   }
 
@@ -170,28 +194,32 @@ export class McpServersRepository {
    * as the increment, so two parallel failures cannot both miss it.
    */
   async recordFailure(serverId: string, errorCode: string, threshold: number): Promise<void> {
-    await this.prisma.$executeRaw`
+    await this.prisma.execute(
+      this.prisma.raw.sql`
       UPDATE mcp_servers
       SET failure_count = failure_count + 1,
           last_error_code = ${errorCode},
           last_checked_at = now(),
           breaker_opened_at = CASE WHEN failure_count + 1 >= ${threshold} THEN now() ELSE breaker_opened_at END
-      WHERE id = ${serverId}`;
+      WHERE id = ${serverId}`
+        .affectedCount()
+        .build(),
+    );
   }
 
   /** Takes the single half-open probe: only one caller sees the observed opening time unchanged. */
   async claimProbe(serverId: string, observedOpenedAt: Date): Promise<boolean> {
-    const result = await this.prisma.mcpServer.updateMany({
-      where: { id: serverId, breakerOpenedAt: observedOpenedAt },
-      data: { breakerOpenedAt: new Date() },
-    });
-    return result.count === 1;
+    const result = await this.prisma.orm.public.McpServer.where({
+      id: serverId,
+      breakerOpenedAt: observedOpenedAt,
+    }).updateAndCount({ breakerOpenedAt: new Date() });
+    return result === 1;
   }
 
   async markChecked(serverId: string, userId: string, lastErrorCode: string | null): Promise<void> {
-    await this.prisma.mcpServer.updateMany({
-      where: { id: serverId, ownerUserId: userId },
-      data: { lastCheckedAt: new Date(), lastErrorCode },
-    });
+    await this.prisma.orm.public.McpServer.where({
+      id: serverId,
+      ownerUserId: userId,
+    }).updateAndCount({ lastCheckedAt: new Date(), lastErrorCode });
   }
 }

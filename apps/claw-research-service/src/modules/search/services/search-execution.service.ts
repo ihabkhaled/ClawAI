@@ -55,7 +55,7 @@ import { isAskableProvider } from '../utilities/provider-askable.utility';
 import { publishedRangeOf } from '../utilities/search-date-filter.utility';
 import { languageFilterOf, searchCacheKey } from '../utilities/search-cache-key.utility';
 import type { ExecuteSearchDto } from '../dto/execute-search.dto';
-import type { Prisma, SearchProvider, SearchRun } from '../../../generated/prisma';
+import type { SearchProvider, SearchRun } from '../../../generated/prisma';
 import type {
   GoogleRoute,
   ProviderCallEntry,
@@ -406,11 +406,11 @@ export class SearchExecutionService {
     selection: ProviderSelection,
   ): Promise<SearchRun> {
     return this.runRepository.create({
-      provider: { connect: { id: selection.primary.id } },
+      providerId: selection.primary.id,
       userId,
       query: dto.query,
       status: SearchRunStatus.RUNNING,
-      filters: (dto.filters ?? {}) as Prisma.InputJsonValue,
+      filters: toInputJson(dto.filters ?? {}),
     });
   }
 
@@ -816,7 +816,7 @@ export class SearchExecutionService {
 
   private async attributeRun(run: SearchRun, providerId: string): Promise<void> {
     if (providerId !== run.providerId) {
-      await this.runRepository.update(run.id, { provider: { connect: { id: providerId } } });
+      await this.runRepository.update(run.id, { providerId });
     }
   }
 

@@ -3,10 +3,9 @@
 // migration applied (never prod or dev data). Run it on its own.
 import { randomUUID } from 'node:crypto';
 
-import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { PrismaClient } from '../../../../generated/prisma';
+import { createPrismaDatabase, type PrismaDatabase } from '../../../../generated/prisma/client';
 import { FeatureUsageRepository } from '../../../quota/repositories/feature-usage.repository';
 import { createDefaultSettingsReader } from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { FileTryRefundService } from '../file-try-refund.service';
@@ -16,11 +15,11 @@ const TURNS = 30;
 const LIMIT = 10;
 
 describe.skipIf(URL === undefined)('file-try refund limit on a real PostgreSQL', () => {
-  const clients: PrismaClient[] = [];
+  const clients: PrismaDatabase[] = [];
   const user = `pg-${randomUUID()}`;
 
   const replica = () => {
-    const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: URL as string }) });
+    const prisma = createPrismaDatabase(URL as string);
     clients.push(prisma);
     return new FileTryRefundService(
       new FeatureUsageRepository(prisma as never),
@@ -38,10 +37,10 @@ describe.skipIf(URL === undefined)('file-try refund limit on a real PostgreSQL',
   };
 
   beforeAll(async () => {
-    const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: URL as string }) });
+    const prisma = createPrismaDatabase(URL as string);
     clients.push(prisma);
-    await prisma.featureUsageRecord.createMany({
-      data: Array.from({ length: TURNS }, (_, n) => ({
+    await prisma.orm.public.FeatureUsageRecord.createAndCount(
+      Array.from({ length: TURNS }, (_, n) => ({
         userId: user,
         feature: 'FILE_GENERATION' as const,
         requestId: `file:m${String(n)}:0:0`,
@@ -52,11 +51,11 @@ describe.skipIf(URL === undefined)('file-try refund limit on a real PostgreSQL',
         window: 'DAY' as const,
         periodKey: '2026-12-25',
       })),
-    });
+    );
   }, 60_000);
 
   afterAll(async () => {
-    await Promise.all(clients.map((client) => client.$disconnect()));
+    await Promise.all(clients.map((client) => client.close()));
   });
 
   it('gives no more places than the limit to turns asking together', async () => {

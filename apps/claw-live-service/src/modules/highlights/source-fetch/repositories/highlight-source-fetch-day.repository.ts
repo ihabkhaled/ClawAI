@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 
-import { Prisma } from '../../../../generated/prisma';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import type { HighlightSourceFetchCallKind } from '../types/highlight-source-fetch.types';
 
@@ -19,21 +18,27 @@ export class HighlightSourceFetchDayRepository {
     kind: HighlightSourceFetchCallKind,
     maxPerDay: number,
   ): Promise<boolean> {
-    const column = Prisma.raw(kind === 'facts' ? 'facts_calls' : 'link_calls');
-    const first = kind === 'facts' ? Prisma.sql`1, 0` : Prisma.sql`0, 1`;
-    const rows = await this.prisma.$queryRaw<Array<{ day: string }>>(Prisma.sql`
+    const facts = kind === 'facts' ? 1 : 0;
+    const link = 1 - facts;
+    const rows = await this.prisma.query(
+      this.prisma.raw.sql`
       INSERT INTO highlight_source_fetch_days (day, facts_calls, link_calls, updated_at)
-      SELECT ${day}::text, ${first}, now() WHERE ${maxPerDay}::int > 0
+      SELECT ${day}::text, ${facts}::int, ${link}::int, now() WHERE ${maxPerDay}::int > 0
       ON CONFLICT (day) DO UPDATE
-        SET ${column} = highlight_source_fetch_days.${column} + 1, updated_at = now()
+        SET facts_calls = highlight_source_fetch_days.facts_calls + ${facts}::int,
+            link_calls = highlight_source_fetch_days.link_calls + ${link}::int,
+            updated_at = now()
         WHERE highlight_source_fetch_days.facts_calls + highlight_source_fetch_days.link_calls < ${maxPerDay}::int
-      RETURNING day`);
+      RETURNING day`
+        .returnsRow({ day: 'pg/text@1' })
+        .build(),
+    );
     return rows.length === 1;
   }
 
   /** Facts and link calls made on this day. */
   async count(day: string): Promise<number> {
-    const row = await this.prisma.highlightSourceFetchDay.findUnique({ where: { day } });
+    const row = await this.prisma.orm.public.HighlightSourceFetchDay.where({ day }).first();
     return row === null ? 0 : row.factsCalls + row.linkCalls;
   }
 }

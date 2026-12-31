@@ -26,10 +26,8 @@ function faceValueCredit(priceMinor) {
   return BigInt(priceMinor) * MICRO_USD_PER_MINOR_UNIT;
 }
 
-async function repriceOne(prisma, pkg) {
-  const active = await prisma.creditPackageVersion.findUnique({
-    where: { activeKey: pkg.id },
-  });
+async function repriceOne(db, pkg) {
+  const active = await db.orm.public.CreditPackageVersion.where({ activeKey: pkg.id }).first();
   if (active === null) {
     // No active price at all. Publishing one here would invent a package the
     // catalog seeder never created; that seeder owns creation.
@@ -43,31 +41,30 @@ async function repriceOne(prisma, pkg) {
   // Retire and publish in ONE transaction. `activeKey` is a partial unique
   // index, so releasing it and claiming it must not be separable — a crash
   // between the two would leave the package unbuyable.
-  await prisma.$transaction(async (tx) => {
-    await tx.creditPackageVersion.update({
-      where: { id: active.id },
-      data: { isActive: false, activeKey: null, retiredAt: new Date() },
+  await db.transaction(async (tx) => {
+    await tx.orm.public.CreditPackageVersion.where({ id: active.id }).updateFirst({
+      isActive: false,
+      activeKey: null,
+      retiredAt: new Date(),
     });
-    await tx.creditPackageVersion.create({
-      data: {
-        packageId: pkg.id,
-        priceMinor: active.priceMinor,
-        currency: active.currency,
-        creditMicroUsd: target,
-        version: active.version + 1,
-        isActive: true,
-        activeKey: pkg.id,
-      },
+    await tx.orm.public.CreditPackageVersion.create({
+      packageId: pkg.id,
+      priceMinor: active.priceMinor,
+      currency: active.currency,
+      creditMicroUsd: target,
+      version: active.version + 1,
+      isActive: true,
+      activeKey: pkg.id,
     });
   });
   return { slug: pkg.slug, outcome: 'REPRICED', version: active.version + 1 };
 }
 
-async function run(prisma) {
-  const packages = await prisma.creditPackage.findMany();
+async function run(db) {
+  const packages = await db.orm.public.CreditPackage.all();
   const results = [];
   for (const pkg of packages) {
-    results.push(await repriceOne(prisma, pkg));
+    results.push(await repriceOne(db, pkg));
   }
   const repriced = results.filter((r) => r.outcome === 'REPRICED');
   // eslint-disable-next-line no-console

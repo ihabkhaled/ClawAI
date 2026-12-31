@@ -1,3 +1,4 @@
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 
 import { PublicationRevokeOutcome } from '../../../common/enums/publication-revoke-outcome.enum';
@@ -10,19 +11,20 @@ export class PublicationRevokeRepository {
 
   /** Sets REVOKED once; a repeat reports ALREADY_REVOKED and changes nothing. */
   async revoke(publicationId: string): Promise<PublicationRevokeOutcome> {
-    return this.prisma.$transaction(async (transaction) => {
-      const existing = await transaction.threadPublication.findUnique({
-        where: { id: publicationId },
-        select: { status: true },
-      });
+    return this.prisma.transaction(async (transaction) => {
+      const existing = await transaction.orm.public.ThreadPublication.where({ id: publicationId })
+        .select('status')
+        .first();
       if (!existing) return PublicationRevokeOutcome.NOT_FOUND;
       if (existing.status === PublicationStatus.REVOKED) {
         return PublicationRevokeOutcome.ALREADY_REVOKED;
       }
-      await transaction.threadPublication.update({
-        where: { id: publicationId },
-        data: { status: PublicationStatus.REVOKED },
-      });
+      requireRow(
+        await transaction.orm.public.ThreadPublication.where({ id: publicationId }).updateFirst({
+          status: PublicationStatus.REVOKED,
+        }),
+        'ThreadPublication',
+      );
       return PublicationRevokeOutcome.REVOKED;
     });
   }
@@ -31,9 +33,8 @@ export class PublicationRevokeRepository {
   async findOpenReportTarget(
     reportId: string,
   ): Promise<{ publicationId: string; commentId: string | null } | null> {
-    return this.prisma.threadPublicationReport.findFirst({
-      where: { id: reportId, status: 'OPEN' },
-      select: { publicationId: true, commentId: true },
-    });
+    return this.prisma.orm.public.ThreadPublicationReport.where({ id: reportId, status: 'OPEN' })
+      .select('publicationId', 'commentId')
+      .first();
   }
 }

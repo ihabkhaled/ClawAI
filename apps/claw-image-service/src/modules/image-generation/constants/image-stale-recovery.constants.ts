@@ -51,15 +51,15 @@ export const IMAGE_STALE_RELEASE_REASON: PaygReleaseReason = 'TIMEOUT';
 export const IMAGE_STALE_LOG_REASON = 'PROCESS_DIED';
 
 /**
- * The columns a recovery needs — including `paygReservationId`, which the
- * client omits from every other read (PRISMA_GLOBAL_OMIT).
+ * The columns a recovery needs, including `paygReservationId`, which every other read leaves out
+ * (visible-columns.utility).
  */
-export const IMAGE_STALE_JOB_SELECT = {
-  id: true,
-  userId: true,
-  prompt: true,
-  provider: true,
-  model: true,
-  status: true,
-  paygReservationId: true,
-} as const;
+export const IMAGE_STALE_JOB_SELECT = [
+  'id',
+  'userId',
+  'prompt',
+  'provider',
+  'model',
+  'status',
+  'paygReservationId',
+] as const;

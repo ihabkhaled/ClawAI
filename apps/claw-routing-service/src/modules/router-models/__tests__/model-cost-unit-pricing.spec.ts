@@ -9,6 +9,7 @@ import { priceModelCostSchema, publishModelCostSchema } from '../dto/publish-mod
 import { ModelCostRepository } from '../repositories/model-cost.repository';
 import { ModelCostSeedRepository } from '../repositories/model-cost-seed.repository';
 import { ModelCostSeedService } from '../services/model-cost-seed.service';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 // Unit metering on the routing side: the dearest-rate fallback must never pick a
 // per-unit row, a seed that re-priced a model busts auth's cached rate, and the
@@ -20,7 +21,7 @@ describe('ModelCostRepository.findMostExpensiveForProvider', () => {
     const module = await Test.createTestingModule({
       providers: [
         ModelCostRepository,
-        { provide: PrismaService, useValue: { modelCostVersion: { findMany } } },
+        { provide: PrismaService, useValue: prismaDouble({ modelCostVersion: { findMany } }) },
       ],
     }).compile();
 
@@ -52,9 +53,9 @@ describe('ModelCostRepository.findMostExpensiveForProvider: media models priced 
     outputPerMillionMicroUsd: output,
   });
   const dearestOf = async (provider: string, rows: unknown[]): Promise<string | undefined> => {
-    const repository = new ModelCostRepository({
-      modelCostVersion: { findMany: vi.fn().mockResolvedValue(rows) },
-    } as unknown as PrismaService);
+    const repository = new ModelCostRepository(
+      prismaDouble({ modelCostVersion: { findMany: vi.fn().mockResolvedValue(rows) } }),
+    );
     return (await repository.findMostExpensiveForProvider(provider))?.modelKey;
   };
 

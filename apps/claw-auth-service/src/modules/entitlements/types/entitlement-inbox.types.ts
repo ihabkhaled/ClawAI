@@ -1,4 +1,4 @@
-import { type Prisma } from '../../../generated/prisma';
+import { type EntitlementInboxEventCreateInput } from '../../../generated/prisma';
 
 export type ClaimInboxEventData = {
   eventId: string;
@@ -6,7 +6,7 @@ export type ClaimInboxEventData = {
   schemaVersion: number;
   producer: string;
   userId: string;
-  payloadJson: Prisma.InputJsonValue;
+  payloadJson: EntitlementInboxEventCreateInput['payloadJson'];
   effectiveAt: Date;
 };
 

@@ -1,4 +1,5 @@
 import { HighlightSourceFetchConfigRepository } from '../repositories/highlight-source-fetch-config.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const ROW = {
   id: 'singleton',
@@ -25,7 +26,7 @@ describe('HighlightSourceFetchConfigRepository', () => {
   it('finds the singleton row by its id', async () => {
     const { prisma, model } = fakePrisma(ROW);
 
-    const found = await new HighlightSourceFetchConfigRepository(prisma as never).find();
+    const found = await new HighlightSourceFetchConfigRepository(prismaDouble(prisma)).find();
 
     expect(model.findUnique).toHaveBeenCalledWith({ where: { id: 'singleton' } });
     expect(found).toMatchObject({ quality: 480, enabled: true, apiTokenCipher: 'sealed' });
@@ -34,15 +35,15 @@ describe('HighlightSourceFetchConfigRepository', () => {
   it('answers null when there is no row', async () => {
     const { prisma } = fakePrisma(null);
 
-    expect(await new HighlightSourceFetchConfigRepository(prisma as never).find()).toBeNull();
+    expect(await new HighlightSourceFetchConfigRepository(prismaDouble(prisma)).find()).toBeNull();
   });
 
   it('reads a quality the database should have refused as the default', async () => {
     const { prisma } = fakePrisma({ ...ROW, quality: 144 });
 
-    expect((await new HighlightSourceFetchConfigRepository(prisma as never).find())?.quality).toBe(
-      720,
-    );
+    expect(
+      (await new HighlightSourceFetchConfigRepository(prismaDouble(prisma)).find())?.quality,
+    ).toBe(720);
   });
 
   it('upserts the one row with the same values for create and update', async () => {
@@ -57,7 +58,7 @@ describe('HighlightSourceFetchConfigRepository', () => {
       updatedBy: 'admin-1',
     };
 
-    const saved = await new HighlightSourceFetchConfigRepository(prisma as never).save(write);
+    const saved = await new HighlightSourceFetchConfigRepository(prismaDouble(prisma)).save(write);
 
     expect(model.upsert).toHaveBeenCalledWith({
       where: { id: 'singleton' },

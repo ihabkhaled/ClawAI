@@ -86,9 +86,7 @@ export const NO_FALLBACK_CODES: readonly string[] = [
 ];
 
 /** Every read of a generation carries its output clip. */
-export const OUTPUT_ASSETS_INCLUDE = {
-  assets: { where: { role: VideoAssetRole.OUTPUT }, orderBy: { createdAt: 'asc' as const } },
-} as const;
+export const OUTPUT_ASSETS_WHERE = { role: VideoAssetRole.OUTPUT } as const;
 
 /** Image-to-video: the source image formats both providers accept. */
 export const VIDEO_SOURCE_IMAGE_MIME_TYPES: readonly string[] = [

@@ -1,4 +1,4 @@
-import type { Prisma } from '../../../../generated/prisma';
+import type { InputJsonValue } from '../../contracts/types/highlight-json.types';
 import type { z } from 'zod';
 
 import { HIGHLIGHT_MODEL_REPLY_MAX_CHARS } from '../constants/highlight-models.constants';
@@ -35,6 +35,6 @@ export function parseHighlightReply<TReply>(
 }
 
 /** Exactly what a Json column keeps. */
-export function highlightStorableReply(value: unknown): Prisma.InputJsonValue {
-  return JSON.parse(JSON.stringify(value)) as Prisma.InputJsonValue;
+export function highlightStorableReply(value: unknown): InputJsonValue {
+  return JSON.parse(JSON.stringify(value)) as InputJsonValue;
 }

@@ -1,10 +1,10 @@
 import { type CachedSettingsReader } from '@claw/shared-settings';
 
-import { type PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { type RedisService } from '../../../../infrastructure/redis/redis.service';
 import { type TokenLedgerRepository } from '../../repositories/token-ledger.repository';
 import { WeightedUsageRepository } from '../../repositories/weighted-usage.repository';
 import { QuotaService } from '../quota.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 /**
  * REQ-QUOTA-001: the month's real provider cost is a limit of its own. The real service and repository run
@@ -62,11 +62,13 @@ function build(rows: Row[]): { service: QuotaService; aggregate: ReturnType<type
     });
     return { _sum: Object.fromEntries(sums) as Record<string, bigint | null> };
   });
-  const repository = new WeightedUsageRepository({
-    weightedUsageRecord: { aggregate },
-    // No paid subscription: the calendar month.
-    userPlanAssignment: { findFirst: vi.fn(async () => null) },
-  } as unknown as PrismaService);
+  const repository = new WeightedUsageRepository(
+    prismaDouble({
+      weightedUsageRecord: { aggregate },
+      // No paid subscription: the calendar month.
+      userPlanAssignment: { findFirst: vi.fn(async () => null) },
+    }),
+  );
   const service = new QuotaService(
     {} as RedisService,
     {} as TokenLedgerRepository,

@@ -1,2 +1,2 @@
-export { MemoryModule } from "./memory.module";
-export { MemoryService } from "./services/memory.service";
+export { MemoryModule } from './memory.module';
+export { MemoryService } from './services/memory.service';

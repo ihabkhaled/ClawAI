@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import { SearchProviderRepository } from '../search-provider.repository';
 
 describe('SearchProviderRepository.claimCreditRechecks', () => {
@@ -16,9 +17,11 @@ describe('SearchProviderRepository.claimCreditRechecks', () => {
       .fn()
       .mockResolvedValueOnce({ count: 1 })
       .mockResolvedValueOnce({ count: 0 });
-    const repository = new SearchProviderRepository({
-      searchProvider: { findMany, updateMany },
-    } as never);
+    const repository = new SearchProviderRepository(
+      prismaDouble({
+        searchProvider: { findMany, updateMany },
+      }),
+    );
 
     const claimed = await repository.claimCreditRechecks(cutoff, now);
 

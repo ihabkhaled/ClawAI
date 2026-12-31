@@ -1,6 +1,7 @@
 import { PublicationCommentStatus } from '../../../../generated/prisma';
 import { MAX_REPLIES_PER_ROOT } from '../../constants/publication-comments.constants';
 import { PublicationCommentsRepository } from '../publication-comments.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const publicWhere = (slug: string) =>
   expect.objectContaining({
@@ -54,7 +55,7 @@ function createRepository(tx = createTx(), extra: Record<string, unknown> = {}) 
     $transaction: vi.fn((callback: (client: unknown) => unknown) => callback(tx)),
     ...extra,
   };
-  return { tx, prisma, repository: new PublicationCommentsRepository(prisma as never) };
+  return { tx, prisma, repository: new PublicationCommentsRepository(prismaDouble(prisma)) };
 }
 
 const target = (overrides: Record<string, unknown> = {}) => ({
@@ -202,7 +203,7 @@ describe('PublicationCommentsRepository comment votes', () => {
 
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
     expect(tx.threadPublicationCommentReaction.upsert).toHaveBeenCalledWith({
-      where: { commentId_userId: { commentId: 'c1', userId: 'user-1' } },
+      where: { commentId: 'c1', userId: 'user-1' },
       create: { commentId: 'c1', userId: 'user-1', value: 'LIKE' },
       update: { value: 'LIKE' },
     });
@@ -267,7 +268,7 @@ describe('PublicationCommentsRepository reads', () => {
         findMany: vi.fn().mockResolvedValue([{ commentId: 'c-top', value: 'LIKE' }]),
       },
     };
-    return { prisma, repository: new PublicationCommentsRepository(prisma as never) };
+    return { prisma, repository: new PublicationCommentsRepository(prismaDouble(prisma)) };
   }
 
   it('pages top-level comments newest first, keeping a removed one only while it has visible replies', async () => {

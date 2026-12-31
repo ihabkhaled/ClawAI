@@ -1,5 +1,6 @@
 import { LiveRunStatus } from '../../../../generated/prisma';
 import { DeletionRepository } from '../deletion.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 function build(candidates: string[], coverageLeft: Record<string, number>, claimable: string[]) {
   const deleted: string[] = [];
@@ -29,7 +30,7 @@ function build(candidates: string[], coverageLeft: Record<string, number>, claim
     liveProcessingRun: { findMany: vi.fn(async () => candidates.map((id) => ({ id }))) },
     $transaction: vi.fn(async (fn: (client: typeof tx) => Promise<boolean>) => fn(tx)),
   };
-  return { prisma, deleted, repository: new DeletionRepository(prisma as never) };
+  return { prisma, deleted, repository: new DeletionRepository(prismaDouble(prisma)) };
 }
 
 describe('DeletionRepository.sweepOrphanRuns', () => {

@@ -125,7 +125,7 @@ ClawAI ("Every AI, one workspace" — see [product vision](../01-executive-conte
 | Backend framework  | NestJS                                    | 11.x                  |
 | Frontend framework | Next.js                                   | 16                    |
 | UI library         | React                                     | 19                    |
-| ORM (SQL)          | Prisma                                    | 5.22+                 |
+| ORM (SQL)          | Prisma                                    | 8                     |
 | ODM (Mongo)        | Mongoose                                  | via NestJS            |
 | Validation         | Zod                                       | 3.24                  |
 | Language           | TypeScript                                | 5.6+                  |

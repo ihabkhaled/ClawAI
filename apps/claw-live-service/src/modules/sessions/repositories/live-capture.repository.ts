@@ -1,3 +1,4 @@
+import { withRelation } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
@@ -9,23 +10,16 @@ export class LiveCaptureRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async findTarget(sessionId: string, userId: string): Promise<LiveCaptureTarget | null> {
-    const session = await this.prisma.liveViewerSession.findFirst({
-      where: { id: sessionId, userId },
-      select: {
-        id: true,
-        state: true,
-        runId: true,
-        lastHeartbeatAt: true,
-        startedAt: true,
-        stream: { select: { capability: true } },
-        run: { select: { captureSessionId: true } },
-      },
-    });
+    const session = await this.prisma.orm.public.LiveViewerSession.where({ id: sessionId, userId })
+      .select('id', 'state', 'runId', 'lastHeartbeatAt', 'startedAt')
+      .include('stream', (stream) => stream.select('capability'))
+      .include('run', (run) => run.select('captureSessionId'))
+      .first();
     if (!session) return null;
     return {
       sessionId: session.id,
       state: session.state,
-      capability: session.stream.capability,
+      capability: withRelation(session, 'stream').stream.capability,
       runId: session.runId,
       captureSessionId: session.run?.captureSessionId ?? null,
       lastHeartbeatAt: session.lastHeartbeatAt,

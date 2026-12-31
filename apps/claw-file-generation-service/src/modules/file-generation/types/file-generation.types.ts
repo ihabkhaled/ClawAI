@@ -4,10 +4,10 @@ import {
   type FileFormat,
   type FileGenerationKind,
   type FileGenerationStatus,
-  type Prisma,
 } from '../../../generated/prisma';
 import { type FileAllowanceFeature } from './file-generation-queue.types';
 import { type RenderOptions } from './file-render-job.types';
+import type { JsonValue } from '../../../common/types/database-json.types';
 
 export type FileGenerationRecord = {
   id: string;
@@ -20,7 +20,7 @@ export type FileGenerationRecord = {
   format: FileFormat;
   kind: FileGenerationKind;
   /** `RenderOptions`; never sent to a user. */
-  renderOptions: Prisma.JsonValue;
+  renderOptions: JsonValue;
   filename: string | null;
   title: string | null;
   description: string | null;
@@ -29,10 +29,10 @@ export type FileGenerationRecord = {
   status: FileGenerationStatus;
   errorCode: string | null;
   errorMessage: string | null;
-  errorParams: Prisma.JsonValue;
-  lossNotes: string[];
+  errorParams: JsonValue;
+  lossNotes: readonly string[];
   /** `RenderInfo`: notes, skipped rows, the project report or the issues of a refused project. */
-  resultInfo: Prisma.JsonValue;
+  resultInfo: JsonValue;
   startedAt: Date | null;
   completedAt: Date | null;
   latencyMs: number | null;
@@ -121,6 +121,12 @@ export const TERMINAL_STATUSES = ['COMPLETED', 'FAILED', 'TIMED_OUT', 'CANCELLED
 
 /** A row of a user's list: without what the file was made from. */
 export type FileGenerationListRow = Omit<FileGenerationRecord, 'content' | 'renderOptions'>;
+
+/** The columns a list never reads. */
+export type FileGenerationUnlistedColumn = Exclude<
+  keyof FileGenerationRecord,
+  keyof FileGenerationListRow
+>;
 
 /** What the queue needs to start a job. */
 export type QueuedJob = { id: string; kind: FileGenerationKind };

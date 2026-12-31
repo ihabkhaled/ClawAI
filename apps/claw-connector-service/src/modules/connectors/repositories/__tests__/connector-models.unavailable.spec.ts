@@ -2,6 +2,7 @@ import { type Mock, vi } from 'vitest';
 import { Test } from '@nestjs/testing';
 import { ConnectorModelsRepository } from '../connector-models.repository';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import {
   MODEL_UNAVAILABLE_RETIRE_THRESHOLD,
   MODEL_UNAVAILABLE_WINDOW_MS,
@@ -10,24 +11,21 @@ import {
 describe('ConnectorModelsRepository retired models (ADR-151)', () => {
   let repository: ConnectorModelsRepository;
   let updateMany: Mock;
-  let transaction: Mock;
 
   beforeEach(async () => {
-    updateMany = vi.fn().mockImplementation((args: unknown) => ({ args }));
-    transaction = vi.fn();
+    updateMany = vi.fn().mockResolvedValue({ count: 0 });
     const module = await Test.createTestingModule({
       providers: [
         ConnectorModelsRepository,
         {
           provide: PrismaService,
-          useValue: {
+          useValue: prismaDouble({
             connectorModel: {
               updateMany,
               upsert: vi.fn(),
               findMany: vi.fn().mockResolvedValue([]),
             },
-            $transaction: transaction,
-          },
+          }),
         },
       ],
     }).compile();
@@ -35,7 +33,10 @@ describe('ConnectorModelsRepository retired models (ADR-151)', () => {
   });
 
   it('recordUnavailable resets stale reports, counts this one, then retires at the threshold', async () => {
-    transaction.mockResolvedValue([{ count: 0 }, { count: 1 }, { count: 1 }]);
+    updateMany
+      .mockResolvedValueOnce({ count: 0 })
+      .mockResolvedValueOnce({ count: 1 })
+      .mockResolvedValueOnce({ count: 1 });
 
     const result = await repository.recordUnavailable('OPENAI' as never, ['gpt-5-chat-latest']);
 
@@ -61,8 +62,6 @@ describe('ConnectorModelsRepository retired models (ADR-151)', () => {
   });
 
   it('a sync keeps a model with enough unavailable reports retired', async () => {
-    transaction.mockResolvedValue([{ count: 0 }, {}, { count: 1 }]);
-
     await repository.replaceMany('c1', 'OPENAI' as never, []);
 
     const retire = updateMany.mock.calls

@@ -1,3 +1,4 @@
+import { type JsonValue } from '@prisma/orm-postgres/contract-types';
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
 import { EventPattern } from '@claw/shared-types';
@@ -12,7 +13,10 @@ import { EntityNotFoundException } from '../../../common/errors/entity-not-found
 import { CapabilityInvocationRepository } from '../repositories/capability-invocation.repository';
 import { PolicyRepository } from '../repositories/policy.repository';
 import { CapabilityRiskService } from '../services/capability-risk.service';
-import { type CapabilityInvocation, Prisma } from '../../../generated/prisma';
+import {
+  type CapabilityInvocation,
+  type CapabilityInvocationCreateInput,
+} from '../../../generated/prisma';
 import type { CompleteCapabilityDto } from '../dto/complete-capability.dto';
 import type { ProposeCapabilityDto } from '../dto/propose-capability.dto';
 import type {
@@ -225,16 +229,15 @@ export class CapabilityApprovalManager {
     const updated = await this.repo.update(inv.id, {
       status: CapabilityInvocationStatus.EXECUTED,
       completedAt: new Date(),
-      executionResult: (dto.result ?? {}) as Prisma.InputJsonValue,
-      undoPlan:
-        dto.undoPlan === undefined ? Prisma.JsonNull : (dto.undoPlan as Prisma.InputJsonValue),
+      executionResult: (dto.result ?? {}) as JsonValue,
+      undoPlan: dto.undoPlan === undefined ? null : (dto.undoPlan as JsonValue),
       metadata:
         dto.noUndoReason === undefined
-          ? ((inv.metadata ?? {}) as Prisma.InputJsonValue)
+          ? ((inv.metadata ?? {}) as JsonValue)
           : ({
               ...((inv.metadata ?? {}) as Record<string, unknown>),
               noUndoReason: dto.noUndoReason,
-            } as Prisma.InputJsonValue),
+            } as JsonValue),
     });
     const durationMs =
       updated.completedAt !== null && updated.startedExecutingAt !== null
@@ -290,32 +293,26 @@ export class CapabilityApprovalManager {
     dto: ProposeCapabilityDto,
     assessment: RiskAssessmentResult,
     expiresAt: Date,
-  ): Prisma.CapabilityInvocationCreateInput {
+  ): CapabilityInvocationCreateInput {
     return {
       userId,
       deviceId: dto.deviceId,
       recipeRunId: dto.recipeRunId ?? null,
-      parent:
-        dto.parentInvocationId === undefined
-          ? undefined
-          : { connect: { id: dto.parentInvocationId } },
+      parentInvocationId: dto.parentInvocationId,
       capabilityClass: dto.capabilityClass,
       capabilityOperation: dto.capabilityOperation,
-      targetDescriptor: dto.targetDescriptor as Prisma.InputJsonValue,
-      requiredScopes: dto.requiredScopes as Prisma.InputJsonValue,
+      targetDescriptor: dto.targetDescriptor as JsonValue,
+      requiredScopes: dto.requiredScopes as JsonValue,
       blastRadius: dto.blastRadius,
       reversibility: dto.reversibility,
-      payload: dto.payload as Prisma.InputJsonValue,
+      payload: dto.payload as JsonValue,
       status: assessment.status,
       riskScore: assessment.riskScore,
-      riskLabel: assessment.riskLabel as Prisma.CapabilityInvocationCreateInput['riskLabel'],
-      matchedPolicy:
-        assessment.matchedPolicyId === null
-          ? undefined
-          : { connect: { id: assessment.matchedPolicyId } },
+      riskLabel: assessment.riskLabel as CapabilityInvocationCreateInput['riskLabel'],
+      matchedPolicyId: assessment.matchedPolicyId,
       matchedPolicyName: assessment.matchedPolicyName,
       expiresAt,
-      metadata: (dto.metadata ?? {}) as Prisma.InputJsonValue,
+      metadata: (dto.metadata ?? {}) as JsonValue,
     };
   }
 

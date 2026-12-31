@@ -1,0 +1,19 @@
+{
+  "prisma7Migrations": [
+    "20260725000000_init_seed_execution",
+    "20260725010000_add_billing_schema",
+    "20260726190000_add_reconciliation_runs",
+    "20260727013000_add_payment_method_setup_sessions",
+    "20260727040000_add_refunds",
+    "20260727050000_add_invoice_delivery",
+    "20260728110000_add_automatic_payment_compensation",
+    "20260728150000_allow_setup_verification_amount",
+    "20260801203000_add_scheduled_plan_change_reason",
+    "20260809140000_add_gateway_configurations",
+    "20260829120200_add_credit_topup_checkout",
+    "20261212100000_allow_account_erasure_invoice_anonymisation",
+    "20261212130000_tunable_settings",
+    "20261225000000_allow_credit_topup_refunds",
+    "20261225100000_refund_resolutions"
+  ]
+}

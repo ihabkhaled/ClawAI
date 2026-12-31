@@ -315,16 +315,16 @@ npm run typecheck
 
 **WHEN:**
 
-- New service added → add to the Prisma generate loop and to the test environment variables section.
+- New service added → give it a `prisma:generate` script (CI runs it for every workspace) and add it to the test environment variables section.
 - New environment variable required for tests → add to the `env:` section of the test job.
 - New service has its own test suite → ensure the test job runs it.
 
 **HOW TO VERIFY:**
 
 ```bash
-# Check the Prisma generate loop
+# Check the generate script and the test env vars
+grep 'prisma:generate' apps/claw-<new-service>/package.json
 grep 'NEW_SERVICE_NAME\|claw-new-service' .github/workflows/ci.yml
-# Must appear in the prisma generate step and test env vars
 
 # Verify CI passes locally by running the same commands
 npm run lint
@@ -335,7 +335,7 @@ npm run build
 
 **SEVERITY IF MISSED:**
 
-- New service's Prisma client is not generated in CI → `import { PrismaClient }` fails in the test job → CI fails with `Cannot find module '@prisma/client'`.
+- New service's Prisma client is not generated in CI → imports from `src/generated/prisma` fail in the test job with `Cannot find module`.
 - Missing test env vars → service config Zod validation fails during `npm run test` in CI → all tests in that service are skipped or throw setup errors.
 
 **Common mistake:** Adding a new service with its own PostgreSQL database but not adding the `<SERVICE>_DATABASE_URL` to the CI env vars. The service test setup throws `ZodError: DATABASE_URL is required` in every test.
@@ -346,48 +346,48 @@ npm run build
 
 **WHAT:** Database schema migrations for each service's PostgreSQL database.
 
-**WHEN:** Any Prisma schema (`prisma/schema.prisma`) change — adding/removing/modifying models, columns, relations, or indices.
+**WHEN:** Any Prisma contract (`prisma/contract.prisma`) change — adding/removing/modifying models, columns, relations, or indices.
 
 **HOW TO VERIFY:**
 
 ```bash
-# Run migration in dev
+# Plan the migration
 cd apps/claw-routing-service
-npx prisma migrate dev --name add_replay_run_table
+npm run migrate:dev -- --name add_replay_run_table
 
-# Verify migration file was created
-ls prisma/migrations/
+# Verify the migration folder was created
+ls prisma/migrations/app/
 # New migration folder with timestamp must appear
 
 # Verify the migration applies cleanly in a fresh container
 docker restart claw-routing-service
 docker logs --tail 20 claw-routing-service
-# Must show: "All migrations have been successfully applied."
+# Must show: "[migrate] applied <migration>"
 
-# Verify Prisma client was regenerated
-npx prisma generate
-npm run typecheck --workspace=apps/claw-routing-service
+# Verify the client was regenerated
+npm run prisma:generate
+npm run typecheck
 # Must return 0 errors
 ```
 
 **SEVERITY IF MISSED:**
 
-- Schema change without migration → `PrismaClientKnownRequestError: The column 'new_column' does not exist` in production.
-- Migration file not committed → other developers and CI/CD pipelines have a schema mismatch between `schema.prisma` and the actual database.
+- Contract change without migration → `column "new_column" does not exist` in production.
+- Migration folder not committed → other developers and CI/CD pipelines have a mismatch between `contract.prisma` and the actual database.
 - Migration not applied in Docker entrypoint → container starts with stale schema → runtime errors on first DB write.
 
 **Migration naming convention:** Use descriptive snake_case names.
 
 ```bash
 # GOOD
-npx prisma migrate dev --name add_replay_run_and_case_tables
-npx prisma migrate dev --name add_confidence_score_to_routing_decision
-npx prisma migrate dev --name remove_deprecated_routing_policy_field
+npm run migrate:dev -- --name add_replay_run_and_case_tables
+npm run migrate:dev -- --name add_confidence_score_to_routing_decision
+npm run migrate:dev -- --name remove_deprecated_routing_policy_field
 
 # BAD
-npx prisma migrate dev --name update
-npx prisma migrate dev --name fix
-npx prisma migrate dev --name migration1
+npm run migrate:dev -- --name update
+npm run migrate:dev -- --name fix
+npm run migrate:dev -- --name migration1
 ```
 
 ---
@@ -577,7 +577,7 @@ For each item, the reviewer must confirm the following before approving a PR:
 | Health service                            | `/api/v1/health` response includes new service                        |
 | `shared-constants`                        | `npm run typecheck` 0 errors; new constant visible in diff            |
 | `shared-types`                            | `npm run typecheck` 0 errors; new type/pattern visible in diff        |
-| `ci.yml`                                  | CI pipeline green; new service in Prisma generate step                |
+| `ci.yml`                                  | CI pipeline green; new service has `prisma:generate`                  |
 | Prisma migration                          | Migration file in diff; migration applies on fresh container          |
 | Seed files                                | Seed runs without error; data visible in DB via psql                  |
 | i18n (all 8)                              | All 9 locale files in diff; `npm run typecheck` 0 errors              |
@@ -592,7 +592,7 @@ These are the items most frequently missed in ClawAI development. Treat them as 
 
 1. **i18n: added English key, forgot 7 others.** Caught by TypeScript only if `i18n.types.ts` is maintained. Always update all 8 at once.
 
-2. **Prisma migration committed but not the migration file.** Running `prisma migrate dev` generates the file locally but it must be committed. Check `git status` for `prisma/migrations/`.
+2. **Prisma migration committed but not the migration file.** Running `npm run migrate:dev` writes the folder locally but it must be committed. Check `git status` for `prisma/migrations/`.
 
 3. **New env variable in service code but not in the `environment:` block of `docker/docker-compose.dev.services.yml`.** The service reads from `.env` via `env_file:` but some variables need explicit override. Confirm with `docker compose config` that the variable resolves.
 
@@ -614,7 +614,7 @@ These are the items most frequently missed in ClawAI development. Treat them as 
 | ---------------------------- | ------------------------------------------------------------ | ------------------------------------------------------------------------- |
 | `.env.example`               | Next dev or CI env missing variable                          | At next fresh setup                                                       |
 | Nginx route                  | Frontend gets 404 for new endpoint                           | First UI interaction                                                      |
-| Prisma migration             | `PrismaClientKnownRequestError` in prod                      | First DB write                                                            |
+| Prisma migration             | Missing column or table error in prod                        | First DB write                                                            |
 | i18n (non-English)           | `undefined` text or English in foreign UI                    | First non-EN user                                                         |
 | Docker compose (prod)        | Service missing in production                                | Production deployment                                                     |
 | shared-types event           | Hardcoded string → typo → silent no-delivery                 | Message not processed                                                     |

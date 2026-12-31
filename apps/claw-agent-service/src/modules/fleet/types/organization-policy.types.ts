@@ -1,3 +1,4 @@
+import type { OrganizationPolicyCreateInput } from '../../../generated/prisma';
 import type { McpServerPolicy, PolicyRule } from '../dto/organization-policy-guardrails.dto';
 
 /**
@@ -51,11 +52,11 @@ export interface ClientCapabilities {
 
 /** The row fields `toEffectivePolicy` reads; the JSON columns arrive unparsed. */
 export interface StoredOrganizationPolicy {
-  allowedTools: string[];
-  allowedModels: string[];
+  allowedTools: readonly string[];
+  allowedModels: readonly string[];
   maximumRisk: string;
-  deniedEffects: string[];
-  requireApproval: string[];
+  deniedEffects: readonly string[];
+  requireApproval: readonly string[];
   maximumRetentionDays: number;
   minimumPermissionMode: string | null;
   rules: unknown;
@@ -72,3 +73,9 @@ export interface ParsedGuardrails {
   /** True when a stored block no longer parses; the caller must fail closed. */
   readonly unreadable: boolean;
 }
+
+/** What a policy save writes; the organization itself comes from the route. */
+export type OrganizationPolicyData = Omit<
+  OrganizationPolicyCreateInput,
+  'organization' | 'organizationId'
+>;

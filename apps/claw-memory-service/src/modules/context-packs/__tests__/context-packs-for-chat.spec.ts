@@ -2,6 +2,7 @@ import { type Mock, vi } from 'vitest';
 import { ContextPackItemType, ContextPackScope } from '../../../generated/prisma';
 import { ContextPacksService } from '../services/context-packs.service';
 import { ContextPacksRepository } from '../repositories/context-packs.repository';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import { packsForChatSchema } from '../dto/packs-for-chat.dto';
 import { addContextPackItemSchema } from '../dto/add-context-pack-item.dto';
 import { CONTEXT_PACK_ITEM_CONTENT_MAX_CHARS } from '../../../common/constants/content-limits.constants';
@@ -65,7 +66,7 @@ describe('ContextPacksService.getPacksForChat (owner bug 4)', () => {
 describe('ContextPacksRepository.findForChat (owner bug 6 — isolation)', () => {
   it('always filters by userId, enabled, and not paused', async () => {
     const findMany = vi.fn().mockResolvedValue([]);
-    const repo = new ContextPacksRepository({ contextPack: { findMany } } as never);
+    const repo = new ContextPacksRepository(prismaDouble({ contextPack: { findMany } }));
     const now = new Date('2026-09-29T00:00:00Z');
     await repo.findForChat('owner', ['other-users-pack'], 'thread-9', now, 20);
     const args = findMany.mock.calls[0]?.[0] as {

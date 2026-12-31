@@ -2,6 +2,7 @@ import { vi } from 'vitest';
 import { SettingChangeAction } from '@claw/shared-settings';
 
 import { TunableSettingsRepository } from '../tunable-settings.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const NOW = new Date('2026-12-12T10:00:00.000Z');
 
@@ -37,7 +38,7 @@ function build() {
     $executeRaw: vi.fn().mockResolvedValue(1),
     $transaction: vi.fn(async (work: (tx: typeof client) => unknown) => work(client)),
   };
-  return { repository: new TunableSettingsRepository(prisma as never), prisma, ...client };
+  return { repository: new TunableSettingsRepository(prismaDouble(prisma)), prisma, ...client };
 }
 
 describe('TunableSettingsRepository', () => {
@@ -252,15 +253,13 @@ describe('TunableSettingsRepository', () => {
 
       expect(inserted).toBe(2);
       expect(prisma.$executeRaw).toHaveBeenCalledTimes(2);
-      const sql = (prisma.$executeRaw.mock.calls[0]?.[0] as { strings: string[] }).strings.join(
-        '?',
-      );
+      const [strings, ...values] = prisma.$executeRaw.mock.calls[0] ?? [];
+      const sql = (strings as unknown as string[]).join('?');
       expect(sql).toContain('INSERT INTO "tunable_settings"');
       expect(sql).toContain('ON CONFLICT ("key") DO NOTHING');
       expect(sql).not.toMatch(/DO UPDATE/iu);
-      const values = prisma.$executeRaw.mock.calls[0]?.[0] as { values: unknown[] };
       expect(sql).toContain('MAX("version") FROM "tunable_setting_history"');
-      expect(values.values).toEqual([expect.any(String), 'payment.a', '1', 'payment.a', 'h1']);
+      expect(values).toEqual([expect.any(String), 'payment.a', '1', 'payment.a', 'h1']);
     });
 
     it('counts only what this call really inserted (a row that already existed adds 0)', async () => {

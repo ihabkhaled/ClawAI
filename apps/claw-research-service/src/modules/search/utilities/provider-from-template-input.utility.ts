@@ -1,3 +1,4 @@
+import { toInputJson } from '../../../common/utilities/prisma-json.utility';
 import { SearchProviderStatus } from '../../../common/enums/search-provider-status.enum';
 import { encryptString } from '../../../common/utilities/crypto.utility';
 import { genericProviderConfigError } from './generic-http-config.utility';
@@ -6,7 +7,7 @@ import { hostnameOf, isPrivateHostName, isSameVendorHttpsAddress } from './provi
 import { publicConfigFor, readTemplateConfig } from './provider-from-template.utility';
 import type { CreateProviderFromTemplateDto } from '../dto/search-provider-template.dto';
 import type { TemplateConfig } from '../types/search-provider-template.types';
-import type { Prisma, SearchProviderTemplate } from '../../../generated/prisma';
+import type { SearchProviderCreateInput, SearchProviderTemplate } from '../../../generated/prisma';
 
 type Overrides = NonNullable<CreateProviderFromTemplateDto['overrides']>;
 
@@ -84,12 +85,12 @@ function priceOf(
 export function providerFromTemplate(
   template: SearchProviderTemplate,
   dto: CreateProviderFromTemplateDto,
-): Prisma.SearchProviderCreateInput {
+): SearchProviderCreateInput {
   const { publicConfig, baseUrl } = checkedShape(template, requireConfig(template), dto);
   const hasKey = dto.apiKey !== undefined;
   const overrides = dto.overrides;
   return {
-    kind: template.kind as Prisma.SearchProviderCreateInput['kind'],
+    kind: template.kind as SearchProviderCreateInput['kind'],
     name: dto.name,
     description: dto.description ?? template.description,
     baseUrl,
@@ -98,7 +99,7 @@ export function providerFromTemplate(
     enabled: dto.enabled ?? hasKey,
     status: hasKey ? SearchProviderStatus.ACTIVE : SearchProviderStatus.DISABLED,
     priority: overrides?.priority ?? template.defaultPriority,
-    publicConfig: publicConfig as Prisma.InputJsonValue,
+    publicConfig: toInputJson(publicConfig),
     allowlistDomains: overrides?.allowlistDomains ?? [],
     blocklistDomains: overrides?.blocklistDomains ?? [],
     timeoutMs: overrides?.timeoutMs ?? template.timeoutMs,
@@ -106,6 +107,6 @@ export function providerFromTemplate(
     vendor: template.vendor,
     deepResearchOnly: template.deepResearchOnly,
     costMicroUsdPerCall: priceOf(template, overrides),
-    template: { connect: { id: template.id } },
+    templateId: template.id,
   };
 }

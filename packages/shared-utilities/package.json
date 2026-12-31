@@ -32,6 +32,10 @@
     "./content-disposition": {
       "types": "./dist/content-disposition/index.d.ts",
       "default": "./dist/content-disposition/index.js"
+    },
+    "./prisma-testing": {
+      "types": "./dist/prisma-testing/index.d.ts",
+      "default": "./dist/prisma-testing/index.js"
     }
   },
   "scripts": {
@@ -52,6 +56,7 @@
     "nodemailer": "^11.2.0"
   },
   "devDependencies": {
+    "@prisma/orm-postgres": "^8.0.1",
     "@swc/core": "^1.16.32",
     "@types/jsonwebtoken": "^9.0.10",
     "@types/node": "^26.6.12",

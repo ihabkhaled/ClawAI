@@ -1,5 +1,4 @@
 import type {
-  MemoryRecord,
   MemoryRetention,
   MemoryScope,
   MemorySensitivity,
@@ -7,6 +6,7 @@ import type {
   MemoryTextOrigin,
   MemoryType,
 } from '../../../generated/prisma';
+import type { MemoryRecord } from '../../../infrastructure/database/prisma/visible-columns.types';
 import type { MemorySort } from '../dto/list-memories-query.dto';
 
 export interface CreateMemoryData {

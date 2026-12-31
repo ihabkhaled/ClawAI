@@ -6,7 +6,8 @@ import {
 } from '@claw/shared-types';
 
 import { sha256Hex } from '../../../../common/utilities/hash.utility';
-import { HighlightTiktokPostStatus, type Prisma } from '../../../../generated/prisma';
+import { HighlightTiktokPostStatus } from '../../../../generated/prisma';
+import { type PrismaSession } from '../../../../generated/prisma/client';
 import { HighlightError } from '../../contracts/errors/highlight.error';
 import { HighlightAccessService } from '../../shared/services/highlight-access.service';
 import {
@@ -161,7 +162,7 @@ export class HighlightTiktokPostService {
    * Every refusal happens before the first write.
    */
   private async planned(
-    db: Prisma.TransactionClient,
+    db: PrismaSession,
     request: HighlightTiktokQueueRequest,
   ): Promise<HighlightTiktokNewPost[]> {
     const { openId } = request.account;

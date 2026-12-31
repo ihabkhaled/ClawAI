@@ -6,18 +6,18 @@
 
 ## 1. Hot Reload Decision Matrix
 
-| Change Type              | Action Required                                  | Downtime | Command                                  |
-| ------------------------ | ------------------------------------------------ | -------- | ---------------------------------------- |
-| Backend source (`src/`)  | None -- auto-detected by nodemon                 | 0s       | (automatic)                              |
-| Frontend source (`src/`) | None -- auto-detected by Turbopack HMR           | 0s       | (automatic)                              |
-| Prisma schema            | Rebuild container (migration runs in entrypoint) | ~30s     | `docker compose up -d --build <service>` |
-| `package.json` deps      | Rebuild container                                | ~60s     | `docker compose up -d --build <service>` |
-| Dockerfile changes       | Rebuild container                                | ~60s     | `docker compose up -d --build <service>` |
-| Docker Compose config    | Recreate containers                              | ~10s     | `docker compose up -d`                   |
-| `.env` values            | Restart containers                               | ~5s      | `docker compose restart <service>`       |
-| Shared packages          | Rebuild package + restart dependents             | ~30s     | See section 3                            |
-| Nginx config             | Restart nginx                                    | ~2s      | `docker compose restart nginx`           |
-| New test files           | None -- test runner watches automatically        | 0s       | (automatic in watch mode)                |
+| Change Type              | Action Required                                | Downtime | Command                                  |
+| ------------------------ | ---------------------------------------------- | -------- | ---------------------------------------- |
+| Backend source (`src/`)  | None -- auto-detected by nodemon               | 0s       | (automatic)                              |
+| Frontend source (`src/`) | None -- auto-detected by Turbopack HMR         | 0s       | (automatic)                              |
+| Prisma contract          | Restart container (entrypoint emits, migrates) | ~30s     | `docker compose restart <service>`       |
+| `package.json` deps      | Rebuild container                              | ~60s     | `docker compose up -d --build <service>` |
+| Dockerfile changes       | Rebuild container                              | ~60s     | `docker compose up -d --build <service>` |
+| Docker Compose config    | Recreate containers                            | ~10s     | `docker compose up -d`                   |
+| `.env` values            | Restart containers                             | ~5s      | `docker compose restart <service>`       |
+| Shared packages          | Rebuild package + restart dependents           | ~30s     | See section 3                            |
+| Nginx config             | Restart nginx                                  | ~2s      | `docker compose restart nginx`           |
+| New test files           | None -- test runner watches automatically      | 0s       | (automatic in watch mode)                |
 
 ---
 
@@ -31,7 +31,8 @@ hands over with `exec`, so `npm` is PID 1 and receives the container's signals:
 
 ```bash
 # docker-entrypoint.dev.sh
-npx prisma migrate deploy    # Prisma services only
+npm run prisma:generate      # Prisma services only
+npm run migrate              # Prisma services only
 exec npm run dev             # every service
 ```
 
@@ -132,37 +133,37 @@ Shared packages (`packages/shared-*`) are NOT mounted as volumes. They are copie
 ### Adding a New Migration (Development)
 
 ```bash
-# 1. Edit the Prisma schema
-# apps/claw-chat-service/prisma/schema.prisma
+# 1. Edit the contract
+# apps/claw-chat-service/prisma/contract.prisma
 
-# 2. Generate and apply migration
+# 2. Plan the migration (needs no database)
 cd apps/claw-chat-service
-npx prisma migrate dev --name add_new_field
+npm run migrate:dev -- --name add_new_field
 
-# 3. The migration file is created in prisma/migrations/
-# 4. Rebuild the container to apply
-./scripts/claw.sh service:rebuild chat-service
+# 3. The migration is written to prisma/migrations/app/<timestamp>_add_new_field/
+# 4. Restart the container to apply it
+docker compose restart chat-service
 ```
 
 ### Automatic Migration on Container Start
 
-The dev entrypoint runs `npx prisma migrate deploy` before starting the application. This applies any pending migrations automatically when:
-
-- The container is rebuilt (`docker compose up -d --build`)
-- A new migration file is added to the `prisma/` directory (which is mounted)
+The dev entrypoint runs `npm run prisma:generate` and `npm run migrate` before starting the application. This applies
+any pending migrations when the container starts or restarts (`prisma/` and `tools/` are mounted).
 
 ### Migration Troubleshooting
 
 ```bash
-# Check migration status
-docker exec claw-chat-service-1 npx prisma migrate status
+# Check migration status (from the service folder in the container)
+docker exec claw-chat-service-1 node ../../tools/prisma/orm-cli.mjs migration status
 
-# Reset database (DESTRUCTIVE)
-docker exec claw-chat-service-1 npx prisma migrate reset --force
+# Check the database against the contract
+docker exec claw-chat-service-1 node ../../tools/prisma/orm-cli.mjs db verify
 
 # Apply migrations manually
-docker exec claw-chat-service-1 npx prisma migrate deploy
+docker exec claw-chat-service-1 npm run migrate
 ```
+
+There is no reset command. To reset a development database, remove its volume and start the stack again.
 
 ---
 
@@ -178,14 +179,14 @@ Nothing to do. nodemon rebuilds and restarts the service.
 ./scripts/claw.sh service:rebuild <service-name>
 ```
 
-### "I changed a Prisma schema"
+### "I changed a Prisma contract"
 
 ```bash
-# Create migration locally
-cd apps/claw-<service> && npx prisma migrate dev --name description
+# Plan the migration locally
+cd apps/claw-<service> && npm run migrate:dev -- --name description
 
-# Rebuild container to apply
-./scripts/claw.sh service:rebuild <service-name>
+# Restart the container to apply
+docker compose restart <service-name>
 ```
 
 ### "I changed an environment variable"

@@ -1,13 +1,17 @@
+import {
+  openPgDatabase,
+  type PgDatabase,
+  queryRows,
+} from '../../__tests__/support/highlight-pg.helper';
+import { requireRow } from '@claw/shared-utilities';
 import 'reflect-metadata';
 
-import { PrismaPg } from '@prisma/adapter-pg';
 import { ModelCostClass } from '@claw/shared-types';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { z } from 'zod';
 
 import { testWorkerToken } from '../../../../common/utilities/__tests__/highlight-worker-env.helper';
 import { highlightWorkerDatabaseUrl } from '../../../../common/utilities/highlight-worker-db.utility';
-import { PrismaClient } from '../../../../generated/prisma';
 import { FakeChatSettlement } from '../../billing/__tests__/helpers/fake-chat-settlement.helper';
 import { HighlightFixedChargeManager } from '../../billing/managers/highlight-fixed-charge.manager';
 import { HighlightFixedHoldManager } from '../../billing/managers/highlight-fixed-hold.manager';
@@ -61,10 +65,9 @@ const RATE = {
 const GOOD = { content: '{"score": 7}', costMicroUsd: 42 };
 const BAD = { content: 'not json', costMicroUsd: 42 };
 
-const client = (connectionString: string): PrismaClient =>
-  new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+const client = (connectionString: string): PgDatabase => openPgDatabase(connectionString);
 
-let prisma: PrismaClient;
+let prisma: PgDatabase;
 let chat: FakeChatSettlement;
 let jobId: string;
 
@@ -123,14 +126,26 @@ function request(batch = 0): HighlightPickedModelRequest<{ score: number }> {
 }
 
 const jobCharged = async (): Promise<bigint> =>
-  (await prisma.highlightJob.findUniqueOrThrow({ where: { id: jobId } })).chargedMicroUsd;
-const usageRows = (): Promise<number> => prisma.highlightUsageCharge.count({ where: { jobId } });
+  (
+    await prisma.orm.public.HighlightJob.where({ id: jobId })
+      .first()
+      .then((row) => requireRow(row, 'HighlightJob'))
+  ).chargedMicroUsd;
+const usageRows = (): Promise<number> =>
+  prisma.orm.public.HighlightUsageCharge.where({ jobId })
+    .aggregate((agg) => ({ total: agg.count() }))
+    .then((counted) => counted.total);
 const openReservations = (): Promise<number> =>
-  prisma.highlightSpendReservation.count({ where: { jobId, settledAt: null } });
+  prisma.orm.public.HighlightSpendReservation.where({ jobId, settledAt: null })
+    .aggregate((agg) => ({ total: agg.count() }))
+    .then((counted) => counted.total);
 const pendingCount = async (): Promise<number> => {
-  const rows = await prisma.$queryRaw<Array<{ count: number }>>`
-    SELECT count(*)::int AS count FROM highlight_model_calls
-     WHERE job_id = ${jobId} AND pending_settlement IS NOT NULL`;
+  const rows = await queryRows<{ count: number }>(
+    prisma,
+    `SELECT count(*)::int AS count FROM highlight_model_calls
+     WHERE job_id = '${jobId}' AND pending_settlement IS NOT NULL`,
+    { count: 'pg/int4@1' },
+  );
   return rows[0]?.count ?? -1;
 };
 
@@ -140,9 +155,13 @@ describe.skipIf(OWNER_URL === '')('unusable reply money on real Postgres', () =>
   });
 
   beforeEach(async () => {
-    await prisma.highlightJob.deleteMany({});
-    await prisma.highlightUsageCharge.deleteMany({});
-    await prisma.highlightProviderCost.deleteMany({});
+    await prisma.orm.public.HighlightJob.where((row) => row.id.isNotNull()).deleteAndCount();
+    await prisma.orm.public.HighlightUsageCharge.where((row) =>
+      row.id.isNotNull(),
+    ).deleteAndCount();
+    await prisma.orm.public.HighlightProviderCost.where((row) =>
+      row.id.isNotNull(),
+    ).deleteAndCount();
     jobId = await seedJob(prisma, { status: 'RUNNING' });
     chat = new FakeChatSettlement();
     vi.stubGlobal('fetch', chat.fetch);
@@ -153,9 +172,11 @@ describe.skipIf(OWNER_URL === '')('unusable reply money on real Postgres', () =>
   });
 
   afterAll(async () => {
-    await prisma.highlightJob.deleteMany({});
-    await prisma.highlightProviderCost.deleteMany({});
-    await prisma.$disconnect();
+    await prisma.orm.public.HighlightJob.where((row) => row.id.isNotNull()).deleteAndCount();
+    await prisma.orm.public.HighlightProviderCost.where((row) =>
+      row.id.isNotNull(),
+    ).deleteAndCount();
+    await prisma.close();
   });
 
   it('charges a usable reply once and leaves nothing pending and no platform row', async () => {
@@ -170,7 +191,11 @@ describe.skipIf(OWNER_URL === '')('unusable reply money on real Postgres', () =>
     expect(await usageRows()).toBe(1);
     expect(await pendingCount()).toBe(0);
     expect(await openReservations()).toBe(0);
-    await expect(prisma.highlightProviderCost.count()).resolves.toBe(0);
+    await expect(
+      prisma.orm.public.HighlightProviderCost.aggregate((agg) => ({ total: agg.count() })).then(
+        (counted) => counted.total,
+      ),
+    ).resolves.toBe(0);
   });
 
   it('charges nothing for an unusable reply and keeps its cost in the platform ledger', async () => {
@@ -205,9 +230,8 @@ describe.skipIf(OWNER_URL === '')('unusable reply money on real Postgres', () =>
     expect(await pendingCount()).toBe(1);
     expect(chat.paidMicroUsd()).toBe(0);
     // The process died: the lease moved on and the sweep closes the reservation first.
-    await prisma.highlightSpendReservation.updateMany({
-      where: { jobId },
-      data: { createdAt: new Date(0) },
+    await prisma.orm.public.HighlightSpendReservation.where({ jobId }).updateAndCount({
+      createdAt: new Date(0),
     });
     const after = replica();
     await after.recovery.recoverAbandoned(new Date(), 10);
@@ -220,7 +244,11 @@ describe.skipIf(OWNER_URL === '')('unusable reply money on real Postgres', () =>
     expect(await pendingCount()).toBe(0);
     expect(await usageRows()).toBe(1);
     expect(await openReservations()).toBe(0);
-    await expect(prisma.highlightProviderCost.count()).resolves.toBe(0);
+    await expect(
+      prisma.orm.public.HighlightProviderCost.aggregate((agg) => ({ total: agg.count() })).then(
+        (counted) => counted.total,
+      ),
+    ).resolves.toBe(0);
   }, 30_000);
 
   it('two replicas asking the same request at once charge the user once', async () => {
@@ -239,7 +267,9 @@ describe.skipIf(OWNER_URL === '')('unusable reply money on real Postgres', () =>
       highlightCallMaxMicroUsd(RATE, { promptChars: 16, imageCount: 0, maxOutputTokens: 1000 }),
     );
     await expect(
-      prisma.highlightModelCall.count({ where: { requestId: request().requestId } }),
+      prisma.orm.public.HighlightModelCall.where({ requestId: request().requestId })
+        .aggregate((agg) => ({ total: agg.count() }))
+        .then((counted) => counted.total),
     ).resolves.toBe(1);
   });
 
@@ -253,7 +283,7 @@ describe.skipIf(OWNER_URL === '')('unusable reply money on real Postgres', () =>
 
     await expect(manager.invoke(request(2))).resolves.toMatchObject({ kind: 'REFUSED' });
 
-    await prisma.highlightJob.deleteMany({ where: { id: jobId } });
+    await prisma.orm.public.HighlightJob.where({ id: jobId }).deleteAndCount();
     await expect(replica().budget.absorbedTodayMicroUsd('user-1')).resolves.toBe(80n);
   });
 
@@ -266,21 +296,18 @@ describe.skipIf(OWNER_URL === '')('unusable reply money on real Postgres', () =>
     url.password = '';
     const worker = client(highlightWorkerDatabaseUrl(url.toString(), token));
     const speech = (extra: Record<string, unknown>) =>
-      worker.highlightProviderCost.create({
-        data: {
-          idempotencyKey: `speech-${String(Math.random())}`,
-          jobId,
-          stage: 'TRANSCRIBE',
-          provider: 'stt',
-          costMicroUsd: 1n,
-          ...extra,
-        },
-        select: { id: true },
+      worker.orm.public.HighlightProviderCost.create({
+        idempotencyKey: `speech-${String(Math.random())}`,
+        jobId,
+        stage: 'TRANSCRIBE',
+        provider: 'stt',
+        costMicroUsd: 1n,
+        ...extra,
       });
 
     await expect(speech({})).resolves.toBeDefined();
     await expect(speech({ absorbedUserId: 'victim' })).rejects.toThrow(/42501|speech cost/u);
     await expect(speech({ unusableReply: true })).rejects.toThrow(/42501|speech cost/u);
-    await worker.$disconnect();
+    await worker.close();
   }, 60_000);
 });

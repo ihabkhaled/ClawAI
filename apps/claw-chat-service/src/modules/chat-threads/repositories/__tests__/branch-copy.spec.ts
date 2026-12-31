@@ -1,8 +1,6 @@
 import { type Mock, vi } from 'vitest';
 import { ChatThreadsRepository } from '../chat-threads.repository';
-import { Prisma } from '../../../../generated/prisma';
-
-import type { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 /**
  * What a branch copy keeps. The first implementation copied text and model
@@ -14,10 +12,12 @@ function repositoryWithTransaction(source: Record<string, unknown>[]): {
   repository: ChatThreadsRepository;
   createMany: Mock;
   threadFindMany: Mock;
+  executeRaw: Mock;
 } {
   const createMany = vi.fn().mockResolvedValue({ count: source.length });
+  const executeRaw = vi.fn().mockResolvedValue(1);
   const transaction = {
-    $executeRaw: vi.fn().mockResolvedValue(1),
+    $executeRaw: executeRaw,
     chatDailyUsage: { findUnique: vi.fn().mockResolvedValue(null), upsert: vi.fn() },
     chatThread: {
       count: vi.fn().mockResolvedValue(0),
@@ -26,11 +26,11 @@ function repositoryWithTransaction(source: Record<string, unknown>[]): {
     chatMessage: { findMany: vi.fn().mockResolvedValue(source), createMany },
   };
   const threadFindMany = vi.fn().mockResolvedValue([]);
-  const prisma = {
+  const prisma = prismaDouble({
     $transaction: async (run: (tx: typeof transaction) => Promise<unknown>) => run(transaction),
     chatThread: { findMany: threadFindMany, findFirst: vi.fn().mockResolvedValue(null) },
-  } as unknown as PrismaService;
-  return { repository: new ChatThreadsRepository(prisma), createMany, threadFindMany };
+  });
+  return { repository: new ChatThreadsRepository(prisma), createMany, threadFindMany, executeRaw };
 }
 
 const sourceMessage = (overrides: Record<string, unknown>): Record<string, unknown> => ({
@@ -96,12 +96,17 @@ describe('ChatThreadsRepository.createBranchWithinDailyLimit', () => {
   });
 
   it('writes an explicit JSON null for a message with no metadata', async () => {
-    const { repository, createMany } = repositoryWithTransaction([sourceMessage({})]);
+    const { repository, createMany, executeRaw } = repositoryWithTransaction([sourceMessage({})]);
 
     await repository.createBranchWithinDailyLimit({ userId: 'user-1' }, null, 'source', new Date());
 
     const rows = (createMany.mock.calls[0]?.[0] as { data: Record<string, unknown>[] }).data;
-    expect(rows[0]?.['metadata']).toBe(Prisma.JsonNull);
+    // Inserted empty, then set to a JSON null in the same transaction.
+    expect(rows[0]?.['metadata']).toBeNull();
+    const [strings, ...values] = executeRaw.mock.calls.at(-1) as [string[], ...unknown[]];
+    expect(strings.join('?')).toContain(`SET "metadata" = 'null'::jsonb`);
+    expect(strings.join('?')).toContain('"metadata" IS NULL');
+    expect(values).toEqual(['branch-1']);
   });
 });
 
@@ -114,9 +119,9 @@ describe('ChatThreadsRepository branch cut', () => {
       chatThread: { count: vi.fn(), create: vi.fn().mockResolvedValue({ id: 'b' }) },
       chatMessage: { findMany, createMany: vi.fn().mockResolvedValue({ count: 0 }) },
     };
-    const prisma = {
+    const prisma = prismaDouble({
       $transaction: async (run: (tx: typeof transaction) => Promise<unknown>) => run(transaction),
-    } as unknown as PrismaService;
+    });
     const cutoff = new Date('2026-09-01T10:00:00Z');
     return new ChatThreadsRepository(prisma)
       .createBranchWithinDailyLimit({ userId: 'u' }, null, 's', cutoff, includePivot)

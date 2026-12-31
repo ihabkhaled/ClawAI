@@ -1,3 +1,4 @@
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
@@ -12,31 +13,30 @@ export class SuggestionTriggerRuleRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async findActiveByEvent(eventType: string): Promise<SuggestionTriggerRule[]> {
-    return this.prisma.suggestionTriggerRule.findMany({
-      where: { isActive: true, eventType },
-      orderBy: { priority: 'desc' },
-    });
+    return this.prisma.orm.public.SuggestionTriggerRule.where({ isActive: true, eventType })
+      .orderBy((rule) => rule.priority.desc())
+      .all();
   }
 
   async findByName(name: string): Promise<SuggestionTriggerRule | null> {
-    return this.prisma.suggestionTriggerRule.findUnique({ where: { name } });
+    return this.prisma.orm.public.SuggestionTriggerRule.where({ name }).first();
   }
 
   async findById(id: string): Promise<SuggestionTriggerRule | null> {
-    return this.prisma.suggestionTriggerRule.findUnique({ where: { id } });
+    return this.prisma.orm.public.SuggestionTriggerRule.where({ id }).first();
   }
 
   async listAll(): Promise<SuggestionTriggerRule[]> {
-    return this.prisma.suggestionTriggerRule.findMany({
-      orderBy: [{ priority: 'desc' }, { name: 'asc' }],
-    });
+    return this.prisma.orm.public.SuggestionTriggerRule.orderBy([
+      (rule) => rule.priority.desc(),
+      (rule) => rule.name.asc(),
+    ]).all();
   }
 
   async upsertSystemDefault(
     input: CreateTriggerRuleInput & { isSystemDefault: true },
   ): Promise<SuggestionTriggerRule> {
-    return this.prisma.suggestionTriggerRule.upsert({
-      where: { name: input.name },
+    return this.prisma.orm.public.SuggestionTriggerRule.upsert({
       create: {
         name: input.name,
         description: input.description ?? null,
@@ -57,6 +57,7 @@ export class SuggestionTriggerRuleRepository {
         isActive: input.isActive,
         priority: input.priority,
       },
+      conflictOn: ['name'],
     });
   }
 
@@ -64,27 +65,24 @@ export class SuggestionTriggerRuleRepository {
     input: CreateTriggerRuleInput,
     createdBy: string,
   ): Promise<SuggestionTriggerRule> {
-    return this.prisma.suggestionTriggerRule.create({
-      data: {
-        name: input.name,
-        description: input.description ?? null,
-        eventType: input.eventType,
-        providerRegex: input.providerRegex,
-        contentRegex: input.contentRegex,
-        actionKindToSuggest: input.actionKindToSuggest,
-        isActive: input.isActive,
-        priority: input.priority,
-        isSystemDefault: false,
-        createdBy,
-        perRuleBudgetPerHour: input.perRuleBudgetPerHour ?? null,
-      },
+    return this.prisma.orm.public.SuggestionTriggerRule.create({
+      name: input.name,
+      description: input.description ?? null,
+      eventType: input.eventType,
+      providerRegex: input.providerRegex,
+      contentRegex: input.contentRegex,
+      actionKindToSuggest: input.actionKindToSuggest,
+      isActive: input.isActive,
+      priority: input.priority,
+      isSystemDefault: false,
+      createdBy,
+      perRuleBudgetPerHour: input.perRuleBudgetPerHour ?? null,
     });
   }
 
   async update(id: string, input: UpdateTriggerRuleInput): Promise<SuggestionTriggerRule> {
-    return this.prisma.suggestionTriggerRule.update({
-      where: { id },
-      data: {
+    return this.prisma.orm.public.SuggestionTriggerRule.where({ id })
+      .updateFirst({
         ...(input.description !== undefined ? { description: input.description } : {}),
         ...(input.eventType !== undefined ? { eventType: input.eventType } : {}),
         ...(input.providerRegex !== undefined ? { providerRegex: input.providerRegex } : {}),
@@ -97,11 +95,14 @@ export class SuggestionTriggerRuleRepository {
         ...(input.perRuleBudgetPerHour !== undefined
           ? { perRuleBudgetPerHour: input.perRuleBudgetPerHour }
           : {}),
-      },
-    });
+      })
+      .then((row) => requireRow(row, 'SuggestionTriggerRule'));
   }
 
   async deleteById(id: string): Promise<void> {
-    await this.prisma.suggestionTriggerRule.delete({ where: { id } });
+    requireRow(
+      await this.prisma.orm.public.SuggestionTriggerRule.where({ id }).deleteFirst(),
+      'SuggestionTriggerRule',
+    );
   }
 }

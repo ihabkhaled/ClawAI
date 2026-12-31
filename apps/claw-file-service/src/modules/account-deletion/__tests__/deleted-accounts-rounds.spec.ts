@@ -6,12 +6,13 @@ import { vi } from 'vitest';
 import { accountHash } from '../../../common/utilities/account-lock.utility';
 import { DeletedAccountsRepository } from '../repositories/deleted-accounts.repository';
 import { userDeletedEventSchema } from '../schemas/user-deleted-event.schema';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const EVENT = { eventId: 'evt-1', userId: 'user-gone', deletedAt: '2026-12-03T10:00:00.000Z' };
 
 const build = (created: number, reopened = 0) => {
   const transaction = {
-    $executeRaw: vi.fn(async () => 1),
+    $queryRaw: vi.fn(async () => 1),
     deletedAccount: {
       createMany: vi.fn(async () => ({ count: created })),
       updateMany: vi.fn(async () => ({ count: reopened })),
@@ -22,7 +23,7 @@ const build = (created: number, reopened = 0) => {
       work(transaction),
     ),
   };
-  return { repository: new DeletedAccountsRepository(prisma as never), transaction };
+  return { repository: new DeletedAccountsRepository(prismaDouble(prisma)), transaction };
 };
 
 describe('user.deleted rounds in the deletion record', () => {

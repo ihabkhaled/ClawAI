@@ -1,6 +1,10 @@
-import { ModelLifecycle, type Prisma } from '../../../generated/prisma';
+import { ModelLifecycle } from '../../../generated/prisma';
 import { resolveParameterCount } from '../../router-models/utilities/model-parameter-count.utility';
 import { type ModelIntelligenceEnrichment } from '../../router-models/types/model-intelligence.types';
+import {
+  type RouterModelRegistryCreate,
+  type RouterModelRegistryUpdate,
+} from '../../router-models/types/router-model-registry.types';
 import { SYNC_BASE_FIELDS, SYNC_OPTIONAL_TYPED_FIELDS } from '../constants/sync.constants';
 import { type UpstreamModelSnapshot } from '../types/sync.types';
 
@@ -28,7 +32,7 @@ export function buildCreateInput(
   upstream: UpstreamModelSnapshot,
   enrichmentEntriesMap: Record<string, unknown>,
   sizeColumns: Record<string, number | null> = {},
-): Prisma.RouterModelRegistryCreateInput {
+): RouterModelRegistryCreate {
   return {
     provider: upstream.provider,
     modelKey: upstream.modelKey,
@@ -58,7 +62,7 @@ export function buildUpdateInput(
   protectedFields: ReadonlySet<string>,
   enrichmentEntriesMap: Record<string, unknown>,
   sizeColumns: Record<string, number | null> = {},
-): Prisma.RouterModelRegistryUpdateInput {
+): RouterModelRegistryUpdate {
   const upstreamMap = upstream as unknown as Record<string, unknown>;
   const update: Record<string, unknown> = {};
   for (const spec of SYNC_BASE_FIELDS) {
@@ -81,7 +85,7 @@ export function buildUpdateInput(
     : Object.fromEntries(Object.entries(sizeColumns).filter(([key]) => !protectedFields.has(key)));
   Object.assign(update, sizeUpdate, enrichmentEntriesMap);
   if (Object.keys(enrichmentEntriesMap).length > 0) update.lastEnrichedAt = new Date();
-  return update as Prisma.RouterModelRegistryUpdateInput;
+  return update as RouterModelRegistryUpdate;
 }
 
 /// Picks the keys of a `ModelIntelligenceEnrichment` block that have

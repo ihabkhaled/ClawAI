@@ -1,5 +1,7 @@
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable, Logger } from '@nestjs/common';
 import { type PullJob as PrismaPullJobRow } from '../../../generated/prisma';
+import type { PrismaModels } from '../../../generated/prisma/client';
 import { PullJobPhase, PullJobStatus } from '../../../common/enums';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { type PullJob } from '../types/pull-job.types';
@@ -17,42 +19,38 @@ export class PullJobsRepository {
     initiatedByUser?: string | null;
   }): Promise<PullJob> {
     this.logger.log(`create: model=${payload.modelId} bytes=${payload.totalBytes}`);
-    const row = await this.prisma.pullJob.create({
-      data: {
-        modelId: payload.modelId,
-        status: PullJobStatus.PENDING,
-        phase: PullJobPhase.QUEUED,
-        totalBytes: payload.totalBytes,
-        totalFiles: payload.totalFiles,
-        initiatedByUser: payload.initiatedByUser ?? null,
-      },
+    const row = await this.prisma.orm.public.PullJob.create({
+      modelId: payload.modelId,
+      status: PullJobStatus.PENDING,
+      phase: PullJobPhase.QUEUED,
+      totalBytes: payload.totalBytes,
+      totalFiles: payload.totalFiles,
+      initiatedByUser: payload.initiatedByUser ?? null,
     });
     return this.toDomain(row);
   }
 
   async findById(id: string): Promise<PullJob | null> {
-    const row = await this.prisma.pullJob.findUnique({ where: { id } });
+    const row = await this.prisma.orm.public.PullJob.where({ id }).first();
     return row ? this.toDomain(row) : null;
   }
 
   async findActiveForModel(modelId: string): Promise<PullJob | null> {
-    const row = await this.prisma.pullJob.findFirst({
-      where: {
-        modelId,
-        status: { in: [PullJobStatus.PENDING, PullJobStatus.RUNNING, PullJobStatus.INSTALLING] },
-      },
-      orderBy: { startedAt: 'desc' },
-    });
+    const row = await this.prisma.orm.public.PullJob.where({ modelId })
+      .where((job) =>
+        job.status.in([PullJobStatus.PENDING, PullJobStatus.RUNNING, PullJobStatus.INSTALLING]),
+      )
+      .orderBy((job) => job.startedAt.desc())
+      .first();
     return row ? this.toDomain(row) : null;
   }
 
   async findAllResumable(): Promise<PullJob[]> {
-    const rows = await this.prisma.pullJob.findMany({
-      where: {
-        status: { in: [PullJobStatus.PENDING, PullJobStatus.RUNNING, PullJobStatus.INSTALLING] },
-      },
-      orderBy: { startedAt: 'asc' },
-    });
+    const rows = await this.prisma.orm.public.PullJob.where((job) =>
+      job.status.in([PullJobStatus.PENDING, PullJobStatus.RUNNING, PullJobStatus.INSTALLING]),
+    )
+      .orderBy((job) => job.startedAt.asc())
+      .all();
     return rows.map((row) => this.toDomain(row));
   }
 
@@ -60,23 +58,19 @@ export class PullJobsRepository {
     rows: PullJob[];
     total: number;
   }> {
-    const where: { status?: PullJobStatus; modelId?: string } = {};
-    if (filters.status) {
-      where.status = filters.status;
-    }
-    if (filters.modelId) {
-      where.modelId = filters.modelId;
-    }
-    const [rows, total] = await Promise.all([
-      this.prisma.pullJob.findMany({ where, orderBy: { startedAt: 'desc' }, take: filters.limit ?? 50 }),
-      this.prisma.pullJob.count({ where }),
+    const [rows, { total }] = await Promise.all([
+      this.filtered(filters)
+        .orderBy((job) => job.startedAt.desc())
+        .limit(filters.limit ?? 50)
+        .all(),
+      this.filtered(filters).aggregate((agg) => ({ total: agg.count() })),
     ]);
     return { rows: rows.map((row) => this.toDomain(row)), total };
   }
 
   async deleteById(id: string): Promise<void> {
     this.logger.log(`deleteById: ${id}`);
-    await this.prisma.pullJob.delete({ where: { id } });
+    requireRow(await this.prisma.orm.public.PullJob.where({ id }).deleteFirst(), 'PullJob');
   }
 
   async updateStatus(
@@ -89,17 +83,19 @@ export class PullJobsRepository {
       completedAt?: Date | null;
     },
   ): Promise<void> {
-    this.logger.log(`updateStatus: ${id} → ${status}${extra?.phase ? ` phase=${extra.phase}` : ''}`);
-    await this.prisma.pullJob.update({
-      where: { id },
-      data: {
+    this.logger.log(
+      `updateStatus: ${id} → ${status}${extra?.phase ? ` phase=${extra.phase}` : ''}`,
+    );
+    requireRow(
+      await this.prisma.orm.public.PullJob.where({ id }).updateFirst({
         status,
-        phase: extra?.phase ?? undefined,
+        ...(extra?.phase !== undefined && { phase: extra.phase }),
         reasonCode: extra?.reasonCode ?? null,
         errorMessage: extra?.errorMessage ?? null,
         completedAt: extra?.completedAt ?? null,
-      },
-    });
+      }),
+      'PullJob',
+    );
   }
 
   async updatePhase(
@@ -108,46 +104,65 @@ export class PullJobsRepository {
     installStep: string | null = null,
   ): Promise<void> {
     this.logger.log(`updatePhase: ${id} → ${phase}${installStep ? ` step=${installStep}` : ''}`);
-    await this.prisma.pullJob.update({
-      where: { id },
-      data: { phase, installStep },
-    });
+    requireRow(
+      await this.prisma.orm.public.PullJob.where({ id }).updateFirst({ phase, installStep }),
+      'PullJob',
+    );
   }
 
   async updateProgress(
     id: string,
     payload: { downloadedBytes: bigint; completedFiles: number; currentFile: string | null },
   ): Promise<void> {
-    await this.prisma.pullJob.update({
-      where: { id },
-      data: {
+    requireRow(
+      await this.prisma.orm.public.PullJob.where({ id }).updateFirst({
         downloadedBytes: payload.downloadedBytes,
         completedFiles: payload.completedFiles,
         currentFile: payload.currentFile,
         lastProgressAt: new Date(),
-      },
-    });
+      }),
+      'PullJob',
+    );
   }
 
   async incrementRetryAttempts(id: string): Promise<void> {
-    await this.prisma.pullJob.update({
-      where: { id },
-      data: { retryAttempts: { increment: 1 } },
-    });
+    requireRow(
+      await this.prisma.orm.public.PullJob.where({ id }).updateFirst((job, { fns }) => ({
+        retryAttempts: fns.add(job.retryAttempts, 1),
+      })),
+      'PullJob',
+    );
   }
 
   async incrementInstallAttempts(id: string): Promise<void> {
-    await this.prisma.pullJob.update({
-      where: { id },
-      data: { installAttempts: { increment: 1 } },
-    });
+    requireRow(
+      await this.prisma.orm.public.PullJob.where({ id }).updateFirst((job, { fns }) => ({
+        installAttempts: fns.add(job.installAttempts, 1),
+      })),
+      'PullJob',
+    );
   }
 
   async markResumed(id: string): Promise<void> {
-    await this.prisma.pullJob.update({
-      where: { id },
-      data: { resumedAt: new Date() },
-    });
+    requireRow(
+      await this.prisma.orm.public.PullJob.where({ id }).updateFirst({ resumedAt: new Date() }),
+      'PullJob',
+    );
+  }
+
+  private filtered({
+    status,
+    modelId,
+  }: {
+    status?: PullJobStatus;
+    modelId?: string;
+  }): PrismaModels['PullJob'] {
+    return this.prisma.orm.public.PullJob.where((job) => job.id.isNotNull())
+      .with((query) => status !== undefined && query.where((job) => job.status.eq(status)))
+      .with(
+        (query) =>
+          modelId !== undefined && modelId !== '' && query.where((job) => job.modelId.eq(modelId)),
+      );
   }
 
   private toDomain(row: PrismaPullJobRow): PullJob {

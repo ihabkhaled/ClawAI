@@ -1,6 +1,6 @@
 import { type Mock, vi } from 'vitest';
 
-import { type PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import { CreditLedgerRepository } from '../credit-ledger.repository';
 
 describe('CreditLedgerRepository.findFreeAllowanceCountsSlot', () => {
@@ -9,9 +9,11 @@ describe('CreditLedgerRepository.findFreeAllowanceCountsSlot', () => {
 
   beforeEach(() => {
     findFirst = vi.fn();
-    repository = new CreditLedgerRepository({
-      creditLedgerEntry: { findFirst },
-    } as unknown as PrismaService);
+    repository = new CreditLedgerRepository(
+      prismaDouble({
+        creditLedgerEntry: { findFirst },
+      }),
+    );
   });
 
   it('is false when the admission was written as UNCOUNTED (a Thread call took no slot)', async () => {

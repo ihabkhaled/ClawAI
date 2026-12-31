@@ -49,7 +49,7 @@ describe('OrganizationMembershipService', () => {
           service(repo).addMember(ORG, CALLER, { userId: TARGET, role: OrganizationRole.MEMBER }),
         ).resolves.toMatchObject({ userId: TARGET, role: OrganizationRole.MEMBER });
         expect(repo.addMember).toHaveBeenCalledWith({
-          organization: { connect: { id: ORG } },
+          organizationId: ORG,
           userId: TARGET,
           role: OrganizationRole.MEMBER,
         });

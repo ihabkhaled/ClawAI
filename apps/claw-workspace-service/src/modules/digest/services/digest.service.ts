@@ -15,13 +15,21 @@ export class DigestService {
 
   constructor(private readonly repo: DigestRepository) {}
 
-  async listForUser(userId: string, scope: DigestScope, limit: number): Promise<DigestSnapshotPayload[]> {
+  async listForUser(
+    userId: string,
+    scope: DigestScope,
+    limit: number,
+  ): Promise<DigestSnapshotPayload[]> {
     this.logger.debug(`listForUser: userId=${userId} scope=${scope} limit=${String(limit)}`);
     const rows = await this.repo.listForUser(userId, scope, limit);
     return rows.map((row) => this.toPayload(row));
   }
 
-  async getToday(userId: string, scope: DigestScope, date: Date): Promise<DigestSnapshotPayload | null> {
+  async getToday(
+    userId: string,
+    scope: DigestScope,
+    date: Date,
+  ): Promise<DigestSnapshotPayload | null> {
     const row = await this.repo.findToday(userId, scope, date);
     return row === null ? null : this.toPayload(row);
   }
@@ -72,7 +80,7 @@ export class DigestService {
     id: string;
     userId: string;
     scope: DigestScope;
-    snapshotDate: Date;
+    snapshotDate: string;
     sections: unknown;
     actionItemSuggestionIds: unknown;
     generatedAt: Date;
@@ -84,7 +92,7 @@ export class DigestService {
       id: row.id,
       userId: row.userId,
       scope: row.scope,
-      snapshotDate: row.snapshotDate.toISOString().slice(0, 10),
+      snapshotDate: row.snapshotDate,
       sections: this.normalizeSections(row.sections),
       actionItemSuggestionIds: this.normalizeStringArray(row.actionItemSuggestionIds),
       generatedAt: row.generatedAt.toISOString(),
@@ -95,14 +103,14 @@ export class DigestService {
   }
 
   private normalizeStringArray(raw: unknown): string[] {
-    if (Array.isArray(raw)) {
-      return raw.filter((v): v is string => typeof v === 'string');
-    }
-    return [];
+    return Array.isArray(raw) ? raw.filter((v): v is string => typeof v === 'string') : [];
   }
 
   private normalizeSections(raw: unknown): DigestSection[] {
-    if (!Array.isArray(raw)) return [];
-    return raw.filter((v): v is DigestSection => typeof v === 'object' && v !== null && 'provider' in v);
+    return !Array.isArray(raw)
+      ? []
+      : raw.filter(
+          (v): v is DigestSection => typeof v === 'object' && v !== null && 'provider' in v,
+        );
   }
 }

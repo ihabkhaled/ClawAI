@@ -26,7 +26,7 @@ test('only a change in the service folder selects it', () => {
 });
 
 test('the nightly run takes all; a push with nothing to compare takes none', () => {
-  const diff = () => ['apps/claw-auth-service/prisma/schema.prisma'];
+  const diff = () => ['apps/claw-auth-service/prisma/contract.prisma'];
   assert.deepEqual(select(['--all'], services, diff), services);
   assert.deepEqual(select([sha, sha], services, diff), ['auth-service']);
   assert.deepEqual(select(['0'.repeat(40), sha], services, diff), []);

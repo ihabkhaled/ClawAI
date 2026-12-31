@@ -11,7 +11,7 @@ export class RuntimeConfigManager {
 
   async resolve(modelId: string): Promise<RuntimeConfig> {
     this.logger.debug(`resolve: modelId=${modelId}`);
-    const existing = await this.prisma.runtimeConfig.findUnique({ where: { modelId } });
+    const existing = await this.prisma.orm.public.RuntimeConfig.where({ modelId }).first();
     if (existing) {
       return {
         modelId,
@@ -41,10 +41,10 @@ export class RuntimeConfigManager {
       threads: payload.threads ?? null,
       customArgs: payload.customArgs ?? null,
     };
-    await this.prisma.runtimeConfig.upsert({
-      where: { modelId },
+    await this.prisma.orm.public.RuntimeConfig.upsert({
       create: { modelId, ...data },
       update: data,
+      conflictOn: ['modelId'],
     });
     return this.resolve(modelId);
   }

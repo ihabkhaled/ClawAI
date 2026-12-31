@@ -40,7 +40,6 @@ export const RECORDED_ADVANCING_STATES: readonly LiveSessionState[] = [
   LiveSessionState.ACTIVE,
   LiveSessionState.GRACE,
 ];
-export const PRISMA_UNIQUE_VIOLATION = 'P2002';
 /** Capabilities that never get a run (no analysis, no billing): the session is UNSUPPORTED. */
 export const NO_RUN_CAPABILITIES: readonly LiveCapability[] = [
   LiveCapability.PLAYER_ONLY,

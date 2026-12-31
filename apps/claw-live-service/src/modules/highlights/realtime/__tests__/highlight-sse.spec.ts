@@ -8,6 +8,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import type { HighlightEventDraft } from '../../contracts/types/highlight-event.types';
 import { HIGHLIGHT_SSE_DEFAULT_TIMINGS } from '../constants/highlight-sse.constants';
 import { HighlightStreamController } from '../controllers/highlight-stream.controller';
@@ -71,7 +72,7 @@ function build(options: { views?: boolean; recheckMs?: number; heartbeatMs?: num
   );
   const manager = new HighlightSseManager(
     bus,
-    new HighlightStreamJobRepository({ highlightJob: { findFirst } } as never),
+    new HighlightStreamJobRepository(prismaDouble({ highlightJob: { findFirst } })),
     { recheckMs: options.recheckMs ?? 60_000, heartbeatMs: options.heartbeatMs ?? 60_000 },
     options.views === false ? undefined : { snapshot },
   );

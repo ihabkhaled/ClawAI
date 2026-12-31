@@ -1,3 +1,4 @@
+import { and } from '@prisma/orm-postgres/orm-client';
 import { Injectable, Logger } from '@nestjs/common';
 
 import type { BackgroundRun } from '../../../generated/prisma';
@@ -13,8 +14,10 @@ export class BackgroundRunRepository implements BackgroundRunJournal {
 
   async open(runId: string, threadId: string): Promise<boolean> {
     try {
-      await this.prisma.backgroundRun.create({
-        data: { id: runId, threadId, heartbeatAt: new Date() },
+      await this.prisma.orm.public.BackgroundRun.create({
+        id: runId,
+        threadId,
+        heartbeatAt: new Date(),
       });
       return true;
     } catch (error: unknown) {
@@ -25,33 +28,32 @@ export class BackgroundRunRepository implements BackgroundRunJournal {
 
   async close(runId: string): Promise<void> {
     try {
-      await this.prisma.backgroundRun.deleteMany({ where: { id: runId } });
+      await this.prisma.orm.public.BackgroundRun.where({ id: runId }).deleteAndCount();
     } catch (error: unknown) {
       this.warn('close', runId, error);
     }
   }
 
   async heartbeat(runIds: string[]): Promise<void> {
-    await this.prisma.backgroundRun.updateMany({
-      where: { id: { in: runIds } },
-      data: { heartbeatAt: new Date() },
+    await this.prisma.orm.public.BackgroundRun.where((run) => run.id.in(runIds)).updateAndCount({
+      heartbeatAt: new Date(),
     });
   }
 
   async findStale(before: Date, ownRunIds: string[], take: number): Promise<BackgroundRun[]> {
-    return this.prisma.backgroundRun.findMany({
-      where: { heartbeatAt: { lt: before }, id: { notIn: ownRunIds } },
-      orderBy: { heartbeatAt: 'asc' },
-      take,
-    });
+    return this.prisma.orm.public.BackgroundRun.where((run) =>
+      and(run.heartbeatAt.lt(before), run.id.notIn(ownRunIds)),
+    )
+      .orderBy((run) => run.heartbeatAt.asc())
+      .limit(take)
+      .all();
   }
 
   /** True for exactly one of the replicas that found the same stale run. */
   async claimStale(runId: string, before: Date): Promise<boolean> {
-    const { count } = await this.prisma.backgroundRun.updateMany({
-      where: { id: runId, heartbeatAt: { lt: before } },
-      data: { heartbeatAt: new Date() },
-    });
+    const count = await this.prisma.orm.public.BackgroundRun.where({ id: runId })
+      .where((run) => run.heartbeatAt.lt(before))
+      .updateAndCount({ heartbeatAt: new Date() });
     return count === 1;
   }
 

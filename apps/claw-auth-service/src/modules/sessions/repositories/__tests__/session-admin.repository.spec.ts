@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
-import type { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { SessionAdminRepository } from '../session-admin.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 interface SqlLike {
   sql: string;
@@ -18,11 +18,37 @@ function build(rows: unknown[] = []): {
     user: { findUnique: vi.fn() },
     sessionAdminAudit: { create: vi.fn() },
   };
-  return { repository: new SessionAdminRepository(prisma as unknown as PrismaService), queryRaw };
+  return { repository: new SessionAdminRepository(prismaDouble(prisma)), queryRaw };
+}
+
+interface Built {
+  strings: string[];
+  values: unknown[];
+}
+
+/** Splices nested fragments into the statement and unwraps values bound with `param`. */
+function flatten({ strings, values }: Built): SqlLike {
+  const bound: unknown[] = [];
+  let sql = strings[0] ?? '';
+  for (const [index, value] of values.entries()) {
+    if (typeof value === 'object' && value !== null && 'build' in value) {
+      const fragment = flatten((value as { build: () => Built }).build());
+      sql += fragment.sql;
+      bound.push(...fragment.values);
+    } else {
+      sql += '?';
+      bound.push(
+        typeof value === 'object' && value !== null && 'value' in value ? value.value : value,
+      );
+    }
+    sql += strings[index + 1] ?? '';
+  }
+  return { sql, values: bound };
 }
 
 function lastQuery(queryRaw: ReturnType<typeof vi.fn>): SqlLike {
-  return queryRaw.mock.calls.at(-1)?.[0] as SqlLike;
+  const [strings, ...values] = queryRaw.mock.calls.at(-1) as [string[], ...unknown[]];
+  return flatten({ strings, values });
 }
 
 const NOW = new Date('2026-10-31T12:00:00Z');

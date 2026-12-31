@@ -19,6 +19,7 @@ export const JOB_COLUMN_DEFAULTS = {
   priceMicroUsd: 0n,
   settledAt: null,
   title: null,
+  searchDocument: null,
   focus: null,
   language: null,
   languages: [] as string[],

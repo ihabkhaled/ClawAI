@@ -1,9 +1,9 @@
 import { vi } from 'vitest';
 
-import { type PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { billingEventSchema } from '../../schemas/billing-event.schema';
 import { type ApplyEntitlementInput } from '../../types/entitlement-inbox.types';
 import { findPaidFields, markPaymentReturned, toPaidPeriodMs } from '../paid-terms.utility';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const at = (iso: string): number => new Date(iso).getTime();
 const PAID_AT = at('2027-01-30T12:00:00.000Z');
@@ -19,12 +19,12 @@ const input = (over: Partial<ApplyEntitlementInput> = {}): ApplyEntitlementInput
 
 function build(rows: unknown[] = [], billingInterval: string | null = null) {
   const updateMany = vi.fn().mockResolvedValue({ count: 1 });
-  const prisma = {
+  const prisma = prismaDouble({
     userPlanAssignment: { findMany: vi.fn().mockResolvedValue(rows), updateMany },
     planPriceVersion: {
       findUnique: vi.fn().mockResolvedValue(billingInterval ? { billingInterval } : null),
     },
-  } as unknown as PrismaService;
+  });
   return { prisma, updateMany };
 }
 

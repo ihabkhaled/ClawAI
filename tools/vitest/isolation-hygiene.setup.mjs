@@ -33,7 +33,8 @@ const LOAD_ONCE_GLOBALS = new Set([
   'Path2D',
   'pdfjsLib',
   'pdfjsWorker',
-  'PRISMA_WASM_PANIC_REGISTRY',
+  // arktype, which the Prisma 8 client loads, keeps its registry here.
+  '$ark',
 ]);
 
 /** Undo direct writes such as `global.fetch = stub`, which vi.unstubAllGlobals does not know about. */

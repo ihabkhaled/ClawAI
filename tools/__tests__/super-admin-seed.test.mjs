@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { readFile } from 'node:fs/promises';
+import { readdir, readFile } from 'node:fs/promises';
 import { createRequire } from 'node:module';
 import path from 'node:path';
 import { test } from 'node:test';
@@ -12,18 +12,26 @@ const {
   reconcileExistingSuperAdmin,
 } = require('../../apps/claw-auth-service/prisma/seed-super-admin.cjs');
 
+/**
+ * The seed client's User collection: `where(x)` then `first()` or `updateFirst(data)`.
+ * `byEmail` is the configured account, `superAdmin` the account already flagged.
+ */
+function fakeDb({ byEmail = null, superAdmin = null, updates = [] }) {
+  const User = {
+    where: (filter) => ({
+      first: async () => ('email' in filter ? byEmail : superAdmin),
+      updateFirst: async (data) => updates.push({ where: filter, data }),
+    }),
+  };
+  return { orm: { public: { User } } };
+}
+
 test('production seed promotes the configured existing administrator', async () => {
   const updates = [];
-  const prisma = {
-    user: {
-      findUnique: async () => ({ id: 'configured-admin', emailVerifiedAt: null }),
-      findFirst: async () => null,
-      update: async (input) => updates.push(input),
-    },
-  };
+  const db = fakeDb({ byEmail: { id: 'configured-admin', emailVerifiedAt: null }, updates });
 
   const handled = await reconcileExistingSuperAdmin({
-    prisma,
+    db,
     adminEmail: 'owner@example.com',
     adminRoleId: 'admin-role',
     verifiedAt: new Date('2026-08-13T00:00:00.000Z'),
@@ -47,39 +55,25 @@ test('production seed promotes the configured existing administrator', async () 
 });
 
 test('production seed preserves an existing immutable super administrator', async () => {
-  let updateCalled = false;
-  const prisma = {
-    user: {
-      findUnique: async () => null,
-      findFirst: async () => ({ id: 'existing-super-admin' }),
-      update: async () => {
-        updateCalled = true;
-      },
-    },
-  };
+  const updates = [];
+  const db = fakeDb({ superAdmin: { id: 'existing-super-admin' }, updates });
 
   const handled = await reconcileExistingSuperAdmin({
-    prisma,
+    db,
     adminEmail: 'replacement@example.com',
     adminRoleId: 'admin-role',
     verifiedAt: new Date('2026-08-13T00:00:00.000Z'),
   });
 
   assert.equal(handled, true);
-  assert.equal(updateCalled, false);
+  assert.deepEqual(updates, []);
 });
 
 test('production seed reports that a new administrator must be created', async () => {
-  const prisma = {
-    user: {
-      findUnique: async () => null,
-      findFirst: async () => null,
-      update: async () => undefined,
-    },
-  };
+  const db = fakeDb({});
 
   const handled = await reconcileExistingSuperAdmin({
-    prisma,
+    db,
     adminEmail: 'first-admin@example.com',
     adminRoleId: 'admin-role',
     verifiedAt: new Date('2026-08-13T00:00:00.000Z'),
@@ -88,21 +82,24 @@ test('production seed reports that a new administrator must be created', async (
   assert.equal(handled, false);
 });
 
-test('corrective migration safely promotes the sole administrator', async () => {
-  const migration = await readFile(
-    path.join(
-      repositoryRoot,
-      'apps',
-      'claw-auth-service',
-      'prisma',
-      'migrations',
-      '20260813181000_reconcile_existing_super_admin',
-      'migration.sql',
-    ),
-    'utf8',
+test('the database itself allows only one super administrator', async () => {
+  const migrations = path.join(
+    repositoryRoot,
+    'apps',
+    'claw-auth-service',
+    'prisma',
+    'migrations',
+    'app',
   );
+  const baseline = (await readdir(migrations)).find((name) => name.endsWith('_baseline'));
+  const operations = JSON.parse(
+    await readFile(path.join(migrations, baseline, 'ops.json'), 'utf8'),
+  );
+  const sql = operations.flatMap((operation) => operation.execute.map((step) => step.sql));
 
-  assert.match(migration, /HAVING COUNT\(\*\) = 1/);
-  assert.match(migration, /NOT EXISTS[\s\S]+is_super_admin = true/);
-  assert.match(migration, /email_verified_at = COALESCE/);
+  assert.ok(
+    sql.some((statement) =>
+      /CREATE UNIQUE INDEX "?users_single_super_admin_idx"? ON "?users"?/u.test(statement),
+    ),
+  );
 });

@@ -13,23 +13,21 @@ export class AccountDeletionRepository {
 
   /** Returns how many definitions had the user removed as creator or last editor. */
   async detachProviderDefinitionAuthor(userId: string): Promise<number> {
-    const created = await this.prisma.connectorProviderDefinition.updateMany({
-      where: { createdBy: userId },
-      data: { createdBy: null },
+    const { ConnectorProviderDefinition, TunableSetting, TunableSettingHistory } =
+      this.prisma.orm.public;
+    const created = await ConnectorProviderDefinition.where({ createdBy: userId }).updateAndCount({
+      createdBy: null,
     });
-    const updated = await this.prisma.connectorProviderDefinition.updateMany({
-      where: { updatedBy: userId },
-      data: { updatedBy: null },
+    const updated = await ConnectorProviderDefinition.where({ updatedBy: userId }).updateAndCount({
+      updatedBy: null,
     });
     // The settings history keeps the change and loses the person; no foreign key does it for us.
-    await this.prisma.tunableSettingHistory.updateMany({
-      where: { actorUserId: userId },
-      data: { actorUserId: null },
+    await TunableSettingHistory.where({ actorUserId: userId }).updateAndCount({
+      actorUserId: null,
     });
-    await this.prisma.tunableSetting.updateMany({
-      where: { updatedByUserId: userId },
-      data: { updatedByUserId: null },
+    await TunableSetting.where({ updatedByUserId: userId }).updateAndCount({
+      updatedByUserId: null,
     });
-    return created.count + updated.count;
+    return created + updated;
   }
 }

@@ -1,6 +1,6 @@
-import { z } from "zod";
+import { z } from 'zod';
 
-export const VALID_MEMORY_TYPES = new Set<string>(["FACT", "PREFERENCE", "INSTRUCTION", "SUMMARY"]);
+export const VALID_MEMORY_TYPES = new Set<string>(['FACT', 'PREFERENCE', 'INSTRUCTION', 'SUMMARY']);
 
 export const extractionResultSchema = z.array(
   z.object({

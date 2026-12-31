@@ -4,8 +4,8 @@ import { BusinessException } from '../../../common/errors/business.exception';
 import { EntityNotFoundException } from '../../../common/errors/entity-not-found.exception';
 import { decryptString, encryptString } from '../../../common/utilities/crypto.utility';
 import { assertSafeOutboundUrl } from '../../../common/utilities/url-safety.utility';
+import type { InputJsonValue } from '../../../common/types/database-json.types';
 import {
-  type Prisma,
   WorkspaceProvider,
   type WorkspaceProviderAppConfig,
   WorkspaceProviderAppConfigStatus,
@@ -59,11 +59,11 @@ export class ProviderAppConfigService {
     const encryptedSecret = this.encryptSecretsIfAny(input.secretConfig);
     const created = await this.repo.create({
       provider: input.provider,
-      definition: { connect: { id: definition.id } },
+      definitionId: definition.id,
       name: input.name.trim(),
       description: input.description?.trim(),
       authMode: input.authMode,
-      publicConfig: input.publicConfig as Prisma.InputJsonValue,
+      publicConfig: input.publicConfig as InputJsonValue,
       encryptedSecret,
       secretVersion: encryptedSecret === null ? 0 : 1,
       scopes: input.scopes ?? [],
@@ -99,9 +99,7 @@ export class ProviderAppConfigService {
       description: input.description?.trim(),
       authMode: input.authMode,
       publicConfig:
-        input.publicConfig !== undefined
-          ? (input.publicConfig as Prisma.InputJsonValue)
-          : undefined,
+        input.publicConfig !== undefined ? (input.publicConfig as InputJsonValue) : undefined,
       encryptedSecret,
       secretVersion,
       scopes: input.scopes,

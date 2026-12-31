@@ -4,6 +4,7 @@ import { join } from 'node:path';
 
 import { vi } from 'vitest';
 
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import { SearchProviderController } from '../../search/controllers/search-provider.controller';
 import { SearchProviderTryController } from '../controllers/search-provider-try.controller';
 import { SearchProviderRepository } from '../../search/repositories/search-provider.repository';
@@ -17,9 +18,11 @@ import { VendorPlatform } from '../enums/platform-read-kind.enum';
 describe('chat research can never select a vendor row', () => {
   it('leaves job-only rows out of every chat selection', async () => {
     const findMany = vi.fn(async () => []);
-    const repository = new SearchProviderRepository({
-      searchProvider: { findMany },
-    } as never);
+    const repository = new SearchProviderRepository(
+      prismaDouble({
+        searchProvider: { findMany },
+      }),
+    );
     await repository.findEnabled();
     await repository.findFirstEnabled();
     const wheres = [findMany.mock.calls[0], findMany.mock.calls[1]].map(
@@ -36,9 +39,11 @@ describe('chat research can never select a vendor row', () => {
 
   it('asks for vendor rows only by their job-only signs', async () => {
     const findMany = vi.fn(async () => []);
-    await new SearchProviderRepository({
-      searchProvider: { findMany },
-    } as never).findEnabledVendorRows();
+    await new SearchProviderRepository(
+      prismaDouble({
+        searchProvider: { findMany },
+      }),
+    ).findEnabledVendorRows();
     const where = (findMany.mock.calls[0] as unknown as [{ where: { OR: unknown[] } }])[0].where;
     expect(where.OR).toEqual(
       expect.arrayContaining([

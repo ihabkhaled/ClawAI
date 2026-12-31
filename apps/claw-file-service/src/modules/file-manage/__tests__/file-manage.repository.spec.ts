@@ -1,15 +1,21 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { Prisma } from '../../../generated/prisma';
-import type { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import { FileManageRepository } from '../repositories/file-manage.repository';
 import { cleanFileQuery } from '../utilities/file-manage-query.utility';
 
+/** The condition as the test double records it. */
+type Where = {
+  filename?: { contains?: string; mode?: string };
+  AND?: Where | Where[];
+  OR?: Where[];
+  [column: string]: unknown;
+};
+
 /** Reads the `filename`, `AND` and `OR` parts of a filter the way Postgres does; other columns pass. */
-function nameMatches(where: Prisma.FileWhereInput, name: string): boolean {
+function nameMatches(where: Where, name: string): boolean {
   const { filename, AND, OR } = where;
-  const list = (part: unknown): Prisma.FileWhereInput[] =>
-    (Array.isArray(part) ? part : [part]) as Prisma.FileWhereInput[];
+  const list = (part: unknown): Where[] => (Array.isArray(part) ? part : [part]) as Where[];
   if (AND !== undefined && !list(AND).every((part) => nameMatches(part, name))) return false;
   if (OR !== undefined && !list(OR).some((part) => nameMatches(part, name))) return false;
   if (typeof filename !== 'object') return true;
@@ -19,11 +25,11 @@ function nameMatches(where: Prisma.FileWhereInput, name: string): boolean {
     : name.includes(wanted);
 }
 
-async function filterFor(query: string): Promise<Prisma.FileWhereInput> {
+async function filterFor(query: string): Promise<Where> {
   const findMany = vi.fn(async () => []);
-  const repository = new FileManageRepository({ file: { findMany } } as unknown as PrismaService);
+  const repository = new FileManageRepository(prismaDouble({ file: { findMany } }));
   await repository.search({ userId: 'u1', query }, 10);
-  const [call] = findMany.mock.calls as unknown as Array<[{ where: Prisma.FileWhereInput }]>;
+  const [call] = findMany.mock.calls as unknown as Array<[{ where: Where }]>;
   return call?.[0].where ?? {};
 }
 

@@ -331,7 +331,7 @@ describe('delivered Live usage survives an outage', () => {
       requestedMaxOutputTokens: 1,
       fixedCostMicroUsd: 120_000,
     });
-    await owed.add(prisma as never, highlightOwedCharge(entry, String(hold.reservationId)));
+    await owed.add(prisma, highlightOwedCharge(entry, String(hold.reservationId)));
     auth.sweep();
 
     await run(48);

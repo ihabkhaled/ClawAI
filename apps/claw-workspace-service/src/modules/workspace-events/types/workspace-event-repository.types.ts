@@ -1,4 +1,5 @@
-import type { Prisma, WorkspaceObjectType, WorkspaceProvider } from '../../../generated/prisma';
+import type { InputJsonValue } from '../../../common/types/database-json.types';
+import type { WorkspaceObjectType, WorkspaceProvider } from '../../../generated/prisma';
 
 export type CreateWorkspaceEventInput = {
   connectorId: string | null;
@@ -9,7 +10,7 @@ export type CreateWorkspaceEventInput = {
   occurredAt: Date | null;
   correlationId: string;
   idempotencyKey: string;
-  payload: Prisma.InputJsonValue;
+  payload: InputJsonValue;
   payloadHash: string;
   sourceDeliveryId: string | null;
 };

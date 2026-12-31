@@ -23,14 +23,15 @@ export class AccountDeletionRepository {
     const generations = await purgeInBatches(
       async (take) =>
         (
-          await this.prisma.fileGeneration.findMany({
-            where: { userId },
-            select: { id: true },
-            take,
-          })
+          await this.prisma.orm.public.FileGeneration.where({ userId })
+            .select('id')
+            .limit(take)
+            .all()
         ).map((row) => row.id),
       async (ids) =>
-        (await this.prisma.fileGeneration.deleteMany({ where: { userId, id: { in: ids } } })).count,
+        this.prisma.orm.public.FileGeneration.where({ userId })
+          .where((generation) => generation.id.in(ids))
+          .deleteAndCount(),
       ACCOUNT_DELETION_BATCH_SIZE,
       ACCOUNT_DELETION_MAX_BATCHES,
     );
@@ -40,13 +41,11 @@ export class AccountDeletionRepository {
 
   /** An admin who changed a setting: the change stays, the account id goes (as auth's ON DELETE SET NULL). */
   private async forgetSettingsActor(userId: string): Promise<void> {
-    await this.prisma.tunableSettingHistory.updateMany({
-      where: { actorUserId: userId },
-      data: { actorUserId: null },
-    });
-    await this.prisma.tunableSetting.updateMany({
-      where: { updatedByUserId: userId },
-      data: { updatedByUserId: null },
+    await this.prisma.orm.public.TunableSettingHistory.where({
+      actorUserId: userId,
+    }).updateAndCount({ actorUserId: null });
+    await this.prisma.orm.public.TunableSetting.where({ updatedByUserId: userId }).updateAndCount({
+      updatedByUserId: null,
     });
   }
 }

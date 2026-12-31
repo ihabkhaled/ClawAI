@@ -4,6 +4,9 @@
 of `deep_research_admissions` (auth-service), or the job states `PAUSED_BUDGET`, `EXTENDING`, `PAUSED_OWNER` and
 `WAITING_REMOTE` (research-service API and worker).
 
+These SQL files are only for a database that Prisma 8 has not signed. Do not run them on a signed one
+([Prisma 8 runbook](runbook-prisma-8-migration.md#going-back)).
+
 **The release that adds the values writes none of them.** If that release fails to deploy, the deployer may still print
 `THE OLDER IMAGE CANNOT READ the rows` with these two file names. There are no such rows yet: nothing has to be done, and
 running the files is harmless. The release just before the first one that writes the values knows them and needs nothing.
@@ -52,7 +55,7 @@ UPDATE "research_jobs" SET "status" = 'PAUSED_BUDGET' WHERE "status"::text = 'PA
 
 ## Going forward again
 
-Deploy the newer release as usual. Each file removed its migration's row from `_prisma_migrations`, so the release runs
+Deploy the newer Prisma 7 release as usual. Each file removed its migration's row from `_prisma_migrations`, so the release runs
 it again: the values come back and the `rolled_back_*` table is dropped. Check that it is gone:
 
 ```bash
@@ -90,19 +93,6 @@ An image from before it needs no file, but until the newer release is back:
 
 The new tables, columns and indexes are additive. An older image ignores them: leave them in place. Do not drop an enum
 value, a column or a table to "clean up" after a rollback.
-
-## Rehearse it
-
-Only on a throwaway PostgreSQL, never on a shared server:
-
-```bash
-REHEARSAL_PG_URL=postgres://postgres:<password>@<throwaway-host>:5432 \
-  node scripts/qa/deep-research-storage-migrations/rehearse.mjs
-```
-
-It builds both databases from the earlier migrations, inserts made-up rows, applies the new ones, runs the seeder and both
-files twice, and goes forward again. `--old-schema-auth=<file>` and `--old-schema-research=<file>` (the two schemas before
-the change) also prove that the previous Prisma client reads the rows.
 
 Why the values and the rows are separate migrations: PostgreSQL cannot use an enum value in the transaction that adds it.
 The check is `tools/__tests__/rollback-sql.test.mjs`.

@@ -80,7 +80,7 @@ const saved = (h: { filesRepository: { saveExtractionResult: unknown } }): unkno
 
 const prismaRefusal = (message: string): Error => {
   const error = new Error(message);
-  error.name = 'PrismaClientKnownRequestError';
+  error.name = 'SqlQueryError';
   return error;
 };
 

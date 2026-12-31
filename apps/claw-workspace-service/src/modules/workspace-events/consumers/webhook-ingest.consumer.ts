@@ -4,7 +4,7 @@ import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
 import { EventPattern } from '@claw/shared-types';
 
-import type { Prisma } from '../../../generated/prisma';
+import type { InputJsonValue } from '../../../common/types/database-json.types';
 import type { WebhookReceivedEvent } from '../../suggestion-factory/types/webhook-event.types';
 import { WorkspaceEventRepository } from '../repositories/workspace-event.repository';
 import { WorkspaceEventMapperService } from '../services/workspace-event-mapper.service';
@@ -48,7 +48,7 @@ export class WebhookIngestConsumer implements OnModuleInit {
     }
 
     const idempotencyKey = `${payload.deliveryId}:${mapping.eventType}`;
-    const payloadJson = payload.body as Prisma.InputJsonValue;
+    const payloadJson = payload.body as InputJsonValue;
     const payloadHash = createHash('sha256').update(JSON.stringify(payload.body)).digest('hex');
 
     const { event, created } = await this.repo.createIfNew({

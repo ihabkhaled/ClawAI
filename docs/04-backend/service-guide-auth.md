@@ -20,7 +20,7 @@ monthly money limit; runtime admission skips the token window codes;
 | ----------- | ----------------------------------- |
 | Port        | 4001                                |
 | Database    | PostgreSQL (`claw_auth`)            |
-| ORM         | Prisma 5.20                         |
+| ORM         | Prisma 8                            |
 | Env prefix  | `AUTH_`                             |
 | Nginx route | `/api/v1/auth/*`, `/api/v1/users/*` |
 
@@ -262,22 +262,19 @@ type JwtPayload = {
 - Passwords are never logged (pino redaction configured for `password`, `passwordHash`, `refreshToken`)
 - Refresh tokens are rotated on every use to prevent replay attacks
 - Failed login attempts should be rate-limited via `@nestjs/throttler` (100 req/min default)
-- The admin seed user is created on first startup via `prisma/seed.ts`
+- The admin seed user is created on first startup via `prisma/seed.cjs`
 
 ## The Super Administrator
 
 One account carries `User.isSuperAdmin`. A **partial unique index** —
 `users_single_super_admin_idx ... WHERE is_super_admin = true`, created in raw SQL
-by `migrations/20260812230000_super_admin_email_verification` — guarantees at most
+by the baseline migration (`prisma/migrations/app/*_baseline`) — guarantees at most
 one. No HTTP path grants or clears the flag: `UpdateUserData` has no such field
 and `createUserSchema` has no such field, so the only writers are the seed
 (`prisma/seed.cjs`, `prisma/seed-super-admin.cjs`) and migration SQL.
 
-**Known debt.** Prisma cannot express a partial unique index, so
-`schema.prisma`'s `User` block does not declare it and a future
-`prisma migrate dev` diff can propose dropping it. It is the only structural
-guarantee that exactly one super administrator exists. If a migration ever
-proposes that drop, reject it.
+**The contract does not state this index.** It lives only in the baseline migration. It is the only structural
+guarantee that exactly one super administrator exists. If a planned migration ever drops it, reject it.
 
 ### Authority is two questions, answered in two places
 
@@ -525,7 +522,7 @@ The manager stores only hashes of OTPs and confirmation tokens. OTP expiry, conf
 
 ### Operations
 
-Apply the Prisma migration and regenerate the client before deploying the service. Rebuild through the supported repository service lifecycle command, then verify the auth-service health endpoint and the email-change flow against the rebuilt container.
+The migration runs when the new container starts; regenerate the client (`npm run prisma:generate`) before building. Rebuild through the supported repository service lifecycle command, then verify the auth-service health endpoint and the email-change flow against the rebuilt container.
 
 **Documented deviation:** the new SMTP messages use inline English templates in the existing auth email adapter. The repository currently has no email-template or email-i18n layer; introducing one is outside Batch 09.
 

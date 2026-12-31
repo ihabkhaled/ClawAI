@@ -1,12 +1,10 @@
 #!/usr/bin/env node
-// The steps after the TypeScript compile, in one process:
-//   1. copy Prisma's generated client into dist (tsc never compiles it), then
-//   2. rewrite aliases and add `.js` / `/index.js` to relative imports.
+// The step after the TypeScript compile: rewrite aliases and add `.js` / `/index.js` to relative
+// imports. It is `tsc-alias -p <tsconfig> -f` written to run in-process (rewrite-imports.mjs).
 //
-// Step 2 is `tsc-alias -p <tsconfig> -f` written to run in-process (rewrite-imports.mjs).
 // When a tsconfig is not one that port is proven for, the real tsc-alias runs instead, so
-// the dist is the same either way. Order matters: the copy comes first because step 2
-// checks which files exist in dist (see copy-generated-prisma.mjs).
+// the dist is the same either way. The Prisma 8 client is TypeScript plus a JSON contract, so the
+// compiler emits it and nothing is copied.
 //
 // Usage (from a workspace folder): node ../../tools/typescript/finish-build.mjs -p tsconfig.build.json
 import { spawnSync } from 'node:child_process';
@@ -14,7 +12,6 @@ import { createRequire } from 'node:module';
 import { dirname, join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-import { copyGeneratedPrisma } from './copy-generated-prisma.mjs';
 import { rewriteImports, UnsupportedConfig } from './rewrite-imports.mjs';
 
 /** Runs the real tsc-alias. Used only when rewrite-imports.mjs says it is not sure. */
@@ -31,7 +28,6 @@ function runTscAlias(project, cwd) {
 
 /** Finishes a build in `cwd`. Returns the process exit code. */
 export function finishBuild({ project = 'tsconfig.build.json', cwd = process.cwd() } = {}) {
-  copyGeneratedPrisma(cwd);
   try {
     rewriteImports(resolve(cwd, project));
     return 0;

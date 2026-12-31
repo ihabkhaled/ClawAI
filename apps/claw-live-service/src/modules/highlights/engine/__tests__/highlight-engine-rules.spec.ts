@@ -5,7 +5,7 @@ import { toJobRuntime, toPublishDeclarations } from '../utilities/highlight-job-
 import { highlightProgressPercent } from '../utilities/highlight-progress.utility';
 import { describeSafeError } from '../utilities/highlight-safe-error.utility';
 import { exceedsFailedShare, highlightWavePlan } from '../utilities/highlight-unit.utility';
-import { createPrisma, seedJob } from './support/highlight-engine-world';
+import { closePrisma, createPrisma, seedJob } from './support/highlight-engine-world';
 
 // The pure rules of architecture 2.3 and 2.4.
 const unit = (phase: number, status: string) => ({ phase, status }) as never;
@@ -112,24 +112,20 @@ describe('job runtime', () => {
     const prisma = createPrisma();
     const id = await seedJob(prisma, {
       contextBrief: { topic: '<script>' },
-      models: {
-        create: [
+      models: (models: { create: (rows: object[]) => unknown }) =>
+        models.create([
           { position: 1, provider: 'p', model: 'second', supportsVision: false },
           { position: 0, provider: 'p', model: 'first', supportsVision: true },
-        ],
-      },
+        ]),
     });
-    const row = await prisma.highlightJob.findUnique({
-      where: { id },
-      include: { models: true },
-    });
+    const row = await prisma.orm.public.HighlightJob.where({ id }).include('models').first();
 
     const job = toJobRuntime(row!);
 
     expect(job.contextBrief).toBeNull();
     expect(job.picks.map((pick) => pick.model)).toEqual(['first', 'second']);
-    await prisma.highlightJob.deleteMany({ where: { id } });
-    await prisma.$disconnect?.();
+    await prisma.orm.public.HighlightJob.where({ id }).deleteAndCount();
+    await closePrisma(prisma);
   });
 
   it('refuses a row with a value outside the contract', () => {

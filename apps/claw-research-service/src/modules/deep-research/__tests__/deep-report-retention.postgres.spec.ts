@@ -1,10 +1,11 @@
 import { randomUUID } from 'node:crypto';
 
-import { type PrismaClient, type ResearchJob, ResearchJobStatus } from '../../../generated/prisma';
+import { type ResearchJob, ResearchJobStatus } from '../../../generated/prisma';
+import type { PrismaDatabase } from '../../../generated/prisma/client';
 import { listDeepJobsSchema } from '../dto/deep-job-list.dto';
 import { ResearchJobListRepository } from '../repositories/research-job-list.repository';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
-import { addJob, connect, emptyJobs } from './deep-price-policy-pg-harness';
+import { addJob, connect, emptyJobs, jobById } from './deep-price-policy-pg-harness';
 
 /**
  * Keeping and deleting old reports: each report's own expiry date, enforced on every read at once and by the cleanup.
@@ -14,7 +15,7 @@ const URL = process.env['DEEP_RETENTION_PG_URL'];
 const DAY = 24 * 60 * 60 * 1000;
 
 describe.skipIf(URL === undefined)('how long a Deep research report is kept', () => {
-  let prisma: PrismaClient;
+  let prisma: PrismaDatabase;
   let repo: ResearchJobRepository;
   let lists: ResearchJobListRepository;
   const now = new Date();
@@ -28,8 +29,7 @@ describe.skipIf(URL === undefined)('how long a Deep research report is kept', ()
       settledAt: daysFromNow(-1),
       ...over,
     });
-  const read = (id: string): Promise<ResearchJob> =>
-    prisma.researchJob.findUniqueOrThrow({ where: { id } });
+  const read = (id: string): Promise<ResearchJob> => jobById(prisma, id);
   const keptDays = (job: ResearchJob): number | null =>
     job.reportExpiresAt === null || job.finishedAt === null
       ? null
@@ -41,7 +41,7 @@ describe.skipIf(URL === undefined)('how long a Deep research report is kept', ()
     lists = new ResearchJobListRepository(prisma as never);
   });
   beforeEach(() => emptyJobs(prisma));
-  afterAll(() => prisma.$disconnect());
+  afterAll(() => prisma.close());
 
   it('stamps each finished job from its own days, and a job without any from the platform number', async () => {
     const legacy = await finished();

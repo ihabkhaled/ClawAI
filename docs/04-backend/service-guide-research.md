@@ -21,7 +21,7 @@ The existing chat-service calls models directly. Search/fetch/scrape/clone are o
 - `SearchProvider` — kind (`TAVILY`/`OLLAMA_WEB`/`SEARXNG`/`EXA`/`FIRECRAWL`/`BRAVE`/`SERPAPI`/`GENERIC_HTTP`), name, baseUrl, `encryptedSecret` (AES-256-GCM), `publicConfig`, priority, allow/block domain lists, timeout, status.
 - `SearchRun` — per execution: user, query, status (`RUNNING`/`COMPLETED`/`FAILED`), result count, latency, error message, normalized results payload.
 
-Both tables plus enums are defined in `apps/claw-research-service/prisma/schema.prisma` and seeded via the initial migration in `prisma/migrations/20260420100000_init_search/`.
+Both tables plus enums are defined in `apps/claw-research-service/prisma/contract.prisma`; the baseline migration in `prisma/migrations/app/` creates and seeds them.
 
 ### Adapters
 
@@ -966,7 +966,7 @@ crash between the hold and the insert:
 1. A repeat of a key returns the job it made (a key of another user is a 409, never their job).
 2. Under the advisory lock a PENDING row is written (`stage ADMITTING`, `nextRunAt` far in the future, unique `requestKey`),
    so the daily start limit and the queue limit see it. Nothing is held yet.
-   A burst can outwait the transaction limits while starts queue for that lock (Prisma `P2028`). The transaction is rolled
+   A burst can outwait the transaction timeout while starts queue for that lock. The transaction is rolled
    back and the start answers the same retryable 503 as step 4, never a 500; an activation that waited too long leaves its
    pending row for the sweep.
 3. `admit` is asked of auth-service outside the lock (idempotent on user and key). YES: the row is activated with a
@@ -1144,8 +1144,8 @@ until the slices that use them land.
   `creditExhaustedAt`, `archivedAt`. Existing rows keep every value they have.
 - New tables: `search_provider_templates` (ready set-ups, never a key), `research_catalog_sources`, `research_catalog_probes`.
 - New enum values: job status `WRITING` and `COMPLETED_PARTIAL`, provider kind `ACTOR_RUN`.
-- The generated column and the three GIN indexes exist only in SQL, as Prisma cannot express them. `prisma migrate dev`
-  therefore proposes to drop them: delete those lines from any migration it writes.
+- The generated column and the three GIN indexes exist only in SQL, in the baseline migration, as the contract cannot
+  express them. Never let a planned migration drop them.
 
 **Operations**
 
@@ -1206,7 +1206,7 @@ with `DEEP_QUERY_PLAN_PG_URL`; `DEEP_QUERY_PLAN_PRINT=1` prints each plan):
 
 One walk remains: the claim's "paid, or Free that waited long enough" query reads the `createdAt` index from the oldest
 job and throws away every ended one (about 9,900 rows at this size). It is not a full table read and it predates this
-change. A partial index on the runnable states did not help: Prisma sends the state as a cast parameter, so PostgreSQL
+change. A partial index on the runnable states did not help: the client sends the state as a parameter, so PostgreSQL
 cannot match the index's condition. Fixing it means changing the query.
 
 Going back past these states: [runbook](../11-runbooks/runbook-deep-research-storage-rollback.md).

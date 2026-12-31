@@ -1,6 +1,7 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { CachedSettingsReader } from '@claw/shared-settings';
 
+import { toInputJson } from '../../../common/utilities/prisma-json.utility';
 import {
   describeErrorForLog,
   describeFetchFailure,
@@ -80,7 +81,7 @@ import type { SearchExecutionResult } from '../../search/types/search-execution-
 import { SiteAuditManager } from './site-audit.manager';
 import { SiteCrawlManager } from './site-crawl.manager';
 import type { ExecuteResearchDto } from '../dto/execute-research.dto';
-import type { Prisma, ResearchRun } from '../../../generated/prisma';
+import type { ResearchRun } from '../../../generated/prisma';
 import type {
   EvidenceBundle,
   EvidenceItem,
@@ -1303,8 +1304,8 @@ export class ResearchManager {
   ): Promise<ResearchRun> {
     return this.runs.update(id, {
       status: ResearchRunStatus.COMPLETED,
-      bundle: bundle as unknown as Prisma.InputJsonValue,
-      trace: trace as unknown as Prisma.InputJsonValue,
+      bundle: toInputJson(bundle),
+      trace: toInputJson(trace),
       completedAt: new Date(),
     });
   }
@@ -1316,7 +1317,7 @@ export class ResearchManager {
   ): Promise<ResearchRun> {
     return this.runs.update(id, {
       status: ResearchRunStatus.FAILED,
-      trace: trace as unknown as Prisma.InputJsonValue,
+      trace: toInputJson(trace),
       errorMessage,
       completedAt: new Date(),
     });

@@ -1,14 +1,11 @@
+import { isUniqueViolation } from '@claw/shared-utilities';
 import { Injectable, NotFoundException, UnprocessableEntityException } from '@nestjs/common';
 
 import { LiveAdmissionRefusal } from '../../../common/enums/live-admission-refusal.enum';
 import { LiveSourceErrorCode } from '../../../common/enums/live-source-error-code.enum';
 import { type LiveProcessingRun } from '../../../generated/prisma';
 import { LivePolicyService } from '../../policy/services/live-policy.service';
-import {
-  NO_RUN_CAPABILITIES,
-  PIPELINE_VERSION,
-  PRISMA_UNIQUE_VIOLATION,
-} from '../constants/processing.constants';
+import { NO_RUN_CAPABILITIES, PIPELINE_VERSION } from '../constants/processing.constants';
 import { ProcessingRunRepository } from '../repositories/processing-run.repository';
 import type {
   RunAttachRequest,
@@ -44,7 +41,7 @@ export class RunCoordinatorService implements RunCoordinatorContract {
     try {
       created = await this.runs.createRun(stream.id, key, request.mode, PIPELINE_VERSION);
     } catch (error: unknown) {
-      if (!this.isUniqueViolation(error)) throw error;
+      if (!isUniqueViolation(error)) throw error;
       const winner = await this.runs.findByActiveKey(key);
       if (!winner) throw error;
       return { runId: winner.id, created: false };
@@ -76,14 +73,5 @@ export class RunCoordinatorService implements RunCoordinatorContract {
     const spent = await this.runs.providerCostSince(startOfDay);
     const softStop = (config.dailyBudgetMicroUsd * config.budgetSoftStopPercent) / 100;
     return spent >= softStop ? LiveAdmissionRefusal.CAPACITY : null;
-  }
-
-  private isUniqueViolation(error: unknown): boolean {
-    return (
-      typeof error === 'object' &&
-      error !== null &&
-      'code' in error &&
-      (error as { code: unknown }).code === PRISMA_UNIQUE_VIOLATION
-    );
   }
 }

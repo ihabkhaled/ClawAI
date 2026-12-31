@@ -3,13 +3,14 @@
 // manager, wallet, ledger, grant, allowance, late-settle and price/policy clients, on a REAL PostgreSQL and Redis.
 // Faked: routing-service (prices) and connector-service (which providers are billed) as two local HTTP stubs, and the
 // event bus. No vendor is ever called. Made-up users only.
-// Opt-in: PAYG_PROOF_PG_URL (an empty database with `prisma migrate deploy` applied) and PAYG_PROOF_REDIS_URL, both
+// Opt-in: PAYG_PROOF_PG_URL (an empty database with `prisma db migrate` applied) and PAYG_PROOF_REDIS_URL, both
 // throwaway: the Redis is flushed. Without them the file is skipped.
 import { randomUUID } from 'node:crypto';
 import { createServer, type Server } from 'node:http';
 import type { AddressInfo } from 'node:net';
 import { PaygMeter, type PaygReserveInput } from '@claw/shared-entitlements';
 import { BillingErrorCode, ModelCostClass, PaygSurface } from '@claw/shared-types';
+import { requireRow } from '@claw/shared-utilities';
 import type { INestApplication } from '@nestjs/common';
 import { APP_FILTER } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
@@ -351,11 +352,11 @@ describe.skipIf(!PG || !REDIS)('switching payg.credit.enabled on: proof on real 
     return hold;
   };
   const debits = async (userId: string) =>
-    stack.prisma.creditLedgerEntry.findMany({ where: { userId, kind: 'CONSUMPTION' } });
+    stack.prisma.orm.public.CreditLedgerEntry.where({ userId, kind: 'CONSUMPTION' }).all();
   const charged = async (userId: string): Promise<bigint> =>
     (await debits(userId)).reduce((sum, row) => sum - row.amountMicroUsd, 0n);
   const grantRows = async (userId: string) =>
-    stack.prisma.creditLedgerEntry.findMany({ where: { userId, kind: 'PLAN_GRANT' } });
+    stack.prisma.orm.public.CreditLedgerEntry.where({ userId, kind: 'PLAN_GRANT' }).all();
   const planGrant = async (userId: string): Promise<bigint> =>
     (await stack.grants.resolvePeriodGrant(userId)).amountMicroUsd;
   const consistent = async (userId: string): Promise<void> => {
@@ -384,7 +385,7 @@ describe.skipIf(!PG || !REDIS)('switching payg.credit.enabled on: proof on real 
     });
 
     it('treats a missing row (production today) as off', async () => {
-      await stack.prisma.systemSetting.deleteMany({ where: { key: SWITCH } });
+      await stack.prisma.orm.public.SystemSetting.where({ key: SWITCH }).deleteAndCount();
       (Reflect.get(settings, 'cache') as Map<string, unknown>).clear();
       const userId = await userOn('starter');
       expect((await run(userId, TEXT)).metered).toBe(false);
@@ -448,7 +449,10 @@ describe.skipIf(!PG || !REDIS)('switching payg.credit.enabled on: proof on real 
 
     it('stops at the plan number of free requests with its own code', async () => {
       const userId = await userOn('free');
-      const free = await stack.prisma.plan.findUniqueOrThrow({ where: { slug: 'free' } });
+      const free = requireRow(
+        await stack.prisma.orm.public.Plan.where({ slug: 'free' }).first(),
+        'Plan',
+      );
       const limit = free.creditConnectorFreeRequestsPerMonth ?? 0;
       for (let i = 0; i < limit; i += 1) await run(userId, MINI);
       await expect(meter.reserve(request(userId, MINI))).rejects.toMatchObject({
@@ -780,9 +784,9 @@ describe.skipIf(!PG || !REDIS)('switching payg.credit.enabled on: proof on real 
     ...over,
   });
   const rowsOf = async (userId: string) =>
-    stack.prisma.weightedUsageRecord.findMany({ where: { userId } });
+    stack.prisma.orm.public.WeightedUsageRecord.where({ userId }).all();
   const ceilingOfPro = async (): Promise<bigint> =>
-    (await stack.prisma.plan.findUniqueOrThrow({ where: { slug: 'pro' } }))
+    requireRow(await await stack.prisma.orm.public.Plan.where({ slug: 'pro' }).first(), 'Plan')
       .monthlyProviderCostCeilingMicroUsd ?? 0n;
   const spend = async (userId: string, costMicroUsd: bigint): Promise<void> => {
     const reply = await post(
@@ -1013,22 +1017,23 @@ describe.skipIf(!PG || !REDIS)('switching payg.credit.enabled on: proof on real 
   describe('past the plan monthly money limit', () => {
     const atLimit = async (bought: bigint): Promise<string> => {
       const userId = await userOn('pro');
-      const plan = await stack.prisma.plan.findUniqueOrThrow({ where: { slug: 'pro' } });
+      const plan = requireRow(
+        await stack.prisma.orm.public.Plan.where({ slug: 'pro' }).first(),
+        'Plan',
+      );
       const month = new Date().toISOString().slice(0, 7);
       const id = randomUUID();
-      await stack.prisma.weightedUsageRecord.create({
-        data: {
-          userId,
-          reservationId: id,
-          requestId: id,
-          provider: 'OLLAMA',
-          model: 'm',
-          actualCostMicroUsd: plan.monthlyProviderCostCeilingMicroUsd ?? 0n,
-          state: 'FINALIZED',
-          dayKey: `${month}-01`,
-          weekKey: '2026-W52',
-          monthKey: month,
-        },
+      await stack.prisma.orm.public.WeightedUsageRecord.create({
+        userId,
+        reservationId: id,
+        requestId: id,
+        provider: 'OLLAMA',
+        model: 'm',
+        actualCostMicroUsd: plan.monthlyProviderCostCeilingMicroUsd ?? 0n,
+        state: 'FINALIZED',
+        dayKey: `${month}-01`,
+        weekKey: '2026-W52',
+        monthKey: month,
       });
       if (bought > 0n) await topUp(stack, userId, bought);
       return userId;
@@ -1070,7 +1075,10 @@ describe.skipIf(!PG || !REDIS)('switching payg.credit.enabled on: proof on real 
 
   describe('the first call after the switch', () => {
     const walletOf = async (userId: string) =>
-      stack.prisma.userCreditWallet.findUniqueOrThrow({ where: { userId } });
+      requireRow(
+        await stack.prisma.orm.public.UserCreditWallet.where({ userId }).first(),
+        'UserCreditWallet',
+      );
 
     it.each(['starter', 'pro'])(
       'grants the %s month once to a user with no wallet',
@@ -1087,10 +1095,12 @@ describe.skipIf(!PG || !REDIS)('switching payg.credit.enabled on: proof on real 
     it('expires a last month grant and gives this month once', async () => {
       const userId = await userOn('pro');
       await stack.grants.ensureCurrentPeriod(userId);
-      await stack.prisma.userCreditWallet.update({
-        where: { userId },
-        data: { periodKey: '2026-11' },
-      });
+      requireRow(
+        await stack.prisma.orm.public.UserCreditWallet.where({ userId }).updateFirst({
+          periodKey: '2026-11',
+        }),
+        'UserCreditWallet',
+      );
       await run(userId, TEXT);
       expect((await walletOf(userId)).grantMicroUsd).toBe((await planGrant(userId)) - TEXT.charge);
       await consistent(userId);
@@ -1100,10 +1110,12 @@ describe.skipIf(!PG || !REDIS)('switching payg.credit.enabled on: proof on real 
       const userId = await userOn('pro');
       await stack.grants.ensureCurrentPeriod(userId);
       await emptyWallet(stack, userId);
-      await stack.prisma.userCreditWallet.update({
-        where: { userId },
-        data: { periodKey: '2026-11' },
-      });
+      requireRow(
+        await stack.prisma.orm.public.UserCreditWallet.where({ userId }).updateFirst({
+          periodKey: '2026-11',
+        }),
+        'UserCreditWallet',
+      );
       await Promise.all(
         Array.from({ length: 10 }, async () => meter.reserve(request(userId, TEXT))),
       );
@@ -1138,10 +1150,12 @@ describe.skipIf(!PG || !REDIS)('switching payg.credit.enabled on: proof on real 
     it('rolls an old month once when ten calls arrive together', async () => {
       const userId = await userOn('pro');
       await stack.grants.ensureCurrentPeriod(userId);
-      await stack.prisma.userCreditWallet.update({
-        where: { userId },
-        data: { periodKey: '2026-11' },
-      });
+      requireRow(
+        await stack.prisma.orm.public.UserCreditWallet.where({ userId }).updateFirst({
+          periodKey: '2026-11',
+        }),
+        'UserCreditWallet',
+      );
       await Promise.all(
         Array.from({ length: 10 }, async () => meter.reserve(request(userId, TEXT))),
       );

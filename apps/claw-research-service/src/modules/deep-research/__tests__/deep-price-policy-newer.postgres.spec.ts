@@ -4,7 +4,8 @@
 import { EventPattern } from '@claw/shared-types';
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { type PrismaClient, ResearchJobStatus } from '../../../generated/prisma';
+import { ResearchJobStatus } from '../../../generated/prisma';
+import type { PrismaDatabase } from '../../../generated/prisma/client';
 import { DeepJobHandoverManager } from '../managers/deep-job-handover.manager';
 import { ResearchJobChargeRepository } from '../repositories/research-job-charge.repository';
 import { ResearchJobEvidenceRepository } from '../repositories/research-job-evidence.repository';
@@ -30,7 +31,7 @@ const URL = process.env['DEEP_PRICE_POLICY_PG_URL'];
 const MINUTE = 60_000;
 
 describe.skipIf(URL === undefined)('a newer price rule on the image that runs it', () => {
-  let prisma: PrismaClient;
+  let prisma: PrismaDatabase;
 
   const rig = async () => {
     const asked = new Date();
@@ -89,7 +90,7 @@ describe.skipIf(URL === undefined)('a newer price rule on the image that runs it
     prisma = connect(URL as string);
   });
   beforeEach(() => emptyJobs(prisma));
-  afterAll(() => prisma.$disconnect());
+  afterAll(() => prisma.close());
 
   it('is sent again under its own name until the one report arrives, then stops and settles once', async () => {
     const { job, repo, publishConfirmed, allowance, writeback, sweepAfter } = await rig();

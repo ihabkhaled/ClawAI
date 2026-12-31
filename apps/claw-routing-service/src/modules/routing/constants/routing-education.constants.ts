@@ -79,7 +79,7 @@ export const MAX_WORKSPACE_PRIOR_NUDGE = 0.1;
  *
  * That is not hypothetical. `rebuildCalibrationSnapshot()` runs on EVERY
  * routing outcome, so every pair of concurrent generations is an opportunity,
- * and the resulting P2002 is an unhandled rejection that kills the process —
+ * and the resulting unique violation is an unhandled rejection that kills the process —
  * routing-service down, `/routing/models` 502, no message routable at all.
  * Reproduced twice on 2026-08-30 under a long-thread stress run.
  *
@@ -99,3 +99,6 @@ export const MAX_WORKSPACE_PRIOR_NUDGE = 0.1;
  * this database.
  */
 export const CALIBRATION_COMMIT_LOCK_KEY = 740_040_004;
+
+// A rebuild may wait for another replica's rebuild on the advisory lock, longer than the default allows.
+export const CALIBRATION_COMMIT_TRANSACTION_TIMEOUT_MS = 120_000; // invariant(security): a stuck write must not hold its locks for ever

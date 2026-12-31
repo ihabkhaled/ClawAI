@@ -8,7 +8,11 @@ import {
 } from '@nestjs/common';
 import { type Response } from 'express';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
-import { contentDispositionHeader, ContentDispositionType } from '@claw/shared-utilities';
+import {
+  contentDispositionHeader,
+  ContentDispositionType,
+  isUniqueViolation,
+} from '@claw/shared-utilities';
 import {
   EventPattern,
   type FileDeletedPayload,
@@ -148,7 +152,6 @@ import { toChunkPreview } from '../utilities/chunk-preview.utility';
 import { toOwnerFileView } from '../utilities/owner-file-view.utility';
 import { provenanceToKeep } from '../utilities/file-provenance.utility';
 import { storedFileId } from '../utilities/stored-file-id.utility';
-import { PRISMA_UNIQUE_VIOLATION } from '../constants/stored-file-id.constants';
 import { LINK_STORED_ONLY_TEXT } from '../constants/link-file.constants';
 import { isStoredOnlyOnHandBack } from '../utilities/link-file.utility';
 
@@ -448,7 +451,7 @@ export class FilesService {
 
   /** One store sent twice at the same time: the later one drops its copy of the bytes for the row that won. */
   private async sameStoreRow(data: CreateFileData, error: unknown): Promise<FileRow> {
-    if (data.id === undefined || Reflect.get(Object(error), 'code') !== PRISMA_UNIQUE_VIOLATION) {
+    if (data.id === undefined || !isUniqueViolation(error)) {
       throw error;
     }
     deleteFile(data.storagePath);

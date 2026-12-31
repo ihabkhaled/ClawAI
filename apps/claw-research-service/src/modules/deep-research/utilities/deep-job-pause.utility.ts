@@ -1,10 +1,10 @@
 import { DeepResearchBudgetChoice } from '@claw/shared-types';
 
 import {
-  type Prisma,
   type ResearchJob,
   ResearchJobBilling,
   ResearchJobStatus,
+  type ResearchJobUpdateInput,
 } from '../../../generated/prisma';
 import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 import type { DeepJobAdmitted, DeepJobStartRequest } from '../types/deep-admission.types';
@@ -133,7 +133,7 @@ export function atLimitFieldOf(
 
 export function atLimitColumnsOf(
   atLimit: DeepJobAtLimit | undefined,
-): Pick<Prisma.ResearchJobUpdateManyMutationInput, 'budgetChoice' | 'secondLimitMicroUsd'> {
+): Pick<ResearchJobUpdateInput, 'budgetChoice' | 'secondLimitMicroUsd'> {
   return atLimit === undefined
     ? {}
     : {

@@ -52,7 +52,9 @@ export class EmbeddingsService {
   async search(input: SearchWorkspaceObjectsInput): Promise<SearchResponse> {
     const config = AppConfig.get();
     const topK = Math.max(1, Math.min(config.SEARCH_TOP_K, input.topK ?? EMBEDDING_DEFAULT_TOP_K));
-    this.logger.debug(`search: userId=${input.userId} topK=${String(topK)} queryLen=${String(input.query.length)}`);
+    this.logger.debug(
+      `search: userId=${input.userId} topK=${String(topK)} queryLen=${String(input.query.length)}`,
+    );
     const queryVector = await fetchEmbedding({
       content: input.query.slice(0, EMBEDDING_CONTENT_MAX_CHARS),
     });

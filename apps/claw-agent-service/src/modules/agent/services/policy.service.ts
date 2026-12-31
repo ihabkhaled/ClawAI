@@ -1,3 +1,5 @@
+import type { AccessPolicyCreateInput } from '../../../generated/prisma';
+import { type JsonValue } from '@prisma/orm-postgres/contract-types';
 import { Injectable, Logger, OnModuleInit } from '@nestjs/common';
 
 import {
@@ -6,7 +8,6 @@ import {
 } from '../../../common/constants/capability-policy.constants';
 import { DEFAULT_POLICIES } from '../../../common/constants/policy.constants';
 import { PolicyRepository } from '../repositories/policy.repository';
-import { Prisma } from '../../../generated/prisma';
 
 @Injectable()
 export class PolicyService implements OnModuleInit {
@@ -68,9 +69,7 @@ export class PolicyService implements OnModuleInit {
     );
   }
 
-  private toCreateInput(
-    policy: CapabilityDefaultPolicy,
-  ): Prisma.AccessPolicyCreateInput {
+  private toCreateInput(policy: CapabilityDefaultPolicy): AccessPolicyCreateInput {
     return {
       name: policy.name,
       kind: policy.kind,
@@ -83,9 +82,7 @@ export class PolicyService implements OnModuleInit {
       isActive: true,
       capabilityClass: policy.capabilityClass ?? null,
       capabilityOperation: policy.capabilityOperation ?? null,
-      targetMatcherJson: policy.targetMatcherJson === null
-        ? Prisma.JsonNull
-        : (policy.targetMatcherJson as Prisma.InputJsonValue),
+      targetMatcherJson: policy.targetMatcherJson as JsonValue,
       autoApproveMaxRiskScore: policy.autoApproveMaxRiskScore ?? null,
       requireReason: policy.requireReason,
       isSystemDefault: true,

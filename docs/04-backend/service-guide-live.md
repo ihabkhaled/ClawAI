@@ -426,7 +426,7 @@ The last two have not been applied to any shared database.
   the call returns; a repeated request id returns the stored record without calling chat, so a retried unit never pays
   twice.
 - The first two were applied on the dev database through the live container (a second deploy said "No pending
-  migrations", `prisma migrate diff` "No difference detected"). In production the API container runs `prisma migrate deploy` (the worker never does). Rollback is
+  migrations", `prisma migrate diff` "No difference detected"). In production the API container migrates on start (the worker never does). Rollback is
   `featureEnabled: false` or the kill switch; the schema is additive.
 
 ### Seeded policy (feature off)

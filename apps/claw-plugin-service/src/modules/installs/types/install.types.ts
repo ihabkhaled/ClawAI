@@ -1,11 +1,22 @@
-import type { Prisma } from '../../../generated/prisma';
-import type { INSTALL_INCLUDE } from '../constants/install-query.constants';
+import type {
+  PluginCatalogEntry,
+  PluginCredential,
+  PluginInstall,
+  PluginToolConsent,
+  PluginVersion,
+} from '../../../generated/prisma';
 import type { AuthKind } from '../../../common/enums/auth-kind.enum';
 import type { CatalogStatus } from '../../../common/enums/catalog-status.enum';
 import type { InstallStatus } from '../../../common/enums/install-status.enum';
 import type { RiskLevel } from '../../../common/enums/risk-level.enum';
 
-export type InstallRow = Prisma.PluginInstallGetPayload<{ include: typeof INSTALL_INCLUDE }>;
+/** An install as the repository reads it, with its relations. */
+export type InstallRow = PluginInstall & {
+  plugin: PluginCatalogEntry;
+  version: Pick<PluginVersion, 'id' | 'version' | 'manifest'>;
+  credential: Pick<PluginCredential, 'kind' | 'updatedAt'> | null;
+  consents: readonly PluginToolConsent[];
+};
 
 export type InstallPluginRecord = {
   id: string;

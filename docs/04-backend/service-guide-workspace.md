@@ -6,7 +6,7 @@
 | -------------------- | ------------------------------ |
 | Port                 | 4014                           |
 | Database             | PostgreSQL `claw_workspace`    |
-| ORM                  | Prisma 5.x                     |
+| ORM                  | Prisma 8                       |
 | Env prefix           | `WORKSPACE_`                   |
 | Public route space   | `/api/v1/workspace/*`          |
 | Internal route space | `/api/v1/internal/workspace/*` |

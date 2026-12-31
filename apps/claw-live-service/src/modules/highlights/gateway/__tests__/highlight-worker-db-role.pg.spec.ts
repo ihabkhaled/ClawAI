@@ -1,8 +1,15 @@
+import type { InputJsonObject } from '../../contracts/types/highlight-json.types';
+import {
+  openPgDatabase,
+  type PgDatabase,
+  queryRows,
+  runStatement,
+} from '../../__tests__/support/highlight-pg.helper';
+import { requireRow } from '@claw/shared-utilities';
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 
-import { PrismaPg } from '@prisma/adapter-pg';
 import {
   HighlightErrorCode,
   HighlightPauseReason,
@@ -17,7 +24,6 @@ import {
   HighlightAssetKind,
   HighlightCategory,
   HighlightClipStatus,
-  PrismaClient,
   HighlightStage as StoredStage,
 } from '../../../../generated/prisma';
 import { HighlightNeighbourSide } from '../../analysis/enums/highlight-neighbour-side.enum';
@@ -51,11 +57,10 @@ import { HighlightWorkerRoleService } from '../services/highlight-worker-role.se
 const OWNER_URL = process.env['HIGHLIGHT_PG_SPEC_OWNER_URL'] ?? '';
 const token = testWorkerToken();
 
-const client = (connectionString: string): PrismaClient =>
-  new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+const client = (connectionString: string): PgDatabase => openPgDatabase(connectionString);
 
-let owner: PrismaClient;
-let worker: PrismaClient;
+let owner: PgDatabase;
+let worker: PgDatabase;
 
 function workerUrl(): string {
   const url = new URL(OWNER_URL);
@@ -64,7 +69,7 @@ function workerUrl(): string {
   return highlightWorkerDatabaseUrl(url.toString(), token);
 }
 
-const sql = (statement: string): Promise<unknown> => worker.$executeRawUnsafe(statement);
+const sql = (statement: string): Promise<unknown> => runStatement(worker, statement);
 
 async function engineRun(
   handlers: Parameters<typeof createEngine>[1],
@@ -80,16 +85,22 @@ async function engineRun(
 describe.skipIf(OWNER_URL === '')('the highlight worker database role on real Postgres', () => {
   beforeAll(async () => {
     owner = client(OWNER_URL);
-    await owner.highlightPublication.deleteMany({});
-    await owner.highlightJob.deleteMany({});
-    await owner.highlightTombstone.deleteMany({});
-    await owner.highlightPolicyVersion.deleteMany({});
+    await owner.orm.public.HighlightPublication.where((row) => row.id.isNotNull()).deleteAndCount();
+    await owner.orm.public.HighlightJob.where((row) => row.id.isNotNull()).deleteAndCount();
+    await owner.orm.public.HighlightTombstone.where((row) =>
+      row.jobId.isNotNull(),
+    ).deleteAndCount();
+    await owner.orm.public.HighlightPolicyVersion.where((row) =>
+      row.id.isNotNull(),
+    ).deleteAndCount();
     const require = createRequire(import.meta.url);
     const seeder = require('../../../../../prisma/seeders/highlight-policy.seeder.cjs') as {
       DEFAULT_POLICY_CONFIG: object;
     };
-    await owner.highlightPolicyVersion.create({
-      data: { version: 1, activeKey: 'active', config: seeder.DEFAULT_POLICY_CONFIG },
+    await owner.orm.public.HighlightPolicyVersion.create({
+      version: 1,
+      activeKey: 'active',
+      config: seeder.DEFAULT_POLICY_CONFIG as InputJsonObject,
     });
     const role = new HighlightWorkerRoleService(new HighlightWorkerRoleRepository(owner as never));
     // Twice: every API boot writes it again over the existing role.
@@ -99,18 +110,29 @@ describe.skipIf(OWNER_URL === '')('the highlight worker database role on real Po
   }, 60_000);
 
   afterAll(async () => {
-    await worker?.$disconnect();
-    await owner?.$disconnect();
+    await worker?.close();
+    await owner?.close();
   });
 
   it('logs in with the derived password as a role with no power of its own', async () => {
-    await expect(worker.$queryRaw`SELECT current_user::text AS name`).resolves.toEqual([
-      { name: 'claw_highlight_worker' },
-    ]);
     await expect(
-      owner.$queryRaw`SELECT rolsuper, rolcreaterole, rolcreatedb, rolreplication, rolbypassrls,
+      queryRows(worker, 'SELECT current_user::text AS name', { name: 'pg/text@1' }),
+    ).resolves.toEqual([{ name: 'claw_highlight_worker' }]);
+    await expect(
+      queryRows(
+        owner,
+        `SELECT rolsuper, rolcreaterole, rolcreatedb, rolreplication, rolbypassrls,
         (SELECT count(*)::int FROM pg_auth_members WHERE member = r.oid) AS memberships
         FROM pg_roles r WHERE rolname = 'claw_highlight_worker'`,
+        {
+          rolsuper: 'pg/bool@1',
+          rolcreaterole: 'pg/bool@1',
+          rolcreatedb: 'pg/bool@1',
+          rolreplication: 'pg/bool@1',
+          rolbypassrls: 'pg/bool@1',
+          memberships: 'pg/int4@1',
+        },
+      ),
     ).resolves.toEqual([
       {
         rolsuper: false,
@@ -124,8 +146,8 @@ describe.skipIf(OWNER_URL === '')('the highlight worker database role on real Po
     const wrong = new URL(workerUrl());
     wrong.password = 'not-the-derived-password';
     const stranger = client(wrong.toString());
-    await expect(stranger.$queryRaw`SELECT 1`).rejects.toThrow();
-    await stranger.$disconnect();
+    await expect(queryRows(stranger, 'SELECT 1 AS one', { one: 'pg/int4@1' })).rejects.toThrow();
+    await stranger.close();
   });
 
   it('runs the real engine: claim, units, stages and completion', async () => {
@@ -148,9 +170,8 @@ describe.skipIf(OWNER_URL === '')('the highlight worker database role on real Po
       },
     });
     expect((await readJob(owner, paused.jobId)).status).toBe('PAUSED_CREDITS');
-    await owner.highlightJob.update({
-      where: { id: paused.jobId },
-      data: { sourceExpiresAt: new Date(Date.now() - 1000) },
+    await owner.orm.public.HighlightJob.where({ id: paused.jobId }).updateFirst({
+      sourceExpiresAt: new Date(Date.now() - 1000),
     });
     const sweeping = createEngine(worker);
     await sweeping.pass();
@@ -193,7 +214,7 @@ describe.skipIf(OWNER_URL === '')('the highlight worker database role on real Po
       producerStage: StoredStage.ACQUIRE,
       expiresAt: null,
     };
-    await worker.$transaction(async (tx) => {
+    await worker.transaction(async (tx) => {
       await media.saveSignalBucket(tx, jobId, 0, [] as never);
       await media.saveSignalBucket(tx, jobId, 0, [] as never);
       await media.findByPath(tx, asset.relativePath);
@@ -213,7 +234,7 @@ describe.skipIf(OWNER_URL === '')('the highlight worker database role on real Po
       isLyric: false,
       pauses: [{ startMs: 200, endMs: 500 }],
     };
-    await worker.$transaction(async (tx) => {
+    await worker.transaction(async (tx) => {
       await analysis.saveSegment(tx, jobId, segment);
       // A second write, with nothing measured, keeps the column NULL.
       await analysis.saveSegment(tx, jobId, { ...segment, pauses: null });
@@ -260,13 +281,16 @@ describe.skipIf(OWNER_URL === '')('the highlight worker database role on real Po
     await analysis.recordSpeechCosts(jobId, [blockedCall]);
     await expect(analysis.listBlockedPieceSeqs(jobId)).resolves.toEqual(new Set([10_011]));
     await expect(
-      owner.highlightProviderCost.count({
-        where: { idempotencyKey: blockedCall.key, estimated: true },
-      }),
+      owner.orm.public.HighlightProviderCost.where({
+        idempotencyKey: blockedCall.key,
+        estimated: true,
+      })
+        .aggregate((agg) => ({ total: agg.count() }))
+        .then((counted) => counted.total),
     ).resolves.toBe(1);
 
     const research = new HighlightResearchRepository(db);
-    await worker.$transaction(async (tx) => {
+    await worker.transaction(async (tx) => {
       const note = { query: 'q', title: 't', snippet: 's', host: 'h', url: null };
       await research.replaceNotes(tx, jobId, 'q', [note]);
       await research.replaceNotes(tx, jobId, 'q', [note]);
@@ -275,7 +299,7 @@ describe.skipIf(OWNER_URL === '')('the highlight worker database role on real Po
     await research.listNotes(jobId);
 
     const selection = new HighlightSelectionRepository(db);
-    await worker.$transaction((tx) =>
+    await worker.transaction((tx) =>
       selection.createCandidates(tx, [
         {
           jobId,
@@ -288,7 +312,7 @@ describe.skipIf(OWNER_URL === '')('the highlight worker database role on real Po
       ]),
     );
     const candidate = (await selection.listCandidates(jobId))[0]!;
-    await worker.$transaction(async (tx) => {
+    await worker.transaction(async (tx) => {
       const vote = { candidateId: candidate.id, category: null, why: 'w' };
       await selection.saveVote(tx, 0, vote as never, { score: 5, details: {} });
       await selection.saveVote(tx, 0, vote as never, { score: 6, details: {} });
@@ -318,12 +342,12 @@ describe.skipIf(OWNER_URL === '')('the highlight worker database role on real Po
     const copy = new HighlightCopyRepository(db);
     const clip = (await copy.listClips(jobId))[0]!;
     await copy.findClip(jobId, clip.id);
-    await worker.$transaction((tx) =>
+    await worker.transaction((tx) =>
       copy.saveCopy(tx, jobId, clip.id, { title: 'n', description: 'd', tags: 'x' }, 'en'),
     );
 
     const render = new HighlightRenderRepository(db);
-    const claimed = await worker.$transaction((tx) =>
+    const claimed = await worker.transaction((tx) =>
       render.claimRendition(tx, {
         jobId,
         clipId: clip.id,
@@ -331,7 +355,7 @@ describe.skipIf(OWNER_URL === '')('the highlight worker database role on real Po
         renderVersion: 1,
       }),
     );
-    await worker.$transaction(async (tx) => {
+    await worker.transaction(async (tx) => {
       await render.saveCaptions(tx, clip.id, {});
       await render.failRendition(tx, claimed!.renditionId, 'HIGHLIGHT_RENDER_FAILED');
       await render.markRenditionReady(tx, {
@@ -349,7 +373,7 @@ describe.skipIf(OWNER_URL === '')('the highlight worker database role on real Po
     await render.isClipAlive(jobId, clip.id);
 
     const finalize = new HighlightFinalizeRepository();
-    await worker.$transaction(async (tx) => {
+    await worker.transaction(async (tx) => {
       await finalize.listClips(tx, jobId);
       await finalize.failUnfinishedRenditions(tx, jobId, 'HIGHLIGHT_RENDER_FAILED');
       await finalize.applyStatuses(tx, [
@@ -377,25 +401,35 @@ describe.skipIf(OWNER_URL === '')('the highlight worker database role on real Po
 
   it('purges a job being deleted, with its money rows cascading away unread', async () => {
     const jobId = await seedJob(owner, { status: 'DELETING', deleteRequestedAt: new Date() });
-    await owner.highlightModelCall.create({
-      data: {
-        jobId,
-        requestId: `hlm:${jobId}:u:0`,
-        stage: 'JUDGE',
-        provider: 'p',
-        model: 'm',
-        reply: {},
-        chargedMicroUsd: 1n,
-        costDisclosed: true,
-      },
+    await owner.orm.public.HighlightModelCall.create({
+      jobId,
+      requestId: `hlm:${jobId}:u:0`,
+      stage: 'JUDGE',
+      provider: 'p',
+      model: 'm',
+      reply: {},
+      chargedMicroUsd: 1n,
+      costDisclosed: true,
     });
     const purge = new HighlightPurgeRepository(worker as never);
     await purge.findCandidate(jobId);
     await purge.listAssets(jobId);
     await expect(purge.deleteWithTombstone(jobId, { status: 'DELETING' })).resolves.toBe(true);
-    await expect(owner.highlightJob.count({ where: { id: jobId } })).resolves.toBe(0);
-    await expect(owner.highlightModelCall.count({ where: { jobId } })).resolves.toBe(0);
-    await expect(owner.highlightTombstone.count({ where: { jobId } })).resolves.toBe(1);
+    await expect(
+      owner.orm.public.HighlightJob.where({ id: jobId })
+        .aggregate((agg) => ({ total: agg.count() }))
+        .then((counted) => counted.total),
+    ).resolves.toBe(0);
+    await expect(
+      owner.orm.public.HighlightModelCall.where({ jobId })
+        .aggregate((agg) => ({ total: agg.count() }))
+        .then((counted) => counted.total),
+    ).resolves.toBe(0);
+    await expect(
+      owner.orm.public.HighlightTombstone.where({ jobId })
+        .aggregate((agg) => ({ total: agg.count() }))
+        .then((counted) => counted.total),
+    ).resolves.toBe(1);
   }, 60_000);
 
   it.each([
@@ -513,8 +547,8 @@ describe.skipIf(OWNER_URL === '')('the highlight worker database role on real Po
       ),
     ).rejects.toThrow(/speech cost/u);
     // The owner (the API) is never held back by the guards.
-    await owner.highlightJob.update({ where: { id: jobId }, data: { status: 'DELETING' } });
-    await owner.highlightJob.delete({ where: { id: jobId } });
+    await owner.orm.public.HighlightJob.where({ id: jobId }).updateFirst({ status: 'DELETING' });
+    await owner.orm.public.HighlightJob.where({ id: jobId }).deleteFirst();
   });
   it('the scanner health row (ADR-259 amendment): the worker upserts the one row, the API reads it back', async () => {
     const asWorker = new HighlightScannerHealthRepository(worker as never);
@@ -540,35 +574,31 @@ describe.skipIf(OWNER_URL === '')('the highlight worker database role on real Po
   it('the upload check (ADR-259): the worker claims, passes, refuses and retries under its fence, and nothing more', async () => {
     const checks = new HighlightUploadCheckRepository(worker as never);
     const queue = async (userId: string): Promise<string> => {
-      const row = await owner.highlightUpload.create({
-        data: {
-          userId,
-          extension: 'mp4',
-          sizeBytes: 1000n,
-          chunkBytes: 4_194_304,
-          totalChunks: 1,
-          received: new Uint8Array(1),
-          status: 'VALIDATING',
-          checkMaxSeconds: 1800,
-          checkMaxHeight: 1080,
-          checkMaxBytes: 4_294_967_296n,
-          checkQueuedAt: new Date(),
-        },
+      const row = await owner.orm.public.HighlightUpload.create({
+        userId,
+        extension: 'mp4',
+        sizeBytes: 1000n,
+        chunkBytes: 4_194_304,
+        totalChunks: 1,
+        received: new Uint8Array(1),
+        status: 'VALIDATING',
+        checkMaxSeconds: 1800,
+        checkMaxHeight: 1080,
+        checkMaxBytes: 4_294_967_296n,
+        checkQueuedAt: new Date(),
       });
       return row.id;
     };
-    await owner.highlightUpload.deleteMany({});
+    await owner.orm.public.HighlightUpload.where((row) => row.id.isNotNull()).deleteAndCount();
     const first = await queue('user-a');
     // Not queued yet (still receiving): never claimed.
-    await owner.highlightUpload.create({
-      data: {
-        userId: 'user-b',
-        extension: 'mp4',
-        sizeBytes: 10n,
-        chunkBytes: 1,
-        totalChunks: 1,
-        received: new Uint8Array(1),
-      },
+    await owner.orm.public.HighlightUpload.create({
+      userId: 'user-b',
+      extension: 'mp4',
+      sizeBytes: 10n,
+      chunkBytes: 1,
+      totalChunks: 1,
+      received: new Uint8Array(1),
     });
     const claim = await checks.claimNext('worker-1', 90_000);
     expect(claim).toMatchObject({ id: first, generation: 1, attempts: 1, maxSeconds: 1800 });
@@ -579,7 +609,8 @@ describe.skipIf(OWNER_URL === '')('the highlight worker database role on real Po
     // Retry later: the lease is released and the retry time is in the future.
     expect(await checks.retryLater(claim as never, 'worker-1', 60_000)).toBe(true);
     expect(await checks.claimNext('worker-1', 90_000)).toBeNull();
-    await owner.$executeRawUnsafe(
+    await runStatement(
+      owner,
       `UPDATE highlight_uploads SET check_retry_at = now() - interval '1 minute' WHERE id = '${first}'`,
     );
     const again = await checks.claimNext('worker-1', 90_000);
@@ -601,7 +632,9 @@ describe.skipIf(OWNER_URL === '')('the highlight worker database role on real Po
         sha256: 'b'.repeat(64),
       }),
     ).toBe(true);
-    const ready = await owner.highlightUpload.findUniqueOrThrow({ where: { id: first } });
+    const ready = await owner.orm.public.HighlightUpload.where({ id: first })
+      .first()
+      .then((row) => requireRow(row, 'HighlightUpload'));
     expect(ready).toMatchObject({ status: 'READY', sha256: 'b'.repeat(64), checkLeaseOwner: null });
     expect(ready.scannedAt).toBeInstanceOf(Date);
     // A READY row is out of the worker's hands.
@@ -624,7 +657,11 @@ describe.skipIf(OWNER_URL === '')('the highlight worker database role on real Po
         HighlightErrorCode.HIGHLIGHT_UPLOAD_INFECTED,
       ),
     ).toBe(true);
-    expect(await owner.highlightUpload.findUniqueOrThrow({ where: { id: second } })).toMatchObject({
+    expect(
+      await owner.orm.public.HighlightUpload.where({ id: second })
+        .first()
+        .then((row) => requireRow(row, 'HighlightUpload')),
+    ).toMatchObject({
       status: 'REJECTED',
       failureCode: 'HIGHLIGHT_UPLOAD_INFECTED',
       scannedAt: null,
@@ -632,23 +669,21 @@ describe.skipIf(OWNER_URL === '')('the highlight worker database role on real Po
   });
 
   it('the upload guard: no owner, size, bitmap or limit change, no insert or delete, no state the check never makes', async () => {
-    await owner.highlightUpload.deleteMany({});
+    await owner.orm.public.HighlightUpload.where((row) => row.id.isNotNull()).deleteAndCount();
     const id = (
-      await owner.highlightUpload.create({
-        data: {
-          userId: 'victim',
-          extension: 'mp4',
-          sizeBytes: 1000n,
-          chunkBytes: 4_194_304,
-          totalChunks: 1,
-          received: new Uint8Array(1),
-          status: 'VALIDATING',
-          checkMaxSeconds: 1800,
-          checkMaxHeight: 1080,
-          checkMaxBytes: 4_294_967_296n,
-          checkQueuedAt: new Date(),
-          checkGeneration: 3,
-        },
+      await owner.orm.public.HighlightUpload.create({
+        userId: 'victim',
+        extension: 'mp4',
+        sizeBytes: 1000n,
+        chunkBytes: 4_194_304,
+        totalChunks: 1,
+        received: new Uint8Array(1),
+        status: 'VALIDATING',
+        checkMaxSeconds: 1800,
+        checkMaxHeight: 1080,
+        checkMaxBytes: 4_294_967_296n,
+        checkQueuedAt: new Date(),
+        checkGeneration: 3,
       })
     ).id;
     for (const column of [
@@ -698,9 +733,9 @@ describe.skipIf(OWNER_URL === '')('the highlight worker database role on real Po
     ).rejects.toThrow(/carries its code/u);
     // Reading is allowed; the API (the owner) is never held back.
     await expect(sql(`SELECT id FROM highlight_uploads WHERE id = '${id}'`)).resolves.toBeDefined();
-    await owner.highlightUpload.update({
-      where: { id },
-      data: { status: 'CANCELLED', userId: 'victim' },
+    await owner.orm.public.HighlightUpload.where({ id }).updateFirst({
+      status: 'CANCELLED',
+      userId: 'victim',
     });
   });
 
@@ -710,23 +745,21 @@ describe.skipIf(OWNER_URL === '')('the highlight worker database role on real Po
     const leaseUntil = (secondsFromNow: number | null): Date | null =>
       secondsFromNow === null ? null : new Date(Date.now() + secondsFromNow * 1000);
     const queued = async (lease: number | null): Promise<string> => {
-      const row = await owner.highlightUpload.create({
-        data: {
-          userId: 'victim',
-          extension: 'mp4',
-          sizeBytes: 1000n,
-          chunkBytes: 4_194_304,
-          totalChunks: 1,
-          received: new Uint8Array(1),
-          status: 'VALIDATING',
-          checkMaxSeconds: 1800,
-          checkMaxHeight: 1080,
-          checkMaxBytes: 4_294_967_296n,
-          checkQueuedAt: new Date(),
-          checkGeneration: 2,
-          checkLeaseOwner: lease === null ? null : 'worker-x',
-          checkLeaseExpiresAt: leaseUntil(lease),
-        },
+      const row = await owner.orm.public.HighlightUpload.create({
+        userId: 'victim',
+        extension: 'mp4',
+        sizeBytes: 1000n,
+        chunkBytes: 4_194_304,
+        totalChunks: 1,
+        received: new Uint8Array(1),
+        status: 'VALIDATING',
+        checkMaxSeconds: 1800,
+        checkMaxHeight: 1080,
+        checkMaxBytes: 4_294_967_296n,
+        checkQueuedAt: new Date(),
+        checkGeneration: 2,
+        checkLeaseOwner: lease === null ? null : 'worker-x',
+        checkLeaseExpiresAt: leaseUntil(lease),
       });
       return row.id;
     };
@@ -736,7 +769,7 @@ describe.skipIf(OWNER_URL === '')('the highlight worker database role on real Po
     const GOOD = `sha256 = '${HASH}', duration_ms = 60000, width = 1920, height = 1080, scanned_at = timezone('utc', now()), check_lease_owner = NULL, check_lease_expires_at = NULL`;
 
     it('finishes only an upload it holds an unexpired lease on', async () => {
-      await owner.highlightUpload.deleteMany({});
+      await owner.orm.public.HighlightUpload.where((row) => row.id.isNotNull()).deleteAndCount();
       for (const [name, lease] of [
         ['no lease', null],
         ['an expired lease', -30],
@@ -796,16 +829,20 @@ describe.skipIf(OWNER_URL === '')('the highlight worker database role on real Po
         `sha256 = '${HASH}', duration_ms = 60000, width = 640, height = 360, scanned_at = timezone('utc', now()) + interval '1 hour'`,
       ],
     ])('refuses READY with %s', async (_name, set) => {
-      await owner.highlightUpload.deleteMany({});
+      await owner.orm.public.HighlightUpload.where((row) => row.id.isNotNull()).deleteAndCount();
       const id = await queued(60);
       await expect(ready(id, set)).rejects.toThrow(/42501|READY|lease|upload/u);
-      expect(await owner.highlightUpload.findUniqueOrThrow({ where: { id } })).toMatchObject({
+      expect(
+        await owner.orm.public.HighlightUpload.where({ id })
+          .first()
+          .then((row) => requireRow(row, 'HighlightUpload')),
+      ).toMatchObject({
         status: 'VALIDATING',
       });
     });
 
     it('cannot approve every queued upload of every user in one statement', async () => {
-      await owner.highlightUpload.deleteMany({});
+      await owner.orm.public.HighlightUpload.where((row) => row.id.isNotNull()).deleteAndCount();
       await queued(null);
       await queued(-60);
       await queued(60);
@@ -814,7 +851,11 @@ describe.skipIf(OWNER_URL === '')('the highlight worker database role on real Po
           `UPDATE highlight_uploads SET status = 'READY', sha256 = repeat('0', 64), duration_ms = 1, scanned_at = now() WHERE status = 'VALIDATING'`,
         ),
       ).rejects.toThrow(/42501|lease|READY/u);
-      expect(await owner.highlightUpload.count({ where: { status: 'READY' } })).toBe(0);
+      expect(
+        await owner.orm.public.HighlightUpload.where({ status: 'READY' })
+          .aggregate((agg) => ({ total: agg.count() }))
+          .then((counted) => counted.total),
+      ).toBe(0);
     });
 
     // Independent review RV-L, item 1: the lease columns are the worker's to write (it claims and renews), so the
@@ -827,19 +868,23 @@ describe.skipIf(OWNER_URL === '')('the highlight worker database role on real Po
     const CLAIM = `check_lease_owner = 'me', check_lease_expires_at = ${NOW} + interval '90 seconds', check_generation = check_generation + 1`;
 
     it('cannot write its own lease on an expired row and then approve it (the reviewer repro)', async () => {
-      await owner.highlightUpload.deleteMany({});
+      await owner.orm.public.HighlightUpload.where((row) => row.id.isNotNull()).deleteAndCount();
       const id = await queued(-3600);
       await expect(
         set(id, `check_lease_owner = 'me', check_lease_expires_at = ${NOW} + interval '1 hour'`),
       ).rejects.toThrow(/lease/u);
       await expect(ready(id, GOOD)).rejects.toThrow(/lease/u);
-      expect(await owner.highlightUpload.findUniqueOrThrow({ where: { id } })).toMatchObject({
+      expect(
+        await owner.orm.public.HighlightUpload.where({ id })
+          .first()
+          .then((row) => requireRow(row, 'HighlightUpload')),
+      ).toMatchObject({
         status: 'VALIDATING',
       });
     });
 
     it('claims only a row nobody holds, with the generation moved up by one and a short lease', async () => {
-      await owner.highlightUpload.deleteMany({});
+      await owner.orm.public.HighlightUpload.where((row) => row.id.isNotNull()).deleteAndCount();
       const held = await queued(60);
       await expect(set(held, CLAIM)).rejects.toThrow(/claims only/u);
       const free = await queued(-60);
@@ -854,16 +899,17 @@ describe.skipIf(OWNER_URL === '')('the highlight worker database role on real Po
     });
 
     it('waits for a retry that is not due: a claim before check_retry_at is refused', async () => {
-      await owner.highlightUpload.deleteMany({});
+      await owner.orm.public.HighlightUpload.where((row) => row.id.isNotNull()).deleteAndCount();
       const id = await queued(null);
-      await owner.$executeRawUnsafe(
+      await runStatement(
+        owner,
         `UPDATE highlight_uploads SET check_retry_at = timezone('utc', now()) + interval '5 minutes' WHERE id = '${id}'`,
       );
       await expect(set(id, CLAIM)).rejects.toThrow(/claims only/u);
     });
 
     it('renews a lease it still holds by a short step, never an expired one and never by hours', async () => {
-      await owner.highlightUpload.deleteMany({});
+      await owner.orm.public.HighlightUpload.where((row) => row.id.isNotNull()).deleteAndCount();
       const held = await queued(60);
       await expect(
         set(held, `check_lease_expires_at = ${NOW} + interval '90 seconds'`),
@@ -879,7 +925,7 @@ describe.skipIf(OWNER_URL === '')('the highlight worker database role on real Po
     });
 
     it('releases a lease only while it is held, with both columns cleared', async () => {
-      await owner.highlightUpload.deleteMany({});
+      await owner.orm.public.HighlightUpload.where((row) => row.id.isNotNull()).deleteAndCount();
       const held = await queued(60);
       const expired = await queued(-60);
       await expect(
@@ -892,7 +938,7 @@ describe.skipIf(OWNER_URL === '')('the highlight worker database role on real Po
     });
 
     it('a verdict is a release: READY or REJECTED that keeps or writes a lease is refused', async () => {
-      await owner.highlightUpload.deleteMany({});
+      await owner.orm.public.HighlightUpload.where((row) => row.id.isNotNull()).deleteAndCount();
       const id = await queued(60);
       await expect(
         ready(
@@ -916,7 +962,7 @@ describe.skipIf(OWNER_URL === '')('the highlight worker database role on real Po
     });
 
     it('changes one upload per statement: a mass touch of queued rows is refused whatever it sets', async () => {
-      await owner.highlightUpload.deleteMany({});
+      await owner.orm.public.HighlightUpload.where((row) => row.id.isNotNull()).deleteAndCount();
       await queued(60);
       await queued(60);
       await expect(
@@ -927,10 +973,15 @@ describe.skipIf(OWNER_URL === '')('the highlight worker database role on real Po
           "UPDATE highlight_uploads SET status = 'REJECTED', failure_code = 'X', check_lease_owner = NULL, check_lease_expires_at = NULL WHERE status = 'VALIDATING'",
         ),
       ).rejects.toThrow(/one upload at a time/u);
-      expect(await owner.highlightUpload.count({ where: { status: 'VALIDATING' } })).toBe(2);
+      expect(
+        await owner.orm.public.HighlightUpload.where({ status: 'VALIDATING' })
+          .aggregate((agg) => ({ total: agg.count() }))
+          .then((counted) => counted.total),
+      ).toBe(2);
       // The owner (the API) is never held to this: its sweeper changes many rows.
       await expect(
-        owner.$executeRawUnsafe(
+        runStatement(
+          owner,
           "UPDATE highlight_uploads SET updated_at = now() WHERE status = 'VALIDATING'",
         ),
       ).resolves.toBe(2);

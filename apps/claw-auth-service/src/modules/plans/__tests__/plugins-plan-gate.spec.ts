@@ -4,15 +4,16 @@
 // unlike every media gate, which is opt-in. The two caps are nullable: null is
 // unlimited, 0 is disabled. Free installs 5 and registers 0 own MCP servers.
 //
-// A fresh database takes the catalog through the seeder's create branch; an
-// upgraded database takes migration 20261013100000_add_plugins_plan_gate. Both
-// are checked here, because a catalog that says one thing and a migration that
-// says another is how a plan ends up with the module off or unlimited by accident.
-import MIGRATION_SQL from '../../../../prisma/migrations/20261013100000_add_plugins_plan_gate/migration.sql?raw';
-import SCHEMA_PRISMA from '../../../../prisma/schema.prisma?raw';
+// A database takes the catalog through the seeder's create branch and the column defaults from
+// the baseline. Both are checked here, because a catalog that says one thing and a column default
+// that says another is how a plan ends up with the module off or unlimited by accident.
+
+import SCHEMA_PRISMA from '../../../../prisma/contract.prisma?raw';
 import SEED_CJS from '../../../../prisma/seed.cjs?raw';
 import catalogData from '../../../../prisma/seeders/plan-catalog.json';
 import type { PlanSeederDb } from '../../../../prisma/seeders/plan-catalog.seeder.cjs';
+import { MIGRATION_SQL } from './support/baseline-sql.helper';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 type PluginsBlock = {
   enabled: boolean;
@@ -179,7 +180,7 @@ describe('plugins plan gate', () => {
           create: async () => Promise.resolve({}),
         },
         planFeatureRule: {
-          upsert: async () => Promise.resolve({}),
+          createMany: async ({ data }) => Promise.resolve({ count: data.length }),
           count: async () => Promise.resolve(0),
         },
         planModelAccess: { count: async () => Promise.resolve(0) },
@@ -192,7 +193,7 @@ describe('plugins plan gate', () => {
       const { run } = await import('../../../../prisma/seeders/plan-catalog.seeder.cjs');
       const { db, created } = makeDb({});
 
-      await run(db);
+      await run(prismaDouble(db));
 
       expect(created.length).toBe(7);
       for (const data of created) {
@@ -217,7 +218,7 @@ describe('plugins plan gate', () => {
         },
       });
 
-      await run(db);
+      await run(prismaDouble(db));
 
       const free = updated.find((entry) => entry.id === 'free-id');
       expect(free?.data.allowPlugins).toBe(true);
@@ -225,7 +226,7 @@ describe('plugins plan gate', () => {
       expect(free?.data.maxUserMcpServers).toBe(0);
     });
 
-    it('leaves the plugin columns of an administrator-edited plan to the migration', async () => {
+    it('leaves the plugin columns of an administrator-edited plan alone', async () => {
       const { run } = await import('../../../../prisma/seeders/plan-catalog.seeder.cjs');
       const { db, updated } = makeDb({
         pro: {
@@ -241,7 +242,7 @@ describe('plugins plan gate', () => {
         },
       });
 
-      await run(db);
+      await run(prismaDouble(db));
 
       const pro = updated.find((entry) => entry.id === 'pro-id');
       expect(pro?.data).not.toHaveProperty('allowPlugins');
@@ -261,7 +262,7 @@ describe('plugins plan gate', () => {
         },
       });
 
-      await run(db);
+      await run(prismaDouble(db));
 
       const free = updated.find((entry) => entry.id === 'free-id');
       expect(free?.data.modelAccessMode).toBe('ALLOW_COST_CLASSES');
@@ -281,7 +282,7 @@ describe('plugins plan gate', () => {
       });
       db.planModelAccess.count = async () => Promise.resolve(1);
 
-      await run(db);
+      await run(prismaDouble(db));
 
       const free = updated.find((entry) => entry.id === 'free-id');
       expect(free?.data.modelAccessMode).toBe('ALLOW_ALL');
@@ -289,46 +290,11 @@ describe('plugins plan gate', () => {
     });
   });
 
-  describe('migration 20261013100000_add_plugins_plan_gate (upgraded databases)', () => {
-    const sql = MIGRATION_SQL;
-
+  describe('baseline columns', () => {
     it('adds the gate defaulting to true and the caps defaulting to the Free values', () => {
-      expect(sql).toContain(
-        'ADD COLUMN IF NOT EXISTS "allow_plugins" BOOLEAN NOT NULL DEFAULT true',
-      );
-      expect(sql).toContain('ADD COLUMN IF NOT EXISTS "max_installed_plugins" INTEGER DEFAULT 5');
-      expect(sql).toContain('ADD COLUMN IF NOT EXISTS "max_user_mcp_servers" INTEGER DEFAULT 0');
-    });
-
-    it('is idempotent: every column add is guarded and every cap update keys off the default', () => {
-      expect(sql).not.toMatch(/ADD COLUMN "/);
-      const capUpdates = sql.split('\n').filter((line) => line.includes('SET "max_'));
-      expect(capUpdates.length).toBeGreaterThan(0);
-      for (const line of capUpdates) {
-        expect(line).toMatch(/AND "max_(installed_plugins" = 5|user_mcp_servers" = 0)/);
-      }
-    });
-
-    it('never rewrites allow_plugins, so a re-run cannot re-enable a plan an admin disabled', () => {
-      expect(sql).not.toMatch(/UPDATE\s+"plans"\s+SET\s+"allow_plugins"/);
-    });
-
-    it('moves each tier to the same caps the catalog carries', () => {
-      expect(sql).toContain(`SET "max_installed_plugins" = 10 WHERE "slug" = 'starter'`);
-      expect(sql).toContain(`SET "max_installed_plugins" = 25 WHERE "slug" = 'plus'`);
-      expect(sql).toContain(`SET "max_installed_plugins" = 50 WHERE "slug" = 'pro'`);
-      expect(sql).toContain(`SET "max_installed_plugins" = 100 WHERE "slug" IN ('team', 'scale')`);
-      expect(sql).toContain(`SET "max_installed_plugins" = NULL WHERE "slug" = 'unlimited'`);
-      expect(sql).toContain(`SET "max_user_mcp_servers" = 3 WHERE "slug" = 'starter'`);
-      expect(sql).toContain(`SET "max_user_mcp_servers" = 5 WHERE "slug" = 'plus'`);
-      expect(sql).toContain(`SET "max_user_mcp_servers" = 10 WHERE "slug" = 'pro'`);
-      expect(sql).toContain(`SET "max_user_mcp_servers" = 25 WHERE "slug" IN ('team', 'scale')`);
-      expect(sql).toContain(`SET "max_user_mcp_servers" = NULL WHERE "slug" = 'unlimited'`);
-    });
-
-    it('never touches Free: it keeps the column defaults of 5 installs and 0 own servers', () => {
-      expect(sql).not.toMatch(/SET "max_[a-z_]+" = [0-9NULL]+ WHERE "slug" = 'free'/);
-      expect(sql).not.toMatch(/SET "max_[a-z_]+" = [0-9NULL]+ WHERE "slug" IN \('trial'/);
+      expect(MIGRATION_SQL).toContain('"allow_plugins" bool DEFAULT true NOT NULL');
+      expect(MIGRATION_SQL).toContain('"max_installed_plugins" int4 DEFAULT 5');
+      expect(MIGRATION_SQL).toContain('"max_user_mcp_servers" int4 DEFAULT 0');
     });
   });
 

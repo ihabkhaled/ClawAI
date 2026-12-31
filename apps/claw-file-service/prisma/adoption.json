@@ -1,0 +1,20 @@
+{
+  "prisma7Migrations": [
+    "20260404145312_init",
+    "20260408230501_add_file_content_column",
+    "20260530230043_add_file_retention_and_archive",
+    "20260912120000_add_extracted_text_and_pending_default",
+    "20260923120000_add_file_archive_path",
+    "20260930120000_add_published_artifacts",
+    "20261201120000_add_transcription_platform_costs",
+    "20261201220000_flag_estimated_transcription_costs",
+    "20261203120000_add_deleted_accounts",
+    "20261211120000_add_file_purpose",
+    "20261212150000_tunable_settings",
+    "20261222120000_add_file_provenance",
+    "20261224200000_payg_pending_finalizes",
+    "20261224210000_stt_models_follow_current_defaults",
+    "20261231040000_add_web_picture_purpose",
+    "20261231040100_restore_web_picture_purpose"
+  ]
+}

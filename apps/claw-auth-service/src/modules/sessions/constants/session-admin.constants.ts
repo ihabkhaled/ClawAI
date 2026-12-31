@@ -30,3 +30,33 @@ export const GLOBAL_PASSWORD_FAILURE_KEY_PREFIX = 'auth:session-global-pw-fail:'
 
 /** Safety cap for the system-wide kill loop: 10,000 batches of REVOCATION_BATCH_SIZE rows. */
 export const MAX_GLOBAL_BATCHES = 10_000;
+
+/** A fragment's own row list: only its text and values are spliced into a statement, this is not read. */
+export const SESSION_FRAGMENT_ROW = { part: 'pg/int4@1' } as const;
+
+const OPTIONAL_TEXT = { codecId: 'pg/text@1', nullable: true } as const;
+const OPTIONAL_TIME = { codecId: 'pg/timestamp-date@1', nullable: true } as const;
+
+/** The columns of the family list, each with the codec that reads it. */
+export const SESSION_FAMILY_ROW = {
+  family_id: 'pg/text@1',
+  state: 'pg/text@1',
+  ip_address: OPTIONAL_TEXT,
+  country_code: OPTIONAL_TEXT,
+  user_agent: OPTIONAL_TEXT,
+  os: OPTIONAL_TEXT,
+  browser: OPTIONAL_TEXT,
+  device_kind: OPTIONAL_TEXT,
+  client_kind: 'pg/text@1',
+  client_name: OPTIONAL_TEXT,
+  persistent: 'pg/bool@1',
+  login_at: 'pg/timestamp-date@1',
+  last_used_at: 'pg/timestamp-date@1',
+  expires_at: 'pg/timestamp-date@1',
+  rotations: 'pg/int4@1',
+  terminated_at: OPTIONAL_TIME,
+  termination_reason: OPTIONAL_TEXT,
+  terminated_by_user_id: OPTIONAL_TEXT,
+  terminated_by_name: OPTIONAL_TEXT,
+  total: 'pg/int4@1',
+} as const;

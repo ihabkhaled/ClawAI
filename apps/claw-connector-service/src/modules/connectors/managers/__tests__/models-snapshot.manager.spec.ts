@@ -14,6 +14,7 @@ type Row = {
   learnedMaxOutputTokens?: number | null;
   exposure: string;
   kind: string;
+  effortValues: string[];
 };
 
 function makeRow(overrides: Partial<Row> = {}): Row {
@@ -27,6 +28,7 @@ function makeRow(overrides: Partial<Row> = {}): Row {
     maxContextTokens: 128_000,
     exposure: 'UNEXPOSED',
     kind: 'CHAT',
+    effortValues: [],
     ...overrides,
   };
 }

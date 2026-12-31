@@ -15,6 +15,7 @@ import { HighlightEngineHealthService } from '../services/highlight-engine-healt
 import { HighlightEnginePortsService } from '../services/highlight-engine-ports.service';
 import { HighlightStageRegistryService } from '../services/highlight-stage-registry.service';
 import {
+  closePrisma,
   createEngine,
   createPrisma,
   type Engine,
@@ -83,7 +84,7 @@ afterEach(async () => {
   vi.restoreAllMocks();
 });
 afterAll(async () => {
-  await prisma.$disconnect?.();
+  await closePrisma(prisma);
 });
 
 describe('stage registry', () => {

@@ -1,8 +1,8 @@
+import { type JsonValue } from '@prisma/orm-postgres/contract-types';
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { randomBytes } from 'node:crypto';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
 import { EventPattern } from '@claw/shared-types';
-import { Prisma } from '../../../generated/prisma';
 import { AgentSessionRepository } from '../repositories/agent-session.repository';
 import { BusinessException } from '../../../common/errors/business.exception';
 import { EntityNotFoundException } from '../../../common/errors/entity-not-found.exception';
@@ -39,8 +39,7 @@ export class AgentSessionService {
       agentVersion: dto.agentVersion,
       status: AgentSessionStatus.CONNECTED,
       lastHeartbeatAt: new Date(),
-      metadata:
-        dto.metadata !== undefined ? (dto.metadata as Prisma.InputJsonValue) : Prisma.DbNull,
+      metadata: dto.metadata !== undefined ? (dto.metadata as JsonValue) : null,
     });
     void this.publishEvent(EventPattern.AGENT_SESSION_CONNECTED, { sessionId: session.id, userId });
     this.logger.log(`Agent session registered: ${session.id} (${dto.hostname})`);
@@ -70,9 +69,8 @@ export class AgentSessionService {
       agentVersion: dto.agentVersion,
       status: AgentSessionStatus.CONNECTED,
       lastHeartbeatAt: new Date(),
-      device: { connect: { id: device.deviceId } },
-      metadata:
-        dto.metadata !== undefined ? (dto.metadata as Prisma.InputJsonValue) : Prisma.DbNull,
+      deviceId: device.deviceId,
+      metadata: dto.metadata !== undefined ? (dto.metadata as JsonValue) : null,
     });
     void this.publishEvent(EventPattern.AGENT_SESSION_CONNECTED, {
       sessionId: session.id,

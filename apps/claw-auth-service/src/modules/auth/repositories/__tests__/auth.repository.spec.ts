@@ -4,6 +4,7 @@ import { SessionClientKind } from '../../enums/session-client-kind.enum';
 import { SessionTerminationReason } from '../../../sessions/enums/session-termination-reason.enum';
 import { AuthRepository } from '../auth.repository';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('AuthRepository', () => {
   let repository: AuthRepository;
@@ -41,7 +42,7 @@ describe('AuthRepository', () => {
     };
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [AuthRepository, { provide: PrismaService, useValue: prismaMock }],
+      providers: [AuthRepository, { provide: PrismaService, useValue: prismaDouble(prismaMock) }],
     }).compile();
 
     repository = module.get<AuthRepository>(AuthRepository);

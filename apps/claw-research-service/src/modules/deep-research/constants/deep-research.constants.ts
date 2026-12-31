@@ -1,3 +1,4 @@
+import type { ResearchJobFields } from '../types/deep-job-condition.types';
 import { DeepJobRefusal } from '../enums/deep-job-refusal.enum';
 import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 import type { DeepJobPlanDefaults, DeepJobSettings } from '../types/deep-research.types';
@@ -25,9 +26,9 @@ export const DEEP_JOB_CONCURRENCY_CEILING = 5;
 export const DEEP_PAGES_FINISH_FACTOR = 2;
 
 /** First come, first served by the moment a job was accepted; the id breaks a tie the same way every time. */
-export const DEEP_QUEUE_ORDER: Array<{ createdAt: 'asc' } | { id: 'asc' }> = [
-  { createdAt: 'asc' },
-  { id: 'asc' },
+export const DEEP_QUEUE_ORDER = [
+  (job: ResearchJobFields) => job.createdAt.asc(),
+  (job: ResearchJobFields) => job.id.asc(),
 ];
 // invariant(security): absolute ceilings of the admin job-limits row; a saved value above them is refused.
 export const DEEP_JOB_PER_USER_CEILING = 3;
@@ -133,9 +134,7 @@ export const DEEP_JOB_ACADEMIC_WEIGHT = 1;
 
 // Dry-query, failure, resume, plan-retry and job-lifetime numbers are registry keys `research.deepJob.*`.
 
-// invariant(provider-limit): interactive-transaction waits must stay under the connection pool and statement limits, so an admin cannot usefully change them.
-export const DEEP_JOB_TX_MAX_WAIT_MS = 5000;
-// invariant(provider-limit): the same pool-bound family; a longer transaction would hold a pooled connection past the lease.
+// invariant(provider-limit): pool-bound; a longer transaction would hold a pooled connection past the lease.
 export const DEEP_JOB_TX_TIMEOUT_MS = 20_000;
 
 export const DEEP_JOB_BUNDLE_ITEMS = 40;

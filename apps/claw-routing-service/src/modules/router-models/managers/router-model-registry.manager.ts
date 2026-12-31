@@ -2,7 +2,7 @@ import { recordGet } from '../../../common/utilities/record-lookup.utility';
 import { Injectable, Logger, Optional } from '@nestjs/common';
 import { EventPattern } from '@claw/shared-types';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
-import { type ModelLifecycle, type Prisma } from '../../../generated/prisma';
+import { type ModelLifecycle } from '../../../generated/prisma';
 import { OVERRIDE_MANAGED_FIELDS } from '../constants/router-models.constants';
 import { type CreateRouterModelDto } from '../dto/create-router-model.dto';
 import { type UpdateRouterModelDto } from '../dto/update-router-model.dto';
@@ -10,6 +10,7 @@ import { RouterAdminOverrideRepository } from '../repositories/router-admin-over
 import { RouterModelRegistryRepository } from '../repositories/router-model-registry.repository';
 import {
   type RouterAdminOverrideRecord,
+  type RouterModelRegistryCreate,
   type RouterModelRegistryRecord,
 } from '../types/router-model-registry.types';
 import {
@@ -124,7 +125,7 @@ export class RouterModelRegistryManager {
     }
   }
 
-  private dtoToCreateInput(dto: CreateRouterModelDto): Prisma.RouterModelRegistryCreateInput {
+  private dtoToCreateInput(dto: CreateRouterModelDto): RouterModelRegistryCreate {
     return {
       provider: dto.provider,
       modelKey: dto.modelKey,

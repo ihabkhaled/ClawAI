@@ -119,7 +119,7 @@ Prisma-schema change earns the full stop → rm → rmi → build cycle.
 
 ## Landing a big batch cheaply (added 2026-10-03)
 
-1. `npm run main:pull` (no stash, [rules/23](../rules/23-git-commits-hooks-and-release-gates.md) item 10), then rebuild shared `dist` and run `prisma generate`
+1. `npm run main:pull` (no stash, [rules/23](../rules/23-git-commits-hooks-and-release-gates.md) item 10), then rebuild shared `dist` and run `npm run prisma:generate`
    in any service that fails typecheck ([rules/48](../rules/48-lint-and-test-only-what-changed.md) item 8).
 2. `git diff --name-only HEAD` -> `node tools/lint/lint-files.mjs <changed files>` and `npx vitest run <matching spec>`;
    `npm run typecheck` only in touched workspaces. No root-level gates.

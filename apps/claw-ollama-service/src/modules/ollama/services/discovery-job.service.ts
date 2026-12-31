@@ -61,7 +61,7 @@ export class DiscoveryJobService {
       );
     }
     const run = await this.runRepo.create({
-      source: { connect: { id: primarySource.id } },
+      sourceId: primarySource.id,
       status: DiscoveryRunStatus.RUNNING,
       isDryRun: input.isDryRun,
       triggeredBy: input.triggeredBy,

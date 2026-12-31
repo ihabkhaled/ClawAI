@@ -1,7 +1,6 @@
 import { type Mock, vi } from 'vitest';
 import { CrossThreadRetrievalRepository } from '../cross-thread-retrieval.repository';
-
-import type { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 function repositoryWith(options: { thread?: unknown; family?: unknown[] }): {
   repository: CrossThreadRetrievalRepository;
@@ -12,10 +11,10 @@ function repositoryWith(options: { thread?: unknown; family?: unknown[] }): {
   const findFirst = vi.fn().mockResolvedValue(options.thread ?? null);
   const threadFindMany = vi.fn().mockResolvedValue(options.family ?? []);
   const messageFindMany = vi.fn().mockResolvedValue([]);
-  const prisma = {
+  const prisma = prismaDouble({
     chatThread: { findFirst, findMany: threadFindMany },
     chatMessage: { findMany: messageFindMany },
-  } as unknown as PrismaService;
+  });
   return {
     repository: new CrossThreadRetrievalRepository(prisma),
     findFirst,

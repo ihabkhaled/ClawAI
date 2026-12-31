@@ -17,23 +17,22 @@ export class LoadEventsRepository {
     errorMessage?: string | null;
   }): Promise<void> {
     this.logger.log(`record: model=${payload.modelId} event=${payload.eventType}`);
-    await this.prisma.modelLoadEvent.create({
-      data: {
-        modelId: payload.modelId,
-        eventType: payload.eventType,
-        pid: payload.pid ?? null,
-        port: payload.port ?? null,
-        errorMessage: payload.errorMessage ?? null,
-      },
+    await this.prisma.orm.public.ModelLoadEvent.create({
+      modelId: payload.modelId,
+      eventType: payload.eventType,
+      pid: payload.pid ?? null,
+      port: payload.port ?? null,
+      errorMessage: payload.errorMessage ?? null,
     });
   }
 
   async findRecent(limit: number): Promise<RecentLoadEvent[]> {
     this.logger.debug(`findRecent: limit=${limit}`);
-    const rows = await this.prisma.modelLoadEvent.findMany({
-      orderBy: { occurredAt: 'desc' },
-      take: limit,
-    });
+    const rows = await this.prisma.orm.public.ModelLoadEvent.orderBy((event) =>
+      event.occurredAt.desc(),
+    )
+      .limit(limit)
+      .all();
     return rows.map((row) => ({
       id: row.id,
       modelId: row.modelId,

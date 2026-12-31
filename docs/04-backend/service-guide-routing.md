@@ -6,7 +6,7 @@
 | ----------- | --------------------------- |
 | Port        | 4004                        |
 | Database    | PostgreSQL (`claw_routing`) |
-| ORM         | Prisma 5.20                 |
+| ORM         | Prisma 8                    |
 | Env prefix  | `ROUTING_`                  |
 | Nginx route | `/api/v1/routing/*`         |
 

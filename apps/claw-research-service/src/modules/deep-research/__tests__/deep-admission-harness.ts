@@ -46,7 +46,7 @@ const ACTIVE: string[] = [
 
 /** The repository's admission rules in memory: one lock, unique request key, pending rows, conditional activation. */
 export class FakeAdmissionStore {
-  readonly rows = new Map<string, ResearchJob>();
+  readonly rows: Map<string, ResearchJob> = new Map();
   private counter = 0;
   /** Throws once on the next `activate`, to stand in for a process that dies after auth-service said yes. */
   dieOnNextActivate = false;

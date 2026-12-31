@@ -39,7 +39,7 @@ function main() {
   for (const service of services) {
     try {
       console.warn(`\n▶ ${service}`);
-      execFileSync('npx', ['prisma', 'db', 'seed'], {
+      execFileSync('npm', ['run', 'seed'], {
         cwd: join(APPS_DIR, service),
         stdio: 'inherit',
         shell: process.platform === 'win32',

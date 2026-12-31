@@ -39,9 +39,9 @@ describe('source discipline', () => {
     expect(offenders).toEqual([]);
   });
 
-  it('seeds with ON CONFLICT DO NOTHING and has no upsert anywhere', () => {
+  it('seeds by skipping a taken key and has no upsert anywhere', () => {
     const text = files.map((file) => readFileSync(file, 'utf8')).join('\n');
-    expect(text).toContain('ON CONFLICT ("key") DO NOTHING');
+    expect(text).toContain("onConflict: 'skip'");
     expect(text).not.toMatch(/DO UPDATE|\.upsert\(/u);
   });
 

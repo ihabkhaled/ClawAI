@@ -4,7 +4,7 @@ summary: Add a Prisma model to a service schema, then its repository and types.
 task_keywords:
   [
     prisma model,
-    schema.prisma,
+    contract.prisma,
     add table,
     new model,
     prisma client,
@@ -25,7 +25,7 @@ validation_lane: the hooks (git commit, then git push) gate this change for its 
 
 # Skill: Add a Prisma Model
 
-Each service owns its PostgreSQL schema in `apps/claw-<service>-service/prisma/schema.prisma`. Adding a model means editing the schema, generating the client, migrating, and adding a repository — never crossing another service's DB.
+Each service owns its PostgreSQL schema in `apps/claw-<service>-service/prisma/contract.prisma`. Adding a model means editing the contract, planning a migration (which emits the client), and adding a repository — never crossing another service's DB.
 
 ## When to use
 
@@ -41,23 +41,23 @@ Each service owns its PostgreSQL schema in `apps/claw-<service>-service/prisma/s
 
 - [`./resolve-task-context.md`](./resolve-task-context.md).
 - [`../rules/02-backend-rules.md`](../rules/02-backend-rules.md), [`../docs/03-architecture/data-ownership.md`](../docs/03-architecture/data-ownership.md).
-- The service's existing `prisma/schema.prisma` for naming + relation conventions.
+- The service's existing `prisma/contract.prisma` for naming + relation conventions.
 
 ## Repository discovery steps
 
-1. Read `prisma/schema.prisma` for the `provider`, existing models, enum + index conventions.
+1. Read `prisma/contract.prisma` for the existing models, enum + index conventions.
 2. Check whether the change is additive (safe) or requires a backfill.
 3. Identify which columns are sensitive and must be stripped in the repository mapping.
 
 ## Tests-first plan
 
-- Repository spec with a mocked Prisma client: assert create/find/update/delete map correctly and null-on-absence holds.
+- Repository spec with `prismaDouble(mock)`: assert create/find/update/delete map correctly and null-on-absence holds.
 
 ## Implementation steps
 
-1. Add the `model` block to `schema.prisma` — explicit `@id`, timestamps (`createdAt`/`updatedAt`), relations, and indexes.
+1. Add the `model` block inside `namespace public` in `contract.prisma` — explicit `@id @onCreate(cuid(2))`, timestamps (`createdAt`/`updatedAt`), `@@map`, relations, and indexes.
 2. Prefer additive columns (nullable or defaulted) so the migration is reversible; see [`./add-migration.md`](./add-migration.md).
-3. Run `npx prisma generate` then `npx prisma migrate dev --name <name>` inside the service dir.
+3. Run `npm run migrate:dev -- --name <name>` inside the service dir, then `npm run migrate`.
 4. Add a repository (`<name>.repository.ts`) exposing one DB op per method, returning data-or-null, stripping sensitive fields — per [`./create-repository.md`](./create-repository.md).
 5. Add explicit types to `types/` (do not export raw Prisma types across the service boundary if they leak fields).
 6. If a service is user-facing, sync the FE type in `apps/claw-frontend/src/types/` to mirror BE field names verbatim.
@@ -65,19 +65,19 @@ Each service owns its PostgreSQL schema in `apps/claw-<service>-service/prisma/s
 ## Security considerations
 
 - Sensitive columns (encrypted blobs, hashes) are stored encrypted and stripped in the repository response mapping.
-- Prisma ORM only — no raw SQL (OWASP A03).
+- Prisma ORM only ([rules/10](../rules/10-repositories-and-persistence.md)) — no raw SQL (OWASP A03).
 - Never add a foreign key across service databases; each service owns its data.
 
 ## Failure modes
 
-- Editing schema but forgetting `prisma generate`/`migrate` → runtime client mismatch.
+- Editing the contract but forgetting `migrate:dev`/`migrate` → runtime client mismatch.
 - Destructive column drop/rename without a backfill → data loss on deploy.
 - Returning the raw model with sensitive fields intact.
 
 ## Validation commands
 
 ```bash
-cd apps/claw-<service>-service && npx prisma generate && cd -
+cd apps/claw-<service>-service && npm run prisma:generate && cd -
 # The hooks gate the change for its type (rules/23-git-commits-hooks-and-release-gates.md, gate matrix)
 git add <explicit paths>
 git commit -m "<type>(<scope>): <subject>" -m "Docs: updated <what>"

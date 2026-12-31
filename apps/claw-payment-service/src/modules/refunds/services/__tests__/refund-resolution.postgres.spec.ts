@@ -9,11 +9,13 @@ import {
   buildRealWorld,
   insertSession,
   insertTopupSession,
+  must,
   newUser,
   payment,
   PRICE_MINOR,
   type RealWorld,
 } from '../../../checkout/services/__tests__/support/real-database.harness';
+import { outboxEventsOfUser } from '../../../outbox/utilities/outbox-events-of-user.utility';
 import { RefundCompletionService } from '../refund-completion.service';
 import { RefundResolutionService } from '../refund-resolution.service';
 import { BillingRecordService } from '../../../billing/services/billing-record.service';
@@ -57,7 +59,7 @@ describe.skipIf(URL === undefined)('closing an unanswered refund', () => {
     );
   }, 60_000);
 
-  afterAll(async () => world.prisma.$disconnect());
+  afterAll(async () => world.prisma.close());
 
   beforeEach(() => {
     audit.record.mockClear();
@@ -76,7 +78,7 @@ describe.skipIf(URL === undefined)('closing an unanswered refund', () => {
       ? await insertTopupSession(world, userId)
       : await insertSession(world, userId, { gateway });
     await world.activation.activate(payment(session.id, `cap-${session.id}`));
-    const charge = await world.prisma.paymentTransaction.findFirstOrThrow({ where: { userId } });
+    const charge = await must(world.prisma.orm.public.PaymentTransaction.where({ userId }).first());
     await world.refundManager
       .request({
         requestedByUserId: 'admin',
@@ -86,9 +88,9 @@ describe.skipIf(URL === undefined)('closing an unanswered refund', () => {
         reason: 'asked',
       })
       .catch(() => undefined);
-    const refund = await world.prisma.refund.findFirstOrThrow({
-      where: { paymentTransactionId: charge.id },
-    });
+    const refund = await must(
+      world.prisma.orm.public.Refund.where({ paymentTransactionId: charge.id }).first(),
+    );
     world.paypal.refundCapture.mockClear();
     world.paymob.refund.mockClear();
     return { userId, chargeId: charge.id, refundId: refund.id };
@@ -108,23 +110,29 @@ describe.skipIf(URL === undefined)('closing an unanswered refund', () => {
     });
 
   const booked = async (userId: string): Promise<{ reversals: number; events: string[] }> => ({
-    reversals: await world.prisma.paymentTransaction.count({ where: { userId, type: 'REFUND' } }),
+    reversals: await world.prisma.orm.public.PaymentTransaction.where({ userId, type: 'REFUND' })
+      .aggregate((rows) => ({ total: rows.count() }))
+      .then((found) => found.total),
     events: (
-      await world.prisma.outboxEvent.findMany({
-        where: {
-          payloadJson: { path: ['userId'], equals: userId },
-          pattern: {
-            in: [EventPattern.BILLING_PAYMENT_REFUNDED, EventPattern.BILLING_CREDIT_TOPUP_REVERSED],
-          },
-        },
-      })
+      await outboxEventsOfUser(world.prisma.orm, userId)
+        .where((event) =>
+          event.pattern.in([
+            EventPattern.BILLING_PAYMENT_REFUNDED,
+            EventPattern.BILLING_CREDIT_TOPUP_REVERSED,
+          ]),
+        )
+        .all()
     ).map((event) => event.pattern),
   });
 
   const isSomeoneWaiting = async (): Promise<boolean> => {
-    const rows = await world.prisma.$queryRaw<{ waiting: bigint }[]>`
-      SELECT count(*) AS "waiting" FROM pg_stat_activity
-      WHERE datname = current_database() AND wait_event_type = 'Lock'`;
+    const rows = await world.prisma.query(
+      world.prisma.raw.sql`
+        SELECT count(*)::text AS "waiting" FROM pg_stat_activity
+        WHERE datname = current_database() AND wait_event_type = 'Lock'`
+        .returnsRow({ waiting: 'pg/text@1' })
+        .build(),
+    );
     return Number(rows[0]?.waiting ?? 0) > 0;
   };
 
@@ -140,10 +148,10 @@ describe.skipIf(URL === undefined)('closing an unanswered refund', () => {
       reversals: 1,
       events: [EventPattern.BILLING_PAYMENT_REFUNDED],
     });
-    const subscription = await world.prisma.subscription.findFirstOrThrow({ where: { userId } });
+    const subscription = await must(world.prisma.orm.public.Subscription.where({ userId }).first());
     expect(subscription.status).toBe(SubscriptionStatus.REFUNDED);
     await expect(
-      world.prisma.refund.findUniqueOrThrow({ where: { id: refundId } }),
+      must(world.prisma.orm.public.Refund.where({ id: refundId }).first()),
     ).resolves.toMatchObject({ status: 'SUCCEEDED', providerRefundId: `dash-${refundId}` });
     expect(sent()).toBe(0);
   });
@@ -188,7 +196,7 @@ describe.skipIf(URL === undefined)('closing an unanswered refund', () => {
     await paid(refundId, 'admin-7');
 
     await expect(
-      world.prisma.refundResolution.findUniqueOrThrow({ where: { refundId } }),
+      must(world.prisma.orm.public.RefundResolution.where({ refundId }).first()),
     ).resolves.toMatchObject({
       resolvedByUserId: 'admin-7',
       outcome: 'REFUNDED',
@@ -213,7 +221,11 @@ describe.skipIf(URL === undefined)('closing an unanswered refund', () => {
       const losers = settled.filter((one) => one.status === 'rejected');
       expect(losers).toHaveLength(1);
       expect(losers[0]).toMatchObject({ reason: { code: 'REFUND_NOT_UNKNOWN' } });
-      await expect(world.prisma.refundResolution.count({ where: { refundId } })).resolves.toBe(1);
+      await expect(
+        world.prisma.orm.public.RefundResolution.where({ refundId })
+          .aggregate((rows) => ({ total: rows.count() }))
+          .then((found) => found.total),
+      ).resolves.toBe(1);
       expect((await booked(userId)).reversals).toBeLessThanOrEqual(1);
     }
   }, 120_000);
@@ -239,7 +251,7 @@ describe.skipIf(URL === undefined)('closing an unanswered refund', () => {
 
     await expect(claim).resolves.toBe(false);
     await expect(
-      world.prisma.refund.findUniqueOrThrow({ where: { id: refundId } }),
+      must(world.prisma.orm.public.Refund.where({ id: refundId }).first()),
     ).resolves.toMatchObject({ status: 'FAILED', failureCode: 'CONFIRMED_NOT_REFUNDED' });
   });
 

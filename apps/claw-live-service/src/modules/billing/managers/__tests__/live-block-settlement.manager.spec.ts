@@ -304,7 +304,9 @@ describe('LiveBlockSettlementManager', () => {
 
   it('is idempotent: a retried block whose key is already written is skipped', async () => {
     const { manager, repository, paid } = setup({ freeUsed: 1800 });
-    repository.transaction.mockRejectedValue(Object.assign(new Error('dup'), { code: 'P2002' }));
+    repository.transaction.mockRejectedValue(
+      Object.assign(new Error('dup'), { sqlState: '23505' }),
+    );
     const result = await manager.settle(block({ paidApprovedAt: NOW }), ctx());
     expect(result.outcome).toBe(LiveSettleOutcome.SKIPPED);
     expect(paid.finalize).not.toHaveBeenCalled();

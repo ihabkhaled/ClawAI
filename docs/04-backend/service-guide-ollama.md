@@ -6,7 +6,7 @@
 | ----------- | -------------------------- |
 | Port        | 4008                       |
 | Database    | PostgreSQL (`claw_ollama`) |
-| ORM         | Prisma 5.22                |
+| ORM         | Prisma 8                   |
 | Env prefix  | `OLLAMA_`                  |
 | Nginx route | `/api/v1/ollama/*`         |
 

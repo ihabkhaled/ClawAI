@@ -1,0 +1,1875 @@
+// use prisma-8
+
+capabilities {
+  conn.interactiveTransactions
+  db.checkConstraint
+  db.defaultInInsert
+  db.distinctOn
+  db.forKeyShare
+  db.forNoKeyUpdate
+  db.forShare
+  db.forUpdate
+  db.fullJoin
+  db.indexNullsOrder
+  db.insertOnConflictSkip
+  db.insertOnConflictTarget
+  db.insertOnConflictWithoutTarget
+  db.jsonAgg
+  db.jsonAggWithoutTruncation
+  db.lateral
+  db.lockNowait
+  db.lockOf
+  db.lockSkipLocked
+  db.outerReferencesInDerivedTables
+  db.returning
+  db.rightJoin
+  db.scalarList
+}
+
+namespace public {
+  /// One long recorded video and everything the user asked for. The lease columns
+  /// (leaseOwner, leaseExpiresAt, generation) are the fencing token of the engine.
+  model HighlightJob {
+    id                     String                         @id @onCreate(cuid(2))
+    userId                 String                         @map("user_id")
+    /// The plan the job was admitted under; its limits and price come from the pinned policy version.
+    planSlug               String                         @map("plan_slug")
+    status                 pg.enum(HighlightJobStatus)    @default("QUEUED")
+    currentStage           pg.enum(HighlightStage)?       @map("current_stage")
+    progressPercent        Int                            @default(0) @map("progress_percent")
+    idempotencyKey         String                         @map("idempotency_key")
+    /// sha256 of the canonical create request: the same key with another hash is a 409.
+    requestHash            String                         @map("request_hash")
+    /// PRIVATE: may carry a share token. Never returned, logged or sent in an event.
+    sourceUrl              String                         @map("source_url")
+    sourceIdentity         String                         @map("source_identity")
+    platform               pg.enum(LivePlatform)
+    /// The canonical watch URL we built: the only URL a download tool receives. For an UPLOAD it is
+    /// `upload:<id>`, never a link, and no download tool ever sees it.
+    watchUrl               String                         @map("watch_url")
+    /// UPLOAD: the video is a file the user uploaded (`platform` then holds a placeholder, never shown).
+    sourceKind             pg.enum(HighlightSourceKind)   @default("LINK") @map("source_kind")
+    /// The `highlight_uploads` row an UPLOAD job reads. Unique: one upload feeds one job.
+    sourceUploadId         String?                        @map("source_upload_id")
+    /// YouTube-link job: the channel id proven (videos.list) to own the video, set once by the API when
+    /// the user's connected channel was checked against it (ADR-258). Never a link, never shown.
+    sourceChannelId        String?                        @map("source_channel_id")
+    title                  String?
+    durationMs             Int                            @map("duration_ms")
+    outputLanguage         String                         @map("output_language")
+    aspect                 pg.enum(HighlightAspect)
+    clipCount              Int                            @map("clip_count")
+    clipMinMs              Int                            @map("clip_min_ms")
+    clipMaxMs              Int                            @map("clip_max_ms")
+    categories             pg.enum(HighlightCategory)[] @default([])
+    /// At most 500 characters of untrusted user text.
+    userNote               String?                        @map("user_note")
+    /// ADR-270: how the user wants titles, descriptions, tags and translated captions worded.
+    styleInstructions      String?                        @map("style_instructions")
+    visibility             pg.enum(HighlightVisibility)   @default("PRIVATE")
+    autoUpload             Boolean                        @default(false) @map("auto_upload")
+    /// Plain id: ownership is checked in the service, and an unlinked account keeps the job.
+    youtubeAccountId       String?                        @map("youtube_account_id")
+    /// ONLY the upload declarations: { madeForKids, paidPromotion, syntheticMedia, notifySubscribers }
+    /// (HighlightPublishDeclarations). Visibility, auto-upload and the account are the three columns
+    /// above, the single source of truth; HighlightJobRuntime.publish is built from all four.
+    publishDefaults        Json(storage: jsonb)           @default(json`{}`) @map("publish_defaults")
+    /// ADR-260: why the auto-upload chosen at creation sent nothing (a HighlightErrorCode, the video is not on the
+    /// connected channel). Set once by the API when the job finishes; never a link, never an id. Null = nothing to say.
+    autoUploadNote         String?                        @map("auto_upload_note")
+    policyVersion          Int                            @map("policy_version")
+    estimateLowMicroUsd    BigInt                         @map("estimate_low_micro_usd")
+    estimateHighMicroUsd   BigInt                         @map("estimate_high_micro_usd")
+    approvedMaxMicroUsd    BigInt                         @map("approved_max_micro_usd")
+    chargedMicroUsd        BigInt                         @default(0) @map("charged_micro_usd")
+    /// Disk bytes reserved for this job by admission (global disk budget).
+    reservedDiskBytes      BigInt                         @default(0) @map("reserved_disk_bytes")
+    /// The research brief, schema-validated; untrusted data wherever it is read.
+    contextBrief           Json(storage: jsonb)?          @map("context_brief")
+    leaseOwner             String?                        @map("lease_owner")
+    leaseExpiresAt         DateTime(storage: timestamp)?  @map("lease_expires_at")
+    /// Fencing token: bumped on every lease claim; every worker write must match it.
+    generation             Int                            @default(0)
+    /// Claims since the last committed write; above the limit the job is FAILED (poison).
+    staleClaims            Int                            @default(0) @map("stale_claims")
+    resumeAt               DateTime(storage: timestamp)?  @map("resume_at")
+    pauseReason            pg.enum(HighlightPauseReason)? @map("pause_reason")
+    cancelRequestedAt      DateTime(storage: timestamp)?  @map("cancel_requested_at")
+    deleteRequestedAt      DateTime(storage: timestamp)?  @map("delete_requested_at")
+    /// A HighlightErrorCode.
+    failureCode            String?                        @map("failure_code")
+    /// ADR-305: the named reasons a job failed, [{ stage, code, side, provider, model, count }], at most 24, codes and
+    /// the picks' names only. Null for a job that did not fail or failed before this column. Written with failure_code.
+    failureReasons         Json(storage: jsonb)?          @map("failure_reasons")
+    queuedAt               DateTime(storage: timestamp)   @default(now()) @onCreate(now()) @map("queued_at")
+    startedAt              DateTime(storage: timestamp)?  @map("started_at")
+    finishedAt             DateTime(storage: timestamp)?  @map("finished_at")
+    sourceExpiresAt        DateTime(storage: timestamp)?  @map("source_expires_at")
+    /// When the results stop being downloadable (set with the terminal status, ADR-249).
+    clipsExpireAt          DateTime(storage: timestamp)?  @map("clips_expire_at")
+    /// Set once the results are gone: files removed and generated text blanked. Only the API sets it.
+    resultsWipedAt         DateTime(storage: timestamp)?  @map("results_wiped_at")
+    /// Set with the terminal status; cleared once the finished event and notification are sent.
+    finishedEventPendingAt DateTime(storage: timestamp)?  @map("finished_event_pending_at")
+    createdAt              DateTime(storage: timestamp)   @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt              DateTime(storage: timestamp)   @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    assets                 HighlightAsset[]
+    candidates             HighlightCandidate[]
+    clips                  HighlightClip[]
+    modelCalls             HighlightModelCall[]
+    models                 HighlightJobModel[]
+    observations           HighlightObservation[]
+    pickReplacements       HighlightPickReplacement[]
+    publications           HighlightPublication[]
+    researchNotes          HighlightResearchNote[]
+    signalBuckets          HighlightSignalBucket[]
+    spendReservations      HighlightSpendReservation[]
+    stageRuns              HighlightStageRun[]
+    tiktokPosts            HighlightTiktokPost[]
+    transcriptSegments     HighlightTranscriptSegment[]
+    workUnits              HighlightWorkUnit[]
+
+    @@index([userId, idempotencyKey], map: "highlight_jobs_user_id_idempotency_key_key", unique: true)
+    @@index([sourceUploadId], map: "highlight_jobs_source_upload_id_key", unique: true)
+    @@index([userId, createdAt, id], map: "highlight_jobs_user_id_created_at_id_idx")
+    @@index([sort(createdAt, Desc), sort(id, Desc)], map: "highlight_jobs_created_at_id_idx")
+    @@index([status, resumeAt, leaseExpiresAt], map: "highlight_jobs_status_resume_at_lease_expires_at_idx")
+    @@index([finishedEventPendingAt], map: "highlight_jobs_finished_event_pending_at_idx")
+    @@index([resultsWipedAt, clipsExpireAt], map: "highlight_jobs_results_wiped_at_clips_expire_at_idx")
+    @@map("highlight_jobs")
+  }
+
+  /// A file on the highlight volumes. relativePath is built from validated ids and fixed names only.
+  model HighlightAsset {
+    id            String                        @id @onCreate(cuid(2))
+    jobId         String                        @map("job_id")
+    kind          pg.enum(HighlightAssetKind)
+    relativePath  String                        @map("relative_path")
+    bytes         BigInt                        @default(0)
+    sha256        String
+    /// The stage that can rebuild a missing or corrupt file (rewind once).
+    producerStage pg.enum(HighlightStage)?      @map("producer_stage")
+    expiresAt     DateTime(storage: timestamp)? @map("expires_at")
+    deletedAt     DateTime(storage: timestamp)? @map("deleted_at")
+    createdAt     DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("created_at")
+    job           HighlightJob                  @relation(fields: [jobId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "highlight_assets_job_id_kind_idx")
+
+    @@index([relativePath], map: "highlight_assets_relative_path_key", unique: true)
+    @@index([jobId, kind], map: "highlight_assets_job_id_kind_idx")
+    @@index([expiresAt, deletedAt], map: "highlight_assets_expires_at_deleted_at_idx")
+    @@map("highlight_assets")
+  }
+
+  model HighlightCandidate {
+    id           String                            @id @onCreate(cuid(2))
+    jobId        String                            @map("job_id")
+    candidateKey String                            @map("candidate_key")
+    startMs      Int                               @map("start_ms")
+    endMs        Int                               @map("end_ms")
+    category     pg.enum(HighlightCategory)
+    reason       String
+    evidence     Json(storage: jsonb)              @default(json`[]`)
+    localScore   Float                             @default(0) @map("local_score")
+    finalScore   Float?                            @map("final_score")
+    rank         Int?
+    status       pg.enum(HighlightCandidateStatus) @default("PROPOSED")
+    /// Selection internals: support, agreement, boundary, verification, flags, drop reason.
+    details      Json(storage: jsonb)?
+    createdAt    DateTime(storage: timestamp)      @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt    DateTime(storage: timestamp)      @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    clip         HighlightClip?
+    votes        HighlightVote[]
+    job          HighlightJob                      @relation(fields: [jobId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "highlight_candidates_job_id_candidate_key_key")
+
+    @@index([jobId, candidateKey], map: "highlight_candidates_job_id_candidate_key_key", unique: true)
+    @@index([jobId, status, rank], map: "highlight_candidates_job_id_status_rank_idx")
+    @@map("highlight_candidates")
+  }
+
+  model HighlightClip {
+    id           String                       @id @onCreate(cuid(2))
+    jobId        String                       @map("job_id")
+    rank         Int
+    candidateId  String                       @map("candidate_id")
+    startMs      Int                          @map("start_ms")
+    endMs        Int                          @map("end_ms")
+    category     pg.enum(HighlightCategory)
+    status       pg.enum(HighlightClipStatus) @default("PENDING")
+    /// At most 100 characters.
+    title        String                       @default("")
+    /// At most 5000 UTF-8 bytes.
+    description  String                       @default("")
+    /// One comma-separated string, at most 500 characters.
+    tags         String                       @default("")
+    language     String
+    /// Optimistic lock for the three text fields.
+    copyVersion  Int                          @default(1) @map("copy_version")
+    editedByUser Boolean                      @default(false) @map("edited_by_user")
+    /// The clip explanation without the votes (those come from highlight_votes).
+    explanation  Json(storage: jsonb)?
+    /// Caption cues for burned-in text and SRT.
+    captions     Json(storage: jsonb)?
+    errorCode    String?                      @map("error_code")
+    createdAt    DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt    DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    edits        HighlightClipEdit[]
+    renditions   HighlightRendition[]
+    tiktokPosts  HighlightTiktokPost[]
+    job          HighlightJob                 @relation(fields: [jobId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "highlight_clips_job_id_rank_key")
+    candidate    HighlightCandidate           @relation(fields: [candidateId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([jobId, rank], map: "highlight_clips_job_id_rank_key", unique: true)
+    @@index([candidateId], map: "highlight_clips_candidate_id_key", unique: true)
+    @@map("highlight_clips")
+  }
+
+  /// A user's re-cut of one clip (new start and end, shape, framing, captions on or off). The worker renders it as a
+  /// new rendition whose id is this row's id. Free of charge, capped per clip.
+  model HighlightClipEdit {
+    id             String                            @id @onCreate(cuid(2))
+    jobId          String                            @map("job_id")
+    clipId         String                            @map("clip_id")
+    userId         String                            @map("user_id")
+    startMs        Int                               @map("start_ms")
+    endMs          Int                               @map("end_ms")
+    aspect         pg.enum(HighlightRenditionAspect)
+    /// HighlightClipFraming.
+    framing        String
+    captions       Boolean
+    renderVersion  Int                               @map("render_version")
+    status         pg.enum(HighlightClipEditStatus)  @default("QUEUED")
+    errorCode      String?                           @map("error_code")
+    /// The clip id while the edit is queued or rendering, else null: one active edit per clip.
+    activeKey      String?                           @map("active_key")
+    attempts       Int                               @default(0)
+    /// Fencing token: a claim bumps it and every worker write names it.
+    generation     Int                               @default(0)
+    leaseExpiresAt DateTime(storage: timestamp)?     @map("lease_expires_at")
+    createdAt      DateTime(storage: timestamp)      @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt      DateTime(storage: timestamp)      @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    clip           HighlightClip                     @relation(fields: [clipId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "highlight_clip_edits_clip_id_created_at_idx")
+
+    @@index([activeKey], map: "highlight_clip_edits_active_key_key", unique: true)
+    @@index([clipId, createdAt], map: "highlight_clip_edits_clip_id_created_at_idx")
+    @@index([status, createdAt], map: "highlight_clip_edits_status_created_at_idx")
+    @@index([userId, status], map: "highlight_clip_edits_user_id_status_idx")
+    @@map("highlight_clip_edits")
+  }
+
+  /// One continue of a failed job (ADR-270 amendment). It counts against the user's daily job
+  /// limit like a new job, so a job that fails every time cannot be run again without end. A plain
+  /// user id and no relation: deleting the job never gives the day's count back. Retention sweeps
+  /// old rows; account deletion removes them.
+  model HighlightJobContinue {
+    id        String                       @id @onCreate(cuid(2))
+    userId    String                       @map("user_id")
+    jobId     String                       @map("job_id")
+    createdAt DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+
+    @@index([userId, createdAt], map: "highlight_job_continues_user_id_created_at_idx")
+    @@index([createdAt], map: "highlight_job_continues_created_at_idx")
+    @@map("highlight_job_continues")
+  }
+
+  /// One of the user's 3-5 picks. Position 0 (range 0..4, checked in SQL) leads and writes copy.
+  model HighlightJobModel {
+    id             String       @id @onCreate(cuid(2))
+    jobId          String       @map("job_id")
+    position       Int
+    provider       String
+    model          String
+    supportsVision Boolean      @default(false) @map("supports_vision")
+    job            HighlightJob @relation(fields: [jobId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "highlight_job_models_job_id_provider_model_key")
+
+    @@index([jobId, provider, model], map: "highlight_job_models_job_id_provider_model_key", unique: true)
+    @@index([jobId, position], map: "highlight_job_models_job_id_position_key", unique: true)
+    @@map("highlight_job_models")
+  }
+
+  /// A failed job that delivered no clip is refunded in full. A database trigger writes the row in the same
+  /// transaction as the FAILED status, so a restart cannot lose it. No foreign key: deleting the job keeps it.
+  model HighlightJobRefund {
+    jobId            String                        @id @map("job_id")
+    userId           String                        @map("user_id")
+    jobCreatedAt     DateTime(storage: timestamp)  @map("job_created_at")
+    /// The wallet holds the job took: [{ kind, reservationKey }].
+    holds            Json(storage: jsonb)
+    /// Null until auth confirmed the refund.
+    refundedMicroUsd BigInt?                       @map("refunded_micro_usd")
+    attempts         Int                           @default(0)
+    nextAttemptAt    DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("next_attempt_at")
+    completedAt      DateTime(storage: timestamp)? @map("completed_at")
+    createdAt        DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("created_at")
+
+    @@index([completedAt, nextAttemptAt], map: "highlight_job_refunds_completed_at_next_attempt_at_idx")
+    @@map("highlight_job_refunds")
+  }
+
+  /// One answered call to a model the user picked (ModelGatewayPort.invokePicked), kept under its
+  /// requestId before the call returns. A unit retried after its call settled finds the record and
+  /// never calls chat again, so a retry cannot be billed twice. It holds the validated reply, which
+  /// is derived from the user's video, so it cascades with the job.
+  model HighlightModelCall {
+    id                String                       @id @onCreate(cuid(2))
+    /// hlm:<job>:<unit>:<position> (highlightModelRequestId). Unique.
+    requestId         String                       @map("request_id")
+    jobId             String                       @map("job_id")
+    stage             pg.enum(HighlightStage)
+    provider          String
+    model             String
+    /// The reply after schema validation, never the raw provider response.
+    reply             Json(storage: jsonb)
+    inputTokens       Int?                         @map("input_tokens")
+    outputTokens      Int?                         @map("output_tokens")
+    /// What counts against the job's approved maximum: the disclosed cost, or the reserved maximum
+    /// when the cost was not disclosed (a non-PAYG user's call). Never null.
+    chargedMicroUsd   BigInt                       @map("charged_micro_usd")
+    /// False when chargedMicroUsd is the reserved maximum standing in for an undisclosed cost.
+    costDisclosed     Boolean                      @map("cost_disclosed")
+    /// ADR-250: the chat hold of a usable reply that is not charged yet. Written WITH the record,
+    /// before chat is told to charge, and cleared once chat answers. Null: nothing left to charge.
+    pendingSettlement Json(storage: jsonb)?        @map("pending_settlement")
+    createdAt         DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt         DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    job               HighlightJob                 @relation(fields: [jobId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([requestId], map: "highlight_model_calls_request_id_key", unique: true)
+    @@index([jobId], map: "highlight_model_calls_job_id_idx")
+    @@map("highlight_model_calls")
+  }
+
+  /// Single-use, user-bound OAuth state (stored hashed) with the sealed PKCE verifier.
+  model HighlightOauthState {
+    id                 String                        @id @onCreate(cuid(2))
+    stateHash          String                        @map("state_hash")
+    userId             String                        @map("user_id")
+    pkceVerifierCipher String                        @map("pkce_verifier_cipher")
+    consentVersion     String?                       @map("consent_version")
+    expiresAt          DateTime(storage: timestamp)  @map("expires_at")
+    usedAt             DateTime(storage: timestamp)? @map("used_at")
+    createdAt          DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("created_at")
+
+    @@index([stateHash], map: "highlight_oauth_states_state_hash_key", unique: true)
+    @@index([expiresAt], map: "highlight_oauth_states_expires_at_idx")
+    @@map("highlight_oauth_states")
+  }
+
+  /// What a vision model saw in one window.
+  model HighlightObservation {
+    id        String                       @id @onCreate(cuid(2))
+    jobId     String                       @map("job_id")
+    unitKey   String                       @map("unit_key")
+    startMs   Int                          @map("start_ms")
+    endMs     Int                          @map("end_ms")
+    modelKey  String                       @map("model_key")
+    summary   String
+    events    Json(storage: jsonb)         @default(json`[]`)
+    createdAt DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    job       HighlightJob                 @relation(fields: [jobId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "highlight_observations_job_id_unit_key_model_key_key")
+
+    @@index([jobId, unitKey, modelKey], map: "highlight_observations_job_id_unit_key_model_key_key", unique: true)
+    @@index([jobId, startMs], map: "highlight_observations_job_id_start_ms_idx")
+    @@map("highlight_observations")
+  }
+
+  /// ADR-255: a picked model that could not answer, replaced for the rest of the job. One row per
+  /// replacement (sequence 1, then 2) of one pick; codes only, never provider text.
+  model HighlightPickReplacement {
+    id               String                       @id @onCreate(cuid(2))
+    jobId            String                       @map("job_id")
+    /// The pick (highlight_job_models.position) this replaces.
+    position         Int
+    /// 1 replaces the pick, 2 replaces the first replacement.
+    sequence         Int
+    provider         String
+    model            String
+    supportsVision   Boolean                      @default(false) @map("supports_vision")
+    /// The model that failed and was replaced (the pick, or the first replacement).
+    replacedProvider String                       @map("replaced_provider")
+    replacedModel    String                       @map("replaced_model")
+    /// Why it was replaced: a chat refusal code or HIGHLIGHT_MODEL_REPLY_INVALID.
+    reasonCode       String                       @map("reason_code")
+    /// PLATFORM_CHAIN (an entry of the policy chains) or CATALOG (another model the user may pick).
+    source           String
+    createdAt        DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    job              HighlightJob                 @relation(fields: [jobId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([jobId, position, sequence], map: "highlight_pick_replacements_job_id_position_sequence_key", unique: true)
+    @@index([jobId, provider, model], map: "highlight_pick_replacements_job_id_provider_model_key", unique: true)
+    @@index([jobId], map: "highlight_pick_replacements_job_id_idx")
+    @@map("highlight_pick_replacements")
+  }
+
+  /// Versioned admin policy. Exactly one row has activeKey = 'active'.
+  model HighlightPolicyVersion {
+    id        String                       @id @onCreate(cuid(2))
+    version   Int
+    activeKey String?                      @map("active_key")
+    /// HighlightPolicyConfig from @claw/shared-types.
+    config    Json(storage: jsonb)
+    note      String?
+    createdBy String?                      @map("created_by")
+    createdAt DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+
+    @@index([version], map: "highlight_policy_versions_version_key", unique: true)
+    @@index([activeKey], map: "highlight_policy_versions_active_key_key", unique: true)
+    @@map("highlight_policy_versions")
+  }
+
+  /// What the platform paid a provider for Highlight Studio. Separate from live_provider_costs, so it
+  /// never moves Live's daily budget stop.
+  model HighlightProviderCost {
+    id                            String                        @id @onCreate(cuid(2))
+    idempotencyKey                String                        @map("idempotency_key")
+    jobId                         String?                       @map("job_id")
+    stage                         pg.enum(HighlightStage)?
+    provider                      String
+    model                         String?
+    units                         Int                           @default(0)
+    inputTokens                   Int?                          @map("input_tokens")
+    outputTokens                  Int?                          @map("output_tokens")
+    /// Null when the cost is unknown: unknown is not zero.
+    costMicroUsd                  BigInt?                       @map("cost_micro_usd")
+    latencyMs                     Int?                          @map("latency_ms")
+    succeeded                     Boolean                       @default(true)
+    /// True for a speech call that never answered: the cost is a bounded estimate, not its usage.
+    estimated                     Boolean                       @default(false)
+    /// A Free job's spend: it counts against the Free daily cap, every other row against the other.
+    freeJob                       Boolean                       @default(false) @map("free_job")
+    /// ADR-250: set when the platform paid for a call to a user's pick that the user is not charged
+    /// for. It is what the per-user daily limit sums, so it survives a deleted job.
+    absorbedUserId                String?                       @map("absorbed_user_id")
+    /// ADR-250: that call's reply could not be used (unreadable, empty, blocked or cut off).
+    unusableReply                 Boolean                       @default(false) @map("unusable_reply")
+    createdAt                     DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("created_at")
+    /// True while the row still has to be looked at for the user's monthly money limit. Rows older than
+    /// that feature are false (no backfill).
+    platformRecordDue             Boolean                       @default(true) @map("platform_record_due")
+    /// When auth-service confirmed it holds this cost.
+    platformRecordedAt            DateTime(storage: timestamp)? @map("platform_recorded_at")
+    /// Lease of the replica sending it, and the wait before an unanswered one is sent again.
+    platformRecordClaimedUntil    DateTime(storage: timestamp)? @map("platform_record_claimed_until")
+    /// Why it was never sent or was refused for good (a code, never a free text).
+    platformRecordSkip            String?                       @map("platform_record_skip")
+    /// The part of the cost the job's credit debits paid, decided once: a row is always sent with one amount.
+    platformCreditCoveredMicroUsd BigInt?                       @map("platform_credit_covered_micro_usd")
+
+    @@index([idempotencyKey], map: "highlight_provider_costs_idempotency_key_key", unique: true)
+    @@index([createdAt], map: "highlight_provider_costs_created_at_idx")
+    @@index([platformRecordDue, createdAt], map: "highlight_provider_costs_platform_record_due_created_at_idx")
+    @@index([jobId], map: "highlight_provider_costs_job_id_idx")
+    @@index([freeJob, createdAt], map: "highlight_provider_costs_free_job_created_at_idx")
+    @@index([absorbedUserId, createdAt], map: "highlight_provider_costs_absorbed_user_id_created_at_idx")
+    @@map("highlight_provider_costs")
+  }
+
+  /// One output file of a clip. A re-render is a new renderVersion; the old one stays playable.
+  model HighlightRendition {
+    id               String                            @id @onCreate(cuid(2))
+    clipId           String                            @map("clip_id")
+    aspect           pg.enum(HighlightRenditionAspect)
+    renderVersion    Int                               @default(1) @map("render_version")
+    status           pg.enum(HighlightRenditionStatus) @default("PENDING")
+    /// HighlightAsset ids (the assets cascade with the job).
+    videoAssetId     String?                           @map("video_asset_id")
+    thumbnailAssetId String?                           @map("thumbnail_asset_id")
+    captionsAssetId  String?                           @map("captions_asset_id")
+    sizeBytes        BigInt?                           @map("size_bytes")
+    durationMs       Int?                              @map("duration_ms")
+    width            Int?
+    height           Int?
+    /// The render plan (layout, boxes, loudness) the file was made from.
+    spec             Json(storage: jsonb)?
+    errorCode        String?                           @map("error_code")
+    createdAt        DateTime(storage: timestamp)      @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt        DateTime(storage: timestamp)      @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    publications     HighlightPublication[]
+    clip             HighlightClip                     @relation(fields: [clipId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "highlight_renditions_clip_id_aspect_render_version_key")
+
+    @@index([clipId, aspect, renderVersion], map: "highlight_renditions_clip_id_aspect_render_version_key", unique: true)
+    @@map("highlight_renditions")
+  }
+
+  model HighlightYoutubeAccount {
+    id                    String                                 @id @onCreate(cuid(2))
+    userId                String                                 @map("user_id")
+    channelId             String                                 @map("channel_id")
+    channelTitle          String                                 @map("channel_title")
+    /// encryptWithAad(ENCRYPTION_KEY) with AAD bound to user and channel. Never logged.
+    refreshTokenCipher    String                                 @map("refresh_token_cipher")
+    scopes                String[] @default([])
+    status                pg.enum(HighlightYoutubeAccountStatus) @default("ACTIVE")
+    consentVersion        String?                                @map("consent_version")
+    consentedAt           DateTime(storage: timestamp)?          @map("consented_at")
+    lastVerifiedAt        DateTime(storage: timestamp)?          @map("last_verified_at")
+    /// Compare-and-set version and short lease for token refresh across replicas.
+    tokenVersion          Int                                    @default(0) @map("token_version")
+    refreshLeaseExpiresAt DateTime(storage: timestamp)?          @map("refresh_lease_expires_at")
+    createdAt             DateTime(storage: timestamp)           @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt             DateTime(storage: timestamp)           @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    publications          HighlightPublication[]
+
+    @@index([userId, channelId], map: "highlight_youtube_accounts_user_id_channel_id_key", unique: true)
+    @@index([channelId], map: "highlight_youtube_accounts_channel_id_idx")
+    @@map("highlight_youtube_accounts")
+  }
+
+  /// One YouTube upload. videos.insert has no idempotency key, so an unknown outcome is never retried.
+  model HighlightPublication {
+    id                     String                              @id @onCreate(cuid(2))
+    jobId                  String                              @map("job_id")
+    clipId                 String                              @map("clip_id")
+    renditionId            String                              @map("rendition_id")
+    accountId              String?                             @map("account_id")
+    userId                 String                              @map("user_id")
+    status                 pg.enum(HighlightPublicationStatus) @default("QUEUED")
+    /// "renditionId:accountId", cleared only when the upload is FAILED or CANCELLED.
+    activeKey              String?                             @map("active_key")
+    idempotencyKey         String                              @map("idempotency_key")
+    /// Frozen metadata snapshot, exactly as the user approved it.
+    title                  String
+    description            String
+    tags                   String
+    language               String
+    visibility             pg.enum(HighlightVisibility)
+    madeForKids            Boolean                             @map("made_for_kids")
+    paidPromotion          Boolean                             @map("paid_promotion")
+    syntheticMedia         Boolean                             @map("synthetic_media")
+    notifySubscribers      Boolean                             @default(false) @map("notify_subscribers")
+    /// The sealed resumable session URL.
+    uploadSessionCipher    String?                             @map("upload_session_cipher")
+    bytesSent              BigInt                              @default(0) @map("bytes_sent")
+    totalBytes             BigInt?                             @map("total_bytes")
+    videoId                String?                             @map("video_id")
+    /// When YouTube last confirmed `videoId`. API data is refreshed or deleted within 30 days.
+    videoCheckedAt         DateTime(storage: timestamp)?       @map("video_checked_at")
+    /// Set when `videoId` was deleted under that rule: YouTube once had the video, so never resend it.
+    videoIdRemovedAt       DateTime(storage: timestamp)?       @map("video_id_removed_at")
+    errorCode              String?                             @map("error_code")
+    attempts               Int                                 @default(0)
+    nextAttemptAt          DateTime(storage: timestamp)?       @map("next_attempt_at")
+    leaseOwner             String?                             @map("lease_owner")
+    leaseExpiresAt         DateTime(storage: timestamp)?       @map("lease_expires_at")
+    generation             Int                                 @default(0)
+    publishedAt            DateTime(storage: timestamp)?       @map("published_at")
+    /// Scheduled publishing (ADR-313): when the video goes public. Null = as soon as it is uploaded.
+    /// It moves later when the upload starts too late.
+    publishAt              DateTime(storage: timestamp)?       @map("publish_at")
+    /// The gap kept when `publishAt` has to move.
+    scheduleGapMinutes     Int?                                @map("schedule_gap_minutes")
+    /// Fingerprint of the requested schedule, never changed: a replayed Idempotency-Key must match it.
+    scheduleHash           String?                             @map("schedule_hash")
+    /// Set with a final status; cleared once the finished event is sent.
+    finishedEventPendingAt DateTime(storage: timestamp)?       @map("finished_event_pending_at")
+    createdAt              DateTime(storage: timestamp)        @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt              DateTime(storage: timestamp)        @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    job                    HighlightJob                        @relation(fields: [jobId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+    rendition              HighlightRendition                  @relation(fields: [renditionId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+    account                HighlightYoutubeAccount?            @relation(fields: [accountId], references: [id], onDelete: SetNull, onUpdate: Cascade, index: "highlight_publications_account_id_status_idx")
+
+    @@index([userId, idempotencyKey, renditionId], map: "highlight_publications_user_id_idempotency_key_rendition_id_key", unique: true)
+    @@index([activeKey], map: "highlight_publications_active_key_key", unique: true)
+    @@index([status, nextAttemptAt, leaseExpiresAt], map: "highlight_publications_status_next_attempt_at_lease_expires_idx")
+    @@index([userId, createdAt], map: "highlight_publications_user_id_created_at_idx")
+    @@index([jobId], map: "highlight_publications_job_id_idx")
+    @@index([renditionId], map: "highlight_publications_rendition_id_idx")
+    @@index([accountId, status], map: "highlight_publications_account_id_status_idx")
+    @@index([accountId, publishAt], map: "highlight_publications_account_id_publish_at_idx")
+    @@index([finishedEventPendingAt], map: "highlight_publications_finished_event_pending_at_idx")
+    @@map("highlight_publications")
+  }
+
+  /// Untrusted web text found about the video's topic.
+  model HighlightResearchNote {
+    id        String                       @id @onCreate(cuid(2))
+    jobId     String                       @map("job_id")
+    query     String
+    title     String
+    snippet   String
+    host      String
+    /// Display link only: a URL never enters a model prompt.
+    url       String?
+    createdAt DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    job       HighlightJob                 @relation(fields: [jobId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([jobId], map: "highlight_research_notes_job_id_idx")
+    @@map("highlight_research_notes")
+  }
+
+  /// Immutable. What the user certified, when, for which source (hashed). Survives deletion.
+  model HighlightRightsAttestation {
+    id         String                        @id @onCreate(cuid(2))
+    userId     String                        @map("user_id")
+    /// Plain id, not a relation: the record outlives a deleted job.
+    jobId      String                        @map("job_id")
+    /// The rights text version (a code constant tied to the text).
+    version    String
+    stage      pg.enum(HighlightRightsStage)
+    sourceHash String                        @map("source_hash")
+    locale     String?
+    ipHash     String?                       @map("ip_hash")
+    attestedAt DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("attested_at")
+
+    @@index([userId, jobId], map: "highlight_rights_attestations_user_id_job_id_idx")
+    @@map("highlight_rights_attestations")
+  }
+
+  /// ADR-259 amendment: what the isolated worker last learned about the upload scanner. Exactly one row (a CHECK
+  /// constraint in the migration); live-service's `/health` reads it.
+  model HighlightScannerHealth {
+    id               String                        @id
+    reachable        Boolean
+    signatureVersion Int?                          @map("signature_version")
+    signatureBuiltAt DateTime(storage: timestamp)? @map("signature_built_at")
+    checkedAt        DateTime(storage: timestamp)  @map("checked_at")
+
+    @@map("highlight_scanner_health")
+  }
+
+  /// Local per-second signals for 300 seconds of the source.
+  model HighlightSignalBucket {
+    id          String               @id @onCreate(cuid(2))
+    jobId       String               @map("job_id")
+    bucketIndex Int                  @map("bucket_index")
+    data        Json(storage: jsonb)
+    job         HighlightJob         @relation(fields: [jobId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "highlight_signal_buckets_job_id_bucket_index_key")
+
+    @@index([jobId, bucketIndex], map: "highlight_signal_buckets_job_id_bucket_index_key", unique: true)
+    @@map("highlight_signal_buckets")
+  }
+
+  /// The paid fetch service for YouTube links our own server is refused on (ADR-302). One row; a missing row
+  /// means the defaults (off). The worker has no grant on this table.
+  model HighlightSourceFetchConfig {
+    id                    String                       @id @default("singleton")
+    enabled               Boolean                      @default(false)
+    /// encryptWithAad(ENCRYPTION_KEY) with AAD bound to this row. Never returned or logged.
+    apiTokenCipher        String?                      @map("api_token_cipher")
+    quality               Int                          @default(720)
+    maxAttemptsPerJob     Int                          @default(2) @map("max_attempts_per_job")
+    maxCallsPerDay        Int                          @default(300) @map("max_calls_per_day")
+    requestTimeoutSeconds Int                          @default(120) @map("request_timeout_seconds")
+    updatedBy             String?                      @map("updated_by")
+    createdAt             DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt             DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+    @@map("highlight_source_fetch_config")
+  }
+
+  /// Paid calls of the platform per UTC day (`YYYY-MM-DD`): the daily cap and the "used today" figure.
+  model HighlightSourceFetchDay {
+    day        String                       @id
+    factsCalls Int                          @default(0) @map("facts_calls")
+    linkCalls  Int                          @default(0) @map("link_calls")
+    updatedAt  DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+    @@map("highlight_source_fetch_days")
+  }
+
+  /// One row per spend reservation against a job's approved maximum, so a crashed worker forgets
+  /// nothing. Open while `settledAt` is null; a settled row keeps what it counted, so settling it
+  /// again counts nothing twice. A row whose holder lost the lease is recovered: a FIXED one releases
+  /// its PAYG hold and counts 0, a MODEL one counts its recorded call, else its reserved maximum.
+  model HighlightSpendReservation {
+    id                String                        @id @onCreate(cuid(2))
+    jobId             String                        @map("job_id")
+    userId            String                        @map("user_id")
+    kind              pg.enum(HighlightSpendKind)
+    /// The fixed charge key, or the picked call's request id.
+    reservationKey    String                        @map("reservation_key")
+    /// Equals reservationKey while open, null once settled: at most one open row per key.
+    activeKey         String?                       @map("active_key")
+    /// The job's lease generation when reserved. Another generation means the holder is gone.
+    generation        Int
+    reservedMicroUsd  BigInt                        @map("reserved_micro_usd")
+    /// The auth hold of a FIXED reservation, stored as soon as auth answers.
+    paygReservationId String?                       @map("payg_reservation_id")
+    /// What was counted against the job's approved maximum. Null while open.
+    countedMicroUsd   BigInt?                       @map("counted_micro_usd")
+    settledAt         DateTime(storage: timestamp)? @map("settled_at")
+    createdAt         DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt         DateTime(storage: timestamp)  @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    job               HighlightJob                  @relation(fields: [jobId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "highlight_spend_reservations_job_id_settled_at_idx")
+
+    @@index([activeKey], map: "highlight_spend_reservations_active_key_key", unique: true)
+    @@index([jobId, settledAt], map: "highlight_spend_reservations_job_id_settled_at_idx")
+    @@index([settledAt, createdAt], map: "highlight_spend_reservations_settled_at_created_at_idx")
+    @@map("highlight_spend_reservations")
+  }
+
+  model HighlightStageRun {
+    id         String                        @id @onCreate(cuid(2))
+    jobId      String                        @map("job_id")
+    stage      pg.enum(HighlightStage)
+    status     pg.enum(HighlightStageStatus) @default("PENDING")
+    unitsTotal Int                           @default(0) @map("units_total")
+    unitsDone  Int                           @default(0) @map("units_done")
+    errorCode  String?                       @map("error_code")
+    startedAt  DateTime(storage: timestamp)? @map("started_at")
+    finishedAt DateTime(storage: timestamp)? @map("finished_at")
+    updatedAt  DateTime(storage: timestamp)  @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    job        HighlightJob                  @relation(fields: [jobId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "highlight_stage_runs_job_id_stage_key")
+
+    @@index([jobId, stage], map: "highlight_stage_runs_job_id_stage_key", unique: true)
+    @@map("highlight_stage_runs")
+  }
+
+  model HighlightTiktokAccount {
+    id                    String                                 @id @onCreate(cuid(2))
+    userId                String                                 @map("user_id")
+    /// TikTok's id of the account. One ClawAI user per TikTok account.
+    openId                String                                 @map("open_id")
+    nickname              String
+    /// encryptWithAad(ENCRYPTION_KEY) with AAD bound to user and account. Rotates on every refresh.
+    refreshTokenCipher    String                                 @map("refresh_token_cipher")
+    status                pg.enum(HighlightYoutubeAccountStatus) @default("ACTIVE")
+    /// Compare-and-set version and short lease: one refresh at a time across replicas.
+    tokenVersion          Int                                    @default(0) @map("token_version")
+    refreshLeaseExpiresAt DateTime(storage: timestamp)?          @map("refresh_lease_expires_at")
+    createdAt             DateTime(storage: timestamp)           @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt             DateTime(storage: timestamp)           @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    posts                 HighlightTiktokPost[]
+
+    @@index([openId], map: "highlight_tiktok_accounts_open_id_key", unique: true)
+    @@index([userId], map: "highlight_tiktok_accounts_user_id_idx")
+    @@map("highlight_tiktok_accounts")
+  }
+
+  /// videos.insert calls per Pacific calendar day: the project-wide quota. `day` is built only by
+  /// highlightQuotaDay (contracts) and is checked as YYYY-MM-DD in SQL.
+  /// The TikTok app an administrator enters (ADR-314).
+  model HighlightTiktokAppConfig {
+    id                 String                       @id @default("singleton")
+    clientKey          String?                      @map("client_key")
+    /// encryptWithAad(ENCRYPTION_KEY) with AAD bound to this row. Never returned or logged.
+    clientSecretCipher String?                      @map("client_secret_cipher")
+    redirectUri        String?                      @map("redirect_uri")
+    enabled            Boolean                      @default(false)
+    /// TikTok audited the app. Until then only SELF_ONLY posts are accepted.
+    audited            Boolean                      @default(false)
+    updatedBy          String?                      @map("updated_by")
+    createdAt          DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt          DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+    @@map("highlight_tiktok_app_config")
+  }
+
+  model HighlightTiktokPost {
+    id             String                             @id @onCreate(cuid(2))
+    jobId          String                             @map("job_id")
+    clipId         String                             @map("clip_id")
+    renditionId    String                             @map("rendition_id")
+    /// The video file that was held. A re-render points the rendition at another one.
+    assetId        String                             @map("asset_id")
+    aspect         pg.enum(HighlightRenditionAspect)
+    accountId      String?                            @map("account_id")
+    userId         String                             @map("user_id")
+    /// Kept when the account is disconnected, so the daily cap cannot be reset by reconnecting.
+    openId         String                             @map("open_id")
+    status         pg.enum(HighlightTiktokPostStatus) @default("QUEUED")
+    /// "renditionId:openId", cleared only when the post is FAILED or CANCELLED.
+    activeKey      String?                            @map("active_key")
+    idempotencyKey String                             @map("idempotency_key")
+    /// sha256 of the create request: the same key with another hash is a 409.
+    requestHash    String                             @map("request_hash")
+    /// Exactly what the user approved.
+    title          String
+    privacyLevel   String                             @map("privacy_level")
+    allowComment   Boolean                            @map("allow_comment")
+    allowDuet      Boolean                            @map("allow_duet")
+    allowStitch    Boolean                            @map("allow_stitch")
+    yourBrand      Boolean                            @map("your_brand")
+    brandedContent Boolean                            @map("branded_content")
+    consentVersion String                             @map("consent_version")
+    consentedAt    DateTime(storage: timestamp)       @map("consented_at")
+    durationMs     Int                                @map("duration_ms")
+    /// When ClawAI posts it. TikTok has no scheduler.
+    publishAt      DateTime(storage: timestamp)       @map("publish_at")
+    /// The clip file is never held past this.
+    holdUntil      DateTime(storage: timestamp)       @map("hold_until")
+    heldBytes      BigInt                             @map("held_bytes")
+    /// Set once the held file exists.
+    heldAt         DateTime(storage: timestamp)?      @map("held_at")
+    /// Set once the held file is deleted.
+    releasedAt     DateTime(storage: timestamp)?      @map("released_at")
+    /// Written before the init call: from then on TikTok may have the post.
+    initStartedAt  DateTime(storage: timestamp)?      @map("init_started_at")
+    publishId      String?                            @map("publish_id")
+    postId         String?                            @map("post_id")
+    pullExpiresAt  DateTime(storage: timestamp)?      @map("pull_expires_at")
+    errorCode      String?                            @map("error_code")
+    failReason     String?                            @map("fail_reason")
+    attempts       Int                                @default(0)
+    nextAttemptAt  DateTime(storage: timestamp)?      @map("next_attempt_at")
+    leaseOwner     String?                            @map("lease_owner")
+    leaseExpiresAt DateTime(storage: timestamp)?      @map("lease_expires_at")
+    generation     Int                                @default(0)
+    publishedAt    DateTime(storage: timestamp)?      @map("published_at")
+    createdAt      DateTime(storage: timestamp)       @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt      DateTime(storage: timestamp)       @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    job            HighlightJob                       @relation(fields: [jobId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+    clip           HighlightClip                      @relation(fields: [clipId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+    account        HighlightTiktokAccount?            @relation(fields: [accountId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+    @@index([userId, idempotencyKey, renditionId], map: "highlight_tiktok_posts_user_id_idempotency_key_rendition_id_key", unique: true)
+    @@index([activeKey], map: "highlight_tiktok_posts_active_key_key", unique: true)
+    @@index([status, publishAt], map: "highlight_tiktok_posts_status_publish_at_idx")
+    @@index([openId, status], map: "highlight_tiktok_posts_open_id_status_idx")
+    @@index([userId, createdAt], map: "highlight_tiktok_posts_user_id_created_at_idx")
+    @@index([jobId], map: "highlight_tiktok_posts_job_id_idx")
+    @@index([clipId], map: "highlight_tiktok_posts_clip_id_idx")
+    @@index([accountId], map: "highlight_tiktok_posts_account_id_idx")
+    @@index([releasedAt, status], map: "highlight_tiktok_posts_released_at_status_idx")
+    @@map("highlight_tiktok_posts")
+  }
+
+  /// One call that asked TikTok to post, for the daily limit and the spacing. It holds no user, job or
+  /// TikTok id (only a hash of the account's), so deleting those resets nothing. Pruned after 24 hours.
+  model HighlightTiktokSend {
+    /// "postId:attempt".
+    id      String                       @id
+    openKey String                       @map("open_key")
+    sentAt  DateTime(storage: timestamp) @map("sent_at")
+
+    @@index([openKey, sentAt], map: "highlight_tiktok_sends_open_key_sent_at_idx")
+    @@index([sentAt], map: "highlight_tiktok_sends_sent_at_idx")
+    @@map("highlight_tiktok_sends")
+  }
+
+  /// One hold of the user's daily token allowance per picked call attempt (ADR-257). It is NOT a
+  /// second counter: auth-service's quota windows are the only counter; this row only remembers what
+  /// live asked auth to hold, so a replay, a crash or a deleted job never holds or counts twice. No
+  /// foreign key: the row must outlive its job until the hold is given back. The worker role has no
+  /// grant on it.
+  model HighlightTokenHold {
+    id              String                           @id @onCreate(cuid(2))
+    jobId           String                           @map("job_id")
+    userId          String                           @map("user_id")
+    /// The attempt's chat request id (the replacement and repair suffixes included): one hold each.
+    holdKey         String                           @map("hold_key")
+    /// The stored-call key whose record says what the call used (the id without its repair suffix).
+    requestId       String                           @map("request_id")
+    state           pg.enum(HighlightTokenHoldState) @default("PENDING")
+    /// The job's lease generation when taken. Another generation means the holder is gone.
+    generation      Int
+    /// What was asked of auth, and what auth answered (0 for an administrator). Null until answered.
+    estimatedTokens Int                              @map("estimated_tokens")
+    heldTokens      Int?                             @map("held_tokens")
+    /// What the call really used (input + output as reported). Null until settled.
+    inputTokens     Int?                             @map("input_tokens")
+    outputTokens    Int?                             @map("output_tokens")
+    createdAt       DateTime(storage: timestamp)     @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt       DateTime(storage: timestamp)     @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+    @@index([holdKey], map: "highlight_token_holds_hold_key_key", unique: true)
+    @@index([jobId, state], map: "highlight_token_holds_job_id_state_idx")
+    @@index([state, createdAt], map: "highlight_token_holds_state_created_at_idx")
+    @@map("highlight_token_holds")
+  }
+
+  /// A deleted job: a late worker can never recreate rows under it. userId and jobCreatedAt keep the
+  /// per-day and per-month job limits correct after deletion and retention.
+  model HighlightTombstone {
+    jobId        String                       @id @map("job_id")
+    userId       String                       @map("user_id")
+    jobCreatedAt DateTime(storage: timestamp) @map("job_created_at")
+    /// The deleted job's HighlightErrorCode, if it had failed. The monthly plan limit does not count a
+    /// job that failed because of our error (HIGHLIGHT_USER_CAUSED_FAILURE_CODES).
+    failureCode  String?                      @map("failure_code")
+    deletedAt    DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("deleted_at")
+
+    @@index([userId, jobCreatedAt], map: "highlight_tombstones_user_id_job_created_at_idx")
+    @@map("highlight_tombstones")
+  }
+
+  model HighlightTranscriptSegment {
+    id        String                              @id @onCreate(cuid(2))
+    jobId     String                              @map("job_id")
+    seq       Int
+    startMs   Int                                 @map("start_ms")
+    endMs     Int                                 @map("end_ms")
+    text      String
+    language  String?
+    isLyric   Boolean                             @default(false) @map("is_lyric")
+    source    pg.enum(HighlightTranscriptSource)?
+    timing    pg.enum(HighlightTranscriptTiming)?
+    /// Optional word offsets, when a transcript gives them.
+    words     Json(storage: jsonb)?
+    /// Where the voice stops inside the chunk (`[{startMs,endMs}]`, source ms). Null = not measured.
+    pauses    Json(storage: jsonb)?
+    /// Inner full stops timed by forced alignment (`[{tail,stopMs,goMs}]`, ADR-247). Null = not aligned.
+    wordStops Json(storage: jsonb)?               @map("word_stops")
+    job       HighlightJob                        @relation(fields: [jobId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "highlight_transcript_segments_job_id_seq_key")
+
+    @@index([jobId, seq], map: "highlight_transcript_segments_job_id_seq_key", unique: true)
+    @@index([jobId, startMs], map: "highlight_transcript_segments_job_id_start_ms_idx")
+    @@map("highlight_transcript_segments")
+  }
+
+  /// One video-file upload (ADR-254). The bytes live in `uploads/<id>/` on the upload volume, never a
+  /// file name. Rows are metadata only and are kept two days so the daily cap can count them.
+  model HighlightUpload {
+    id                  String                         @id @onCreate(cuid(2))
+    userId              String                         @map("user_id")
+    status              pg.enum(HighlightUploadStatus) @default("UPLOADING")
+    /// mp4, mov, webm or mkv, as the browser named it. Checked against the content when it completes.
+    extension           String
+    sizeBytes           BigInt                         @map("size_bytes")
+    chunkBytes          Int                            @map("chunk_bytes")
+    totalChunks         Int                            @map("total_chunks")
+    /// One bit per chunk, set with `set_bit` (bit n is chunk n, numbered from the right of each byte).
+    received            Bytes
+    /// A HighlightErrorCode, set with REJECTED.
+    failureCode         String?                        @map("failure_code")
+    /// What the check measured, set with READY.
+    durationMs          Int?                           @map("duration_ms")
+    width               Int?
+    height              Int?
+    sha256              String?
+    /// ADR-259: the API queues the check (status VALIDATING) with the caller's limits; the isolated worker claims it
+    /// with a lease and a fence, scans the file with ClamAV, probes it, and reports READY (with `scannedAt`) or REJECTED.
+    checkMaxSeconds     Int?                           @map("check_max_seconds")
+    checkMaxHeight      Int?                           @map("check_max_height")
+    checkMaxBytes       BigInt?                        @map("check_max_bytes")
+    checkQueuedAt       DateTime(storage: timestamp)?  @map("check_queued_at")
+    checkAttempts       Int                            @default(0) @map("check_attempts")
+    checkGeneration     Int                            @default(0) @map("check_generation")
+    checkLeaseOwner     String?                        @map("check_lease_owner")
+    checkLeaseExpiresAt DateTime(storage: timestamp)?  @map("check_lease_expires_at")
+    checkRetryAt        DateTime(storage: timestamp)?  @map("check_retry_at")
+    /// Set only with READY: the moment the file passed the virus scan. A READY row without it is never handed out.
+    scannedAt           DateTime(storage: timestamp)?  @map("scanned_at")
+    createdAt           DateTime(storage: timestamp)   @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt           DateTime(storage: timestamp)   @default(now()) @onCreate(now()) @map("updated_at")
+
+    @@index([userId, createdAt], map: "highlight_uploads_user_id_created_at_idx")
+    @@index([status, updatedAt], map: "highlight_uploads_status_updated_at_idx")
+    @@map("highlight_uploads")
+  }
+
+  /// Immutable money ledger. Corrections are new CORRECTION rows; deletion never removes rows.
+  model HighlightUsageCharge {
+    id             String                       @id @onCreate(cuid(2))
+    idempotencyKey String                       @map("idempotency_key")
+    userId         String                       @map("user_id")
+    jobId          String                       @map("job_id")
+    kind           pg.enum(HighlightChargeKind)
+    /// Source minutes (ANALYSIS), renditions (RENDER) or model calls (MODEL).
+    units          Int                          @default(0)
+    microUsd       BigInt                       @default(0) @map("micro_usd")
+    reservationId  String?                      @map("reservation_id")
+    policyVersion  Int                          @map("policy_version")
+    correctsId     String?                      @map("corrects_id")
+    createdAt      DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+
+    @@index([idempotencyKey], map: "highlight_usage_charges_idempotency_key_key", unique: true)
+    @@index([jobId], map: "highlight_usage_charges_job_id_idx")
+    @@index([userId, createdAt], map: "highlight_usage_charges_user_id_created_at_idx")
+    @@map("highlight_usage_charges")
+  }
+
+  /// One judge model's score (range 0..100, checked in SQL) of one candidate.
+  model HighlightVote {
+    id            String                       @id @onCreate(cuid(2))
+    candidateId   String                       @map("candidate_id")
+    modelPosition Int                          @map("model_position")
+    score         Int
+    category      pg.enum(HighlightCategory)?
+    comment       String?
+    /// Per-dimension scores and flags.
+    details       Json(storage: jsonb)?
+    createdAt     DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    candidate     HighlightCandidate           @relation(fields: [candidateId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "highlight_votes_candidate_id_model_position_key")
+
+    @@index([candidateId, modelPosition], map: "highlight_votes_candidate_id_model_position_key", unique: true)
+    @@map("highlight_votes")
+  }
+
+  /// One resumable piece of a stage. Its result and DONE commit in one fenced transaction.
+  /// `phase` orders the units of one stage: the engine starts phase k+1 only after every phase-k unit
+  /// has ended, and a stage's `planPhase` plans the later phases from the finished earlier ones
+  /// (RESEARCH: identify, then query:N, then brief; CANDIDATES: window:N, then merge).
+  model HighlightWorkUnit {
+    id            String                           @id @onCreate(cuid(2))
+    jobId         String                           @map("job_id")
+    stage         pg.enum(HighlightStage)
+    /// 0 for a stage with one wave of units (checked >= 0 in SQL).
+    phase         Int                              @default(0)
+    unitKey       String                           @map("unit_key")
+    status        pg.enum(HighlightWorkUnitStatus) @default("PENDING")
+    attempts      Int                              @default(0)
+    nextAttemptAt DateTime(storage: timestamp)?    @map("next_attempt_at")
+    input         Json(storage: jsonb)             @default(json`{}`)
+    result        Json(storage: jsonb)?
+    errorCode     String?                          @map("error_code")
+    createdAt     DateTime(storage: timestamp)     @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt     DateTime(storage: timestamp)     @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    job           HighlightJob                     @relation(fields: [jobId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "highlight_work_units_job_id_stage_unit_key_key")
+
+    @@index([jobId, stage, unitKey], map: "highlight_work_units_job_id_stage_unit_key_key", unique: true)
+    @@index([jobId, stage, phase, status], map: "highlight_work_units_job_id_stage_phase_status_idx")
+    @@map("highlight_work_units")
+  }
+
+  /// The Google OAuth app (singleton row id "singleton"). The secret is write-only.
+  model HighlightYoutubeAppConfig {
+    id                 String                       @id @default("singleton")
+    clientId           String?                      @map("client_id")
+    /// encryptWithAad(ENCRYPTION_KEY) with AAD bound to this row. Never returned or logged.
+    clientSecretCipher String?                      @map("client_secret_cipher")
+    redirectUri        String?                      @map("redirect_uri")
+    enabled            Boolean                      @default(false)
+    updatedBy          String?                      @map("updated_by")
+    createdAt          DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt          DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+    @@map("highlight_youtube_app_config")
+  }
+
+  model HighlightYoutubeQuotaDay {
+    day         String                       @id
+    insertCount Int                          @default(0) @map("insert_count")
+    updatedAt   DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+    @@map("highlight_youtube_quota_days")
+  }
+
+  /// videos.insert calls per user per Pacific day (userDailyUploadCap). A plain user id and no
+  /// relation: the count survives deleting a job or a clip, so deleting cannot reset a user's cap.
+  /// Incremented in the same transaction as the project-day row; retention sweeps old days.
+  model HighlightYoutubeUserQuotaDay {
+    userId      String                       @map("user_id")
+    day         String
+    insertCount Int                          @default(0) @map("insert_count")
+    updatedAt   DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+    @@id([userId, day])
+    @@index([day], map: "highlight_youtube_user_quota_days_day_idx")
+    @@map("highlight_youtube_user_quota_days")
+  }
+
+  /// Per-user exhaustion/grace state (one 60 s grace per exhaustion episode).
+  model LiveBillingState {
+    userId         String                        @id @map("user_id")
+    graceStartedAt DateTime(storage: timestamp)? @map("grace_started_at")
+    graceConsumed  Boolean                       @default(false) @map("grace_consumed")
+    updatedAt      DateTime(storage: timestamp)  @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+    @@map("live_billing_states")
+  }
+
+  /// One source the platform knows. YOUTUBE rows exist only for history/player; they never get a run.
+  model LiveStream {
+    id             String                       @id @onCreate(cuid(2))
+    sourceKind     pg.enum(LiveSourceKind)      @map("source_kind")
+    /// sha256 of the normalized source identity (URL without volatile parts, or YouTube video id).
+    sourceIdentity String                       @map("source_identity")
+    /// PUBLIC or PRIVATE:<userId> — a private stream's analysis is never shared.
+    accessScope    String                       @map("access_scope")
+    /// Normalized source URL. A PRIVATE url may carry a token, so it is never returned to other users.
+    sourceUrl      String                       @map("source_url")
+    declaredHost   String?                      @map("declared_host")
+    capability     pg.enum(LiveCapability)
+    /// The registry platform of a PLATFORM/YOUTUBE source; null for HLS and FIXTURE.
+    platform       pg.enum(LivePlatform)?
+    title          String?
+    createdAt      DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt      DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    runs           LiveProcessingRun[]
+    sessions       LiveViewerSession[]
+
+    @@index([sourceIdentity, accessScope], map: "live_streams_source_identity_access_scope_key", unique: true)
+    @@map("live_streams")
+  }
+
+  /// One shared processing pipeline. At most one active run per processingKey (activeKey emulates a partial unique).
+  model LiveProcessingRun {
+    id                    String                        @id @onCreate(cuid(2))
+    streamId              String                        @map("stream_id")
+    processingKey         String                        @map("processing_key")
+    /// Equals processingKey while the run is PENDING/ACTIVE/DELAYED/STOPPING, NULL otherwise.
+    activeKey             String?                       @map("active_key")
+    mode                  pg.enum(LiveMode)
+    pipelineVersion       Int                           @map("pipeline_version")
+    status                pg.enum(LiveRunStatus)        @default("PENDING")
+    /// Fencing token: bumped on every lease claim; every worker write must match it.
+    generation            Int                           @default(0)
+    leaseOwner            String?                       @map("lease_owner")
+    leaseExpiresAt        DateTime(storage: timestamp)? @map("lease_expires_at")
+    /// Media time (epoch ms) of the last committed chunk end — the durable checkpoint.
+    checkpointAt          BigInt?                       @map("checkpoint_at")
+    nextSegmentSeq        Int                           @default(0) @map("next_segment_seq")
+    lastCommitAt          DateTime(storage: timestamp)? @map("last_commit_at")
+    /// When the current worker last delivered a result (a heard or silent chunk). Cleared on every claim.
+    /// Viewers are billed only while this is fresh: `lastCommitAt` moves on every lease renewal.
+    lastWorkAt            DateTime(storage: timestamp)? @map("last_work_at")
+    /// When the current unbroken stretch of delivered results began. No second before it is billed.
+    workingSince          DateTime(storage: timestamp)? @map("working_since")
+    failureCode           String?                       @map("failure_code")
+    /// BROWSER_CAPTURE runs only: the one viewer session allowed to push tab audio into this run.
+    captureSessionId      String?                       @map("capture_session_id")
+    startedAt             DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("started_at")
+    /// Seconds of a recorded video this run has transcribed (RECORDED runs; drives summary billing).
+    processedMediaSeconds Int                           @default(0) @map("processed_media_seconds")
+    endedAt               DateTime(storage: timestamp)? @map("ended_at")
+    createdAt             DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt             DateTime(storage: timestamp)  @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    costs                 LiveProviderCost[]
+    events                LiveFeedEvent[]
+    segments              LiveTranscriptSegment[]
+    sessions              LiveViewerSession[]
+    snapshots             LiveMemorySnapshot[]
+    stream                LiveStream                    @relation(fields: [streamId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "live_processing_runs_stream_id_created_at_idx")
+
+    @@index([activeKey], map: "live_processing_runs_active_key_key", unique: true)
+    @@index([status, leaseExpiresAt], map: "live_processing_runs_status_lease_expires_at_idx")
+    @@index([streamId, createdAt], map: "live_processing_runs_stream_id_created_at_idx")
+    @@map("live_processing_runs")
+  }
+
+  /// A Smart Feed card. Immutable identity (eventKey); body changes create LiveFeedEventVersion rows.
+  model LiveFeedEvent {
+    id            String                       @id @onCreate(cuid(2))
+    runId         String                       @map("run_id")
+    eventKey      String                       @map("event_key")
+    kind          pg.enum(LiveFeedEventKind)
+    highlightType pg.enum(LiveHighlightType)?  @map("highlight_type")
+    topicKey      String?                      @map("topic_key")
+    startAt       BigInt                       @map("start_at")
+    endAt         BigInt?                      @map("end_at")
+    importance    Int                          @default(1)
+    confidence    Float?
+    title         String
+    body          String
+    /// Supporting evidence: segment seqs and short quotes, JSON array.
+    evidence      Json(storage: jsonb)         @default(json`[]`)
+    version       Int                          @default(1)
+    isOpen        Boolean                      @default(true) @map("is_open")
+    createdAt     DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt     DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    enhancements  LiveEnhancement[]
+    versions      LiveFeedEventVersion[]
+    run           LiveProcessingRun            @relation(fields: [runId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "live_feed_events_run_id_event_key_key")
+
+    @@index([runId, eventKey], map: "live_feed_events_run_id_event_key_key", unique: true)
+    @@index([runId, startAt], map: "live_feed_events_run_id_start_at_idx")
+    @@map("live_feed_events")
+  }
+
+  model LiveViewerSession {
+    id                  String                        @id @onCreate(cuid(2))
+    userId              String                        @map("user_id")
+    streamId            String                        @map("stream_id")
+    runId               String?                       @map("run_id")
+    language            String
+    mode                pg.enum(LiveMode)
+    state               pg.enum(LiveSessionState)     @default("CONNECTING")
+    rightsAttestedAt    DateTime(storage: timestamp)? @map("rights_attested_at")
+    paidApprovedAt      DateTime(storage: timestamp)? @map("paid_approved_at")
+    spendingCapMicroUsd BigInt?                       @map("spending_cap_micro_usd")
+    spentMicroUsd       BigInt                        @default(0) @map("spent_micro_usd")
+    /// Active AI seconds accrued and not yet settled into a 60 s block.
+    pendingSeconds      Int                           @default(0) @map("pending_seconds")
+    /// A one-click "Summarize video" session (ADR-221 batch 6): billed by the media seconds its run has
+    /// processed, never by wall time. Its stream is scoped `SUMMARY:<userId>`.
+    summary             Boolean                       @default(false)
+    /// Media seconds of the run already moved into pendingSeconds (summary sessions only).
+    accruedMediaSeconds Int                           @default(0) @map("accrued_media_seconds")
+    billedSeconds       Int                           @default(0) @map("billed_seconds")
+    nextBlockIndex      Int                           @default(0) @map("next_block_index")
+    lastHeartbeatAt     DateTime(storage: timestamp)? @map("last_heartbeat_at")
+    lastPlaybackAt      BigInt?                       @map("last_playback_at")
+    policyVersion       Int                           @map("policy_version")
+    startedAt           DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("started_at")
+    detachedAt          DateTime(storage: timestamp)? @map("detached_at")
+    createdAt           DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt           DateTime(storage: timestamp)  @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    coverage            LiveSessionCoverage[]
+    enhancements        LiveEnhancement[]
+    stream              LiveStream                    @relation(fields: [streamId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: false)
+    run                 LiveProcessingRun?            @relation(fields: [runId], references: [id], onDelete: SetNull, onUpdate: Cascade, index: "live_viewer_sessions_run_id_state_idx")
+
+    @@index([userId, createdAt, id], map: "live_viewer_sessions_user_id_created_at_id_idx")
+    @@index([runId, state], map: "live_viewer_sessions_run_id_state_idx")
+    @@map("live_viewer_sessions")
+  }
+
+  model LiveEnhancement {
+    id           String                       @id @onCreate(cuid(2))
+    userId       String                       @map("user_id")
+    sessionId    String                       @map("session_id")
+    eventId      String                       @map("event_id")
+    eventVersion Int                          @map("event_version")
+    modelId      String                       @map("model_id")
+    body         String
+    costMicroUsd BigInt                       @default(0) @map("cost_micro_usd")
+    requestId    String                       @map("request_id")
+    createdAt    DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    session      LiveViewerSession            @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: false)
+    event        LiveFeedEvent                @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: false)
+
+    @@index([requestId], map: "live_enhancements_request_id_key", unique: true)
+    @@index([userId, createdAt], map: "live_enhancements_user_id_created_at_idx")
+    @@map("live_enhancements")
+  }
+
+  model LiveFeedEventVersion {
+    id        String                       @id @onCreate(cuid(2))
+    eventId   String                       @map("event_id")
+    version   Int
+    title     String
+    body      String
+    createdAt DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    event     LiveFeedEvent                @relation(fields: [eventId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "live_feed_event_versions_event_id_version_key")
+
+    @@index([eventId, version], map: "live_feed_event_versions_event_id_version_key", unique: true)
+    @@map("live_feed_event_versions")
+  }
+
+  model LiveMemorySnapshot {
+    id        String                       @id @onCreate(cuid(2))
+    runId     String                       @map("run_id")
+    upToAt    BigInt                       @map("up_to_at")
+    summary   String
+    keyFacts  Json(storage: jsonb)         @default(json`[]`) @map("key_facts")
+    createdAt DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    run       LiveProcessingRun            @relation(fields: [runId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "live_memory_snapshots_run_id_up_to_at_idx")
+
+    @@index([runId, upToAt], map: "live_memory_snapshots_run_id_up_to_at_idx")
+    @@map("live_memory_snapshots")
+  }
+
+  /// Usage that was delivered and is not confirmed collected: the durable outbox the collector retries
+  /// until it succeeds or the charge is 30 days old and forgiven (Live blocks, Highlight fixed units
+  /// and Enhance calls). Written in the same transaction as the record of what was delivered. A row is
+  /// never deleted.
+  model LiveOwedCharge {
+    /// The ledger key (`live:<session>:<block>`, the Highlight charge key, or the Enhance request id)
+    /// and the auth requestId.
+    chargeKey        String                        @id @map("charge_key")
+    userId           String                        @map("user_id")
+    /// PaygSurface.
+    surface          String
+    workflow         String?
+    /// Live: the session and run (plain ids, they may be deleted). Null for Highlight.
+    sessionId        String?                       @map("session_id")
+    runId            String?                       @map("run_id")
+    seconds          Int                           @default(0)
+    /// "YYYY-MM" the seconds were delivered in (their free allowance).
+    usageMonth       String?                       @map("usage_month")
+    /// Null until the plan could be read and the price decided. Always null for a token-priced call.
+    microUsd         BigInt?                       @map("micro_usd")
+    /// A token-priced call (Enhance): what the provider reported. auth prices it. Null otherwise.
+    provider         String?
+    model            String?
+    promptTokens     Int?                          @map("prompt_tokens")
+    completionTokens Int?                          @map("completion_tokens")
+    /// Read only while unpriced: had the viewer approved paying, and what was left under the cap.
+    paidApproved     Boolean                       @default(false) @map("paid_approved")
+    capLeftMicroUsd  BigInt?                       @map("cap_left_micro_usd")
+    /// The auth hold being settled; null when none is held yet.
+    reservationId    String?                       @map("reservation_id")
+    attempts         Int                           @default(0)
+    nextAttemptAt    DateTime(storage: timestamp)  @map("next_attempt_at")
+    /// When auth first said the hold was gone with nothing debited. A new hold waits for a second look.
+    releasedSeenAt   DateTime(storage: timestamp)? @map("released_seen_at")
+    settledAt        DateTime(storage: timestamp)? @map("settled_at")
+    outcome          pg.enum(LiveOwedOutcome)?
+    createdAt        DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("created_at")
+
+    @@index([settledAt, nextAttemptAt], map: "live_owed_charges_settled_at_next_attempt_at_idx")
+    @@index([userId], map: "live_owed_charges_user_id_idx")
+    @@map("live_owed_charges")
+  }
+
+  /// Versioned admin policy. Exactly one row has activeKey = 'active'.
+  model LivePolicyVersion {
+    id        String                       @id @onCreate(cuid(2))
+    version   Int
+    activeKey String?                      @map("active_key")
+    /// Validated by LivePolicySchema (per-plan free seconds and price, budgets, limits, kill switch, models).
+    config    Json(storage: jsonb)
+    note      String?
+    createdBy String?                      @map("created_by")
+    createdAt DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+
+    @@index([version], map: "live_policy_versions_version_key", unique: true)
+    @@index([activeKey], map: "live_policy_versions_active_key_key", unique: true)
+    @@map("live_policy_versions")
+  }
+
+  /// What the platform paid a provider. Recorded once per call, shared by every viewer of the run.
+  model LiveProviderCost {
+    id             String                       @id @onCreate(cuid(2))
+    idempotencyKey String                       @map("idempotency_key")
+    runId          String?                      @map("run_id")
+    stage          pg.enum(LivePipelineStage)
+    provider       String
+    model          String?
+    units          Int                          @default(0)
+    costMicroUsd   BigInt                       @default(0) @map("cost_micro_usd")
+    latencyMs      Int?                         @map("latency_ms")
+    succeeded      Boolean                      @default(true)
+    /// True for a speech call that never answered: the cost is a bounded estimate, not its usage.
+    estimated      Boolean                      @default(false)
+    createdAt      DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    run            LiveProcessingRun?           @relation(fields: [runId], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
+
+    @@index([idempotencyKey], map: "live_provider_costs_idempotency_key_key", unique: true)
+    @@index([createdAt, stage], map: "live_provider_costs_created_at_stage_idx")
+    @@map("live_provider_costs")
+  }
+
+  /// A run whose data was deleted. A late worker can never recreate rows under it.
+  model LiveRunTombstone {
+    runId     String                       @id @map("run_id")
+    deletedAt DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("deleted_at")
+
+    @@map("live_run_tombstones")
+  }
+
+  /// Media-time intervals this session actually played with AI active. History = run events ∩ coverage.
+  model LiveSessionCoverage {
+    id        String                       @id @onCreate(cuid(2))
+    sessionId String                       @map("session_id")
+    runId     String                       @map("run_id")
+    fromAt    BigInt                       @map("from_at")
+    toAt      BigInt                       @map("to_at")
+    /// True when this interval ended because playback jumped to the Live Edge (a visible gap follows).
+    endsInGap Boolean                      @default(false) @map("ends_in_gap")
+    createdAt DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    session   LiveViewerSession            @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "live_session_coverage_session_id_from_at_idx")
+
+    @@index([sessionId, fromAt], map: "live_session_coverage_session_id_from_at_idx")
+    @@index([runId], map: "live_session_coverage_run_id_idx")
+    @@map("live_session_coverage")
+  }
+
+  model LiveTranscriptSegment {
+    id          String                       @id @onCreate(cuid(2))
+    runId       String                       @map("run_id")
+    seq         Int
+    startAt     BigInt                       @map("start_at")
+    endAt       BigInt                       @map("end_at")
+    text        String
+    language    String?
+    confidence  Float?
+    uncertain   Boolean                      @default(false)
+    provider    String?
+    processedAt DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("processed_at")
+    run         LiveProcessingRun            @relation(fields: [runId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "live_transcript_segments_run_id_seq_key")
+
+    @@index([runId, seq], map: "live_transcript_segments_run_id_seq_key", unique: true)
+    @@index([runId, startAt], map: "live_transcript_segments_run_id_start_at_idx")
+    @@map("live_transcript_segments")
+  }
+
+  model LiveTranslation {
+    id            String                         @id @onCreate(cuid(2))
+    runId         String                         @map("run_id")
+    targetKind    pg.enum(LiveTranslationTarget) @map("target_kind")
+    targetId      String                         @map("target_id")
+    language      String
+    sourceVersion Int                            @map("source_version")
+    title         String?
+    text          String
+    model         String?
+    createdAt     DateTime(storage: timestamp)   @default(now()) @onCreate(now()) @map("created_at")
+
+    @@index([targetKind, targetId, language, sourceVersion], map: "live_translations_target_kind_target_id_language_source_ver_key", unique: true)
+    @@index([runId], map: "live_translations_run_id_idx")
+    @@map("live_translations")
+  }
+
+  /// Immutable financial ledger. Never deleted by history deletion; corrections are new CORRECTION rows.
+  model LiveUsageCharge {
+    id             String                       @id @onCreate(cuid(2))
+    idempotencyKey String                       @map("idempotency_key")
+    userId         String                       @map("user_id")
+    /// Plain id, not a relation: the charge outlives a deleted session.
+    sessionId      String?                      @map("session_id")
+    runId          String?                      @map("run_id")
+    kind           pg.enum(LiveChargeKind)
+    seconds        Int                          @default(0)
+    microUsd       BigInt                       @default(0) @map("micro_usd")
+    reservationId  String?                      @map("reservation_id")
+    policyVersion  Int                          @map("policy_version")
+    correctsId     String?                      @map("corrects_id")
+    createdAt      DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+
+    @@index([idempotencyKey], map: "live_usage_charges_idempotency_key_key", unique: true)
+    @@index([userId, createdAt], map: "live_usage_charges_user_id_created_at_idx")
+    @@index([createdAt], map: "live_usage_charges_created_at_idx")
+    @@map("live_usage_charges")
+  }
+
+  /// Free seconds used per user per calendar month (UTC, "YYYY-MM").
+  model LiveUsageMonth {
+    id              String                       @id @onCreate(cuid(2))
+    userId          String                       @map("user_id")
+    month           String
+    freeSecondsUsed Int                          @default(0) @map("free_seconds_used")
+    paidSeconds     Int                          @default(0) @map("paid_seconds")
+    updatedAt       DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+    @@index([userId, month], map: "live_usage_months_user_id_month_key", unique: true)
+    @@map("live_usage_months")
+  }
+
+  /// Admin-tunable settings of this service (rule 76, ADR-295, ADR-300). The boot seeder inserts the
+  /// registry defaults with ON CONFLICT DO NOTHING; an admin's value is never overwritten. The actor is
+  /// an opaque auth-service user id with no foreign key.
+  model TunableSetting {
+    id              String                                @id @onCreate(cuid(2))
+    key             String(storage: varchar, length: 128)
+    value           String
+    version         Int                                   @default(1)
+    defaultHash     String(storage: varchar, length: 64)? @map("default_hash")
+    updatedAt       DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    updatedByUserId String?                               @map("updated_by_user_id")
+
+    @@index([key], map: "tunable_settings_key_key", unique: true)
+    @@map("tunable_settings")
+  }
+
+  /// Append-only: one row per admin change or reset, written in the change's own transaction.
+  model TunableSettingHistory {
+    id          String                                @id @onCreate(cuid(2))
+    key         String(storage: varchar, length: 128)
+    action      String(storage: varchar, length: 16)
+    oldValue    String?                               @map("old_value")
+    newValue    String?                               @map("new_value")
+    version     Int
+    reason      String(storage: varchar, length: 500)
+    actorUserId String?                               @map("actor_user_id")
+    createdAt   DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @map("created_at")
+
+    @@index([key, createdAt], map: "tunable_setting_history_key_created_at_idx")
+    @@index([actorUserId], map: "tunable_setting_history_actor_user_id_idx")
+    @@map("tunable_setting_history")
+  }
+
+  native_enum LiveSourceKind {
+    YOUTUBE = "YOUTUBE"
+    HLS = "HLS"
+    FIXTURE = "FIXTURE"
+    /// Any registry platform other than YouTube (Twitch, Kick, Facebook, ...). The platform is LiveStream.platform.
+    PLATFORM = "PLATFORM"
+  }
+
+  native_enum LiveCapability {
+    PLAYER_ONLY = "PLAYER_ONLY"
+    AUDIO = "AUDIO"
+    AUDIO_VISION = "AUDIO_VISION"
+    /// The platform has no embeddable player: the UI links out, no run, no billing.
+    LINK_ONLY = "LINK_ONLY"
+    /// Analysed from the viewer's own tab audio (getDisplayMedia); the server never fetches the source.
+    BROWSER_CAPTURE = "BROWSER_CAPTURE"
+    /// The server reads the platform's public playlist itself (Twitch): one shared run for every viewer, any device.
+    SERVER_PULL = "SERVER_PULL"
+    /// A recorded video (reel, post, past stream): the server downloads it once (bounded by policy
+    /// `recordedVideoMaxSeconds`) and plays it along at normal speed. Private to the viewer, billed per watched second.
+    RECORDED = "RECORDED"
+  }
+
+  /// Platforms the source registry recognises by URL shape (architecture section 1).
+  native_enum LivePlatform {
+    YOUTUBE = "YOUTUBE"
+    TWITCH = "TWITCH"
+    KICK = "KICK"
+    FACEBOOK = "FACEBOOK"
+    TIKTOK = "TIKTOK"
+    INSTAGRAM = "INSTAGRAM"
+    RUMBLE = "RUMBLE"
+    BIGO = "BIGO"
+    LINKEDIN = "LINKEDIN"
+    DISCORD = "DISCORD"
+    TELEGRAM = "TELEGRAM"
+    BILIBILI = "BILIBILI"
+    CHZZK = "CHZZK"
+    SOOP = "SOOP"
+    NIMO = "NIMO"
+    DAILYMOTION = "DAILYMOTION"
+    X = "X"
+    VIMEO = "VIMEO"
+    TROVO = "TROVO"
+    DLIVE = "DLIVE"
+    HUYA = "HUYA"
+    DOUYU = "DOUYU"
+    DOUYIN = "DOUYIN"
+    TWITCASTING = "TWITCASTING"
+    NICONICO = "NICONICO"
+    PICARTO = "PICARTO"
+    ODYSEE = "ODYSEE"
+    RUTUBE = "RUTUBE"
+    VK = "VK"
+    OK = "OK"
+    REDDIT = "REDDIT"
+    STREAMABLE = "STREAMABLE"
+    NAVER_TV = "NAVER_TV"
+    KAKAO_TV = "KAKAO_TV"
+    WEIBO = "WEIBO"
+    SHOWROOM = "SHOWROOM"
+    LIVE17 = "LIVE17"
+    MIXCLOUD = "MIXCLOUD"
+    BLUESKY = "BLUESKY"
+    /// Added 2026-11-26 (owner: "more than 30 live and 30 video platforms"), each read once by yt-dlp.
+    VK_PLAY_LIVE = "VK_PLAY_LIVE"
+    PEERTUBE = "PEERTUBE"
+    STEAM = "STEAM"
+    GOODGAME = "GOODGAME"
+    YOUNOW = "YOUNOW"
+    RAIPLAY = "RAIPLAY"
+    RAIPLAY_SOUND = "RAIPLAY_SOUND"
+    BFMTV = "BFMTV"
+    CBS_NEWS = "CBS_NEWS"
+    LRT = "LRT"
+    FRANCE_TV = "FRANCE_TV"
+    ROYA = "ROYA"
+    MATCH_TV = "MATCH_TV"
+    RTVC_PLAY = "RTVC_PLAY"
+    TUNEIN = "TUNEIN"
+    WEBCAMERA_PL = "WEBCAMERA_PL"
+    TED = "TED"
+    SOUNDCLOUD = "SOUNDCLOUD"
+    BANDCAMP = "BANDCAMP"
+    ARCHIVE_ORG = "ARCHIVE_ORG"
+    NINEGAG = "NINEGAG"
+    PINTEREST = "PINTEREST"
+    BITCHUTE = "BITCHUTE"
+    GOOGLE_DRIVE = "GOOGLE_DRIVE"
+    DROPBOX = "DROPBOX"
+    LOOM = "LOOM"
+    SPREAKER = "SPREAKER"
+    APPLE_PODCASTS = "APPLE_PODCASTS"
+    MEDAL = "MEDAL"
+    UN_WEB_TV = "UN_WEB_TV"
+    ZHIHU = "ZHIHU"
+    CNN = "CNN"
+    VIDLII = "VIDLII"
+    FLICKR = "FLICKR"
+    ACFUN = "ACFUN"
+    IMGUR = "IMGUR"
+  }
+
+  native_enum LiveMode {
+    AUDIO = "AUDIO"
+    AUDIO_VISION = "AUDIO_VISION"
+    SMART_AUTO = "SMART_AUTO"
+  }
+
+  native_enum LiveRunStatus {
+    PENDING = "PENDING"
+    ACTIVE = "ACTIVE"
+    DELAYED = "DELAYED"
+    STOPPING = "STOPPING"
+    STOPPED = "STOPPED"
+    ENDED = "ENDED"
+    FAILED = "FAILED"
+    DELETED = "DELETED"
+  }
+
+  native_enum LiveSessionState {
+    CONNECTING = "CONNECTING"
+    ACTIVE = "ACTIVE"
+    PAUSED = "PAUSED"
+    CREDITS_REQUIRED = "CREDITS_REQUIRED"
+    GRACE = "GRACE"
+    EXHAUSTED = "EXHAUSTED"
+    UNSUPPORTED = "UNSUPPORTED"
+    DETACHED = "DETACHED"
+  }
+
+  native_enum LiveFeedEventKind {
+    SUMMARY = "SUMMARY"
+    HIGHLIGHT = "HIGHLIGHT"
+    VISUAL = "VISUAL"
+    GAP = "GAP"
+    FINAL = "FINAL"
+    /// The detailed report of a one-click video summary (timestamped moments, chapters, quotes).
+    REPORT = "REPORT"
+    /// The research-backed context: topic, background, terms, facts with sources, keywords.
+    CONTEXT = "CONTEXT"
+  }
+
+  native_enum LiveHighlightType {
+    DECISION = "DECISION"
+    ANNOUNCEMENT = "ANNOUNCEMENT"
+    DEMONSTRATION = "DEMONSTRATION"
+    KEY_STATEMENT = "KEY_STATEMENT"
+    QUESTION = "QUESTION"
+    MILESTONE = "MILESTONE"
+    OTHER = "OTHER"
+  }
+
+  native_enum LiveTranslationTarget {
+    SEGMENT = "SEGMENT"
+    EVENT = "EVENT"
+  }
+
+  native_enum LiveChargeKind {
+    FREE = "FREE"
+    PAID = "PAID"
+    GRACE = "GRACE"
+    VISION = "VISION"
+    ENHANCEMENT = "ENHANCEMENT"
+    CORRECTION = "CORRECTION"
+  }
+
+  native_enum LivePipelineStage {
+    STT = "STT"
+    SUMMARY = "SUMMARY"
+    TRANSLATION = "TRANSLATION"
+    VISION = "VISION"
+    ENHANCEMENT = "ENHANCEMENT"
+  }
+
+  /// How an owed charge ended.
+  native_enum LiveOwedOutcome {
+    /// auth confirmed the money was taken.
+    COLLECTED = "COLLECTED"
+    /// auth says the user is not metered (administrator, metering switched off), or the account was
+    /// deleted.
+    WAIVED = "WAIVED"
+    /// Priced late and nothing was due (free seconds, or no approval to pay).
+    NOTHING_DUE = "NOTHING_DUE"
+    /// Still not collected after 30 days (owner decision 2026-12-11). Never collected afterwards.
+    FORGIVEN = "FORGIVEN"
+  }
+
+  native_enum HighlightJobStatus {
+    QUEUED = "QUEUED"
+    RUNNING = "RUNNING"
+    PAUSED_CREDITS = "PAUSED_CREDITS"
+    CANCELLING = "CANCELLING"
+    CANCELLED = "CANCELLED"
+    COMPLETED = "COMPLETED"
+    COMPLETED_PARTIAL = "COMPLETED_PARTIAL"
+    FAILED = "FAILED"
+    DELETING = "DELETING"
+  }
+
+  native_enum HighlightStage {
+    PREFLIGHT = "PREFLIGHT"
+    ACQUIRE = "ACQUIRE"
+    SCAN = "SCAN"
+    TRANSCRIBE = "TRANSCRIBE"
+    RESEARCH = "RESEARCH"
+    OBSERVE = "OBSERVE"
+    CANDIDATES = "CANDIDATES"
+    JUDGE = "JUDGE"
+    COPY = "COPY"
+    RENDER = "RENDER"
+    FINALIZE = "FINALIZE"
+  }
+
+  native_enum HighlightStageStatus {
+    PENDING = "PENDING"
+    RUNNING = "RUNNING"
+    SUCCEEDED = "SUCCEEDED"
+    SKIPPED = "SKIPPED"
+    DEGRADED = "DEGRADED"
+    FAILED = "FAILED"
+  }
+
+  native_enum HighlightWorkUnitStatus {
+    PENDING = "PENDING"
+    RUNNING = "RUNNING"
+    DONE = "DONE"
+    FAILED = "FAILED"
+  }
+
+  native_enum HighlightPauseReason {
+    CREDITS = "CREDITS"
+    APPROVED_CAP = "APPROVED_CAP"
+    /// The user's token allowance has no room for the next model call (ADR-257).
+    TOKENS = "TOKENS"
+  }
+
+  /// Where a Highlight job's video came from (ADR-254).
+  native_enum HighlightSourceKind {
+    LINK = "LINK"
+    UPLOAD = "UPLOAD"
+  }
+
+  /// The state of one video-file upload (ADR-254). Every state but UPLOADING, VALIDATING and READY has no file.
+  native_enum HighlightUploadStatus {
+    UPLOADING = "UPLOADING"
+    VALIDATING = "VALIDATING"
+    READY = "READY"
+    REJECTED = "REJECTED"
+    CANCELLED = "CANCELLED"
+    EXPIRED = "EXPIRED"
+    CONSUMED = "CONSUMED"
+  }
+
+  native_enum HighlightAspect {
+    PORTRAIT = "PORTRAIT"
+    LANDSCAPE = "LANDSCAPE"
+    BOTH = "BOTH"
+  }
+
+  native_enum HighlightRenditionAspect {
+    PORTRAIT = "PORTRAIT"
+    LANDSCAPE = "LANDSCAPE"
+    SQUARE = "SQUARE"
+  }
+
+  native_enum HighlightClipEditStatus {
+    QUEUED = "QUEUED"
+    RENDERING = "RENDERING"
+    READY = "READY"
+    FAILED = "FAILED"
+  }
+
+  native_enum HighlightVisibility {
+    PRIVATE = "PRIVATE"
+    UNLISTED = "UNLISTED"
+    PUBLIC = "PUBLIC"
+  }
+
+  native_enum HighlightCategory {
+    VIRAL_POTENTIAL = "VIRAL_POTENTIAL"
+    BEST_SCENE = "BEST_SCENE"
+    HILARIOUS = "HILARIOUS"
+    FUNNY = "FUNNY"
+    COOL = "COOL"
+    EMOTIONAL = "EMOTIONAL"
+    INFORMATIVE = "INFORMATIVE"
+    SURPRISING = "SURPRISING"
+    BEST_KILL = "BEST_KILL"
+    BEST_PLAY = "BEST_PLAY"
+    CLUTCH = "CLUTCH"
+    SWEATY = "SWEATY"
+    THUG_LIFE = "THUG_LIFE"
+    FAIL = "FAIL"
+    RAGE_REACTION = "RAGE_REACTION"
+    SCORING_PLAY = "SCORING_PLAY"
+    SKILL = "SKILL"
+    DRAMA = "DRAMA"
+    CELEBRATION = "CELEBRATION"
+    KEY_DEVELOPMENT = "KEY_DEVELOPMENT"
+    DIRECT_QUOTE = "DIRECT_QUOTE"
+    EVIDENCE_SHOWN = "EVIDENCE_SHOWN"
+    CONFRONTATION = "CONFRONTATION"
+    CONTEXT_EXPLAINED = "CONTEXT_EXPLAINED"
+    REVEAL = "REVEAL"
+    LIVE_DEMO = "LIVE_DEMO"
+    VERDICT = "VERDICT"
+    PRACTICAL_TIP = "PRACTICAL_TIP"
+    COMPARISON = "COMPARISON"
+    HOT_TAKE = "HOT_TAKE"
+    STORY = "STORY"
+    DEBATE_CLASH = "DEBATE_CLASH"
+    QUOTABLE = "QUOTABLE"
+    EXPERT_INSIGHT = "EXPERT_INSIGHT"
+    PEAK_PERFORMANCE = "PEAK_PERFORMANCE"
+    CROWD_MOMENT = "CROWD_MOMENT"
+  }
+
+  native_enum HighlightAssetKind {
+    SOURCE = "SOURCE"
+    AUDIO = "AUDIO"
+    FRAMES = "FRAMES"
+    CLIP_VIDEO = "CLIP_VIDEO"
+    THUMBNAIL = "THUMBNAIL"
+    CAPTIONS = "CAPTIONS"
+  }
+
+  native_enum HighlightTranscriptSource {
+    CAPTION_MANUAL = "CAPTION_MANUAL"
+    CAPTION_AUTO = "CAPTION_AUTO"
+    STT = "STT"
+  }
+
+  native_enum HighlightTranscriptTiming {
+    WORD = "WORD"
+    SENTENCE = "SENTENCE"
+    CHUNK = "CHUNK"
+  }
+
+  native_enum HighlightCandidateStatus {
+    PROPOSED = "PROPOSED"
+    SELECTED = "SELECTED"
+    REJECTED = "REJECTED"
+  }
+
+  native_enum HighlightClipStatus {
+    PENDING = "PENDING"
+    RENDERING = "RENDERING"
+    READY = "READY"
+    FAILED = "FAILED"
+    EXPIRED = "EXPIRED"
+    DELETED = "DELETED"
+  }
+
+  native_enum HighlightRenditionStatus {
+    PENDING = "PENDING"
+    RENDERING = "RENDERING"
+    READY = "READY"
+    FAILED = "FAILED"
+    CANCELLED = "CANCELLED"
+    EXPIRED = "EXPIRED"
+    DELETED = "DELETED"
+  }
+
+  native_enum HighlightYoutubeAccountStatus {
+    ACTIVE = "ACTIVE"
+    REAUTH_REQUIRED = "REAUTH_REQUIRED"
+    REVOKED = "REVOKED"
+  }
+
+  native_enum HighlightPublicationStatus {
+    QUEUED = "QUEUED"
+    WAITING_QUOTA = "WAITING_QUOTA"
+    UPLOADING = "UPLOADING"
+    PROCESSING = "PROCESSING"
+    PUBLISHED = "PUBLISHED"
+    FAILED = "FAILED"
+    OUTCOME_UNKNOWN = "OUTCOME_UNKNOWN"
+    CANCELLED = "CANCELLED"
+  }
+
+  native_enum HighlightTiktokPostStatus {
+    QUEUED = "QUEUED"
+    POSTING = "POSTING"
+    PROCESSING = "PROCESSING"
+    PUBLISHED = "PUBLISHED"
+    FAILED = "FAILED"
+    CANCELLED = "CANCELLED"
+    OUTCOME_UNKNOWN = "OUTCOME_UNKNOWN"
+    @@map("highlight_tiktok_post_status")
+  }
+
+  native_enum HighlightChargeKind {
+    ANALYSIS = "ANALYSIS"
+    _mODEL = "MODEL"
+    RENDER = "RENDER"
+    CORRECTION = "CORRECTION"
+  }
+
+  /// What an open spend reservation pays for: a fixed-price HIGHLIGHT_STUDIO unit, or one picked
+  /// model call. It decides what recovery after a crash counts.
+  native_enum HighlightSpendKind {
+    FIXED = "FIXED"
+    _mODEL = "MODEL"
+  }
+
+  /// Where one hold of the user's daily token allowance stands (ADR-257). PENDING: the row exists and
+  /// auth has not answered yet (nothing is known to be counted). OPEN: auth counted the estimate.
+  /// SETTLING: the real usage is being recorded (written BEFORE auth is called, so a crash can never
+  /// count it twice). SETTLED / RELEASED end the hold.
+  native_enum HighlightTokenHoldState {
+    PENDING = "PENDING"
+    OPEN = "OPEN"
+    SETTLING = "SETTLING"
+    SETTLED = "SETTLED"
+    RELEASED = "RELEASED"
+  }
+
+  native_enum HighlightRightsStage {
+    CREATE = "CREATE"
+    PUBLISH = "PUBLISH"
+  }
+}

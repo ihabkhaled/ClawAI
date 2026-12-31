@@ -8,6 +8,7 @@ import {
   storedRow,
 } from '../../tunable-settings/__tests__/support/settings-reader.helper';
 import { FormatPassRepository } from '../repositories/format-pass.repository';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 function make(
   options: {
@@ -32,7 +33,7 @@ function make(
   };
   return {
     repository: new FormatPassRepository(
-      prisma as never,
+      prismaDouble(prisma),
       options.settings ?? createSettingsReader(),
     ),
     prisma,
@@ -161,7 +162,7 @@ describe('FormatPassRepository', () => {
       order.push('open transaction');
       return run(tx);
     }) as never;
-    const repository = new FormatPassRepository(prisma as never, settings);
+    const repository = new FormatPassRepository(prismaDouble(prisma), settings);
 
     await repository.reserve(input);
 

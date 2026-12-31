@@ -134,8 +134,8 @@ In progress; backbone files landed in this session, full implementation tracked 
 
 Files added so far:
 
-- `prisma/schema.prisma` — `CapabilityInvocation` model + 5 new enums + `AccessPolicy` extensions (additive)
-- `prisma/migrations/20260501053343_add_capability_invocation_unify_policy/migration.sql` — applied to `claw-pg-agent` on 2026-05-01
+- `prisma/contract.prisma` — `CapabilityInvocation` model + 5 new enums + `AccessPolicy` extensions (additive)
+- Its tables are part of the service baseline in `prisma/migrations/app/`
 - `src/common/enums/capability-{class,operation,blast-radius,reversibility,invocation-status}.enum.ts`
 - `src/common/constants/capability.constants.ts` — risk weights, thresholds, expiry/timeout defaults, dual-write env flag
 - `src/common/constants/capability-policy.constants.ts` — 18 default `AccessPolicy` seeds for FILESYSTEM + PROCESS + catch-all (more added per stream)

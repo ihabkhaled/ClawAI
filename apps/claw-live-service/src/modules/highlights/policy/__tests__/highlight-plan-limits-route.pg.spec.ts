@@ -1,14 +1,17 @@
+import {
+  openPgDatabase,
+  type PgDatabase,
+  runStatement,
+} from '../../__tests__/support/highlight-pg.helper';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
 import { Global, type INestApplication, Module, type Type } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
-import { PrismaPg } from '@prisma/adapter-pg';
 import type { HighlightPlanLimitsResponse, HighlightPolicyConfig } from '@claw/shared-types';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { PrismaClient } from '../../../../generated/prisma';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { HighlightPlansModule } from '../highlight-plans.module';
 import { HighlightPolicyModule } from '../highlight-policy.module';
@@ -21,10 +24,7 @@ import { HighlightPolicyModule } from '../highlight-policy.module';
 const OWNER_URL = process.env['HIGHLIGHT_PG_SPEC_OWNER_URL'] ?? '';
 // eslint-disable-next-line security/detect-non-literal-fs-filename -- this service's own migration file
 const MIGRATION = readFileSync(
-  join(
-    __dirname,
-    '../../../../../prisma/migrations/20261202110000_highlight_plan_limits/migration.sql',
-  ),
+  join(__dirname, 'fixtures/20261202110000_highlight_plan_limits.sql'),
   'utf8',
 );
 const require = createRequire(import.meta.url);
@@ -43,7 +43,7 @@ const OLD_JOBS: Record<string, number> = {
   scale: 40,
 };
 
-const databaseModule = (client: PrismaClient): Type<unknown> => {
+const databaseModule = (client: PgDatabase): Type<unknown> => {
   @Global()
   @Module({
     providers: [{ provide: PrismaService, useValue: client }],
@@ -54,23 +54,27 @@ const databaseModule = (client: PrismaClient): Type<unknown> => {
 };
 
 describe.skipIf(OWNER_URL === '')('GET /highlights/plans on real Postgres', () => {
-  let prisma: PrismaClient;
+  let prisma: PgDatabase;
   let app: INestApplication;
   let base = '';
 
   beforeAll(async () => {
-    prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: OWNER_URL }) });
-    await prisma.highlightPolicyVersion.deleteMany({});
+    prisma = openPgDatabase(OWNER_URL);
+    await prisma.orm.public.HighlightPolicyVersion.where((row) =>
+      row.id.isNotNull(),
+    ).deleteAndCount();
     const before = structuredClone(seeder.DEFAULT_POLICY_CONFIG);
     before.featureEnabled = false;
     for (const [slug, plan] of Object.entries(before.plans)) {
       if (slug in OLD_JOBS)
         Object.assign(plan, { jobsPerMonth: OLD_JOBS[slug], maxSourceSeconds: 900 });
     }
-    await prisma.highlightPolicyVersion.create({
-      data: { version: 1, activeKey: 'active', config: before },
+    await prisma.orm.public.HighlightPolicyVersion.create({
+      version: 1,
+      activeKey: 'active',
+      config: before,
     });
-    await prisma.$executeRawUnsafe(MIGRATION);
+    await runStatement(prisma, MIGRATION);
 
     const testing = await Test.createTestingModule({
       imports: [databaseModule(prisma), HighlightPolicyModule, HighlightPlansModule],
@@ -82,8 +86,10 @@ describe.skipIf(OWNER_URL === '')('GET /highlights/plans on real Postgres', () =
 
   afterAll(async () => {
     await app.close();
-    await prisma.highlightPolicyVersion.deleteMany({});
-    await prisma.$disconnect();
+    await prisma.orm.public.HighlightPolicyVersion.where((row) =>
+      row.id.isNotNull(),
+    ).deleteAndCount();
+    await prisma.close();
   });
 
   it('serves the migrated numbers to a visitor while the feature is off, and nothing else', async () => {
@@ -108,7 +114,9 @@ describe.skipIf(OWNER_URL === '')('GET /highlights/plans on real Postgres', () =
   });
 
   it('answers 503 with no numbers once the policy is gone', async () => {
-    await prisma.highlightPolicyVersion.deleteMany({});
+    await prisma.orm.public.HighlightPolicyVersion.where((row) =>
+      row.id.isNotNull(),
+    ).deleteAndCount();
     // The service keeps its own answer for 30 s: a new process stands in for "after the cache".
     const testing = await Test.createTestingModule({
       imports: [databaseModule(prisma), HighlightPolicyModule, HighlightPlansModule],

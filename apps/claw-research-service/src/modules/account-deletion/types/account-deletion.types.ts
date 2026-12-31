@@ -1,4 +1,4 @@
-/** What a batch removal reports, the shape of a Prisma `deleteMany` result. */
+/** What a batch removal reports. */
 export type BatchCount = { count: number };
 
 export type AccountDeletionCounts = {

@@ -14,7 +14,7 @@ applies_to:
   [
     packages/shared-utilities/src/connector-presets,
     packages/shared-types/src/enums/connector-provider.enum.ts,
-    apps/claw-connector-service/prisma/schema.prisma,
+    apps/claw-connector-service/prisma/contract.prisma,
     apps/claw-frontend/src/enums/connector-provider.enum.ts,
   ]
 required_rules: [12-types-enums-constants-and-declaration-ownership, 08-security-rules]
@@ -79,8 +79,8 @@ openai-compatible.adapter.ts` for how the preset drives `healthCheck` /
    `tools/__tests__/connector-preset-single-source.test.mjs` and
    `connector-presets.spec.ts`'s exhaustiveness test:
    - `packages/shared-types/src/enums/connector-provider.enum.ts`
-   - `apps/claw-connector-service/prisma/schema.prisma` (`ConnectorProvider`)
-     - a migration: `ALTER TYPE "ConnectorProvider" ADD VALUE IF NOT EXISTS '<KEY>';`
+   - `apps/claw-connector-service/prisma/contract.prisma` (`ConnectorProvider`)
+     - a migration: `npm run migrate:dev -- --name add_<key>_provider`
    - `apps/claw-frontend/src/enums/connector-provider.enum.ts`
 2. **One entry in `CONNECTOR_PRESETS`** (`packages/shared-utilities/src/
 connector-presets/connector-presets.constants.ts`): key, displayName,
@@ -137,7 +137,7 @@ Format` values cannot express**, extend `provider-model-list.utility.ts`'s
 ## Validation commands
 
 ```bash
-cd apps/claw-connector-service && npx prisma generate && cd -
+cd apps/claw-connector-service && npm run prisma:generate && cd -
 # The hooks gate the change for its type (rules/23-git-commits-hooks-and-release-gates.md, gate matrix)
 git add <explicit paths>
 git commit -m "<type>(<scope>): <subject>" -m "Docs: updated <what>"

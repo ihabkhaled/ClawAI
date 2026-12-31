@@ -10,7 +10,7 @@ import { z } from 'zod';
  * which publishes an event and updates the DB).
  */
 export const bulkApproveCapabilitySchema = z.object({
-  invocationIds: z.array(z.string().cuid()).min(1).max(100),
+  invocationIds: z.array(z.string().cuid2()).min(1).max(100),
 });
 
 export type BulkApproveCapabilityDto = z.infer<typeof bulkApproveCapabilitySchema>;

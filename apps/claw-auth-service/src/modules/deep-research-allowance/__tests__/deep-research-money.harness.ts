@@ -10,13 +10,14 @@ import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 import { promisify } from 'node:util';
-import { PrismaPg } from '@prisma/adapter-pg';
 import { PAYG_ENABLED_SETTING_KEY } from '@claw/shared-constants';
 import { PaygBillingMode, UserRole } from '@claw/shared-types';
+import { requireRow } from '@claw/shared-utilities';
 import { Logger } from '@nestjs/common';
 import Redis from 'ioredis';
 
-import { CreditLedgerKind, PrismaClient, UserStatus } from '../../../generated/prisma';
+import { CreditLedgerKind, UserStatus } from '../../../generated/prisma';
+import { createPrismaDatabase, type PrismaDatabase } from '../../../generated/prisma/client';
 import { RedisService } from '../../../infrastructure/redis/redis.service';
 import { AuthRepository } from '../../auth/repositories/auth.repository';
 import { CreditReservationManager } from '../../credit/managers/credit-reservation.manager';
@@ -49,7 +50,7 @@ export const DOLLAR = 1_000_000n;
 export const DAY_MS = 24 * 60 * 60 * 1000;
 
 export type MoneyStack = {
-  prisma: PrismaClient;
+  prisma: PrismaDatabase;
   redis: Redis;
   /** Builds a service whose price setting is `settings` (live: change the object between calls). */
   build: (
@@ -145,9 +146,8 @@ export async function startDatabases(): Promise<StackUrls> {
       'select 1',
     ]);
   });
-  await run('npx', ['prisma', 'migrate', 'deploy'], {
+  await run('npx', ['prisma', 'db', 'migrate', '--db', pg], {
     cwd: AUTH_ROOT,
-    env: { ...process.env, AUTH_DATABASE_URL: pg },
     shell: process.platform === 'win32',
     timeout: 240_000,
   });
@@ -169,17 +169,17 @@ async function waitFor(probe: () => Promise<void>): Promise<void> {
 
 export async function openStack(urls: StackUrls): Promise<MoneyStack> {
   Logger.overrideLogger(false);
-  const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: urls.pg }) });
+  const prisma = createPrismaDatabase(urls.pg);
   const redis = new Redis(urls.redis, { maxRetriesPerRequest: 3 });
   await redis.flushall();
-  await prisma.systemSetting.upsert({
-    where: { key: PAYG_ENABLED_SETTING_KEY },
+  await prisma.orm.public.SystemSetting.upsert({
     create: { key: PAYG_ENABLED_SETTING_KEY, value: 'true' },
     update: { value: 'true' },
+    conflictOn: ['key'],
   });
   // The seven real plans, with their real Deep research numbers and real monthly prices.
   const seeder = nodeRequire('../../../../prisma/seeders/plan-catalog.seeder.cjs') as {
-    run: (client: PrismaClient) => Promise<unknown>;
+    run: (client: PrismaDatabase) => Promise<unknown>;
   };
   const quiet = console.warn;
   console.warn = () => {};
@@ -291,7 +291,7 @@ export async function openStack(urls: StackUrls): Promise<MoneyStack> {
     grants,
     credit,
     stop: async () => {
-      await prisma.$disconnect();
+      await prisma.close();
       redis.disconnect();
     },
   };
@@ -312,30 +312,31 @@ export type NewUser = { admin?: boolean; verified?: boolean; ageDays?: number };
 /** A user whose account is old enough and verified, unless the test says otherwise. */
 export async function createUser(stack: MoneyStack, options: NewUser = {}): Promise<string> {
   const id = `mm-${randomUUID()}`;
-  await stack.prisma.user.create({
-    data: {
-      id,
-      email: `${id}@example.test`,
-      username: id,
-      passwordHash: 'x',
-      role: options.admin === true ? UserRole.ADMIN : UserRole.USER,
-      status: UserStatus.ACTIVE,
-      emailVerifiedAt: options.verified === false ? null : new Date(),
-      createdAt: new Date(Date.now() - (options.ageDays ?? 3) * DAY_MS),
-    },
+  await stack.prisma.orm.public.User.create({
+    id,
+    email: `${id}@example.test`,
+    username: id,
+    passwordHash: 'x',
+    role: options.admin === true ? UserRole.ADMIN : UserRole.USER,
+    status: UserStatus.ACTIVE,
+    emailVerifiedAt: options.verified === false ? null : new Date(),
+    createdAt: new Date(Date.now() - (options.ageDays ?? 3) * DAY_MS),
   });
   return id;
 }
 
 /** Puts the user on the plan with this slug (an ACTIVE assignment, the way the entitlement gate reads it). */
 export async function assignPlan(stack: MoneyStack, userId: string, slug: string): Promise<string> {
-  const plan = await stack.prisma.plan.findUniqueOrThrow({ where: { slug } });
-  await stack.prisma.userPlanAssignment.updateMany({
-    where: { userId, status: 'ACTIVE' },
-    data: { status: 'CANCELLED' },
-  });
-  await stack.prisma.userPlanAssignment.create({
-    data: { userId, planId: plan.id, status: 'ACTIVE', startsAt: new Date() },
+  const plan = requireRow(await stack.prisma.orm.public.Plan.where({ slug }).first(), 'Plan');
+  await stack.prisma.orm.public.UserPlanAssignment.where({
+    userId,
+    status: 'ACTIVE',
+  }).updateAndCount({ status: 'CANCELLED' });
+  await stack.prisma.orm.public.UserPlanAssignment.create({
+    userId,
+    planId: plan.id,
+    status: 'ACTIVE',
+    startsAt: new Date(),
   });
   return plan.id;
 }
@@ -404,8 +405,8 @@ const JOB_KINDS: ReadonlySet<CreditLedgerKind> = new Set([
  * (minus the sum of those four kinds) is exactly what the user is out for jobs, whatever the order.
  */
 export async function ledgerOf(stack: MoneyStack, userId: string): Promise<LedgerView> {
-  const rows = await stack.prisma.creditLedgerEntry.findMany({ where: { userId } });
-  const wallet = await stack.prisma.userCreditWallet.findUnique({ where: { userId } });
+  const rows = await stack.prisma.orm.public.CreditLedgerEntry.where({ userId }).all();
+  const wallet = await stack.prisma.orm.public.UserCreditWallet.where({ userId }).first();
   const sum = (pick: (row: (typeof rows)[number]) => bigint): bigint =>
     rows.reduce((total, row) => total + pick(row), 0n);
   return {

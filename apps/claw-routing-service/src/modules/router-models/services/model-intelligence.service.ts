@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Prisma } from '../../../generated/prisma';
+import type { InputJsonValue } from '../../../common/types/database-json.types';
+import type { RouterModelRegistryUpdate } from '../types/router-model-registry.types';
 import { EntityNotFoundException } from '../../../common/errors';
 import { INTELLIGENCE_OVERRIDE_FIELDS } from '../constants/model-intelligence.constants';
 import { type UpdateModelIntelligenceDto } from '../dto/update-model-intelligence.dto';
@@ -49,7 +50,7 @@ export class ModelIntelligenceService {
       ...pickOverrideFields(dto as Record<string, unknown>),
     };
     const updateInput = this.toRegistryUpdateInput(dto);
-    updateInput.adminOverrideJson = nextOverride as Prisma.InputJsonValue;
+    updateInput.adminOverrideJson = nextOverride as InputJsonValue;
     const updated = await this.registryRepo.patchIntelligence(row.id, updateInput);
     this.logger.log(
       `patchIntelligence: updated ${provider}/${modelKey} pinnedKeys=${overrideKeysInPayload.length}`,
@@ -64,8 +65,8 @@ export class ModelIntelligenceService {
       throw new EntityNotFoundException('RouterModelRegistry', `${provider}::${modelKey}`);
     }
     const updated = await this.registryRepo.patchIntelligence(row.id, {
-      adminOverrideJson: Prisma.DbNull,
-    } as Prisma.RouterModelRegistryUpdateInput);
+      adminOverrideJson: null,
+    });
     this.logger.log(`resetOverride: cleared override for ${provider}/${modelKey}`);
     return resolveModelIntelligenceView(updated);
   }
@@ -75,27 +76,20 @@ export class ModelIntelligenceService {
   /// if the row has no override block or the row doesn't exist.
   async getProtectedIntelligenceKeys(provider: string, modelKey: string): Promise<Set<string>> {
     const row = await this.registryRepo.findByProviderAndModelKey(provider, modelKey);
-    if (row === null || row.adminOverrideJson === null) {
-      return new Set<string>();
-    }
-    return new Set(Object.keys(row.adminOverrideJson));
+    const overrides = row?.adminOverrideJson ?? null;
+    return new Set<string>(overrides === null ? [] : Object.keys(overrides));
   }
 
   private overrideKeysIn(dto: UpdateModelIntelligenceDto): string[] {
-    const dtoMap = dto as Record<string, unknown>;
-    return INTELLIGENCE_OVERRIDE_FIELDS.filter((key) => dtoMap[key] !== undefined);
+    return INTELLIGENCE_OVERRIDE_FIELDS.filter((key) => Reflect.get(dto, key) !== undefined);
   }
 
-  private toRegistryUpdateInput(
-    dto: UpdateModelIntelligenceDto,
-  ): Prisma.RouterModelRegistryUpdateInput {
-    const dtoMap = dto as Record<string, unknown>;
-    const out: Record<string, unknown> = {};
-    for (const key of INTELLIGENCE_OVERRIDE_FIELDS) {
-      if (Object.prototype.hasOwnProperty.call(dtoMap, key)) {
-        out[key] = dtoMap[key];
-      }
-    }
-    return out as Prisma.RouterModelRegistryUpdateInput;
+  private toRegistryUpdateInput(dto: UpdateModelIntelligenceDto): RouterModelRegistryUpdate {
+    return Object.fromEntries(
+      INTELLIGENCE_OVERRIDE_FIELDS.filter((key) => Object.hasOwn(dto, key)).map((key) => [
+        key,
+        Reflect.get(dto, key) as unknown,
+      ]),
+    ) as RouterModelRegistryUpdate;
   }
 }

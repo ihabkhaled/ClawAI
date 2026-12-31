@@ -91,8 +91,8 @@ docker rmi claw-auth-service          # the step people skip
 ```
 
 **Never skip `docker rmi`.** The same applies to any service in this flagship whose
-Prisma schema changed — auth, connector, payment — because a dev container's
-`dist/generated/prisma` is **copied, not compiled**, and a stale copy surfaces as
+Prisma contract changed — auth, connector, payment — because a dev container keeps
+its old emitted client and build until it is rebuilt, and a stale one surfaces as
 `z.nativeEnum(undefined)` at boot.
 
 | Service                | Why it needs a full cycle                                           |
@@ -150,11 +150,11 @@ through a rollback of the images.
 Both entrypoints swallow a non-zero seed exit:
 
 ```sh
-# scripts/docker-entrypoint.prod.sh  (PRISMA=./node_modules/.bin/prisma)
-"$PRISMA" db seed || echo "[entrypoint] seed reported a non-zero exit (continuing)"
+# scripts/docker-entrypoint.prod.sh  (SEED_COMMAND is package.json's `seed` script)
+sh -c "$SEED_COMMAND" || echo "[entrypoint] seed reported a non-zero exit (continuing)"
 
-# apps/claw-auth-service/docker-entrypoint.dev.sh:17
-npx prisma db seed 2>&1 || echo "Seed skipped or already applied"
+# apps/claw-auth-service/docker-entrypoint.dev.sh
+npm run seed 2>&1 || echo "Seed skipped or already applied"
 ```
 
 Both then print a cheerful next line and the service boots. **Verification must

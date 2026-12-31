@@ -10,7 +10,7 @@ PostgreSQL database for the routing service (port 5444). Stores routing decision
 Database: claw_routing
 Port: 5444 (host) / 5432 (container)
 URL: postgresql://claw:claw_secret@pg-routing:5432/claw_routing?schema=public
-Prisma schema: apps/claw-routing-service/prisma/schema.prisma
+Prisma contract: apps/claw-routing-service/prisma/contract.prisma
 ```
 
 ---

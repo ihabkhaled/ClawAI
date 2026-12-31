@@ -1,7 +1,8 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import { FileDeliveryRecordRepository } from '../file-delivery-record.repository';
 import { FileDeliveryMode } from '../../../../common/enums/file-delivery-mode.enum';
 import { type FileDeliveryRecordInput } from '../../types/file-delivery-record.types';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 type PrismaMock = {
   fileDeliveryRecord: {
@@ -41,8 +42,7 @@ describe('FileDeliveryRecordRepository', () => {
 
   beforeEach(() => {
     prisma = buildPrismaMock();
-    // Cast to unknown then to PrismaService for type-safety with the constructor.
-    repository = new FileDeliveryRecordRepository(prisma as unknown as never);
+    repository = new FileDeliveryRecordRepository(prismaDouble(prisma));
   });
 
   describe('createMany', () => {
@@ -87,7 +87,8 @@ describe('FileDeliveryRecordRepository', () => {
         where: { messageId: 'msg-42' },
         orderBy: { createdAt: 'asc' },
       });
-      expect(result).toBe(rows);
+      expect(result).toHaveLength(1);
+      expect(result[0]).toBe(rows[0]);
     });
   });
 

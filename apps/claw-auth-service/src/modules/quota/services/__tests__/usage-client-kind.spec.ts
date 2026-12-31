@@ -5,13 +5,13 @@ import { reserveCreditSchema } from '../../../credit/dto/credit-internal.dto';
 import { toCreditReserveInput } from '../../../credit/utilities/credit-request.utility';
 import { buildCreditReservationInput } from '../../../credit/utilities/credit-reservation.utility';
 import { type RedisService } from '../../../../infrastructure/redis/redis.service';
-import { type PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { type AuthMetricsService } from '../../../metrics/services/auth-metrics.service';
 import { createDefaultSettingsReader } from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { finalizeQuotaSchema } from '../../dto/quota.dto';
 import { type TokenLedgerRepository } from '../../repositories/token-ledger.repository';
 import { WeightedUsageRepository } from '../../repositories/weighted-usage.repository';
 import { QuotaService } from '../quota.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 /** Every usage row carries the app that made the call, when chat-service says which. */
 describe('weighted_usage_records.client_kind', () => {
@@ -70,9 +70,11 @@ describe('weighted_usage_records.client_kind', () => {
 
     beforeEach(() => {
       create = vi.fn().mockResolvedValue({});
-      repo = new WeightedUsageRepository({
-        weightedUsageRecord: { create },
-      } as unknown as PrismaService);
+      repo = new WeightedUsageRepository(
+        prismaDouble({
+          weightedUsageRecord: { create },
+        }),
+      );
     });
 
     const settled = {

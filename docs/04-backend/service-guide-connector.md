@@ -6,7 +6,7 @@
 | ----------- | ------------------------------ |
 | Port        | 4003                           |
 | Database    | PostgreSQL (`claw_connectors`) |
-| ORM         | Prisma 5.20                    |
+| ORM         | Prisma 8                       |
 | Env prefix  | `CONNECTOR_`                   |
 | Nginx route | `/api/v1/connectors/*`         |
 

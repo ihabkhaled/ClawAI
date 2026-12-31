@@ -44,7 +44,7 @@ export class HighlightUploadExpiryService {
           );
       const ended = await this.publications.patchUnchanged(row, {
         ...patch,
-        generation: { increment: 1 },
+        generation: row.generation + 1,
       });
       if (ended) await this.events.announce(row.id);
     }

@@ -86,7 +86,7 @@ Adding a new microservice to the ClawAI platform.
 3. **If the service needs a database**
 
    PostgreSQL:
-   - Create `prisma/schema.prisma` with the data model
+   - Create `prisma/contract.prisma` with the data model and plan the baseline with `npm run migrate:dev`
    - Add the PG container to `docker/docker-compose.dev.databases.yml` and `docker/docker-compose.prod.databases.yml`
    - Add `PG_<NAME>_USER`, `PG_<NAME>_PASSWORD`, `PG_<NAME>_DB`, `PG_<NAME>_PORT` to `.env.example` and `.env`
    - Add `<NAME>_DATABASE_URL` to `.env.example` and `.env`
@@ -134,7 +134,7 @@ Adding a new microservice to the ClawAI platform.
 
 8. **Add to CI pipeline**
 
-   If the service uses Prisma, add it to the Prisma generate loop in `.github/workflows/ci.yml`.
+   If the service uses Prisma, give it a `prisma:generate` script (CI runs it for every workspace) and add its database URL to the test env vars in `.github/workflows/ci.yml`.
 
 9. **Add tests**
 

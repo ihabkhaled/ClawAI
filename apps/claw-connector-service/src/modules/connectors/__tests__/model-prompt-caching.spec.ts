@@ -3,6 +3,7 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { type RabbitMQService } from '@claw/shared-rabbitmq';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import { EntityNotFoundException } from '../../../common/errors';
 import { ConnectorsController } from '../controllers/connectors.controller';
 import { setModelPromptCachingSchema } from '../dto/set-model-prompt-caching.dto';
@@ -60,7 +61,7 @@ describe('ConnectorModelsRepository.setPromptCaching', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         ConnectorModelsRepository,
-        { provide: PrismaService, useValue: { connectorModel: { updateMany } } },
+        { provide: PrismaService, useValue: prismaDouble({ connectorModel: { updateMany } }) },
       ],
     }).compile();
     repository = module.get(ConnectorModelsRepository);
@@ -166,6 +167,7 @@ describe('ModelsSnapshotManager: promptCaching', () => {
     exposure: 'EXPOSED',
     kind: 'CHAT',
     promptCaching: false,
+    effortValues: [],
     ...overrides,
   });
 

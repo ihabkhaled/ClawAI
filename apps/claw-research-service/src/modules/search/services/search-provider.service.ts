@@ -1,5 +1,6 @@
 import { HttpStatus, Injectable, Logger, Optional } from '@nestjs/common';
 
+import { toInputJson } from '../../../common/utilities/prisma-json.utility';
 import { BusinessException } from '../../../common/errors/business.exception';
 import { EntityNotFoundException } from '../../../common/errors/entity-not-found.exception';
 import { SearchProviderAuditEvent } from '../../../common/enums/search-provider-audit-event.enum';
@@ -36,7 +37,7 @@ import type {
 } from '../types/search.types';
 import type { CreateSearchProviderDto } from '../dto/create-search-provider.dto';
 import type { UpdateSearchProviderDto } from '../dto/update-search-provider.dto';
-import type { Prisma, SearchProvider } from '../../../generated/prisma';
+import type { SearchProvider, SearchProviderUpdateInput } from '../../../generated/prisma';
 
 @Injectable()
 export class SearchProviderService {
@@ -98,7 +99,7 @@ export class SearchProviderService {
       secretVersion: encryptedSecret === undefined ? 0 : 1,
       enabled: dto.enabled ?? true,
       priority: dto.priority ?? 100,
-      publicConfig: (dto.publicConfig ?? {}) as Prisma.InputJsonValue,
+      publicConfig: toInputJson(dto.publicConfig ?? {}),
       allowlistDomains: dto.allowlistDomains ?? [],
       blocklistDomains: dto.blocklistDomains ?? [],
       timeoutMs: dto.timeoutMs ?? 15_000,
@@ -125,7 +126,7 @@ export class SearchProviderService {
     ) {
       throw nameTaken(dto.name);
     }
-    const data: Prisma.SearchProviderUpdateInput = {
+    const data: SearchProviderUpdateInput = {
       name: dto.name,
       description: dto.description,
       baseUrl: dto.baseUrl,
@@ -137,7 +138,7 @@ export class SearchProviderService {
       timeoutMs: dto.timeoutMs,
     };
     if (dto.publicConfig !== undefined) {
-      data.publicConfig = dto.publicConfig as Prisma.InputJsonValue;
+      data.publicConfig = toInputJson(dto.publicConfig);
       Object.assign(data, jobOnlyFlagsOf(existing.kind, dto.publicConfig));
     }
     if (dto.secretConfig !== undefined) {
@@ -322,7 +323,7 @@ export class SearchProviderService {
   /** A rename that lost a race for the name is a 409, not a 500. */
   private async updateOrConflict(
     id: string,
-    data: Prisma.SearchProviderUpdateInput,
+    data: SearchProviderUpdateInput,
     name: string | undefined,
   ): Promise<SearchProvider> {
     try {

@@ -1,8 +1,8 @@
-import type { Prisma } from '../../../generated/prisma';
 import {
   ZERO_RETENTION_HEADER_ON,
   ZERO_RETENTION_KEPT_METADATA_KEYS,
 } from '../constants/zero-retention.constants';
+import type { JsonObject, JsonValue } from '../../../common/types/database-json.types';
 
 /** True only for the exact value the coding agent sends. A repeated header counts if any copy is on. */
 export function isZeroRetentionHeaderOn(value: string | readonly string[] | undefined): boolean {
@@ -15,9 +15,7 @@ export function isZeroRetentionHeaderOn(value: string | readonly string[] | unde
  * The metadata a purged message keeps: identifiers and error codes, plus the
  * `zeroRetention` marker. Anything that could carry text is dropped.
  */
-export function redactZeroRetentionMetadata(
-  metadata: Prisma.JsonValue | null,
-): Prisma.InputJsonObject {
+export function redactZeroRetentionMetadata(metadata: JsonValue | null): JsonObject {
   const kept =
     metadata !== null && typeof metadata === 'object' && !Array.isArray(metadata)
       ? Object.entries(metadata).filter(isKeptEntry)
@@ -34,8 +32,8 @@ export function zeroRetentionErrorName(error: unknown): string {
 }
 
 function isKeptEntry(
-  entry: [string, Prisma.JsonValue | undefined],
-): entry is [string, Exclude<Prisma.JsonValue, null>] {
+  entry: [string, JsonValue | undefined],
+): entry is [string, Exclude<JsonValue, null>] {
   const [key, value] = entry;
   return ZERO_RETENTION_KEPT_METADATA_KEYS.includes(key) && value !== null && value !== undefined;
 }

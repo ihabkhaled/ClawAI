@@ -9,8 +9,8 @@ import type {
   LivePipelineStage,
   LiveRunStatus,
   LiveSourceKind,
-  Prisma,
 } from '../../../generated/prisma';
+import type { PrismaSession } from '../../../generated/prisma/client';
 import type { LiveModelRef } from '../../policy/types/live-policy.types';
 import type {
   reportMomentsReplySchema,
@@ -30,7 +30,7 @@ export interface RunLease {
 }
 
 /** Interactive-transaction client handed to a fenced write. */
-export type FencedTx = Prisma.TransactionClient;
+export type FencedTx = PrismaSession;
 
 export interface ClaimedRunRow {
   id: string;

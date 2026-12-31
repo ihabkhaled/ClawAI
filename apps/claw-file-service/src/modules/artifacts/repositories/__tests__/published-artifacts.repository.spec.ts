@@ -3,6 +3,9 @@ import { vi } from 'vitest';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { ARTIFACT_SUMMARY_SELECT } from '../../constants/artifact-summary-select.constants';
 import { PublishedArtifactsRepository } from '../published-artifacts.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
+
+const SUMMARY = Object.fromEntries(ARTIFACT_SUMMARY_SELECT.map((column) => [column, true]));
 
 describe('PublishedArtifactsRepository', () => {
   let repository: PublishedArtifactsRepository;
@@ -21,16 +24,16 @@ describe('PublishedArtifactsRepository', () => {
         PublishedArtifactsRepository,
         {
           provide: PrismaService,
-          useValue: {
+          useValue: prismaDouble({
             publishedArtifact: delegate,
             // The account lock and tombstone read every write makes (ADR-266).
             $transaction: async (task: (transaction: unknown) => unknown) =>
               task({
                 publishedArtifact: delegate,
-                $executeRaw: async () => 1,
+                $queryRaw: async () => [],
                 deletedAccount: { count: async () => 0 },
               }),
-          },
+          }),
         },
       ],
     }).compile();
@@ -49,8 +52,8 @@ describe('PublishedArtifactsRepository', () => {
       sha256: 's',
     };
     await repository.create(data);
-    expect(delegate.create).toHaveBeenCalledWith({ data, select: ARTIFACT_SUMMARY_SELECT });
-    expect(ARTIFACT_SUMMARY_SELECT).not.toHaveProperty('content');
+    expect(delegate.create).toHaveBeenCalledWith({ data, select: SUMMARY });
+    expect(ARTIFACT_SUMMARY_SELECT).not.toContain('content');
   });
 
   it('finds by public id', async () => {
@@ -62,7 +65,7 @@ describe('PublishedArtifactsRepository', () => {
     await repository.findByUser('u', 3, 10);
     expect(delegate.findMany).toHaveBeenCalledWith({
       where: { userId: 'u' },
-      select: ARTIFACT_SUMMARY_SELECT,
+      select: SUMMARY,
       orderBy: { createdAt: 'desc' },
       skip: 20,
       take: 10,

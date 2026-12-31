@@ -18,6 +18,7 @@ import {
 import { assertSafeRequestUrl, declaredHost } from '@claw/shared-utilities';
 
 import { PrismaService } from '../../../../../infrastructure/database/prisma/prisma.service';
+import { prismaDouble } from '../../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import {
   HIGHLIGHT_POLICY_PORT,
   HIGHLIGHT_RIGHTS_PORT,
@@ -239,7 +240,7 @@ export class TiktokHarness {
     await this.tiktok.start();
     this.root = await mkdtemp(join(tmpdir(), 'highlight-tiktok-'));
     const outside = [
-      { provide: PrismaService, useValue: this.db },
+      { provide: PrismaService, useValue: prismaDouble(this.db) },
       { provide: RabbitMQService, useValue: { publishConfirmed: async () => {} } },
       {
         provide: ENTITLEMENTS_ADAPTER,

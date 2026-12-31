@@ -12,7 +12,7 @@ import { GlobalExceptionFilter } from '../../../app/filters/global-exception.fil
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { REDIS_CLIENT } from '../../../infrastructure/redis/constants/redis.constants';
 import { RedisModule } from '../../../infrastructure/redis/redis.module';
-import { InMemoryPrisma } from '../../tunable-settings/__tests__/support/in-memory-prisma.helper';
+import { InMemorySettingsDatabase } from '@claw/shared-settings-nest/testing';
 import { TokenRefreshManager } from '../../workspace/managers/token-refresh.manager';
 import { WorkspaceConnectorRepository } from '../../workspace/repositories/workspace-connector.repository';
 import { WorkspaceModule } from '../../workspace/workspace.module';
@@ -38,7 +38,7 @@ const uploads = vi.fn();
 class FakeWorkspaceModule {}
 
 describe('DeliveryModule with its stored settings (a real Nest app)', () => {
-  const prisma = new InMemoryPrisma();
+  const prisma = new InMemorySettingsDatabase();
   const publish = vi.fn(async () => {});
   const realFetch = globalThis.fetch;
   let app: INestApplication;

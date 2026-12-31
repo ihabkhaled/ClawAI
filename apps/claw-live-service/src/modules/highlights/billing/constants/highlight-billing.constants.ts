@@ -42,6 +42,3 @@ export const HIGHLIGHT_SPEND_RECOVERY_BATCH = 50;
 export const HIGHLIGHT_MODEL_LEDGER_KEY_SEPARATOR = '#';
 /** Reservation key prefix of a spend reserved without a request id (the plain port method). */
 export const HIGHLIGHT_ANONYMOUS_SPEND_KEY_PREFIX = 'hl-spend:';
-
-/** Prisma unique-constraint violation. */
-export const HIGHLIGHT_UNIQUE_VIOLATION = 'P2002';

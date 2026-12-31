@@ -11,25 +11,24 @@ export class InternalPaymentsRepository {
 
   async findPaymentById(id: string): Promise<PaymentTransaction | null> {
     this.logger.debug(`findPaymentById: ${id}`);
-    return this.prisma.paymentTransaction.findUnique({ where: { id } });
+    return this.prisma.orm.public.PaymentTransaction.where({ id }).first();
   }
 
   async findSubscriptionById(id: string): Promise<Subscription | null> {
     this.logger.debug(`findSubscriptionById: ${id}`);
-    return this.prisma.subscription.findUnique({ where: { id } });
+    return this.prisma.orm.public.Subscription.where({ id }).first();
   }
 
   async findAuthoritativeSubscriptionForUser(userId: string): Promise<Subscription | null> {
     this.logger.debug(`findAuthoritativeSubscriptionForUser: user=${userId}`);
-    const active = await this.prisma.subscription.findUnique({
-      where: { uniqueActiveKey: userId },
-    });
-    if (active !== null) {
-      return active;
-    }
-    return this.prisma.subscription.findFirst({
-      where: { userId },
-      orderBy: { updatedAt: 'desc' },
-    });
+    const active = await this.prisma.orm.public.Subscription.where({
+      uniqueActiveKey: userId,
+    }).first();
+    return (
+      active ??
+      this.prisma.orm.public.Subscription.where({ userId })
+        .orderBy((subscription) => subscription.updatedAt.desc())
+        .first()
+    );
   }
 }

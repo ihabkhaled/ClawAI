@@ -1,11 +1,11 @@
 // Plan credit and money limit as shares of the price, through the REAL services on a REAL PostgreSQL: release day
 // changes nobody's credit or limit, and no month is granted twice. Opt-in: PLAN_SHARES_PG=1 starts two throwaway
 // containers and removes them again (or uses the throwaway DEEP_RESEARCH_MATRIX_PG_URL and _REDIS_URL).
-import { readFileSync } from 'node:fs';
 import { randomUUID } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { EventPattern, PaygSurface } from '@claw/shared-types';
+import { requireRow } from '@claw/shared-utilities';
 
 import { CreditLedgerKind, EntitlementGrantType } from '../../../../generated/prisma';
 import { creditFromPayment } from '../../../credit/utilities/credit-conversion.utility';
@@ -29,7 +29,9 @@ import { PlanIntervalPricingService } from '../plan-interval-pricing.service';
 import { PlansService } from '../plans.service';
 
 const ENABLED = process.env['PLAN_SHARES_PG'] === '1' && dockerAvailable();
-const MIGRATION = 'prisma/migrations/20261225040000_plan_shares/migration.sql';
+const priceVersionShares = createRequire(import.meta.url)(
+  '../../../../../prisma/seeders/price-version-shares.seeder.cjs',
+) as { run: (client: MoneyStack['prisma']) => Promise<void> };
 const OLD_MONTH = '2026-01';
 const KINDS = ['ADMIN_GRANT', 'MIGRATION', 'TRIAL', 'PAID_MONTHLY', 'PAID_YEARLY'] as const;
 type Kind = (typeof KINDS)[number];
@@ -62,6 +64,14 @@ describe.skipIf(!ENABLED)('plan credit and limit shares, on a real PostgreSQL', 
     grants = new CreditGrantService(stack.wallets, new CreditWalletRepository(p), plans, billing, {
       publishGrantRenewed: async () => Promise.resolve(),
     } as never);
+    // The later tests start from frozen price versions and Pro at 30%, whether or not the first test ran.
+    const seeder = createRequire(import.meta.url)(
+      '../../../../../prisma/seeders/price-version-shares.seeder.cjs',
+    ) as { run: (client: MoneyStack['prisma']) => Promise<void> };
+    await seeder.run(stack.prisma);
+    await stack.prisma.orm.public.Plan.where({ slug: 'pro' }).updateFirst({
+      paygCreditPercentBps: 3000,
+    });
   }, 300_000);
 
   afterAll(async () => {
@@ -70,26 +80,24 @@ describe.skipIf(!ENABLED)('plan credit and limit shares, on a real PostgreSQL', 
   }, 60_000);
 
   const planBySlug = async (slug: string) =>
-    stack.prisma.plan.findUniqueOrThrow({ where: { slug } });
+    requireRow(await stack.prisma.orm.public.Plan.where({ slug }).first(), 'Plan');
   const onSale = async (slug: string, interval: 'MONTHLY' | 'YEARLY' = 'MONTHLY') =>
     billing.findActivePrice((await planBySlug(slug)).id, interval);
 
   const assign = async (userId: string, slug: string, kind: Kind): Promise<void> => {
     const plan = await planBySlug(slug);
-    await stack.prisma.userPlanAssignment.updateMany({
-      where: { userId, status: 'ACTIVE' },
-      data: { status: 'EXPIRED' },
-    });
+    await stack.prisma.orm.public.UserPlanAssignment.where({
+      userId,
+      status: 'ACTIVE',
+    }).updateAndCount({ status: 'EXPIRED' });
     const paid = kind === 'PAID_MONTHLY' || kind === 'PAID_YEARLY';
-    await stack.prisma.userPlanAssignment.create({
-      data: {
-        userId,
-        planId: plan.id,
-        status: 'ACTIVE',
-        grantType: GRANT_TYPES[kind],
-        entitlementValidUntil: new Date(Date.now() + 400 * 86_400_000),
-        sourceSubscriptionId: paid ? `sub-${userId}` : null,
-      },
+    await stack.prisma.orm.public.UserPlanAssignment.create({
+      userId,
+      planId: plan.id,
+      status: 'ACTIVE',
+      grantType: GRANT_TYPES[kind],
+      entitlementValidUntil: new Date(Date.now() + 400 * 86_400_000),
+      sourceSubscriptionId: paid ? `sub-${userId}` : null,
     });
   };
   const debit = async (userId: string, amountMicroUsd: bigint): Promise<void> => {
@@ -108,39 +116,42 @@ describe.skipIf(!ENABLED)('plan credit and limit shares, on a real PostgreSQL', 
   // Calendar users: the stored month falls behind. Paid users: the payment, the grant and the spending move a
   // month and a day into the past, with the paid time still running.
   const newMonth = async (userId: string): Promise<void> => {
-    const paid = await stack.prisma.userPlanAssignment.findFirst({
-      where: { userId, status: 'ACTIVE', paidPeriodAnchorAt: { not: null } },
-    });
+    const paid = await stack.prisma.orm.public.UserPlanAssignment.where({
+      userId,
+      status: 'ACTIVE',
+    })
+      .where((row) => row.paidPeriodAnchorAt.isNotNull())
+      .first();
     const earlier = (date: Date): Date => new Date(date.getTime() - 32 * 86_400_000);
     if (paid?.paidPeriodAnchorAt) {
-      await stack.prisma.userPlanAssignment.update({
-        where: { id: paid.id },
-        data: {
-          paidPeriodAnchorAt: earlier(paid.paidPeriodAnchorAt),
-          paidThroughAt: new Date(Date.now() + 40 * 86_400_000),
-        },
+      await stack.prisma.orm.public.UserPlanAssignment.where({ id: paid.id }).updateFirst({
+        paidPeriodAnchorAt: earlier(paid.paidPeriodAnchorAt),
+        paidThroughAt: new Date(Date.now() + 40 * 86_400_000),
       });
-      for (const row of await stack.prisma.creditLedgerEntry.findMany({ where: { userId } })) {
-        await stack.prisma.creditLedgerEntry.update({
-          where: { id: row.id },
-          data: { occurredAt: earlier(row.occurredAt) },
+      for (const row of await stack.prisma.orm.public.CreditLedgerEntry.where({ userId }).all()) {
+        await stack.prisma.orm.public.CreditLedgerEntry.where({ id: row.id }).updateFirst({
+          occurredAt: earlier(row.occurredAt),
         });
       }
     }
-    const wallet = await stack.prisma.userCreditWallet.findUniqueOrThrow({ where: { userId } });
-    await stack.prisma.userCreditWallet.update({
-      where: { userId },
-      data: {
-        periodKey: OLD_MONTH,
-        paidPeriodStartAt: wallet.paidPeriodStartAt && earlier(wallet.paidPeriodStartAt),
-      },
+    const wallet = requireRow(
+      await stack.prisma.orm.public.UserCreditWallet.where({ userId }).first(),
+      'UserCreditWallet',
+    );
+    await stack.prisma.orm.public.UserCreditWallet.where({ userId }).updateFirst({
+      periodKey: OLD_MONTH,
+      paidPeriodStartAt: wallet.paidPeriodStartAt && earlier(wallet.paidPeriodStartAt),
     });
   };
   const planOf = async (userId: string) => plans.findEffectiveForUser(userId, new Date());
   const limitOf = async (userId: string) => planMoneyLimitMicroUsd(await planOf(userId));
   const walletOf = async (userId: string) => (await grants.ensureCurrentPeriod(userId)).wallet;
-  const rows = async (userId: string) =>
-    stack.prisma.creditLedgerEntry.count({ where: { userId } });
+  const rows = async (userId: string) => {
+    const { total } = await stack.prisma.orm.public.CreditLedgerEntry.where({ userId }).aggregate(
+      (agg) => ({ total: agg.count() }),
+    );
+    return total;
+  };
   const event = (userId: string, slug: string, over: Record<string, unknown> = {}) =>
     planBySlug(slug).then((plan) => ({
       pattern: EventPattern.BILLING_SUBSCRIPTION_ACTIVATED,
@@ -167,7 +178,20 @@ describe.skipIf(!ENABLED)('plan credit and limit shares, on a real PostgreSQL', 
   };
 
   it('changes no credit and no limit on release day, for every plan and grant type', async () => {
-    const catalog = await stack.prisma.plan.findMany({ orderBy: { displayOrder: 'asc' } });
+    // An existing install on release day: no price version has frozen shares, no plan a limit share.
+    await stack.prisma.orm.public.PlanPriceVersion.where((version) =>
+      version.id.isNotNull(),
+    ).updateAndCount({
+      creditPercentBps: null,
+      costLimitPercentBps: null,
+      monthlyBaseMinor: null,
+    });
+    await stack.prisma.orm.public.Plan.where((plan) => plan.slug.isNotNull()).updateAndCount({
+      costLimitPercentBps: null,
+    });
+    const catalog = await stack.prisma.orm.public.Plan.orderBy((plan) =>
+      plan.displayOrder.asc(),
+    ).all();
     const standings: Standing[] = [];
     for (const { slug } of catalog) {
       for (const kind of KINDS) {
@@ -182,9 +206,8 @@ describe.skipIf(!ENABLED)('plan credit and limit shares, on a real PostgreSQL', 
     const edited = await createUser(stack);
     await assign(edited, 'pro', 'PAID_MONTHLY');
     await walletOf(edited);
-    await stack.prisma.plan.update({
-      where: { slug: 'pro' },
-      data: { paygCreditPercentBps: 1000 },
+    await stack.prisma.orm.public.Plan.where({ slug: 'pro' }).updateFirst({
+      paygCreditPercentBps: 1000,
     });
     standings.push({ userId: edited, slug: 'pro', kind: 'PAID_MONTHLY' });
 
@@ -214,10 +237,8 @@ describe.skipIf(!ENABLED)('plan credit and limit shares, on a real PostgreSQL', 
       ),
     );
 
-    const sql = readFileSync(MIGRATION, 'utf8').replaceAll(/--[^\n]*/g, '');
-    for (const statement of sql.split(';').filter((part) => part.trim().startsWith('UPDATE'))) {
-      await stack.prisma.$executeRawUnsafe(statement);
-    }
+    // What every start runs on an existing database: it fills the shares and pins the unpinned.
+    await priceVersionShares.run(stack.prisma);
 
     await expect(snapshot()).resolves.toEqual(before);
     expect(before.map((entry) => entry.limit)).toEqual(limits);
@@ -230,18 +251,16 @@ describe.skipIf(!ENABLED)('plan credit and limit shares, on a real PostgreSQL', 
     expect(rolled.map((entry) => entry.limit)).toEqual(limits);
     expect(nextGrant.some((amount) => amount > 0n)).toBe(true);
     // Every assignment of a plan with a price is pinned.
-    const unpinned = await stack.prisma.userPlanAssignment.count({
-      where: {
-        status: 'ACTIVE',
-        planPriceVersionId: null,
-        userId: { in: standings.map((standing) => standing.userId) },
-      },
-    });
+    const { total: unpinned } = await stack.prisma.orm.public.UserPlanAssignment.where({
+      status: 'ACTIVE',
+      planPriceVersionId: null,
+    })
+      .where((row) => row.userId.in(standings.map((standing) => standing.userId)))
+      .aggregate((agg) => ({ total: agg.count() }));
     const prices = await Promise.all(standings.map(async ({ slug }) => onSale(slug)));
     expect(unpinned).toBe(prices.filter((price) => price === null).length);
-    await stack.prisma.plan.update({
-      where: { slug: 'pro' },
-      data: { paygCreditPercentBps: 3000 },
+    await stack.prisma.orm.public.Plan.where({ slug: 'pro' }).updateFirst({
+      paygCreditPercentBps: 3000,
     });
   });
 
@@ -283,25 +302,28 @@ describe.skipIf(!ENABLED)('plan credit and limit shares, on a real PostgreSQL', 
     const before = (await walletOf(old)).periodGrantMicroUsd;
     const oldLimit = await limitOf(old);
     const plan = await planBySlug('starter');
-    await stack.prisma.plan.update({
-      where: { id: plan.id },
-      data: { paygCreditPercentBps: 4000, costLimitPercentBps: 2000 },
+    await stack.prisma.orm.public.Plan.where({ id: plan.id }).updateFirst({
+      paygCreditPercentBps: 4000,
+      costLimitPercentBps: 2000,
     });
     await pricing.publishShares(plan.id, 'admin-test');
-    const versions = await stack.prisma.planPriceVersion.findMany({
-      where: { planId: plan.id, isActive: true },
-    });
+    const versions = await stack.prisma.orm.public.PlanPriceVersion.where({
+      planId: plan.id,
+      isActive: true,
+    }).all();
     const monthly = versions.find((v) => v.billingInterval === 'MONTHLY')?.amountMinor ?? 0;
     expect(versions.length).toBeGreaterThan(1);
     expect(
       versions.map((v) => [v.creditPercentBps, v.costLimitPercentBps, v.monthlyBaseMinor]),
     ).toEqual(versions.map(() => [4000, 2000, monthly]));
     await pricing.publishShares(plan.id, 'admin-test');
-    await expect(
-      stack.prisma.planPriceVersion.count({
-        where: { planId: plan.id, isActive: true, id: { in: versions.map((v) => v.id) } },
-      }),
-    ).resolves.toBe(versions.length);
+    const { total } = await stack.prisma.orm.public.PlanPriceVersion.where({
+      planId: plan.id,
+      isActive: true,
+    })
+      .where((version) => version.id.in(versions.map((v) => v.id)))
+      .aggregate((agg) => ({ total: agg.count() }));
+    expect(total).toBe(versions.length);
 
     await newMonth(old);
     expect((await walletOf(old)).periodGrantMicroUsd).toBe(before);
@@ -314,9 +336,9 @@ describe.skipIf(!ENABLED)('plan credit and limit shares, on a real PostgreSQL', 
 
   it('refuses shares above the whole price in the database', async () => {
     await expect(
-      stack.prisma.plan.update({
-        where: { slug: 'starter' },
-        data: { paygCreditPercentBps: 9000, costLimitPercentBps: 2000 },
+      stack.prisma.orm.public.Plan.where({ slug: 'starter' }).updateFirst({
+        paygCreditPercentBps: 9000,
+        costLimitPercentBps: 2000,
       }),
     ).rejects.toThrow();
   });
@@ -368,9 +390,9 @@ describe.skipIf(!ENABLED)('plan credit and limit shares, on a real PostgreSQL', 
       '../../../../../prisma/seeders/price-version-shares.seeder.cjs',
     ) as { run: (client: MoneyStack['prisma']) => Promise<void> };
     const version = await onSale('starter');
-    await stack.prisma.planPriceVersion.update({
-      where: { id: version?.id ?? '' },
-      data: { creditPercentBps: null, monthlyBaseMinor: null },
+    await stack.prisma.orm.public.PlanPriceVersion.where({ id: version?.id ?? '' }).updateFirst({
+      creditPercentBps: null,
+      monthlyBaseMinor: null,
     });
     const filled = await onSale('pro');
 
@@ -380,9 +402,10 @@ describe.skipIf(!ENABLED)('plan credit and limit shares, on a real PostgreSQL', 
       monthlyBaseMinor: version?.amountMinor,
     });
     await expect(onSale('pro')).resolves.toEqual(filled);
-    await expect(
-      stack.prisma.planPriceVersion.count({ where: { creditPercentBps: null } }),
-    ).resolves.toBe(0);
+    const { total } = await stack.prisma.orm.public.PlanPriceVersion.where({
+      creditPercentBps: null,
+    }).aggregate((agg) => ({ total: agg.count() }));
+    expect(total).toBe(0);
   });
 
   it('places an event without a price version: the held version, else the one on sale', async () => {
@@ -414,14 +437,12 @@ describe.skipIf(!ENABLED)('plan credit and limit shares, on a real PostgreSQL', 
     const before = await planBySlug('starter');
     const sale = await onSale('starter');
     // The next version number is already taken, so publishing fails.
-    const blocker = await stack.prisma.planPriceVersion.create({
-      data: {
-        planId: before.id,
-        billingInterval: 'MONTHLY',
-        amountMinor: 1,
-        version: (sale?.version ?? 0) + 1,
-        isActive: false,
-      },
+    const blocker = await stack.prisma.orm.public.PlanPriceVersion.create({
+      planId: before.id,
+      billingInterval: 'MONTHLY',
+      amountMinor: 1,
+      version: (sale?.version ?? 0) + 1,
+      isActive: false,
     });
 
     await expect(
@@ -431,7 +452,7 @@ describe.skipIf(!ENABLED)('plan credit and limit shares, on a real PostgreSQL', 
     // The catalogue shows the plan's share, a buyer gets the version's: they must not differ.
     expect((await planBySlug('starter')).paygCreditPercentBps).toBe(before.paygCreditPercentBps);
     await expect(onSale('starter')).resolves.toEqual(sale);
-    await stack.prisma.planPriceVersion.delete({ where: { id: blocker.id } });
+    await stack.prisma.orm.public.PlanPriceVersion.where({ id: blocker.id }).deleteFirst();
     await planService().updatePlan(before.id, { paygCreditPercentBps: 1234 }, 'admin-test');
     await expect(onSale('starter')).resolves.toMatchObject({ creditPercentBps: 1234 });
   });

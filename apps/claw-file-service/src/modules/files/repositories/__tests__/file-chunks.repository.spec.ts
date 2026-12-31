@@ -1,7 +1,8 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { FileChunksRepository } from '../file-chunks.repository';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('FileChunksRepository', () => {
   let repository: FileChunksRepository;
@@ -23,7 +24,10 @@ describe('FileChunksRepository', () => {
     };
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [FileChunksRepository, { provide: PrismaService, useValue: prismaMock }],
+      providers: [
+        FileChunksRepository,
+        { provide: PrismaService, useValue: prismaDouble(prismaMock) },
+      ],
     }).compile();
 
     repository = module.get<FileChunksRepository>(FileChunksRepository);

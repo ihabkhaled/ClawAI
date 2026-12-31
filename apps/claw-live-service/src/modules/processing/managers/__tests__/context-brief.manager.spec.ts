@@ -4,6 +4,7 @@ import { CONTEXT_BRIEF_DEFAULTS } from '../../../policy/constants/live-policy.co
 import { LiveCouncilService } from '../../services/live-council.service';
 import { createRunMemory } from '../../utilities/run-memory.utility';
 import { ContextBriefManager } from '../context-brief.manager';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const ORIGIN = 1_700_000_000_000;
 const MAIN = [{ connector: 'OLLAMA', model: 'gemma', style: 'OLLAMA' }];
@@ -36,14 +37,16 @@ const BRIEF = {
 describe('ContextBriefManager', () => {
   const tx = {
     liveFeedEvent: {
-      upsert: vi.fn(async ({ create }: { create: Record<string, unknown> }) => ({
-        id: 'ctx-1',
-        runId: 'run-1',
-        version: 1,
-        highlightType: null,
-        confidence: null,
-        ...create,
-      })),
+      createManyAndReturn: vi.fn(async ({ data }: { data: Record<string, unknown>[] }) => [
+        {
+          id: 'ctx-1',
+          version: 1,
+          highlightType: null,
+          confidence: null,
+          ...data[0],
+        },
+      ]),
+      update: vi.fn(),
     },
     liveProviderCost: { upsert: vi.fn() },
   };
@@ -54,7 +57,9 @@ describe('ContextBriefManager', () => {
     liveViewerSession: { findFirst: vi.fn() },
   };
   const writer = {
-    commit: vi.fn((_lease: unknown, fn: (client: typeof tx) => Promise<unknown>) => fn(tx)),
+    commit: vi.fn((_lease: unknown, fn: (client: unknown) => Promise<unknown>) =>
+      fn(prismaDouble(tx)),
+    ),
   };
   const model = { complete: vi.fn() };
   const policy = { active: vi.fn() };
@@ -62,7 +67,7 @@ describe('ContextBriefManager', () => {
   const translations = { translateCard: vi.fn() };
   const research = { deepSearch: vi.fn() };
   const manager = new ContextBriefManager(
-    prisma as never,
+    prismaDouble(prisma),
     writer as never,
     new LiveCouncilService(writer as never, model as never),
     policy as never,
@@ -112,7 +117,7 @@ describe('ContextBriefManager', () => {
         languages: ['en'],
       }),
     );
-    const created = tx.liveFeedEvent.upsert.mock.calls[0]?.[0].create;
+    const created = tx.liveFeedEvent.createManyAndReturn.mock.calls[0]?.[0].data[0];
     expect(created?.['kind']).toBe(LiveFeedEventKind.CONTEXT);
     // Keywords come from the speech and from the pages read; a repeated one ranks first.
     expect(created?.['body']).toContain(
@@ -127,6 +132,31 @@ describe('ContextBriefManager', () => {
     expect(events.emit.mock.calls[0]?.[0][0].type).toBe(LiveStreamEventType.CARD);
   });
 
+  it('writes a new version of the card a run already has', async () => {
+    tx.liveFeedEvent.createManyAndReturn.mockResolvedValueOnce([]);
+    tx.liveFeedEvent.update.mockResolvedValueOnce({
+      id: 'ctx-1',
+      title: 'Chip',
+      body: 'Topic',
+      version: 2,
+      startAt: 1n,
+      endAt: 2n,
+      highlightType: null,
+      confidence: null,
+    });
+    prisma.liveFeedEvent.findUnique.mockResolvedValue({ id: 'ctx-1' });
+
+    await manager.write(context, createRunMemory(0));
+
+    expect(tx.liveFeedEvent.update).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: { runId: 'run-1', eventKey: expect.any(String) },
+        data: expect.objectContaining({ version: { increment: 1 } }),
+      }),
+    );
+    expect(events.emit.mock.calls[0]?.[0][0].type).toBe(LiveStreamEventType.CARD_VERSION);
+  });
+
   it('shows no facts or sources when research found nothing', async () => {
     research.deepSearch.mockResolvedValue([]);
     model.complete.mockReset();
@@ -137,7 +167,7 @@ describe('ContextBriefManager', () => {
 
     await manager.write(context, createRunMemory(0));
 
-    const body = String(tx.liveFeedEvent.upsert.mock.calls[0]?.[0].create['body']);
+    const body = String(tx.liveFeedEvent.createManyAndReturn.mock.calls[0]?.[0].data[0]?.['body']);
     expect(body).toContain('Topic\nA new graphics chip.');
     expect(body).not.toContain('Facts');
     expect(body).not.toContain('Sources');
@@ -153,7 +183,7 @@ describe('ContextBriefManager', () => {
 
     await manager.write(context, createRunMemory(0));
 
-    expect(tx.liveFeedEvent.upsert).not.toHaveBeenCalled();
+    expect(tx.liveFeedEvent.createManyAndReturn).not.toHaveBeenCalled();
   });
 
   it('costs nothing for a nearly silent stream, and never rereads the same speech', async () => {

@@ -1,19 +1,22 @@
 import type { HighlightErrorCode } from '@claw/shared-types';
 
-import type { Prisma } from '../../../../generated/prisma';
 import type {
-  HIGHLIGHT_MAYBE_CANDIDATE_SELECT,
-  HIGHLIGHT_MAYBE_JOB_SELECT,
+  HighlightCandidate,
+  HighlightClipCreateInput,
+  HighlightJob,
+} from '../../../../generated/prisma';
+import type {
+  HIGHLIGHT_MAYBE_CANDIDATE_COLUMNS,
+  HIGHLIGHT_MAYBE_JOB_COLUMNS,
 } from '../constants/highlight-maybe.constants';
 import type { HighlightPlanUsage } from './highlight-job-records.types';
 
-export type HighlightMaybeJobRow = Prisma.HighlightJobGetPayload<{
-  select: typeof HIGHLIGHT_MAYBE_JOB_SELECT;
-}>;
+export type HighlightMaybeJobRow = Pick<HighlightJob, (typeof HIGHLIGHT_MAYBE_JOB_COLUMNS)[number]>;
 
-export type HighlightMaybeCandidateRow = Prisma.HighlightCandidateGetPayload<{
-  select: typeof HIGHLIGHT_MAYBE_CANDIDATE_SELECT;
-}>;
+export type HighlightMaybeCandidateRow = Pick<
+  HighlightCandidate,
+  (typeof HIGHLIGHT_MAYBE_CANDIDATE_COLUMNS)[number]
+>;
 
 /** The part of a vote a maybe shows and is explained by. */
 export type HighlightMaybeVoteRow = {
@@ -64,7 +67,7 @@ export type HighlightMaybeClipData = {
   description: string;
   tags: string;
   language: string;
-  explanation: Prisma.InputJsonValue;
+  explanation: NonNullable<HighlightClipCreateInput['explanation']>;
 };
 
 export type HighlightMaybePickResult =

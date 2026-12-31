@@ -12,7 +12,10 @@ export class DeliveryReceiptRepository {
 
   /** A send whose server died cannot be told apart from one that arrived, so it reads UNCERTAIN. */
   async find(userId: string, requestId: string): Promise<FileDeliveryReceipt | null> {
-    const row = await this.prisma.fileDeliveryReceipt.findFirst({ where: { userId, requestId } });
+    const row = await this.prisma.orm.public.FileDeliveryReceipt.where({
+      userId,
+      requestId,
+    }).first();
     const isLost =
       row?.state === FileDeliveryState.SENDING &&
       row.updatedAt.getTime() + DELIVERY_IN_FLIGHT_MS < Date.now();
@@ -29,10 +32,10 @@ export class DeliveryReceiptRepository {
     pending: PendingDelivery,
   ): Promise<FileDeliveryReceipt | null> {
     const { channel, connectorName, preparedAt } = pending;
-    const { count: created } = await this.prisma.fileDeliveryReceipt.createMany({
-      data: [{ userId, requestId, channel, connectorName, state: FileDeliveryState.SENDING }],
-      skipDuplicates: true,
-    });
+    const created = await this.prisma.orm.public.FileDeliveryReceipt.createAndCount(
+      [{ userId, requestId, channel, connectorName, state: FileDeliveryState.SENDING }],
+      { onConflict: 'skip' },
+    );
     if (created === 1) {
       return null;
     }
@@ -44,10 +47,10 @@ export class DeliveryReceiptRepository {
     if (row.state !== FileDeliveryState.UNCERTAIN || row.updatedAt.getTime() >= preparedAt) {
       return row;
     }
-    const { count } = await this.prisma.fileDeliveryReceipt.updateMany({
-      where: { id: row.id, updatedAt: row.updatedAt },
-      data: { state: FileDeliveryState.SENDING, channel, connectorName },
-    });
+    const count = await this.prisma.orm.public.FileDeliveryReceipt.where({
+      id: row.id,
+      updatedAt: row.updatedAt,
+    }).updateAndCount({ state: FileDeliveryState.SENDING, channel, connectorName });
     return count === 1 ? null : row;
   }
 
@@ -57,14 +60,14 @@ export class DeliveryReceiptRepository {
     state: FileDeliveryState,
     url: string | null = null,
   ): Promise<void> {
-    await this.prisma.fileDeliveryReceipt.updateMany({
-      where: { userId, requestId },
-      data: { state, url },
+    await this.prisma.orm.public.FileDeliveryReceipt.where({ userId, requestId }).updateAndCount({
+      state,
+      url,
     });
   }
 
   /** Nothing left the server: the request is open again. */
   async release(userId: string, requestId: string): Promise<void> {
-    await this.prisma.fileDeliveryReceipt.deleteMany({ where: { userId, requestId } });
+    await this.prisma.orm.public.FileDeliveryReceipt.where({ userId, requestId }).deleteAndCount();
   }
 }

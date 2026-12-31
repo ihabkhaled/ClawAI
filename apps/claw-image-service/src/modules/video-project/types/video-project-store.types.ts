@@ -1,15 +1,15 @@
 import type {
-  Prisma,
   VideoProject,
   VideoProjectKind,
   VideoProjectStep,
   VideoShot,
   VideoShotKind,
   VideoShotStatus,
+  VideoShotUpdateInput,
 } from '../../../generated/prisma';
 
 /** The columns a shot move may write besides its status. */
-export type ShotChange = Omit<Prisma.VideoShotUpdateManyMutationInput, 'status'>;
+export type ShotChange = Omit<VideoShotUpdateInput, 'status'>;
 
 export type VideoProjectWithShots = VideoProject & { shots: VideoShot[] };
 

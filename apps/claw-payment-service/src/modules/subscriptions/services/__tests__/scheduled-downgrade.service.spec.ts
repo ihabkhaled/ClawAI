@@ -1,12 +1,12 @@
 import { type Mock, vi } from 'vitest';
 import { EventPattern, SubscriptionStatus } from '@claw/shared-types';
 
-import type { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import type { OutboxRepository } from '../../../outbox/repositories/outbox.repository';
 import type { ProrationQuoteView } from '../../../billing/types/proration.types';
 import { ScheduledDowngradeService } from '../scheduled-downgrade.service';
 import type { Subscription } from '../../../../generated/prisma';
 import { ScheduledPlanChangeReason } from '../../enums/scheduled-plan-change-reason.enum';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 function subscription(overrides: Partial<Subscription> = {}): Subscription {
   return {
@@ -82,7 +82,7 @@ describe('ScheduledDowngradeService', () => {
     );
     outbox = { enqueue: vi.fn() };
     service = new ScheduledDowngradeService(
-      { $transaction: transaction } as unknown as PrismaService,
+      prismaDouble({ $transaction: transaction }),
       outbox as unknown as OutboxRepository,
     );
   });

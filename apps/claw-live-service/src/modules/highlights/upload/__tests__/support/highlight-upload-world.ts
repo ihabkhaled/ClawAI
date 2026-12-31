@@ -23,7 +23,7 @@ const OPEN = [
 ] as const;
 
 export class FakeUploadRepository {
-  readonly rows = new Map<string, HighlightUpload>();
+  readonly rows: Map<string, HighlightUpload> = new Map<string, HighlightUpload>();
   /** upload id -> the job that reads it. */
   readonly jobs = new Map<string, HighlightUploadJob & { id: string }>();
 

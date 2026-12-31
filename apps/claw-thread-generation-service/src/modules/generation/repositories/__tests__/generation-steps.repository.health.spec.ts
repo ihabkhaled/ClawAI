@@ -1,4 +1,5 @@
 import { GenerationStepsRepository } from '../generation-steps.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 function build(groups: unknown[], rows: unknown[]) {
   const prisma = {
@@ -7,7 +8,7 @@ function build(groups: unknown[], rows: unknown[]) {
       findMany: vi.fn().mockResolvedValue(rows),
     },
   };
-  return { repository: new GenerationStepsRepository(prisma as never), prisma };
+  return { repository: new GenerationStepsRepository(prismaDouble(prisma)), prisma };
 }
 
 describe('GenerationStepsRepository healing reads (ADR-181)', () => {

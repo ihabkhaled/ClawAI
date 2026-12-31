@@ -11,7 +11,7 @@
 | ------------ | --------------------------------------------------- |
 | Port         | 4002                                                |
 | Database     | PostgreSQL (`claw_chat`)                            |
-| ORM          | Prisma 5.20                                         |
+| ORM          | Prisma 8                                            |
 | Env prefix   | `CHAT_`                                             |
 | Nginx routes | `/api/v1/chat-threads/*`, `/api/v1/chat-messages/*` |
 

@@ -1,5 +1,8 @@
+import { requireRow } from '@claw/shared-utilities';
+import { or } from '@prisma/orm-postgres/orm-client';
 import { Injectable, Logger } from '@nestjs/common';
 import { type FrontierCatalogEntry as PrismaCatalogRow } from '../../../generated/prisma';
+import type { PrismaModels } from '../../../generated/prisma/client';
 import {
   type DownloadStatus,
   type LoadStatus,
@@ -17,40 +20,38 @@ export class CatalogRepository {
 
   async list(filters: CatalogListFilters): Promise<{ rows: CatalogEntry[]; total: number }> {
     this.logger.debug(`list: filters=${JSON.stringify(filters)}`);
-    const where = this.buildWhere(filters);
-    const [rows, total] = await Promise.all([
-      this.prisma.frontierCatalogEntry.findMany({
-        where,
-        orderBy: [
-          { isRecommended: 'desc' },
-          { totalParamsB: 'desc' },
-          { name: 'asc' },
-          { tag: 'asc' },
-        ],
-        take: filters.limit ?? 50,
-      }),
-      this.prisma.frontierCatalogEntry.count({ where }),
+    const [rows, { total }] = await Promise.all([
+      this.filtered(filters)
+        .orderBy([
+          (entry, { fns }) => fns.raw`${entry.isRecommended}::int`.returns('pg/int4@1').desc(),
+          (entry) => entry.totalParamsB.desc(),
+          (entry) => entry.name.asc(),
+          (entry) => entry.tag.asc(),
+        ])
+        .limit(filters.limit ?? 50)
+        .all(),
+      this.filtered(filters).aggregate((agg) => ({ total: agg.count() })),
     ]);
     return { rows: rows.map((row) => this.toDomain(row)), total };
   }
 
   async findById(id: string): Promise<CatalogEntry | null> {
-    const row = await this.prisma.frontierCatalogEntry.findUnique({ where: { id } });
+    const row = await this.prisma.orm.public.FrontierCatalogEntry.where({ id }).first();
     return row ? this.toDomain(row) : null;
   }
 
   async findByName(name: string, tag: string): Promise<CatalogEntry | null> {
-    const row = await this.prisma.frontierCatalogEntry.findUnique({
-      where: { name_tag: { name, tag } },
-    });
+    const row = await this.prisma.orm.public.FrontierCatalogEntry.where({ name, tag }).first();
     return row ? this.toDomain(row) : null;
   }
 
   async findAllReadyForRouting(): Promise<CatalogEntry[]> {
-    const rows = await this.prisma.frontierCatalogEntry.findMany({
-      where: { downloadStatus: 'READY', available: true },
-      orderBy: [{ name: 'asc' }, { tag: 'asc' }],
-    });
+    const rows = await this.prisma.orm.public.FrontierCatalogEntry.where({
+      downloadStatus: 'READY',
+      available: true,
+    })
+      .orderBy([(entry) => entry.name.asc(), (entry) => entry.tag.asc()])
+      .all();
     return rows.map((row) => this.toDomain(row));
   }
 
@@ -77,8 +78,7 @@ export class CatalogRepository {
     sourceUrl: string;
   }): Promise<CatalogEntry> {
     this.logger.log(`createImported: ${payload.name}:${payload.tag} ← ${payload.huggingfaceRepo}`);
-    const row = await this.prisma.frontierCatalogEntry.upsert({
-      where: { name_tag: { name: payload.name, tag: payload.tag } },
+    const row = await this.prisma.orm.public.FrontierCatalogEntry.upsert({
       create: { ...payload, isRecommended: false, available: true },
       update: {
         displayName: payload.displayName,
@@ -89,69 +89,65 @@ export class CatalogRepository {
         sourceUrl: payload.sourceUrl,
         available: true,
       },
+      conflictOn: ['name', 'tag'],
     });
     return this.toDomain(row);
   }
 
   async updateDownloadStatus(id: string, status: DownloadStatus): Promise<void> {
     this.logger.log(`updateDownloadStatus: ${id} → ${status}`);
-    await this.prisma.frontierCatalogEntry.update({
-      where: { id },
-      data: { downloadStatus: status },
-    });
+    requireRow(
+      await this.prisma.orm.public.FrontierCatalogEntry.where({ id }).updateFirst({
+        downloadStatus: status,
+      }),
+      'FrontierCatalogEntry',
+    );
   }
 
   async updateLoadStatus(id: string, status: LoadStatus): Promise<void> {
     this.logger.log(`updateLoadStatus: ${id} → ${status}`);
-    await this.prisma.frontierCatalogEntry.update({ where: { id }, data: { loadStatus: status } });
+    requireRow(
+      await this.prisma.orm.public.FrontierCatalogEntry.where({ id }).updateFirst({
+        loadStatus: status,
+      }),
+      'FrontierCatalogEntry',
+    );
   }
 
   async updateMetadata(
     id: string,
     payload: { fileSizeBytes?: bigint; manifestSha256?: string | null; available?: boolean },
   ): Promise<void> {
-    await this.prisma.frontierCatalogEntry.update({ where: { id }, data: payload });
+    requireRow(
+      await this.prisma.orm.public.FrontierCatalogEntry.where({ id }).updateFirst(payload),
+      'FrontierCatalogEntry',
+    );
   }
 
-  private buildWhere(filters: CatalogListFilters): {
-    category?: ModelCategory;
-    qualityTier?: QualityTier;
-    available?: boolean;
-    OR?: Array<
-      | { name: { contains: string; mode: 'insensitive' } }
-      | { displayName: { contains: string; mode: 'insensitive' } }
-      | { tag: { contains: string; mode: 'insensitive' } }
-      | { description: { contains: string; mode: 'insensitive' } }
-    >;
-  } {
-    const where: {
-      category?: ModelCategory;
-      qualityTier?: QualityTier;
-      available?: boolean;
-      OR?: Array<
-        | { name: { contains: string; mode: 'insensitive' } }
-        | { displayName: { contains: string; mode: 'insensitive' } }
-        | { tag: { contains: string; mode: 'insensitive' } }
-        | { description: { contains: string; mode: 'insensitive' } }
-      >;
-    } = {};
-    if (filters.category) {
-      where.category = filters.category;
-    }
-    if (filters.qualityTier) {
-      where.qualityTier = filters.qualityTier;
-    }
-    if (filters.search !== undefined && filters.search.length > 0) {
-      const term = filters.search;
-      where.OR = [
-        { name: { contains: term, mode: 'insensitive' } },
-        { displayName: { contains: term, mode: 'insensitive' } },
-        { tag: { contains: term, mode: 'insensitive' } },
-        { description: { contains: term, mode: 'insensitive' } },
-      ];
-    }
-    where.available = true;
-    return where;
+  /** The available entries that match; the search term is a case-insensitive substring of any text field. */
+  private filtered(filters: CatalogListFilters): PrismaModels['FrontierCatalogEntry'] {
+    const { category, qualityTier, search } = filters;
+    return this.prisma.orm.public.FrontierCatalogEntry.where({ available: true })
+      .with(
+        (query) => category !== undefined && query.where((entry) => entry.category.eq(category)),
+      )
+      .with(
+        (query) =>
+          qualityTier !== undefined && query.where((entry) => entry.qualityTier.eq(qualityTier)),
+      )
+      .with(
+        (query) =>
+          search !== undefined &&
+          search.length > 0 &&
+          query.where((entry) =>
+            or(
+              entry.name.ilike(`%${search}%`),
+              entry.displayName.ilike(`%${search}%`),
+              entry.tag.ilike(`%${search}%`),
+              entry.description.ilike(`%${search}%`),
+            ),
+          ),
+      );
   }
 
   private toDomain(row: PrismaCatalogRow): CatalogEntry {
@@ -166,7 +162,7 @@ export class CatalogRepository {
       totalParamsB: row.totalParamsB,
       activeParamsB: row.activeParamsB,
       contextLength: row.contextLength,
-      capabilities: row.capabilities,
+      capabilities: [...row.capabilities],
       license: row.license,
       huggingfaceRepo: row.huggingfaceRepo,
       filePattern: row.filePattern,

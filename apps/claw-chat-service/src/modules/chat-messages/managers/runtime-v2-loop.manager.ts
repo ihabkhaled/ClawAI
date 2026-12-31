@@ -9,7 +9,7 @@ import {
   ProviderFunctionToolsRejectedException,
   RuntimeRunStoppedException,
 } from '../../../common/errors';
-import { MessageRole, type Prisma, RoutingMode } from '../../../generated/prisma';
+import { MessageRole, RoutingMode } from '../../../generated/prisma';
 import { ChatThreadsRepository } from '../../chat-threads/repositories/chat-threads.repository';
 import {
   RUNTIME_V2_ANNOUNCED_AFTER_TOOLS_MESSAGE,
@@ -148,6 +148,7 @@ import {
   runtimeV2ContinuationFileIds,
   runtimeV2ResultFilesNote,
 } from '../utilities/runtime-v2-result-files.utility';
+import type { JsonObject } from '../../../common/types/database-json.types';
 
 @Injectable()
 export class RuntimeV2LoopManager {
@@ -555,7 +556,7 @@ export class RuntimeV2LoopManager {
       ...(response.outputTokens === undefined ? {} : { outputTokens: response.outputTokens }),
       latencyMs: response.latencyMs,
       usedFallback: false,
-      metadata: { ...extra, ...(await this.answerMetadata(binding)) } as Prisma.InputJsonObject,
+      metadata: { ...extra, ...(await this.answerMetadata(binding)) } as JsonObject,
     });
     await this.store.terminalize({
       ...binding,
@@ -1490,7 +1491,7 @@ export class RuntimeV2LoopManager {
       ...(response.outputTokens === undefined ? {} : { outputTokens: response.outputTokens }),
       latencyMs: response.latencyMs,
       usedFallback: false,
-      metadata: { ...extra, ...(await this.answerMetadata(binding)) } as Prisma.InputJsonObject,
+      metadata: { ...extra, ...(await this.answerMetadata(binding)) } as JsonObject,
     });
     await this.store.terminalize({
       ...binding,

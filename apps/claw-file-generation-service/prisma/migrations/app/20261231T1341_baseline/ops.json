@@ -1,0 +1,924 @@
+[
+  {
+    "id": "schema.public",
+    "label": "Create schema \"public\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Create schema \"public\"",
+        "sql": "CREATE SCHEMA IF NOT EXISTS \"public\"",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.FileFormat",
+    "label": "Create enum type \"FileFormat\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "FileFormat"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"FileFormat\"",
+        "sql": "CREATE TYPE \"public\".\"FileFormat\" AS ENUM ('TXT', 'MD', 'PDF', 'DOCX', 'CSV', 'JSON', 'HTML', 'XLSX', 'PPTX', 'ZIP', 'ICS', 'VCF', 'SRT', 'VTT', 'IPYNB', 'TEX', 'EPUB', 'STL', 'ODT', 'RTF', 'PNG', 'SVG')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.FileGenerationKind",
+    "label": "Create enum type \"FileGenerationKind\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "FileGenerationKind"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"FileGenerationKind\"",
+        "sql": "CREATE TYPE \"public\".\"FileGenerationKind\" AS ENUM ('DOCUMENT', 'NICHE', 'VISUAL', 'PROJECT', 'TRANSLATION')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.FileGenerationStatus",
+    "label": "Create enum type \"FileGenerationStatus\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "FileGenerationStatus"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"FileGenerationStatus\"",
+        "sql": "CREATE TYPE \"public\".\"FileGenerationStatus\" AS ENUM ('QUEUED', 'STARTING', 'GENERATING_CONTENT', 'CONVERTING', 'FINALIZING', 'COMPLETED', 'FAILED', 'TIMED_OUT', 'CANCELLED')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "table.file_generation_assets",
+    "label": "Create table \"file_generation_assets\"",
+    "summary": "Creates table \"file_generation_assets\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "file_generation_assets"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"file_generation_assets\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"file_generation_assets\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"file_generation_assets\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"file_generation_assets\"",
+        "sql": "CREATE TABLE \"public\".\"file_generation_assets\" (\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"download_url\" text NOT NULL,\n  \"expired_at\" timestamp(3),\n  \"expires_at\" timestamp(3),\n  \"generation_id\" text NOT NULL,\n  \"id\" text NOT NULL,\n  \"mime_type\" text NOT NULL,\n  \"size_bytes\" int4,\n  \"storage_key\" text NOT NULL,\n  \"url\" text NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"file_generation_assets\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"file_generation_assets\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"file_generation_assets\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.file_generation_events",
+    "label": "Create table \"file_generation_events\"",
+    "summary": "Creates table \"file_generation_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "file_generation_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"file_generation_events\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"file_generation_events\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"file_generation_events\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"file_generation_events\"",
+        "sql": "CREATE TABLE \"public\".\"file_generation_events\" (\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"generation_id\" text NOT NULL,\n  \"id\" text NOT NULL,\n  \"payload_json\" jsonb,\n  \"status\" \"FileGenerationStatus\" NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"file_generation_events\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"file_generation_events\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"file_generation_events\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.file_generations",
+    "label": "Create table \"file_generations\"",
+    "summary": "Creates table \"file_generations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "file_generations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"file_generations\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"file_generations\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"file_generations\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"file_generations\"",
+        "sql": "CREATE TABLE \"public\".\"file_generations\" (\n  \"assistant_message_id\" text,\n  \"completed_at\" timestamp(3),\n  \"content\" text,\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"description\" text,\n  \"error_code\" text,\n  \"error_message\" text,\n  \"error_params\" jsonb,\n  \"filename\" text,\n  \"format\" \"FileFormat\" NOT NULL,\n  \"id\" text NOT NULL,\n  \"kind\" \"FileGenerationKind\" DEFAULT 'DOCUMENT'::\"FileGenerationKind\" NOT NULL,\n  \"latency_ms\" int4,\n  \"loss_notes\" text[] DEFAULT '{}',\n  \"model\" text NOT NULL,\n  \"prompt\" text NOT NULL,\n  \"provider\" text NOT NULL,\n  \"render_options\" jsonb,\n  \"result_info\" jsonb,\n  \"started_at\" timestamp(3),\n  \"status\" \"FileGenerationStatus\" DEFAULT 'QUEUED'::\"FileGenerationStatus\" NOT NULL,\n  \"thread_id\" text,\n  \"title\" text,\n  \"updated_at\" timestamp(3) NOT NULL,\n  \"user_id\" text NOT NULL,\n  \"user_message_id\" text,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"file_generations\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"file_generations\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"file_generations\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.tunable_setting_history",
+    "label": "Create table \"tunable_setting_history\"",
+    "summary": "Creates table \"tunable_setting_history\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "tunable_setting_history"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"tunable_setting_history\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_setting_history\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"tunable_setting_history\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"tunable_setting_history\"",
+        "sql": "CREATE TABLE \"public\".\"tunable_setting_history\" (\n  \"action\" character varying(16) NOT NULL,\n  \"actor_user_id\" text,\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"id\" text NOT NULL,\n  \"key\" character varying(128) NOT NULL,\n  \"new_value\" text,\n  \"old_value\" text,\n  \"reason\" character varying(500) NOT NULL,\n  \"version\" int4 NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"tunable_setting_history\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_setting_history\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"tunable_setting_history\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.tunable_settings",
+    "label": "Create table \"tunable_settings\"",
+    "summary": "Creates table \"tunable_settings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "tunable_settings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"tunable_settings\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_settings\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"tunable_settings\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"tunable_settings\"",
+        "sql": "CREATE TABLE \"public\".\"tunable_settings\" (\n  \"default_hash\" character varying(64),\n  \"id\" text NOT NULL,\n  \"key\" character varying(128) NOT NULL,\n  \"updated_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"updated_by_user_id\" text,\n  \"value\" text NOT NULL,\n  \"version\" int4 DEFAULT 1 NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"tunable_settings\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_settings\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"tunable_settings\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "index.file_generation_assets.file_generation_assets_expires_at_expired_at_idx",
+    "label": "Create index \"file_generation_assets_expires_at_expired_at_idx\" on \"file_generation_assets\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "file_generation_assets_expires_at_expired_at_idx",
+        "table": "file_generation_assets"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"file_generation_assets_expires_at_expired_at_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"file_generation_assets_expires_at_expired_at_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"file_generation_assets_expires_at_expired_at_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"file_generation_assets_expires_at_expired_at_idx\"",
+        "sql": "CREATE INDEX \"file_generation_assets_expires_at_expired_at_idx\" ON \"public\".\"file_generation_assets\" (\"expires_at\", \"expired_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"file_generation_assets_expires_at_expired_at_idx\" exists on \"file_generation_assets\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"file_generation_assets_expires_at_expired_at_idx\"",
+          "i",
+          "I",
+          "\"public\".\"file_generation_assets\"",
+          "btree",
+          "[\"expires_at\",\"expired_at\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.file_generation_assets.file_generation_assets_generation_id_idx",
+    "label": "Create index \"file_generation_assets_generation_id_idx\" on \"file_generation_assets\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "file_generation_assets_generation_id_idx",
+        "table": "file_generation_assets"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"file_generation_assets_generation_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"file_generation_assets_generation_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"file_generation_assets_generation_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"file_generation_assets_generation_id_idx\"",
+        "sql": "CREATE INDEX \"file_generation_assets_generation_id_idx\" ON \"public\".\"file_generation_assets\" (\"generation_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"file_generation_assets_generation_id_idx\" exists on \"file_generation_assets\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"file_generation_assets_generation_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"file_generation_assets\"",
+          "btree",
+          "[\"generation_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.file_generation_events.file_generation_events_generation_id_created_at_idx",
+    "label": "Create index \"file_generation_events_generation_id_created_at_idx\" on \"file_generation_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "file_generation_events_generation_id_created_at_idx",
+        "table": "file_generation_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"file_generation_events_generation_id_created_at_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"file_generation_events_generation_id_created_at_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"file_generation_events_generation_id_created_at_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"file_generation_events_generation_id_created_at_idx\"",
+        "sql": "CREATE INDEX \"file_generation_events_generation_id_created_at_idx\" ON \"public\".\"file_generation_events\" (\"generation_id\", \"created_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"file_generation_events_generation_id_created_at_idx\" exists on \"file_generation_events\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"file_generation_events_generation_id_created_at_idx\"",
+          "i",
+          "I",
+          "\"public\".\"file_generation_events\"",
+          "btree",
+          "[\"generation_id\",\"created_at\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.file_generations.file_generations_assistant_message_id_idx",
+    "label": "Create index \"file_generations_assistant_message_id_idx\" on \"file_generations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "file_generations_assistant_message_id_idx",
+        "table": "file_generations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"file_generations_assistant_message_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"file_generations_assistant_message_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"file_generations_assistant_message_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"file_generations_assistant_message_id_idx\"",
+        "sql": "CREATE INDEX \"file_generations_assistant_message_id_idx\" ON \"public\".\"file_generations\" (\"assistant_message_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"file_generations_assistant_message_id_idx\" exists on \"file_generations\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"file_generations_assistant_message_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"file_generations\"",
+          "btree",
+          "[\"assistant_message_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.file_generations.file_generations_status_created_at_idx",
+    "label": "Create index \"file_generations_status_created_at_idx\" on \"file_generations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "file_generations_status_created_at_idx",
+        "table": "file_generations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"file_generations_status_created_at_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"file_generations_status_created_at_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"file_generations_status_created_at_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"file_generations_status_created_at_idx\"",
+        "sql": "CREATE INDEX \"file_generations_status_created_at_idx\" ON \"public\".\"file_generations\" (\"status\", \"created_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"file_generations_status_created_at_idx\" exists on \"file_generations\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"file_generations_status_created_at_idx\"",
+          "i",
+          "I",
+          "\"public\".\"file_generations\"",
+          "btree",
+          "[\"status\",\"created_at\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.file_generations.file_generations_thread_id_idx",
+    "label": "Create index \"file_generations_thread_id_idx\" on \"file_generations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "file_generations_thread_id_idx",
+        "table": "file_generations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"file_generations_thread_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"file_generations_thread_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"file_generations_thread_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"file_generations_thread_id_idx\"",
+        "sql": "CREATE INDEX \"file_generations_thread_id_idx\" ON \"public\".\"file_generations\" (\"thread_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"file_generations_thread_id_idx\" exists on \"file_generations\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"file_generations_thread_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"file_generations\"",
+          "btree",
+          "[\"thread_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.file_generations.file_generations_user_id_idx",
+    "label": "Create index \"file_generations_user_id_idx\" on \"file_generations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "file_generations_user_id_idx",
+        "table": "file_generations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"file_generations_user_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"file_generations_user_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"file_generations_user_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"file_generations_user_id_idx\"",
+        "sql": "CREATE INDEX \"file_generations_user_id_idx\" ON \"public\".\"file_generations\" (\"user_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"file_generations_user_id_idx\" exists on \"file_generations\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"file_generations_user_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"file_generations\"",
+          "btree",
+          "[\"user_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.tunable_setting_history.tunable_setting_history_actor_user_id_idx",
+    "label": "Create index \"tunable_setting_history_actor_user_id_idx\" on \"tunable_setting_history\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "tunable_setting_history_actor_user_id_idx",
+        "table": "tunable_setting_history"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"tunable_setting_history_actor_user_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_setting_history_actor_user_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"tunable_setting_history_actor_user_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"tunable_setting_history_actor_user_id_idx\"",
+        "sql": "CREATE INDEX \"tunable_setting_history_actor_user_id_idx\" ON \"public\".\"tunable_setting_history\" (\"actor_user_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"tunable_setting_history_actor_user_id_idx\" exists on \"tunable_setting_history\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_setting_history_actor_user_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"tunable_setting_history\"",
+          "btree",
+          "[\"actor_user_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.tunable_setting_history.tunable_setting_history_key_created_at_idx",
+    "label": "Create index \"tunable_setting_history_key_created_at_idx\" on \"tunable_setting_history\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "tunable_setting_history_key_created_at_idx",
+        "table": "tunable_setting_history"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"tunable_setting_history_key_created_at_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_setting_history_key_created_at_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"tunable_setting_history_key_created_at_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"tunable_setting_history_key_created_at_idx\"",
+        "sql": "CREATE INDEX \"tunable_setting_history_key_created_at_idx\" ON \"public\".\"tunable_setting_history\" (\"key\", \"created_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"tunable_setting_history_key_created_at_idx\" exists on \"tunable_setting_history\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_setting_history_key_created_at_idx\"",
+          "i",
+          "I",
+          "\"public\".\"tunable_setting_history\"",
+          "btree",
+          "[\"key\",\"created_at\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.tunable_settings.tunable_settings_key_key",
+    "label": "Create index \"tunable_settings_key_key\" on \"tunable_settings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "tunable_settings_key_key",
+        "table": "tunable_settings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"tunable_settings_key_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_settings_key_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"tunable_settings_key_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"tunable_settings_key_key\"",
+        "sql": "CREATE UNIQUE INDEX \"tunable_settings_key_key\" ON \"public\".\"tunable_settings\" (\"key\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"tunable_settings_key_key\" exists on \"tunable_settings\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_settings_key_key\"",
+          "i",
+          "I",
+          "\"public\".\"tunable_settings\"",
+          "btree",
+          "[\"key\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.file_generation_assets.file_generation_assets_generation_id_fkey",
+    "label": "Add foreign key \"file_generation_assets_generation_id_fkey\" on \"file_generation_assets\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "file_generation_assets_generation_id_fkey",
+        "table": "file_generation_assets"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"file_generation_assets_generation_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "file_generation_assets_generation_id_fkey",
+          "public",
+          "\"public\".\"file_generation_assets\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"file_generation_assets_generation_id_fkey\" on \"file_generation_assets\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"file_generation_assets_generation_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"file_generation_assets\"\nADD CONSTRAINT \"file_generation_assets_generation_id_fkey\"\nFOREIGN KEY (\"generation_id\")\nREFERENCES \"public\".\"file_generations\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"file_generation_assets_generation_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "file_generation_assets_generation_id_fkey",
+          "public",
+          "\"public\".\"file_generation_assets\"",
+          "f",
+          "[\"generation_id\"]",
+          "\"public\".\"file_generations\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.file_generation_events.file_generation_events_generation_id_fkey",
+    "label": "Add foreign key \"file_generation_events_generation_id_fkey\" on \"file_generation_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "file_generation_events_generation_id_fkey",
+        "table": "file_generation_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"file_generation_events_generation_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "file_generation_events_generation_id_fkey",
+          "public",
+          "\"public\".\"file_generation_events\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"file_generation_events_generation_id_fkey\" on \"file_generation_events\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"file_generation_events_generation_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"file_generation_events\"\nADD CONSTRAINT \"file_generation_events_generation_id_fkey\"\nFOREIGN KEY (\"generation_id\")\nREFERENCES \"public\".\"file_generations\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"file_generation_events_generation_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "file_generation_events_generation_id_fkey",
+          "public",
+          "\"public\".\"file_generation_events\"",
+          "f",
+          "[\"generation_id\"]",
+          "\"public\".\"file_generations\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  }
+]

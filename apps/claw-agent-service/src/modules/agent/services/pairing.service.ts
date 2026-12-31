@@ -244,7 +244,7 @@ export class PairingService {
     );
     const expiresAt = this.tokenService.refreshExpiry(tokenClass);
     await this.refreshRepo.create({
-      device: { connect: { id: deviceId } },
+      deviceId,
       tokenHash: refreshHash,
       jti: refreshJti,
       expiresAt,

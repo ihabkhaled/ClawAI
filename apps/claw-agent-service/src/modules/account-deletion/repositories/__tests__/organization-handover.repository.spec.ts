@@ -1,5 +1,6 @@
 import { OrganizationRole } from '../../../../generated/prisma';
 import { OrganizationHandoverRepository } from '../organization-handover.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 type Member = {
   id: string;
@@ -87,19 +88,15 @@ function createFakeDatabase(seed: State) {
           ).slice(0, args.take);
         },
       ),
-      findUnique: vi.fn(
-        async (args: {
-          where: { organizationId_userId: { organizationId: string; userId: string } };
-        }) => {
-          await yieldTurn();
-          const key = args.where.organizationId_userId;
-          return (
-            state().members.find(
-              (row) => row.organizationId === key.organizationId && row.userId === key.userId,
-            ) ?? null
-          );
-        },
-      ),
+      findUnique: vi.fn(async (args: { where: { organizationId: string; userId: string } }) => {
+        await yieldTurn();
+        const key = args.where;
+        return (
+          state().members.find(
+            (row) => row.organizationId === key.organizationId && row.userId === key.userId,
+          ) ?? null
+        );
+      }),
       findFirst: vi.fn(async (args: { where: Where; orderBy?: Order }) => {
         await yieldTurn();
         return (
@@ -197,7 +194,10 @@ function seeded(members: Member[], extra: Partial<State> = {}): State {
 
 function build(seed: State) {
   const database = createFakeDatabase(seed);
-  return { ...database, repository: new OrganizationHandoverRepository(database.prisma as never) };
+  return {
+    ...database,
+    repository: new OrganizationHandoverRepository(prismaDouble(database.prisma)),
+  };
 }
 
 const rolesOf = (state: State, organizationId = 'org-1'): Record<string, OrganizationRole> =>

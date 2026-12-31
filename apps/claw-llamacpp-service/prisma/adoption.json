@@ -1,0 +1,7 @@
+{
+  "prisma7Migrations": [
+    "20260501000000_init",
+    "20260527000000_pull_job_resilience",
+    "20260531000000_raise_ctx_size_default_32k"
+  ]
+}

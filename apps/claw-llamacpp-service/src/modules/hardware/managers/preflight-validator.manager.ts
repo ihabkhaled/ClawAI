@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import type { JsonValue } from '@prisma/orm-postgres/contract-builder';
 import { PreflightReason } from '../../../common/enums';
 import { LlamacppEventsPublisher } from '../../../common/events/llamacpp-events.publisher';
 import { type CatalogEntry } from '../../catalog/types/catalog.types';
@@ -15,7 +16,11 @@ export class PreflightValidatorManager {
     private readonly events: LlamacppEventsPublisher,
   ) {}
 
-  validate(model: CatalogEntry, hardware: HardwareSnapshot, allowOverride: boolean): PreflightResult {
+  validate(
+    model: CatalogEntry,
+    hardware: HardwareSnapshot,
+    allowOverride: boolean,
+  ): PreflightResult {
     this.logger.debug(`validate: model=${model.name}:${model.tag} override=${allowOverride}`);
     const reasons: PreflightReason[] = [];
 
@@ -30,7 +35,13 @@ export class PreflightValidatorManager {
     }
 
     if (reasons.length === 0) {
-      return { ok: true, reasons: [], overridable: false, overrideUsed: false, overriddenReasons: [] };
+      return {
+        ok: true,
+        reasons: [],
+        overridable: false,
+        overrideUsed: false,
+        overriddenReasons: [],
+      };
     }
 
     const overridable = reasons.every((r) => r !== PreflightReason.DISK_INSUFFICIENT);
@@ -53,16 +64,16 @@ export class PreflightValidatorManager {
     hardware: HardwareSnapshot,
     reasons: PreflightReason[],
   ): Promise<void> {
-    this.logger.log(`recordOverride: user=${userId} model=${model.name}:${model.tag} reasons=${reasons.join(',')}`);
+    this.logger.log(
+      `recordOverride: user=${userId} model=${model.name}:${model.tag} reasons=${reasons.join(',')}`,
+    );
     try {
-      await this.prisma.preflightOverrideAudit.create({
-        data: {
-          userId,
-          modelId: model.id,
-          modelName: `${model.name}:${model.tag}`,
-          reasons: reasons.map((reason) => String(reason)),
-          hardwareSnapshot: JSON.parse(JSON.stringify(hardware)) as object,
-        },
+      await this.prisma.orm.public.PreflightOverrideAudit.create({
+        userId,
+        modelId: model.id,
+        modelName: `${model.name}:${model.tag}`,
+        reasons: reasons.map((reason) => String(reason)),
+        hardwareSnapshot: JSON.parse(JSON.stringify(hardware)) as JsonValue,
       });
       this.events.preflightOverridden({
         userId,

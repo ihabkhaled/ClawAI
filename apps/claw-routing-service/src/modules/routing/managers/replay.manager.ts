@@ -431,7 +431,7 @@ export class ReplayManager {
     improvementScore: unknown;
     outcomeLabel: string;
     isSuspicious: boolean;
-    suspiciousReasons: string[];
+    suspiciousReasons: readonly string[];
     isConfirmedRegression: boolean;
     reviewNotes: string | null;
     isPromoted: boolean;
@@ -567,7 +567,7 @@ export class ReplayManager {
         costClass: string | null;
       };
       outcomeLabel: string;
-      suspiciousReasons: string[];
+      suspiciousReasons: readonly string[];
       improvementScore: number;
     }[],
   ): string {

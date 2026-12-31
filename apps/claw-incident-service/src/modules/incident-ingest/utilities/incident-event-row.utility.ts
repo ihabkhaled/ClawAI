@@ -1,4 +1,4 @@
-import type { Prisma } from '../../../generated/prisma';
+import type { IncidentEventCreateInput } from '../../../generated/prisma';
 import {
   INCIDENT_POLICY_VERSION,
   INCIDENT_SCHEMA_VERSION,
@@ -6,7 +6,7 @@ import {
 import type { IncidentEventToStore } from '../../incidents/types/incident-event.types';
 
 /** The stored row. The text comes from the sanitizer's answer only; the event's own text has no way in. */
-export function toEventRow(input: IncidentEventToStore): Prisma.IncidentEventCreateManyInput {
+export function toEventRow(input: IncidentEventToStore): IncidentEventCreateInput {
   const { event, sender, text } = input;
   return {
     eventId: event.event_id,

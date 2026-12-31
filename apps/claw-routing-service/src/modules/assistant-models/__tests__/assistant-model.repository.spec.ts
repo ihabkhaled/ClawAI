@@ -2,6 +2,7 @@ import { vi } from 'vitest';
 
 import { AssistantModelRole, RouterProvider } from '../../../generated/prisma';
 import { AssistantModelRepository } from '../repositories/assistant-model.repository';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const entry = (role: AssistantModelRole, order: number) => ({
   role,
@@ -15,7 +16,7 @@ const entry = (role: AssistantModelRole, order: number) => ({
 function prismaWith(countsByRole: Record<string, number>) {
   const createMany = vi.fn(async () => Promise.resolve({ count: 0 }));
   const tx = {
-    $executeRaw: vi.fn(async () => Promise.resolve(0)),
+    $queryRaw: vi.fn(async () => Promise.resolve([])),
     assistantModel: {
       count: vi.fn(async ({ where }: { where: { role: string } }) =>
         Promise.resolve(countsByRole[where.role] ?? 0),
@@ -39,7 +40,7 @@ describe('AssistantModelRepository.seedOnce', () => {
   it('seeds a new role even when an older role is already configured', async () => {
     const { prisma, createMany } = prismaWith({ RESEARCH_GATE: 3 });
 
-    const seeded = await new AssistantModelRepository(prisma as never).seedOnce(ENTRIES);
+    const seeded = await new AssistantModelRepository(prismaDouble(prisma)).seedOnce(ENTRIES);
 
     expect(seeded).toBe(true);
     const data = (createMany.mock.calls[0] as unknown[] | undefined)?.[0] as {
@@ -51,16 +52,16 @@ describe('AssistantModelRepository.seedOnce', () => {
   it('never touches a role an admin already configured', async () => {
     const { prisma, createMany } = prismaWith({ RESEARCH_GATE: 3, FILE_WRITER: 1 });
 
-    await expect(new AssistantModelRepository(prisma as never).seedOnce(ENTRIES)).resolves.toBe(
-      false,
-    );
+    await expect(
+      new AssistantModelRepository(prismaDouble(prisma)).seedOnce(ENTRIES),
+    ).resolves.toBe(false);
     expect(createMany).not.toHaveBeenCalled();
   });
 
   it('seeds every role on a fresh database', async () => {
     const { prisma, createMany } = prismaWith({});
 
-    await new AssistantModelRepository(prisma as never).seedOnce(ENTRIES);
+    await new AssistantModelRepository(prismaDouble(prisma)).seedOnce(ENTRIES);
 
     const data = (createMany.mock.calls[0] as unknown[] | undefined)?.[0] as {
       data: unknown[];

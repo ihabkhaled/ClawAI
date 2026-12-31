@@ -1,5 +1,9 @@
-/** What a batch removal reports, the shape of a Prisma `deleteMany` result. */
-export type BatchCount = { count: number };
+/** A filtered query that can hand out one page of ids. */
+export type PageableIds = {
+  select(field: 'id'): {
+    limit(count: number): { all(): PromiseLike<ReadonlyArray<{ id: string }>> };
+  };
+};
 
 /** What one batch of device removals took with it. */
 export type DeviceBatchCounts = {

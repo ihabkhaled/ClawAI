@@ -208,15 +208,30 @@ test('the build proves every import of the shipped code resolves in the shipped 
   }
 });
 
-test('a Prisma service has its migration engine in the image and calls Prisma from node_modules', () => {
+test('a Prisma service image carries everything its start-up migration needs', () => {
+  let checked = 0;
   for (const app of BACKENDS) {
-    if (!existsSync(repoPath(`apps/${app}/prisma/schema.prisma`))) continue;
-    const prod = runLines(stageNamed(app, 'prod-deps')).join('\n');
-    // npm ci --ignore-scripts skips the download; without it `migrate deploy`
-    // would try to fetch the engine at container start, as a non-root user.
-    assert.match(prod, /node node_modules\/@prisma\/engines\/scripts\/postinstall\.js/u, app);
-    assert.match(prod, /schema-engine-/u, `${app} never checks the engine landed`);
+    if (!existsSync(repoPath(`apps/${app}/prisma/contract.prisma`))) continue;
+    checked += 1;
+    const runner = stageNamed(app, 'runner').lines.join('\n');
+    assert.match(
+      runner,
+      /^COPY tools\/prisma\/migrate-service\.mjs tools\/prisma\/orm-cli\.mjs \.\/tools\/prisma\/$/mu,
+      `${app} cannot migrate at start`,
+    );
+    assert.match(runner, new RegExp(`apps/${app}/prisma \\./prisma$`, 'mu'), app);
+    assert.match(
+      runner,
+      new RegExp(`apps/${app}/prisma\\.config\\.ts \\./prisma\\.config\\.ts$`, 'mu'),
+      app,
+    );
+    // Prisma 8 has no engine to download, and `prisma` itself (about 650 MB) stays off the server.
+    assert.doesNotMatch(stageNamed(app, 'prod-deps').lines.join('\n'), /@prisma\/engines/u, app);
+    const manifest = JSON.parse(readFileSync(repoPath(`apps/${app}/package.json`), 'utf8'));
+    assert.ok(manifest.dependencies['@prisma/orm-toolchain'], `${app} ships no migration command`);
+    assert.equal(manifest.dependencies.prisma, undefined, `${app} ships the whole Prisma CLI`);
   }
+  assert.ok(checked >= 19, `expected at least 19 Prisma services, checked ${checked}`);
 });
 
 test('no production image ships npm, and no production entrypoint calls it', () => {

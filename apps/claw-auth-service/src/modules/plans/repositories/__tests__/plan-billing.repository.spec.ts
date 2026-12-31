@@ -5,11 +5,12 @@ import {
   PlanFeatureWindow,
 } from '../../../../generated/prisma';
 import { PlanBillingRepository } from '../plan-billing.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('PlanBillingRepository.upsertFeatureRule', () => {
   const build = () => {
     const upsert = vi.fn().mockResolvedValue({});
-    const repository = new PlanBillingRepository({ planFeatureRule: { upsert } } as never);
+    const repository = new PlanBillingRepository(prismaDouble({ planFeatureRule: { upsert } }));
     return { repository, upsert };
   };
 
@@ -25,7 +26,7 @@ describe('PlanBillingRepository.upsertFeatureRule', () => {
 
     expect(upsert).toHaveBeenCalledTimes(1);
     expect(upsert).toHaveBeenCalledWith({
-      where: { planId_feature: { planId: 'plan-1', feature: 'PLUGIN_CALLS' } },
+      where: { planId: 'plan-1', feature: 'PLUGIN_CALLS' },
       update: rule,
       create: { planId: 'plan-1', feature: 'PLUGIN_CALLS', ...rule },
     });

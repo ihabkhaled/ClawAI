@@ -2,7 +2,7 @@
 // One-shot release migration across every service that owns a database.
 //
 // Application containers already migrate on start, guarded by Prisma's
-// _prisma_migrations ledger and an advisory lock, so this is not the only safe
+// own ledger and an advisory lock, so this is not the only safe
 // path — it is the DEPLOYMENT path. Running migrations once, before any replica
 // starts, means a rolling deploy never has two versions of the schema live at
 // the same moment, and a failed migration aborts the release instead of
@@ -17,29 +17,30 @@ import { join } from 'node:path';
 
 const APPS_DIR = join(process.cwd(), 'apps');
 
-// A service owns a database when it ships a Prisma schema. Deriving the list
+// A service owns a database when it ships a Prisma contract. Deriving the list
 // rather than hardcoding it means a new service cannot be forgotten here.
-function servicesWithSchema() {
+function servicesWithContract() {
   return readdirSync(APPS_DIR, { withFileTypes: true })
     .filter((entry) => entry.isDirectory())
     .map((entry) => entry.name)
-    .filter((name) => existsSync(join(APPS_DIR, name, 'prisma', 'schema.prisma')))
+    .filter((name) => existsSync(join(APPS_DIR, name, 'prisma', 'contract.prisma')))
     .sort();
 }
 
-function run(service, args) {
-  const cwd = join(APPS_DIR, service);
-  execFileSync('npx', ['prisma', ...args], {
-    cwd,
+// The same file every container runs on start, so a release and a restart cannot differ.
+const MIGRATE_SERVICE = join(process.cwd(), 'tools/prisma/migrate-service.mjs');
+
+function run(service) {
+  execFileSync(process.execPath, [MIGRATE_SERVICE], {
+    cwd: join(APPS_DIR, service),
     stdio: 'inherit',
-    shell: process.platform === 'win32',
   });
 }
 
 function main() {
-  const services = servicesWithSchema();
+  const services = servicesWithContract();
   if (services.length === 0) {
-    console.error('migrate:all — no service with a prisma/schema.prisma was found');
+    console.error('migrate:all — no service with a prisma/contract.prisma was found');
     process.exit(1);
   }
 
@@ -49,19 +50,21 @@ function main() {
   for (const service of services) {
     try {
       console.warn(`\n▶ ${service}`);
-      run(service, ['migrate', 'deploy']);
+      run(service);
     } catch {
       // Collect rather than exit immediately: knowing that three services failed
       // is more useful during a release than discovering them one deploy at a
       // time.
       failed.push(service);
-      console.error(`✖ ${service}: migrate deploy failed`);
+      console.error(`✖ ${service}: migration failed`);
     }
   }
 
   if (failed.length > 0) {
     console.error(`\nmigrate:all FAILED for: ${failed.join(', ')}`);
-    console.error('Abort the release. Application replicas must not start against a behind schema.');
+    console.error(
+      'Abort the release. Application replicas must not start against a behind schema.',
+    );
     process.exit(1);
   }
   console.warn('\nmigrate:all OK — every service schema is current');

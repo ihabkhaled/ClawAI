@@ -2,10 +2,9 @@
 // throwaway database> runs it; without it the file is skipped.
 import { randomUUID } from 'node:crypto';
 
-import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, beforeAll, describe, expect, it, type Mock, vi } from 'vitest';
 
-import { PrismaClient } from '../../../../generated/prisma';
+import { createPrismaDatabase, type PrismaDatabase } from '../../../../generated/prisma/client';
 import { VideoStoryRefundManager } from '../../managers/video-story-refund.manager';
 import { VideoStoryRefundRepository } from '../video-story-refund.repository';
 
@@ -26,12 +25,10 @@ const settings = {
 };
 
 describe.skipIf(URL === undefined)('video story refunds on PostgreSQL', () => {
-  let clients: PrismaClient[] = [];
+  let clients: PrismaDatabase[] = [];
   // Made here, not in the body: the body runs even when the suite is skipped.
   beforeAll(() => {
-    clients = [0, 1].map(
-      () => new PrismaClient({ adapter: new PrismaPg({ connectionString: URL ?? '' }) }),
-    );
+    clients = [0, 1].map(() => createPrismaDatabase(URL ?? ''));
   });
   /** Two server copies over one database. */
   const copies = (): VideoStoryRefundManager[] =>
@@ -43,10 +40,11 @@ describe.skipIf(URL === undefined)('video story refunds on PostgreSQL', () => {
         ),
     );
   afterAll(async () => {
-    await Promise.all(clients.map((client) => client.$disconnect()));
+    await Promise.all(clients.map((client) => client.close()));
   });
 
-  const rowsOf = (userId: string) => clients[0]!.videoStoryRefund.findMany({ where: { userId } });
+  const rowsOf = async (userId: string) =>
+    clients[0]!.orm.public.VideoStoryRefund.where({ userId }).all();
   const sent = async (): Promise<unknown[]> => {
     const { httpRequest } = (await vi.importMock('../../../../common/utilities')) as {
       httpRequest: Mock;

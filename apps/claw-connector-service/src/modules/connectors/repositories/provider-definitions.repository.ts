@@ -1,9 +1,14 @@
 import { Injectable } from '@nestjs/common';
+import { requireRow } from '@claw/shared-utilities';
+import { optionalFilters, or } from '@prisma/orm-postgres/orm-client';
+
 import {
   type ConnectorProvider,
   type ConnectorProviderDefinition,
-  Prisma,
+  type ConnectorProviderDefinitionCreateInput,
+  type ConnectorProviderDefinitionUpdateInput,
 } from '../../../generated/prisma';
+import type { PrismaModels } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import {
   type ProviderDefinitionFilters,
@@ -19,77 +24,80 @@ export class ProviderDefinitionsRepository {
     page: number,
     limit: number,
   ): Promise<ProviderDefinitionRecord[]> {
-    return this.prisma.connectorProviderDefinition.findMany({
-      where: this.buildWhere(filters),
-      skip: (page - 1) * limit,
-      take: limit,
-      orderBy: [{ updatedAt: 'desc' }, { key: 'asc' }],
-      include: {
-        connectors: { select: { _count: { select: { models: true } } } },
-        _count: { select: { connectors: true } },
-      },
-    });
+    return this.filtered(filters)
+      .include('connectors', (connectors) =>
+        connectors.select('id').include('models', (models) => models.count()),
+      )
+      .orderBy([(definition) => definition.updatedAt.desc(), (definition) => definition.key.asc()])
+      .offset((page - 1) * limit)
+      .limit(limit)
+      .all();
   }
 
   async count(filters: ProviderDefinitionFilters): Promise<number> {
-    return this.prisma.connectorProviderDefinition.count({ where: this.buildWhere(filters) });
+    const { total } = await this.filtered(filters).aggregate((agg) => ({ total: agg.count() }));
+    return total;
   }
 
   async findById(id: string): Promise<ProviderDefinitionRecord | null> {
-    return this.prisma.connectorProviderDefinition.findUnique({
-      where: { id },
-      include: {
-        connectors: { select: { _count: { select: { models: true } } } },
-        _count: { select: { connectors: true } },
-      },
-    });
+    return this.prisma.orm.public.ConnectorProviderDefinition.where({ id })
+      .include('connectors', (connectors) =>
+        connectors.select('id').include('models', (models) => models.count()),
+      )
+      .first();
   }
 
   async findByKey(key: string): Promise<ConnectorProviderDefinition | null> {
-    return this.prisma.connectorProviderDefinition.findUnique({ where: { key } });
+    return this.prisma.orm.public.ConnectorProviderDefinition.where({ key }).first();
   }
 
   async findByConnectorProvider(
     provider: ConnectorProvider,
   ): Promise<ConnectorProviderDefinition | null> {
-    return this.prisma.connectorProviderDefinition.findUnique({
-      where: { connectorProvider: provider },
-    });
+    return this.prisma.orm.public.ConnectorProviderDefinition.where({
+      connectorProvider: provider,
+    }).first();
   }
 
-  async create(
-    data: Prisma.ConnectorProviderDefinitionCreateInput,
-  ): Promise<ConnectorProviderDefinition> {
-    return this.prisma.connectorProviderDefinition.create({ data });
+  async create(data: ConnectorProviderDefinitionCreateInput): Promise<ConnectorProviderDefinition> {
+    return this.prisma.orm.public.ConnectorProviderDefinition.create(data);
   }
 
   async update(
     id: string,
-    data: Prisma.ConnectorProviderDefinitionUpdateInput,
+    data: ConnectorProviderDefinitionUpdateInput,
   ): Promise<ConnectorProviderDefinition> {
-    return this.prisma.connectorProviderDefinition.update({ where: { id }, data });
+    return requireRow(
+      await this.prisma.orm.public.ConnectorProviderDefinition.where({ id }).updateFirst(data),
+      'ConnectorProviderDefinition',
+    );
   }
 
   async delete(id: string): Promise<ConnectorProviderDefinition> {
-    return this.prisma.connectorProviderDefinition.delete({ where: { id } });
+    return requireRow(
+      await this.prisma.orm.public.ConnectorProviderDefinition.where({ id }).deleteFirst(),
+      'ConnectorProviderDefinition',
+    );
   }
 
-  private buildWhere(
-    filters: ProviderDefinitionFilters,
-  ): Prisma.ConnectorProviderDefinitionWhereInput {
-    return {
-      ...(filters.isActive === undefined ? {} : { isActive: filters.isActive }),
-      ...(filters.isBuiltIn === undefined ? {} : { isBuiltIn: filters.isBuiltIn }),
-      ...(filters.adapterFamily === undefined ? {} : { adapterFamily: filters.adapterFamily }),
-      ...(filters.search === undefined
-        ? {}
-        : {
-            OR: [
-              { key: { contains: filters.search, mode: 'insensitive' } },
-              { displayName: { contains: filters.search, mode: 'insensitive' } },
-              { description: { contains: filters.search, mode: 'insensitive' } },
-            ],
-          }),
-    };
+  private filtered({
+    isActive,
+    isBuiltIn,
+    adapterFamily,
+    search,
+  }: ProviderDefinitionFilters): PrismaModels['ConnectorProviderDefinition'] {
+    return this.prisma.orm.public.ConnectorProviderDefinition.with(
+      optionalFilters({ isActive, isBuiltIn, adapterFamily }),
+    ).with(
+      (query) =>
+        search !== undefined &&
+        query.where((definition) =>
+          or(
+            definition.key.ilike(`%${search}%`),
+            definition.displayName.ilike(`%${search}%`),
+            definition.description.ilike(`%${search}%`),
+          ),
+        ),
+    );
   }
 }

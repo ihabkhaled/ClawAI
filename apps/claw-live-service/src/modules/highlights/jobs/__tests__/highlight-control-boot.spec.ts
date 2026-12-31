@@ -22,6 +22,7 @@ import { HighlightQuoteService } from '../services/highlight-quote.service';
 import { HighlightRightsService } from '../services/highlight-rights.service';
 import { FakeHighlightPrisma } from './fixtures/highlight-fake-prisma.fixture';
 import { seededPolicy } from './fixtures/highlight-world.fixture';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 vi.mock('../../../../common/utilities/live-role.utility', () => ({
   currentRoleRunsHighlightEngine: () => false,
@@ -33,7 +34,7 @@ const prisma = new FakeHighlightPrisma();
 @Global()
 @Module({
   providers: [
-    { provide: PrismaService, useValue: prisma },
+    { provide: PrismaService, useValue: prismaDouble(prisma) },
     { provide: LIVE_REDIS_CLIENT, useValue: {} },
     { provide: RabbitMQService, useValue: {} },
     { provide: ENTITLEMENTS_ADAPTER, useValue: {} },

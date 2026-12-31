@@ -13,6 +13,7 @@ import {
   STREAM_DATA_CLOSE,
   STREAM_DATA_OPEN,
 } from '../../../processing/constants/processing.constants';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import { HighlightLeaseLostError } from '../../contracts/errors/highlight-lease-lost.error';
 import { HighlightError } from '../../contracts/errors/highlight.error';
 import { HIGHLIGHT_MAX_UNIT_OUTAGE_ATTEMPTS } from '../../contracts/constants/highlight-engine.constants';
@@ -473,7 +474,7 @@ describe('saving copy', () => {
     const updateMany = vi.fn(async () => ({ count: 0 }));
     const repository = new HighlightCopyRepository({} as never);
     const written = await repository.saveCopy(
-      { highlightClip: { updateMany } } as never,
+      prismaDouble({ highlightClip: { updateMany } }),
       'job-1',
       'clip-1',
       { title: 't', description: 'd', tags: 'a' },

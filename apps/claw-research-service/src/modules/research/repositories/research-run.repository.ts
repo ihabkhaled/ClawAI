@@ -1,30 +1,36 @@
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 
 import { withoutNulDeep } from '../../../common/utilities/without-nul.utility';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
-import type { Prisma, ResearchRun } from '../../../generated/prisma';
+import type {
+  ResearchRun,
+  ResearchRunCreateInput,
+  ResearchRunUpdateInput,
+} from '../../../generated/prisma';
 
 @Injectable()
 export class ResearchRunRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(data: Prisma.ResearchRunCreateInput): Promise<ResearchRun> {
-    return this.prisma.researchRun.create({ data: withoutNulDeep(data) });
+  async create(data: ResearchRunCreateInput): Promise<ResearchRun> {
+    return this.prisma.orm.public.ResearchRun.create(withoutNulDeep(data));
   }
 
-  async update(id: string, data: Prisma.ResearchRunUpdateInput): Promise<ResearchRun> {
-    return this.prisma.researchRun.update({ where: { id }, data: withoutNulDeep(data) });
+  async update(id: string, data: ResearchRunUpdateInput): Promise<ResearchRun> {
+    return this.prisma.orm.public.ResearchRun.where({ id })
+      .updateFirst(withoutNulDeep(data))
+      .then((row) => requireRow(row, 'ResearchRun'));
   }
 
   async findById(id: string, userId: string): Promise<ResearchRun | null> {
-    return this.prisma.researchRun.findFirst({ where: { id, userId } });
+    return this.prisma.orm.public.ResearchRun.where({ id, userId }).first();
   }
 
   async listByUser(userId: string, limit: number): Promise<ResearchRun[]> {
-    return this.prisma.researchRun.findMany({
-      where: { userId },
-      orderBy: { startedAt: 'desc' },
-      take: limit,
-    });
+    return this.prisma.orm.public.ResearchRun.where({ userId })
+      .orderBy((run) => run.startedAt.desc())
+      .limit(limit)
+      .all();
   }
 }

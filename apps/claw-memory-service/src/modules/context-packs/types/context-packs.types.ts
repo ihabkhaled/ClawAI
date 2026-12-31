@@ -1,10 +1,10 @@
 import type {
   ContextPack,
-  ContextPackItem,
   ContextPackItemType,
   ContextPackScope,
   ContextPackVisibility,
 } from '../../../generated/prisma';
+import type { ContextPackItem } from '../../../infrastructure/database/prisma/visible-columns.types';
 
 export interface CreateContextPackData {
   userId: string;

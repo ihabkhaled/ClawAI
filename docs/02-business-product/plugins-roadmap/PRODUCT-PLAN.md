@@ -5,7 +5,7 @@ Baseline = PLUGIN-MAP.md. Gaps = GAPS.md. "Exists" claims there are verified in 
 ## 1. Business / analyst view
 
 - Why: "Every AI, one workspace" positioning (memory 2026-09-26). Tools and integrations are the retention layer; today web chat has 3 built-in tools and no way to use a registered MCP server.
-- Money levers (all [A], need owner decision): plan columns already exist (`allowPlugins`, `maxInstalledPlugins` default 5, `maxUserMcpServers` default 0; auth-service schema.prisma:247-249) -> Free: curated catalog only (5), Pro: + custom remote MCP (3-10), Business: team-shared connectors + audit export. `PLUGIN_CALLS` quota exists (ADR-179 item 8). Tool calls cost no model tokens by themselves but add loop rounds (more weighted tokens, rule 46). Do not add a third quota number (memory: weighted tokens are dollars).
+- Money levers (all [A], need owner decision): plan columns already exist (`allowPlugins`, `maxInstalledPlugins` default 5, `maxUserMcpServers` default 0; auth-service contract.prisma) -> Free: curated catalog only (5), Pro: + custom remote MCP (3-10), Business: team-shared connectors + audit export. `PLUGIN_CALLS` quota exists (ADR-179 item 8). Tool calls cost no model tokens by themselves but add loop rounds (more weighted tokens, rule 46). Do not add a third quota number (memory: weighted tokens are dollars).
 - Metrics: install rate, D30 retention of installers, tool calls per active user, consent-decline rate, tool error rate per server, % chats with a tool, support tickets per connector, cost per call.
 - Risks: supply chain (hostile servers), prompt injection (exfiltration), OAuth token custody, abuse as an open proxy (ADR-171 risk 10), vendor MCP URL churn.
 

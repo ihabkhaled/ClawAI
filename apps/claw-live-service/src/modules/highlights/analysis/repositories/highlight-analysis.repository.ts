@@ -1,3 +1,4 @@
+import { and } from '@prisma/orm-postgres/orm-client';
 import { Injectable } from '@nestjs/common';
 
 import {
@@ -5,7 +6,6 @@ import {
   HighlightTranscriptSource,
   HighlightTranscriptTiming,
   HighlightWorkUnitStatus,
-  Prisma,
 } from '../../../../generated/prisma';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import type { FencedTx } from '../../contracts/types/highlight-stage.types';
@@ -30,33 +30,34 @@ export class HighlightAnalysisRepository {
 
   /** The stored Json of the signal buckets `[first, last]`; every one when both are absent. */
   async listSignalData(jobId: string, first?: number, last?: number): Promise<unknown[]> {
-    const rows = await this.prisma.highlightSignalBucket.findMany({
-      where: {
-        jobId,
-        bucketIndex: { gte: first ?? 0, ...(last === undefined ? {} : { lte: last }) },
-      },
-      orderBy: { bucketIndex: 'asc' },
-      select: { data: true },
-    });
+    const rows = await this.prisma.orm.public.HighlightSignalBucket.where({ jobId })
+      .where((bucket) => bucket.bucketIndex.gte(first ?? 0))
+      .with((query) => last !== undefined && query.where((bucket) => bucket.bucketIndex.lte(last)))
+      .select('data')
+      .orderBy((bucket) => bucket.bucketIndex.asc())
+      .all();
     return rows.map((row) => row.data);
   }
 
   /** The stored results of the finished SCAN units: they list the sweep sheets. */
   async listScanResults(jobId: string): Promise<unknown[]> {
-    const rows = await this.prisma.highlightWorkUnit.findMany({
-      where: { jobId, stage: HighlightStage.SCAN, status: HighlightWorkUnitStatus.DONE },
-      select: { result: true },
-    });
+    const rows = await this.prisma.orm.public.HighlightWorkUnit.where({
+      jobId,
+      stage: HighlightStage.SCAN,
+      status: HighlightWorkUnitStatus.DONE,
+    })
+      .select('result')
+      .all();
     return rows.map((row) => row.result);
   }
 
-  listSpeech(jobId: string, range: HighlightTimeRange): Promise<HighlightSegmentRow[]> {
-    return this.prisma.highlightTranscriptSegment.findMany({
-      where: { jobId, startMs: { lt: range.endMs }, endMs: { gt: range.startMs } },
-      orderBy: { seq: 'asc' },
-      take: HIGHLIGHT_OBSERVE_MAX_SEGMENTS,
-      select: { seq: true, startMs: true, endMs: true, text: true, pauses: true, wordStops: true },
-    });
+  async listSpeech(jobId: string, range: HighlightTimeRange): Promise<HighlightSegmentRow[]> {
+    return this.prisma.orm.public.HighlightTranscriptSegment.where({ jobId })
+      .where((segment) => and(segment.startMs.lt(range.endMs), segment.endMs.gt(range.startMs)))
+      .select('seq', 'startMs', 'endMs', 'text', 'pauses', 'wordStops')
+      .orderBy((segment) => segment.seq.asc())
+      .limit(HIGHLIGHT_OBSERVE_MAX_SEGMENTS)
+      .all();
   }
 
   /** The stored row that starts nearest before `startMs`, or after it. */
@@ -67,11 +68,11 @@ export class HighlightAnalysisRepository {
     side: HighlightNeighbourSide,
   ): Promise<HighlightSegmentRow | null> {
     const isBefore = side === HighlightNeighbourSide.BEFORE;
-    return tx.highlightTranscriptSegment.findFirst({
-      where: { jobId, startMs: isBefore ? { lt: startMs } : { gt: startMs } },
-      orderBy: { startMs: isBefore ? 'desc' : 'asc' },
-      select: { seq: true, startMs: true, endMs: true, text: true },
-    });
+    return tx.orm.public.HighlightTranscriptSegment.where({ jobId })
+      .where((segment) => (isBefore ? segment.startMs.lt(startMs) : segment.startMs.gt(startMs)))
+      .select('seq', 'startMs', 'endMs', 'text')
+      .orderBy((segment) => (isBefore ? segment.startMs.desc() : segment.startMs.asc()))
+      .first();
   }
 
   async saveSegment(
@@ -88,22 +89,22 @@ export class HighlightAnalysisRepository {
       source: HighlightTranscriptSource.STT,
       // Speech-to-text gives no word times: the chunk's edges and its pauses are what is measured.
       timing: HighlightTranscriptTiming.CHUNK,
-      pauses: segment.pauses ?? Prisma.DbNull,
-      wordStops: segment.wordStops ?? Prisma.DbNull,
+      pauses: segment.pauses ?? null,
+      wordStops: segment.wordStops ?? null,
     };
-    await tx.highlightTranscriptSegment.upsert({
-      where: { jobId_seq: { jobId, seq: segment.seq } },
+    await tx.orm.public.HighlightTranscriptSegment.upsert({
       create: { jobId, seq: segment.seq, ...data },
       update: data,
+      conflictOn: ['jobId', 'seq'],
     });
   }
 
   async setSegmentText(tx: FencedTx, jobId: string, seq: number, text: string): Promise<void> {
-    await tx.highlightTranscriptSegment.updateMany({ where: { jobId, seq }, data: { text } });
+    await tx.orm.public.HighlightTranscriptSegment.where({ jobId, seq }).updateAndCount({ text });
   }
 
   async removeSegment(tx: FencedTx, jobId: string, seq: number): Promise<void> {
-    await tx.highlightTranscriptSegment.deleteMany({ where: { jobId, seq } });
+    await tx.orm.public.HighlightTranscriptSegment.where({ jobId, seq }).deleteAndCount();
   }
 
   /** The transcript's cost, in the unit's commit: a backstop for the write made on arrival. */
@@ -126,10 +127,10 @@ export class HighlightAnalysisRepository {
   /** The pieces of this job the provider's content policy has refused. */
   async listBlockedPieceSeqs(jobId: string): Promise<Set<number>> {
     const prefix = `${HIGHLIGHT_STT_BLOCKED_COST_PREFIX}:${jobId}:`;
-    const rows = await this.prisma.highlightProviderCost.findMany({
-      where: { jobId, idempotencyKey: { startsWith: prefix } },
-      select: { idempotencyKey: true },
-    });
+    const rows = await this.prisma.orm.public.HighlightProviderCost.where({ jobId })
+      .where((cost) => cost.idempotencyKey.like(`${prefix}%`))
+      .select('idempotencyKey')
+      .all();
     return new Set(
       rows.map((row) => Number(row.idempotencyKey.slice(prefix.length).split(':')[0])),
     );
@@ -142,12 +143,9 @@ export class HighlightAnalysisRepository {
     rows: readonly HighlightSpeechCostRow[],
   ): Promise<void> {
     // A Free job's speech counts against the Free daily cap. The worker role may read the job.
-    const job = await tx.highlightJob.findUnique({
-      where: { id: jobId },
-      select: { planSlug: true },
-    });
-    await tx.highlightProviderCost.createMany({
-      data: rows.map((cost) => ({
+    const job = await tx.orm.public.HighlightJob.where({ id: jobId }).select('planSlug').first();
+    await tx.orm.public.HighlightProviderCost.createAndCount(
+      rows.map((cost) => ({
         idempotencyKey: cost.key,
         jobId,
         stage: HighlightStage.TRANSCRIBE,
@@ -162,8 +160,8 @@ export class HighlightAnalysisRepository {
         estimated: cost.estimated ?? false,
         freeJob: isHighlightPlatformPaidPlan(job?.planSlug),
       })),
-      skipDuplicates: true,
-    });
+      { onConflict: 'skip' },
+    );
   }
 
   /** Replaces the rows of one OBSERVE unit (`<unitKey>#...`). */
@@ -173,10 +171,10 @@ export class HighlightAnalysisRepository {
     unitKey: string,
     rows: readonly HighlightObservationRow[],
   ): Promise<void> {
-    await tx.highlightObservation.deleteMany({
-      where: { jobId, unitKey: { startsWith: `${unitKey}#` } },
-    });
+    await tx.orm.public.HighlightObservation.where({ jobId })
+      .where((observation) => observation.unitKey.like(`${`${unitKey}#`}%`))
+      .deleteAndCount();
     if (rows.length === 0) return;
-    await tx.highlightObservation.createMany({ data: rows.map((row) => ({ ...row, jobId })) });
+    await tx.orm.public.HighlightObservation.createAndCount(rows.map((row) => ({ ...row, jobId })));
   }
 }

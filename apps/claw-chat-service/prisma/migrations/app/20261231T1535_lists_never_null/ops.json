@@ -1,0 +1,419 @@
+[
+  {
+    "id": "clean.chat_threads.context_pack_ids",
+    "label": "Turn a NULL list in \"chat_threads\".\"context_pack_ids\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"chat_threads\" SET \"context_pack_ids\" = COALESCE(array_remove(\"context_pack_ids\", NULL), '{}') WHERE \"context_pack_ids\" IS NULL OR array_position(\"context_pack_ids\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"chat_threads\" WHERE \"context_pack_ids\" IS NULL OR array_position(\"context_pack_ids\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.prompt_templates.tags",
+    "label": "Turn a NULL list in \"prompt_templates\".\"tags\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"prompt_templates\" SET \"tags\" = COALESCE(array_remove(\"tags\", NULL), '{}') WHERE \"tags\" IS NULL OR array_position(\"tags\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"prompt_templates\" WHERE \"tags\" IS NULL OR array_position(\"tags\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.video_story_refunds.request_ids",
+    "label": "Turn a NULL list in \"video_story_refunds\".\"request_ids\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"video_story_refunds\" SET \"request_ids\" = COALESCE(array_remove(\"request_ids\", NULL), '{}') WHERE \"request_ids\" IS NULL OR array_position(\"request_ids\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"video_story_refunds\" WHERE \"request_ids\" IS NULL OR array_position(\"request_ids\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.chat_threads.context_pack_ids",
+    "label": "Set NOT NULL on \"chat_threads\".\"context_pack_ids\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "context_pack_ids",
+        "table": "chat_threads"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"context_pack_ids\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "chat_threads",
+          "context_pack_ids"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"context_pack_ids\" on \"chat_threads\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"context_pack_ids\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"chat_threads\" WHERE \"context_pack_ids\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "chat_threads",
+            "column": "context_pack_ids",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"context_pack_ids\"",
+        "sql": "ALTER TABLE \"public\".\"chat_threads\" ALTER COLUMN \"context_pack_ids\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"context_pack_ids\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "chat_threads",
+          "context_pack_ids",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.prompt_templates.tags",
+    "label": "Set NOT NULL on \"prompt_templates\".\"tags\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "tags",
+        "table": "prompt_templates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"tags\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "prompt_templates",
+          "tags"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"tags\" on \"prompt_templates\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"tags\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"prompt_templates\" WHERE \"tags\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "prompt_templates",
+            "column": "tags",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"tags\"",
+        "sql": "ALTER TABLE \"public\".\"prompt_templates\" ALTER COLUMN \"tags\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"tags\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "prompt_templates",
+          "tags",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.video_story_refunds.request_ids",
+    "label": "Set NOT NULL on \"video_story_refunds\".\"request_ids\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "request_ids",
+        "table": "video_story_refunds"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"request_ids\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "video_story_refunds",
+          "request_ids"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"request_ids\" on \"video_story_refunds\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"request_ids\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"video_story_refunds\" WHERE \"request_ids\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "video_story_refunds",
+            "column": "request_ids",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"request_ids\"",
+        "sql": "ALTER TABLE \"public\".\"video_story_refunds\" ALTER COLUMN \"request_ids\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"request_ids\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "video_story_refunds",
+          "request_ids",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "setDefault.video_story_refunds.request_ids",
+    "label": "Set default on \"video_story_refunds\".\"request_ids\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "request_ids",
+        "table": "video_story_refunds"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"request_ids\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "video_story_refunds",
+          "request_ids"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"request_ids\" on \"video_story_refunds\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set default on \"request_ids\"",
+        "sql": "ALTER TABLE \"public\".\"video_story_refunds\" ALTER COLUMN \"request_ids\" SET DEFAULT '{}'"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "checkConstraint.chat_threads.chat_threads_context_pack_ids_elem_not_null_d4537008",
+    "label": "Add check constraint \"chat_threads_context_pack_ids_elem_not_null_d4537008\" on \"chat_threads\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "chat_threads_context_pack_ids_elem_not_null_d4537008",
+        "table": "chat_threads"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"chat_threads_context_pack_ids_elem_not_null_d4537008\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "chat_threads_context_pack_ids_elem_not_null_d4537008",
+          "public",
+          "\"public\".\"chat_threads\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"chat_threads_context_pack_ids_elem_not_null_d4537008\" on \"chat_threads\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"chat_threads_context_pack_ids_elem_not_null_d4537008\"",
+        "sql": "ALTER TABLE \"public\".\"chat_threads\" ADD CONSTRAINT \"chat_threads_context_pack_ids_elem_not_null_d4537008\" CHECK (array_position(\"context_pack_ids\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"chat_threads_context_pack_ids_elem_not_null_d4537008\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "chat_threads_context_pack_ids_elem_not_null_d4537008",
+          "public",
+          "\"public\".\"chat_threads\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.prompt_templates.prompt_templates_tags_elem_not_null_aecbe9e2",
+    "label": "Add check constraint \"prompt_templates_tags_elem_not_null_aecbe9e2\" on \"prompt_templates\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "prompt_templates_tags_elem_not_null_aecbe9e2",
+        "table": "prompt_templates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"prompt_templates_tags_elem_not_null_aecbe9e2\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "prompt_templates_tags_elem_not_null_aecbe9e2",
+          "public",
+          "\"public\".\"prompt_templates\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"prompt_templates_tags_elem_not_null_aecbe9e2\" on \"prompt_templates\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"prompt_templates_tags_elem_not_null_aecbe9e2\"",
+        "sql": "ALTER TABLE \"public\".\"prompt_templates\" ADD CONSTRAINT \"prompt_templates_tags_elem_not_null_aecbe9e2\" CHECK (array_position(\"tags\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"prompt_templates_tags_elem_not_null_aecbe9e2\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "prompt_templates_tags_elem_not_null_aecbe9e2",
+          "public",
+          "\"public\".\"prompt_templates\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.video_story_refunds.video_story_refunds_request_ids_elem_not_null_29726f35",
+    "label": "Add check constraint \"video_story_refunds_request_ids_elem_not_null_29726f35\" on \"video_story_refunds\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "video_story_refunds_request_ids_elem_not_null_29726f35",
+        "table": "video_story_refunds"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"video_story_refunds_request_ids_elem_not_null_29726f35\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "video_story_refunds_request_ids_elem_not_null_29726f35",
+          "public",
+          "\"public\".\"video_story_refunds\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"video_story_refunds_request_ids_elem_not_null_29726f35\" on \"video_story_refunds\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"video_story_refunds_request_ids_elem_not_null_29726f35\"",
+        "sql": "ALTER TABLE \"public\".\"video_story_refunds\" ADD CONSTRAINT \"video_story_refunds_request_ids_elem_not_null_29726f35\" CHECK (array_position(\"request_ids\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"video_story_refunds_request_ids_elem_not_null_29726f35\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "video_story_refunds_request_ids_elem_not_null_29726f35",
+          "public",
+          "\"public\".\"video_story_refunds\"",
+          "c"
+        ]
+      }
+    ]
+  }
+]

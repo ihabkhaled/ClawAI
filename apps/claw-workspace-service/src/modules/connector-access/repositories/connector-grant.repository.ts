@@ -2,9 +2,9 @@ import { Injectable } from '@nestjs/common';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import type {
-  Prisma,
   WorkspaceConnectorAccessLevel,
   WorkspaceConnectorGrant,
+  WorkspaceConnectorGrantCreateInput,
 } from '../../../generated/prisma';
 
 @Injectable()
@@ -15,23 +15,19 @@ export class ConnectorGrantRepository {
     userId: string,
     connectorId: string,
   ): Promise<WorkspaceConnectorGrant | null> {
-    return this.prisma.workspaceConnectorGrant.findUnique({
-      where: { connectorId_userId: { connectorId, userId } },
-    });
+    return this.prisma.orm.public.WorkspaceConnectorGrant.where({ connectorId, userId }).first();
   }
 
   async listForConnector(connectorId: string): Promise<WorkspaceConnectorGrant[]> {
-    return this.prisma.workspaceConnectorGrant.findMany({
-      where: { connectorId },
-      orderBy: { createdAt: 'asc' },
-    });
+    return this.prisma.orm.public.WorkspaceConnectorGrant.where({ connectorId })
+      .orderBy((grant) => grant.createdAt.asc())
+      .all();
   }
 
   async listForUser(userId: string): Promise<WorkspaceConnectorGrant[]> {
-    return this.prisma.workspaceConnectorGrant.findMany({
-      where: { userId },
-      orderBy: { createdAt: 'desc' },
-    });
+    return this.prisma.orm.public.WorkspaceConnectorGrant.where({ userId })
+      .orderBy((grant) => grant.createdAt.desc())
+      .all();
   }
 
   async upsert(
@@ -40,38 +36,37 @@ export class ConnectorGrantRepository {
     grantedBy: string,
     accessLevel: WorkspaceConnectorAccessLevel,
   ): Promise<WorkspaceConnectorGrant> {
-    const data: Prisma.WorkspaceConnectorGrantUncheckedCreateInput = {
+    const data: WorkspaceConnectorGrantCreateInput = {
       connectorId,
       userId,
       grantedBy,
       accessLevel,
     };
-    return this.prisma.workspaceConnectorGrant.upsert({
-      where: { connectorId_userId: { connectorId, userId } },
+    return this.prisma.orm.public.WorkspaceConnectorGrant.upsert({
       create: data,
       update: { accessLevel, grantedBy },
+      conflictOn: ['connectorId', 'userId'],
     });
   }
 
   async deleteOne(connectorId: string, userId: string): Promise<void> {
-    await this.prisma.workspaceConnectorGrant.deleteMany({
-      where: { connectorId, userId },
-    });
+    await this.prisma.orm.public.WorkspaceConnectorGrant.where({
+      connectorId,
+      userId,
+    }).deleteAndCount();
   }
 
   // Post-pack hardening — append-only snapshot written immediately before
   // deleteOne() removes the grant row, so revocation survives the hard
   // delete for forensic/compliance purposes.
   async recordRevocation(grant: WorkspaceConnectorGrant, revokedBy: string): Promise<void> {
-    await this.prisma.workspaceConnectorGrantAuditLog.create({
-      data: {
-        connectorId: grant.connectorId,
-        granteeUserId: grant.userId,
-        accessLevel: grant.accessLevel,
-        grantedBy: grant.grantedBy,
-        grantedAt: grant.createdAt,
-        revokedBy,
-      },
+    await this.prisma.orm.public.WorkspaceConnectorGrantAuditLog.create({
+      connectorId: grant.connectorId,
+      granteeUserId: grant.userId,
+      accessLevel: grant.accessLevel,
+      grantedBy: grant.grantedBy,
+      grantedAt: grant.createdAt,
+      revokedBy,
     });
   }
 }

@@ -1,3 +1,5 @@
+import { sqlFragment } from '../utilities/deep-sql.utility';
+
 /** Page sizes the Deep research jobs table offers. invariant(wire): the product decision, CONTRACTS section 4. */
 export const DEEP_JOB_PAGE_SIZES = [10, 25, 50, 100] as const;
 
@@ -18,13 +20,13 @@ export const DEEP_JOB_LANGUAGE_FILTER_MAX_CHARS = 16;
  * the request only picks a key of this table.
  */
 export const DEEP_JOB_SORT_COLUMNS = {
-  createdAt: '"createdAt"',
-  status: '"status"',
-  title: 'lower(coalesce("title", "topic"))',
-  duration: '"activeMs"',
-  sources: '"pagesRead"',
-  billing: '"billing"',
-  origin: '"origin"',
+  createdAt: sqlFragment`"createdAt"`,
+  status: sqlFragment`"status"`,
+  title: sqlFragment`lower(coalesce("title", "topic"))`,
+  duration: sqlFragment`"activeMs"`,
+  sources: sqlFragment`"pagesRead"`,
+  billing: sqlFragment`"billing"`,
+  origin: sqlFragment`"origin"`,
 } as const;
 
 export const DEEP_JOB_SORT_KEYS = [

@@ -1,0 +1,10 @@
+{
+  "prisma7Migrations": [
+    "20260404223702_init",
+    "20260411195009_add_model_catalog_and_schema_updates",
+    "20260415183500_add_catalog_source_url",
+    "20260419155106_ollama_dynamic_discovery",
+    "20260420215831_add_search_browser_score",
+    "20260527000000_pull_job_resilience"
+  ]
+}

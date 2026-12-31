@@ -8,14 +8,14 @@ export type ReplayResult = {
     selectedProvider: string;
     selectedModel: string;
     confidence: number | null;
-    reasonTags: string[];
+    reasonTags: readonly string[];
     costClass: string | null;
   };
   replayDecision: {
     selectedProvider: string;
     selectedModel: string;
     confidence: number;
-    reasonTags: string[];
+    reasonTags: readonly string[];
     costClass: string;
     detectedCategory: string | undefined;
     estimatedCostPer1M: number | undefined;
@@ -25,7 +25,7 @@ export type ReplayResult = {
   improvementScore: number;
   outcomeLabel: ReplayOutcomeLabel;
   isSuspicious: boolean;
-  suspiciousReasons: string[];
+  suspiciousReasons: readonly string[];
 };
 
 export type LabelBreakdown = {

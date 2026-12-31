@@ -1,3 +1,4 @@
+import { requireRow, withRelation } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 
 import { CatalogSource } from '../../../common/enums/catalog-source.enum';
@@ -17,27 +18,24 @@ export class PlatformConnectionsRepository {
 
   /** Published, switched-on curated platforms, with the tools of their current version. */
   async findConnectable(limit: number): Promise<ConnectableEntryRecord[]> {
-    const entries = await this.prisma.pluginCatalogEntry.findMany({
-      where: {
-        source: CatalogSource.CURATED_MCP,
-        status: CatalogStatus.PUBLISHED,
-        globallyEnabled: true,
-        deletedAt: null,
-      },
-      orderBy: [{ slug: 'asc' }],
-      take: limit,
-    });
+    const entries = await this.prisma.orm.public.PluginCatalogEntry.where({
+      source: CatalogSource.CURATED_MCP,
+      status: CatalogStatus.PUBLISHED,
+      globallyEnabled: true,
+      deletedAt: null,
+    })
+      .orderBy((entry) => entry.slug.asc())
+      .limit(limit)
+      .all();
     const ids = entries.flatMap((entry) =>
       entry.currentVersionId === null ? [] : [entry.currentVersionId],
     );
-    const versions = await this.prisma.pluginVersion.findMany({
-      where: { id: { in: ids } },
-      select: {
-        id: true,
-        manifest: true,
-        tools: { select: { name: true, disabledByAdmin: true } },
-      },
-    });
+    const versions = await this.prisma.orm.public.PluginVersion.where((version) =>
+      version.id.in(ids),
+    )
+      .select('id', 'manifest')
+      .include('tools', (tools) => tools.select('name', 'disabledByAdmin'))
+      .all();
     const byId = new Map(versions.map((version) => [version.id, version]));
     return entries.flatMap((entry) => {
       const version = byId.get(entry.currentVersionId ?? '');
@@ -60,45 +58,47 @@ export class PlatformConnectionsRepository {
   }
 
   async findOwnedInstalls(userId: string, limit: number): Promise<OwnedInstallRecord[]> {
-    const rows = await this.prisma.pluginInstall.findMany({
-      where: { userId, plugin: { source: CatalogSource.CURATED_MCP } },
-      select: {
-        id: true,
-        pluginId: true,
-        plugin: { select: { slug: true } },
-        credential: { select: { id: true } },
-        consents: { select: { toolName: true, level: true, confirmedDestructive: true } },
-        permissions: {
-          select: { toolName: true, risk: true, permission: true, grantedRisk: true },
-        },
-        installTools: { select: { localName: true, title: true, riskLevel: true } },
-      },
-      take: limit,
-    });
-    return rows.map((row) => this.toOwned(row));
+    const rows = await this.prisma.orm.public.PluginInstall.where({ userId })
+      .where((install) => install.plugin.some({ source: CatalogSource.CURATED_MCP }))
+      .select('id', 'pluginId')
+      .include('plugin', (plugin) => plugin.select('slug'))
+      .include('credential', (credential) => credential.select('id'))
+      .include('consents', (consents) =>
+        consents.select('toolName', 'level', 'confirmedDestructive'),
+      )
+      .include('permissions', (permissions) =>
+        permissions.select('toolName', 'risk', 'permission', 'grantedRisk'),
+      )
+      .include('installTools', (installTools) =>
+        installTools.select('localName', 'title', 'riskLevel'),
+      )
+      .limit(limit)
+      .all();
+    return rows.map((row) => this.toOwned(withRelation(row, 'plugin')));
   }
 
   async findOwnedInstall(userId: string, slug: string): Promise<OwnedInstallRecord | null> {
-    const row = await this.prisma.pluginInstall.findFirst({
-      where: { userId, plugin: { slug } },
-      select: {
-        id: true,
-        pluginId: true,
-        plugin: { select: { slug: true } },
-        credential: { select: { id: true } },
-        consents: { select: { toolName: true, level: true, confirmedDestructive: true } },
-        permissions: {
-          select: { toolName: true, risk: true, permission: true, grantedRisk: true },
-        },
-        installTools: { select: { localName: true, title: true, riskLevel: true } },
-      },
-    });
-    return row === null ? null : this.toOwned(row);
+    const row = await this.prisma.orm.public.PluginInstall.where({ userId })
+      .where((install) => install.plugin.some({ slug }))
+      .select('id', 'pluginId')
+      .include('plugin', (plugin) => plugin.select('slug'))
+      .include('credential', (credential) => credential.select('id'))
+      .include('consents', (consents) =>
+        consents.select('toolName', 'level', 'confirmedDestructive'),
+      )
+      .include('permissions', (permissions) =>
+        permissions.select('toolName', 'risk', 'permission', 'grantedRisk'),
+      )
+      .include('installTools', (installTools) =>
+        installTools.select('localName', 'title', 'riskLevel'),
+      )
+      .first();
+    return row === null ? null : this.toOwned(withRelation(row, 'plugin'));
   }
 
   /** Slugs an admin has registered an OAuth app for (the app's secret is never read here). */
   async slugsWithApp(): Promise<Set<string>> {
-    const rows = await this.prisma.pluginOAuthAppSlug.findMany({ select: { slug: true } });
+    const rows = await this.prisma.orm.public.PluginOAuthAppSlug.select('slug').all();
     return new Set(rows.map((row) => row.slug));
   }
 
@@ -113,44 +113,49 @@ export class PlatformConnectionsRepository {
     toolRisk: RiskLevel | null;
     confirmedDestructive: boolean;
   }): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
-      const scope = input.toolName === null ? { risk: input.risk } : { toolName: input.toolName };
-      await tx.pluginToolPermission.deleteMany({
-        where: { installId: input.installId, userId: input.userId, ...scope },
-      });
+    await this.prisma.transaction(async (tx) => {
+      await tx.orm.public.PluginToolPermission.where({
+        installId: input.installId,
+        userId: input.userId,
+      })
+        .with((query) =>
+          input.toolName === null
+            ? query.where({ risk: input.risk })
+            : query.where({ toolName: input.toolName }),
+        )
+        .deleteAndCount();
       if (input.toolName !== null) {
-        await tx.pluginToolConsent.deleteMany({
-          where: { installId: input.installId, toolName: input.toolName },
-        });
+        await tx.orm.public.PluginToolConsent.where({
+          installId: input.installId,
+          toolName: input.toolName,
+        }).deleteAndCount();
       }
       if (input.permission !== ToolPermission.ALWAYS) {
         // A stricter setting also ends the "allow for this chat" grants that would still let the tool run.
-        await tx.pluginChatConsent.deleteMany({
-          where: {
-            userId: input.userId,
-            targetKey: input.installId,
-            ...(input.toolName === null
-              ? { riskLevel: input.risk ?? undefined }
-              : { toolName: input.toolName }),
-          },
-        });
+        await tx.orm.public.PluginChatConsent.where({
+          userId: input.userId,
+          targetKey: input.installId,
+        })
+          .with((query) => {
+            if (input.toolName !== null) return query.where({ toolName: input.toolName });
+            return input.risk === null ? query : query.where({ riskLevel: input.risk });
+          })
+          .deleteAndCount();
       }
       // A class set back to Ask is the default and needs no row. A single tool set to Ask does: it has to
       // win over a class set to Always.
       if (input.permission === ToolPermission.ASK && input.toolName === null) return;
-      await tx.pluginToolPermission.create({
-        data: {
-          userId: input.userId,
-          installId: input.installId,
-          toolName: input.toolName,
-          risk: input.risk,
-          permission: input.permission,
-          // What the tool's risk was when the user allowed it, so a later re-curation asks again.
-          grantedRisk:
-            input.permission === ToolPermission.ALWAYS && input.toolName !== null
-              ? input.toolRisk
-              : null,
-        },
+      await tx.orm.public.PluginToolPermission.create({
+        userId: input.userId,
+        installId: input.installId,
+        toolName: input.toolName,
+        risk: input.risk,
+        permission: input.permission,
+        // What the tool's risk was when the user allowed it, so a later re-curation asks again.
+        grantedRisk:
+          input.permission === ToolPermission.ALWAYS && input.toolName !== null
+            ? input.toolRisk
+            : null,
       });
       if (
         input.permission === ToolPermission.ALWAYS &&
@@ -158,13 +163,11 @@ export class PlatformConnectionsRepository {
         input.toolRisk !== null
       ) {
         // The same stored grant the consent card writes, so the invoke path needs no second reader.
-        await tx.pluginToolConsent.create({
-          data: {
-            installId: input.installId,
-            toolName: input.toolName,
-            level: input.toolRisk,
-            confirmedDestructive: input.confirmedDestructive,
-          },
+        await tx.orm.public.PluginToolConsent.create({
+          installId: input.installId,
+          toolName: input.toolName,
+          level: input.toolRisk,
+          confirmedDestructive: input.confirmedDestructive,
         });
       }
     });
@@ -175,18 +178,24 @@ export class PlatformConnectionsRepository {
    * foreign key to the install (its `targetKey` is the install id), so it is removed here, in the same transaction.
    */
   async deleteInstall(userId: string, installId: string): Promise<boolean> {
-    return this.prisma.$transaction(async (tx) => {
-      const install = await tx.pluginInstall.findFirst({
-        where: { id: installId, userId },
-        select: { pluginId: true },
-      });
+    return this.prisma.transaction(async (tx) => {
+      const install = await tx.orm.public.PluginInstall.where({ id: installId, userId })
+        .select('pluginId')
+        .first();
       if (install === null) return false;
-      await tx.pluginInstall.delete({ where: { id: installId } });
-      await tx.pluginChatConsent.deleteMany({ where: { userId, targetKey: installId } });
-      await tx.pluginCatalogEntry.updateMany({
-        where: { id: install.pluginId, installCount: { gt: 0 } },
-        data: { installCount: { decrement: 1 } },
-      });
+      requireRow(
+        await tx.orm.public.PluginInstall.where({ id: installId }).deleteFirst(),
+        'PluginInstall',
+      );
+      await tx.orm.public.PluginChatConsent.where({
+        userId,
+        targetKey: installId,
+      }).deleteAndCount();
+      await tx.orm.public.PluginCatalogEntry.where({ id: install.pluginId })
+        .where((entry) => entry.installCount.gt(0))
+        .updateAndCount((entry, { fns }) => ({
+          installCount: fns.subtract(entry.installCount, 1),
+        }));
       return true;
     });
   }
@@ -196,14 +205,14 @@ export class PlatformConnectionsRepository {
     pluginId: string;
     plugin: { slug: string };
     credential: { id: string } | null;
-    consents: Array<{ toolName: string; level: string; confirmedDestructive: boolean }>;
-    permissions: Array<{
+    consents: ReadonlyArray<{ toolName: string; level: string; confirmedDestructive: boolean }>;
+    permissions: ReadonlyArray<{
       toolName: string | null;
       risk: string | null;
       permission: string;
       grantedRisk: string | null;
     }>;
-    installTools: Array<{ localName: string; title: string; riskLevel: string }>;
+    installTools: ReadonlyArray<{ localName: string; title: string; riskLevel: string }>;
   }): OwnedInstallRecord {
     return {
       installId: row.id,

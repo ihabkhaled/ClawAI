@@ -67,22 +67,22 @@ describe('RunCoordinatorService', () => {
     expect(runs.createRun).toHaveBeenCalledWith('st1', key, LiveMode.AUDIO, PIPELINE_VERSION);
   });
 
-  it('joins the winner when a concurrent create hits the activeKey unique (P2002)', async () => {
+  it('joins the winner when a concurrent create hits the activeKey unique (23505)', async () => {
     runs.findByActiveKey.mockResolvedValueOnce(null).mockResolvedValueOnce({ id: 'winner' });
-    runs.createRun.mockRejectedValueOnce(Object.assign(new Error('unique'), { code: 'P2002' }));
+    runs.createRun.mockRejectedValueOnce(Object.assign(new Error('unique'), { sqlState: '23505' }));
     await expect(service.attach({ streamId: 'st1', mode: LiveMode.AUDIO })).resolves.toEqual({
       runId: 'winner',
       created: false,
     });
   });
 
-  it('rethrows other errors and a P2002 with no winner', async () => {
+  it('rethrows other errors and a unique violation with no winner', async () => {
     runs.findByActiveKey.mockResolvedValue(null);
     runs.createRun.mockRejectedValueOnce(new Error('db down'));
     await expect(service.attach({ streamId: 'st1', mode: LiveMode.AUDIO })).rejects.toThrow(
       'db down',
     );
-    runs.createRun.mockRejectedValueOnce(Object.assign(new Error('unique'), { code: 'P2002' }));
+    runs.createRun.mockRejectedValueOnce(Object.assign(new Error('unique'), { sqlState: '23505' }));
     await expect(service.attach({ streamId: 'st1', mode: LiveMode.AUDIO })).rejects.toThrow(
       'unique',
     );

@@ -1,12 +1,13 @@
+import { BigNumber } from '@prisma/orm-postgres/runtime';
 import { type Mock, vi } from 'vitest';
 import { SeedApplyOutcome } from '../../../common/enums';
-import { type PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import {
   MODEL_PARAMETER_SEED_NAME,
   MODEL_PARAMETER_SEED_VERSION,
 } from '../constants/model-parameter-count.constants';
 import { ModelParameterSeedRepository } from '../repositories/model-parameter-seed.repository';
 import { ModelParameterSeedService } from '../services/model-parameter-seed.service';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 type RegistryRow = { id: string; modelKey: string };
 
@@ -27,9 +28,9 @@ const buildRepository = (
   const mocks: TransactionMocks = {
     seedFindUnique: vi.fn().mockResolvedValue(existing),
     seedUpsert: vi.fn().mockResolvedValue(undefined),
-    seedUpdate: vi.fn().mockResolvedValue(undefined),
+    seedUpdate: vi.fn().mockResolvedValue({}),
     registryFindMany: vi.fn().mockResolvedValue(rows),
-    registryUpdate: vi.fn().mockResolvedValue(undefined),
+    registryUpdate: vi.fn().mockResolvedValue({}),
     overrideFindMany: vi
       .fn()
       .mockResolvedValue(pinnedProfileIds.map((profileId) => ({ profileId }))),
@@ -48,7 +49,7 @@ const buildRepository = (
     $transaction: vi.fn().mockImplementation((fn: (tx: unknown) => unknown) => fn(transaction)),
   };
   return {
-    repository: new ModelParameterSeedRepository(prisma as unknown as PrismaService),
+    repository: new ModelParameterSeedRepository(prismaDouble(prisma)),
     mocks,
   };
 };
@@ -76,11 +77,14 @@ describe('ModelParameterSeedRepository.applyOnce', () => {
     expect(mocks.registryUpdate).toHaveBeenCalledTimes(2);
     expect(mocks.registryUpdate).toHaveBeenCalledWith({
       where: { id: 'r1' },
-      data: { parameterCountBillions: 117, activeParameterCountBillions: 5.1 },
+      data: {
+        parameterCountBillions: new BigNumber('117'),
+        activeParameterCountBillions: new BigNumber('5.1'),
+      },
     });
     expect(mocks.registryUpdate).toHaveBeenCalledWith({
       where: { id: 'r3' },
-      data: { parameterCountBillions: 27, activeParameterCountBillions: null },
+      data: { parameterCountBillions: new BigNumber('27'), activeParameterCountBillions: null },
     });
     expect(mocks.seedUpdate).toHaveBeenCalledWith(
       expect.objectContaining({ data: expect.objectContaining({ status: 'COMPLETED' }) }),

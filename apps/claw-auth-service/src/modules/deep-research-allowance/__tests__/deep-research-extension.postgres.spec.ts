@@ -18,6 +18,8 @@ import {
   DeepResearchSettlement as Settle,
   UserRole,
 } from '@claw/shared-types';
+import { requireRow } from '@claw/shared-utilities';
+import { and } from '@prisma/orm-postgres/orm-client';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import {
@@ -106,10 +108,12 @@ describe.skipIf(!ENABLED)('a top-up of a running job, on a real PostgreSQL', () 
   beforeAll(async () => {
     urls = await startDatabases();
     stack = await openStack(urls);
-    await stack.prisma.plan.update({
-      where: { slug: 'pro' },
-      data: { deepResearchStartAllowed: true },
-    });
+    requireRow(
+      await stack.prisma.orm.public.Plan.where({ slug: 'pro' }).updateFirst({
+        deepResearchStartAllowed: true,
+      }),
+      'Plan',
+    );
   }, 360_000);
 
   afterAll(async () => {
@@ -174,12 +178,20 @@ describe.skipIf(!ENABLED)('a top-up of a running job, on a real PostgreSQL', () 
     allowance().settle({ ...job, settlement: Settle.RELEASE }, now);
 
   const rowOf = (job: Job): Promise<DeepResearchAdmission> =>
-    stack.prisma.deepResearchAdmission.findFirstOrThrow({ where: job });
+    stack.prisma.orm.public.DeepResearchAdmission.where(job)
+      .first()
+      .then((row) => requireRow(row, 'DeepResearchAdmission'));
+  const topUpRows = (job: Job) =>
+    stack.prisma.orm.public.DeepResearchBudgetExtension.where((extension) =>
+      extension.admission.some((admission) =>
+        and(admission.userId.eq(job.userId), admission.requestId.eq(job.requestId)),
+      ),
+    );
+
   const topUpsOf = async (job: Job): Promise<DeepResearchBudgetExtension[]> =>
-    stack.prisma.deepResearchBudgetExtension.findMany({
-      where: { admission: job },
-      orderBy: [{ attempt: 'asc' }, { sequence: 'asc' }],
-    });
+    topUpRows(job)
+      .orderBy([(row) => row.attempt.asc(), (row) => row.sequence.asc()])
+      .all();
 
   /** The ledger adds up to the wallet, no hold is open and the user is out exactly `drawn`. */
   async function expectPaid(userId: string, drawn: bigint): Promise<void> {
@@ -249,9 +261,7 @@ describe.skipIf(!ENABLED)('a top-up of a running job, on a real PostgreSQL', () 
     await expectPaid(ended.userId, DOLLAR);
     await expectPaid(older.userId, BUDGET);
     await expectPaid(admin.userId, 0n);
-    expect(
-      await stack.prisma.deepResearchBudgetExtension.count({ where: { admission: older } }),
-    ).toBe(0);
+    expect((await topUpRows(older).aggregate((agg) => ({ total: agg.count() }))).total).toBe(0);
   });
 
   it('refuses a total the person did not see', async () => {
@@ -294,7 +304,12 @@ describe.skipIf(!ENABLED)('a top-up of a running job, on a real PostgreSQL', () 
 
   it('never raises the limit for free when the owner became an administrator', async () => {
     const job = await running();
-    await stack.prisma.user.update({ where: { id: job.userId }, data: { role: UserRole.ADMIN } });
+    requireRow(
+      await stack.prisma.orm.public.User.where({ id: job.userId }).updateFirst({
+        role: UserRole.ADMIN,
+      }),
+      'User',
+    );
     expect(await topUps().extend(ask(job))).toEqual(refused(Refusal.NO_CREDIT));
     await expectPaid(job.userId, BUDGET);
   });
@@ -337,10 +352,12 @@ describe.skipIf(!ENABLED)('a top-up of a running job, on a real PostgreSQL', () 
     [
       'a suspended account',
       async (userId: string) => {
-        await stack.prisma.user.update({
-          where: { id: userId },
-          data: { status: UserStatus.SUSPENDED },
-        });
+        requireRow(
+          await stack.prisma.orm.public.User.where({ id: userId }).updateFirst({
+            status: UserStatus.SUSPENDED,
+          }),
+          'User',
+        );
       },
     ],
     [
@@ -386,9 +403,8 @@ describe.skipIf(!ENABLED)('a top-up of a running job, on a real PostgreSQL', () 
   it('counts a top-up on its own day when its job started the day before', async () => {
     const userId = await person(100n * DOLLAR);
     const job = await running(userId);
-    await stack.prisma.deepResearchAdmission.updateMany({
-      where: job,
-      data: { claimedAt: new Date(Date.now() - DAY_MS) },
+    await stack.prisma.orm.public.DeepResearchAdmission.where(job).updateAndCount({
+      claimedAt: new Date(Date.now() - DAY_MS),
     });
     const limited = topUps({ [DAILY_CAP]: 3_000_000 });
     expect(await limited.extend(ask(job))).toEqual(appliedAt(7n * DOLLAR));

@@ -1,13 +1,21 @@
+import { and, or } from '@prisma/orm-postgres/orm-client';
+import { isUniqueViolation, requireRow } from '@claw/shared-utilities';
 import { Injectable, Logger } from '@nestjs/common';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import {
   type CreditLedgerEntry,
   CreditLedgerKind,
-  type Prisma,
   type UserCreditWallet,
 } from '../../../generated/prisma';
-import { type CreditMovementStep, type CreditStateGate } from '../types/credit.types';
+import { type PrismaSession } from '../../../generated/prisma/client';
+import {
+  type CreditMovementStep,
+  type CreditStateGate,
+  type CreditWalletDelta,
+  type CreditWalletUpdate,
+  type Int8Expression,
+} from '../types/credit.types';
 import { availableMicroUsd } from '../utilities/credit-bucket.utility';
 
 /**
@@ -32,7 +40,7 @@ export class CreditWalletRepository {
 
   async findByUserId(userId: string): Promise<UserCreditWallet | null> {
     this.logger.debug(`findByUserId: user=${userId}`);
-    return this.prisma.userCreditWallet.findUnique({ where: { userId } });
+    return this.prisma.orm.public.UserCreditWallet.where({ userId }).first();
   }
 
   /**
@@ -50,22 +58,21 @@ export class CreditWalletRepository {
   }): Promise<UserCreditWallet> {
     this.logger.debug(`ensure: user=${params.userId} period=${params.periodKey}`);
     try {
-      return await this.prisma.userCreditWallet.upsert({
-        where: { userId: params.userId },
-        update: {},
+      return await this.prisma.orm.public.UserCreditWallet.upsert({
         create: {
           userId: params.userId,
           periodKey: params.periodKey,
           grantResetsAt: params.grantResetsAt,
         },
+        update: {},
+        conflictOn: ['userId'],
       });
     } catch (error) {
-      // Postgres upserts are not atomic: two first calls can both try the insert and the loser gets
-      // a unique violation (P2002). The winner's row exists by then, so read it. No amount changes.
-      const winner =
-        (error as { code?: unknown } | null)?.code === 'P2002'
-          ? await this.prisma.userCreditWallet.findUnique({ where: { userId: params.userId } })
-          : null;
+      // Two first calls can both try the insert and the loser gets a unique violation. The winner's
+      // row exists by then, so read it. No amount changes.
+      const winner = isUniqueViolation(error)
+        ? await this.prisma.orm.public.UserCreditWallet.where({ userId: params.userId }).first()
+        : null;
       return winner ?? Promise.reject(error);
     }
   }
@@ -103,7 +110,7 @@ export class CreditWalletRepository {
     gate?: CreditStateGate,
   ): Promise<UserCreditWallet | null> {
     this.logger.debug(`applyMovements: wallet=${walletId} steps=${String(steps.length)}`);
-    return this.prisma.$transaction(async (tx) => {
+    return this.prisma.transaction(async (tx) => {
       if (gate !== undefined && (await gate(tx)) === 0) {
         return null;
       }
@@ -111,23 +118,73 @@ export class CreditWalletRepository {
       // than a runtime condition. Returning it beats throwing from a repository.
       let current: UserCreditWallet | null = null;
       for (const step of steps) {
-        current = await tx.userCreditWallet.update({
-          where: { id: walletId },
-          data: step.walletUpdate,
-        });
+        current = requireRow(
+          await this.moveWallet(tx, walletId, step.walletUpdate),
+          'UserCreditWallet',
+        );
         const applied = current;
-        await tx.creditLedgerEntry.create({
-          data: {
-            ...step.ledger,
-            balanceAfterMicroUsd: availableMicroUsd(
-              applied.grantMicroUsd,
-              applied.purchasedMicroUsd,
-              applied.reservedMicroUsd,
-            ),
-          },
+        await tx.orm.public.CreditLedgerEntry.create({
+          ...step.ledger,
+          balanceAfterMicroUsd: availableMicroUsd(
+            applied.grantMicroUsd,
+            applied.purchasedMicroUsd,
+            applied.reservedMicroUsd,
+          ),
         });
       }
       return current;
+    });
+  }
+
+  /**
+   * One movement as one UPDATE, the balances moved in SQL from their stored values. A step that moves
+   * nothing only reads the row.
+   */
+  private moveWallet(
+    tx: PrismaSession,
+    walletId: string,
+    update: CreditWalletUpdate,
+  ): Promise<UserCreditWallet | null> {
+    const wallet = tx.orm.public.UserCreditWallet.where({ id: walletId });
+    if (Object.keys(update).length === 0) {
+      return wallet.first();
+    }
+    const {
+      grantMicroUsd,
+      purchasedMicroUsd,
+      reservedMicroUsd,
+      lifetimeGrantedMicroUsd,
+      lifetimePurchasedMicroUsd,
+      lifetimeConsumedMicroUsd,
+      ...absolute
+    } = update;
+    return wallet.updateFirst((row, { fns }) => {
+      const moved = (column: typeof row.grantMicroUsd, delta: CreditWalletDelta): Int8Expression =>
+        'increment' in delta
+          ? fns.add(column, delta.increment)
+          : fns.subtract(column, delta.decrement);
+      return {
+        ...absolute,
+        ...(grantMicroUsd && { grantMicroUsd: moved(row.grantMicroUsd, grantMicroUsd) }),
+        ...(purchasedMicroUsd && {
+          purchasedMicroUsd: moved(row.purchasedMicroUsd, purchasedMicroUsd),
+        }),
+        ...(reservedMicroUsd && {
+          reservedMicroUsd: moved(row.reservedMicroUsd, reservedMicroUsd),
+        }),
+        ...(lifetimeGrantedMicroUsd && {
+          lifetimeGrantedMicroUsd: moved(row.lifetimeGrantedMicroUsd, lifetimeGrantedMicroUsd),
+        }),
+        ...(lifetimePurchasedMicroUsd && {
+          lifetimePurchasedMicroUsd: moved(
+            row.lifetimePurchasedMicroUsd,
+            lifetimePurchasedMicroUsd,
+          ),
+        }),
+        ...(lifetimeConsumedMicroUsd && {
+          lifetimeConsumedMicroUsd: moved(row.lifetimeConsumedMicroUsd, lifetimeConsumedMicroUsd),
+        }),
+      };
     });
   }
 
@@ -136,19 +193,18 @@ export class CreditWalletRepository {
    * decided on. Of two callers that read the same wallet, the second waits for the first and then matches no row, so
    * one decision grants once. Bought credit and holds are left out: they move by increments the roll never touches.
    */
-  async lockForPeriodRoll(tx: Prisma.TransactionClient, seen: UserCreditWallet): Promise<number> {
+  async lockForPeriodRoll(tx: PrismaSession, seen: UserCreditWallet): Promise<number> {
     this.logger.debug(`lockForPeriodRoll: wallet=${seen.id} period=${seen.periodKey}`);
-    const { count } = await tx.userCreditWallet.updateMany({
-      where: {
-        id: seen.id,
-        periodKey: seen.periodKey,
-        grantMicroUsd: seen.grantMicroUsd,
-        periodGrantMicroUsd: seen.periodGrantMicroUsd,
-        paidPeriodStartAt: seen.paidPeriodStartAt,
-        lifetimeGrantedMicroUsd: seen.lifetimeGrantedMicroUsd,
-      },
-      data: { grantMicroUsd: { increment: 0n } },
-    });
+    const count = await tx.orm.public.UserCreditWallet.where({
+      id: seen.id,
+      periodKey: seen.periodKey,
+      grantMicroUsd: seen.grantMicroUsd,
+      periodGrantMicroUsd: seen.periodGrantMicroUsd,
+      paidPeriodStartAt: seen.paidPeriodStartAt,
+      lifetimeGrantedMicroUsd: seen.lifetimeGrantedMicroUsd,
+    }).updateAndCount((wallet, { fns }) => ({
+      grantMicroUsd: fns.add(wallet.grantMicroUsd, 0n),
+    }));
     return count;
   }
 
@@ -168,23 +224,21 @@ export class CreditWalletRepository {
     now: Date,
   ): Promise<UserCreditWallet[]> {
     this.logger.debug(`findStalePeriodWallets: period=${currentPeriodKey}`);
-    return this.prisma.userCreditWallet.findMany({
-      where: {
-        OR: [
-          { periodKey: { lt: currentPeriodKey } },
-          { paidPeriodStartAt: { not: null }, grantResetsAt: { lte: now } },
-        ],
-      },
-      orderBy: { updatedAt: 'asc' },
-      take,
-    });
+    return this.prisma.orm.public.UserCreditWallet.where((wallet) =>
+      or(
+        wallet.periodKey.lt(currentPeriodKey),
+        and(wallet.paidPeriodStartAt.isNotNull(), wallet.grantResetsAt.lte(now)),
+      ),
+    )
+      .orderBy((wallet) => wallet.updatedAt.asc())
+      .limit(take)
+      .all();
   }
 
   /** Puts a wallet with nothing to do (grace days) at the back of the renewal queue. */
   async touch(walletId: string): Promise<void> {
-    await this.prisma.userCreditWallet.updateMany({
-      where: { id: walletId },
-      data: { updatedAt: new Date() },
+    await this.prisma.orm.public.UserCreditWallet.where({ id: walletId }).updateAndCount({
+      updatedAt: new Date(),
     });
   }
 
@@ -193,15 +247,15 @@ export class CreditWalletRepository {
    * plan change, a lapse and a restore that rewrote the wallet in between.
    */
   async sumGrantSpentSince(userId: string, since: Date): Promise<bigint> {
-    const result = await this.prisma.creditLedgerEntry.aggregate({
-      where: {
-        userId,
-        occurredAt: { gte: since },
-        kind: { notIn: [CreditLedgerKind.PLAN_GRANT, CreditLedgerKind.GRANT_EXPIRY] },
-      },
-      _sum: { grantDeltaMicroUsd: true },
-    });
-    const spent = -(result._sum.grantDeltaMicroUsd ?? 0n);
+    const result = await this.prisma.orm.public.CreditLedgerEntry.where({ userId })
+      .where((entry) =>
+        and(
+          entry.occurredAt.gte(since),
+          entry.kind.notIn([CreditLedgerKind.PLAN_GRANT, CreditLedgerKind.GRANT_EXPIRY]),
+        ),
+      )
+      .aggregate((agg) => ({ sumGrantDeltaMicroUsd: agg.sumBigInt('grantDeltaMicroUsd') }));
+    const spent = -(result.sumGrantDeltaMicroUsd ?? 0n);
     return spent > 0n ? spent : 0n;
   }
 
@@ -216,23 +270,22 @@ export class CreditWalletRepository {
     purchasedMicroUsd: bigint;
     amountMicroUsd: bigint;
   }> {
-    const result = await this.prisma.creditLedgerEntry.aggregate({
-      where: { userId },
-      _sum: {
-        grantDeltaMicroUsd: true,
-        purchasedDeltaMicroUsd: true,
-        amountMicroUsd: true,
-      },
-    });
+    const result = await this.prisma.orm.public.CreditLedgerEntry.where({ userId }).aggregate(
+      (agg) => ({
+        sumGrantDeltaMicroUsd: agg.sumBigInt('grantDeltaMicroUsd'),
+        sumPurchasedDeltaMicroUsd: agg.sumBigInt('purchasedDeltaMicroUsd'),
+        sumAmountMicroUsd: agg.sumBigInt('amountMicroUsd'),
+      }),
+    );
     return {
-      grantMicroUsd: result._sum.grantDeltaMicroUsd ?? 0n,
-      purchasedMicroUsd: result._sum.purchasedDeltaMicroUsd ?? 0n,
-      amountMicroUsd: result._sum.amountMicroUsd ?? 0n,
+      grantMicroUsd: result.sumGrantDeltaMicroUsd ?? 0n,
+      purchasedMicroUsd: result.sumPurchasedDeltaMicroUsd ?? 0n,
+      amountMicroUsd: result.sumAmountMicroUsd ?? 0n,
     };
   }
 
   async findLedgerEntryBySourceEventId(sourceEventId: string): Promise<CreditLedgerEntry | null> {
     this.logger.debug('findLedgerEntryBySourceEventId: checking top-up idempotency');
-    return this.prisma.creditLedgerEntry.findUnique({ where: { sourceEventId } });
+    return this.prisma.orm.public.CreditLedgerEntry.where({ sourceEventId }).first();
   }
 }

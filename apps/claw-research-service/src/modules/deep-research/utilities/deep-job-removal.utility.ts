@@ -1,5 +1,8 @@
-import { Prisma, ResearchJobRemoval } from '../../../generated/prisma';
+import { and } from '@prisma/orm-postgres/orm-client';
+
+import { ResearchJobRemoval, type ResearchJobUpdateInput } from '../../../generated/prisma';
 import { DEEP_DELETED_REPORT_MARK } from '../constants/deep-price-policy.constants';
+import type { ResearchJobCondition } from '../types/deep-job-condition.types';
 import type { DeepJobPlanState } from '../types/deep-research.types';
 import { emptyPlanState, planStateOf } from './deep-job-plan-state.utility';
 
@@ -17,16 +20,16 @@ export const REMOVED_JOB_TEXTS = {
   language: null,
   languages: [],
   countries: [],
-  report: Prisma.DbNull,
-  researchPlan: Prisma.DbNull,
+  report: null,
+  researchPlan: null,
   threadId: null,
   chatUserMessageId: null,
   chatAssistantMessageId: null,
-} satisfies Prisma.ResearchJobUpdateManyMutationInput;
+} satisfies ResearchJobUpdateInput;
 
 export const REMOVED_REPORT = {
   reportMarkdown: DEEP_DELETED_REPORT_MARK,
-} satisfies Prisma.ResearchJobUpdateManyMutationInput;
+} satisfies ResearchJobUpdateInput;
 
 /**
  * The plan state of a removed job: the counts it is priced on, and none of its words. The newer price rules read how
@@ -58,8 +61,8 @@ export function moneyStateOf(stored: unknown): DeepJobPlanState {
 }
 
 /** Jobs that delivered a written report. An empty text is not a report: `settlementOf` gives such a job back. */
-export function writtenReport(): Prisma.ResearchJobWhereInput {
-  return { AND: [{ reportMarkdown: { not: null } }, { reportMarkdown: { not: '' } }] };
+export function writtenReport(): ResearchJobCondition {
+  return (job) => and(job.reportMarkdown.isNotNull(), job.reportMarkdown.neq(''));
 }
 
 /** True when the owner removed the job; retention and an account deletion hide it too. */

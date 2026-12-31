@@ -16,3 +16,15 @@ export type CostRefCount = {
   ref: string;
   count: number;
 };
+
+/** The same row straight from the grouped SQL. */
+export type CostGroupRow = {
+  ref: string | null;
+  userId: string | null;
+  searchCalls: bigint | null;
+  platformCalls: bigint | null;
+  pageFetches: bigint | null;
+  pageExtracts: bigint | null;
+  costMicroUsd: bigint | null;
+  lastAt: Date | null;
+};

@@ -409,7 +409,7 @@ export class FetchService {
       mimeType: string | null;
       title: string | null;
       content: string;
-      links: string[];
+      links: readonly string[];
       byteSize: number;
       fetchedAt: Date;
     },
@@ -421,7 +421,7 @@ export class FetchService {
       mimeType: cached.mimeType,
       title: cached.title,
       content: cached.content,
-      links: cached.links,
+      links: [...cached.links],
       byteSize: cached.byteSize,
       cacheHit: true,
       latencyMs: 0,

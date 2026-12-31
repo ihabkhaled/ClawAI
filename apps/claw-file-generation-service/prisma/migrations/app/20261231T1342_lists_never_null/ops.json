@@ -1,0 +1,129 @@
+[
+  {
+    "id": "clean.file_generations.loss_notes",
+    "label": "Turn a NULL list in \"file_generations\".\"loss_notes\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"file_generations\" SET \"loss_notes\" = COALESCE(array_remove(\"loss_notes\", NULL), '{}') WHERE \"loss_notes\" IS NULL OR array_position(\"loss_notes\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"file_generations\" WHERE \"loss_notes\" IS NULL OR array_position(\"loss_notes\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.file_generations.loss_notes",
+    "label": "Set NOT NULL on \"file_generations\".\"loss_notes\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "loss_notes",
+        "table": "file_generations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"loss_notes\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "file_generations",
+          "loss_notes"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"loss_notes\" on \"file_generations\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"loss_notes\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"file_generations\" WHERE \"loss_notes\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "file_generations",
+            "column": "loss_notes",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"loss_notes\"",
+        "sql": "ALTER TABLE \"public\".\"file_generations\" ALTER COLUMN \"loss_notes\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"loss_notes\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "file_generations",
+          "loss_notes",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.file_generations.file_generations_loss_notes_elem_not_null_b0a851bb",
+    "label": "Add check constraint \"file_generations_loss_notes_elem_not_null_b0a851bb\" on \"file_generations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "file_generations_loss_notes_elem_not_null_b0a851bb",
+        "table": "file_generations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"file_generations_loss_notes_elem_not_null_b0a851bb\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "file_generations_loss_notes_elem_not_null_b0a851bb",
+          "public",
+          "\"public\".\"file_generations\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"file_generations_loss_notes_elem_not_null_b0a851bb\" on \"file_generations\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"file_generations_loss_notes_elem_not_null_b0a851bb\"",
+        "sql": "ALTER TABLE \"public\".\"file_generations\" ADD CONSTRAINT \"file_generations_loss_notes_elem_not_null_b0a851bb\" CHECK (array_position(\"loss_notes\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"file_generations_loss_notes_elem_not_null_b0a851bb\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "file_generations_loss_notes_elem_not_null_b0a851bb",
+          "public",
+          "\"public\".\"file_generations\"",
+          "c"
+        ]
+      }
+    ]
+  }
+]

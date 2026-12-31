@@ -1,7 +1,8 @@
+import { and, or } from '@prisma/orm-postgres/orm-client';
 import { Injectable } from '@nestjs/common';
+import { withRelation } from '@claw/shared-utilities';
 import { createHash, randomUUID } from 'node:crypto';
 import {
-  Prisma,
   PublicationCommentStatus,
   PublicationGenerationState,
   PublicationReactionValue,
@@ -14,6 +15,7 @@ import { z } from 'zod';
 import type { Locale } from '@claw/shared-types';
 
 import { PublicationReportResolution } from '../../../common/enums/publication-report-resolution.enum';
+import type { PrismaModels } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import {
   MIN_PUBLICATION_CRITIC_SCORE,
@@ -22,6 +24,7 @@ import {
 import { OWNER_DELETABLE_PUBLICATION_STATUSES } from '../constants/publication-generation-owner.constants';
 import {
   PUBLISH_RACE_PASSES,
+  PUBLISHABLE_REVIEW_STATUSES,
   PUBLISHABLE_REVISION_WHERE,
   REPUBLISHABLE_STATUSES,
 } from '../constants/publication-publish.constants';
@@ -72,7 +75,11 @@ import type {
   PublicationChangeRequestView,
   PublicationReactionSummary,
 } from '../types/publication-community.types';
-import { publicPublicationWhere } from '../utilities/public-publication-where.utility';
+import {
+  publicPublications,
+  visiblePublications,
+} from '../utilities/public-publication-where.utility';
+import { PUBLIC_REVISION_WHERE } from '../constants/public-revision.constants';
 import { evaluatePublicationSafety } from '../utilities/publication-safety.utility';
 import {
   derivePublicationSlug,
@@ -86,31 +93,21 @@ export class PublicationsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async findOwnedPublications(ownerId: string): Promise<OwnedPublicationListItem[]> {
-    const publications = await this.prisma.threadPublication.findMany({
-      where: { ownerId },
-      orderBy: { updatedAt: 'desc' },
-      take: 50,
-      select: {
-        id: true,
-        status: true,
-        slug: true,
-        updatedAt: true,
-        _count: { select: { changeRequests: { where: { status: 'PENDING' } } } },
-        revisions: {
-          orderBy: { revision: 'desc' },
-          take: OWNER_LIST_REVISION_WINDOW,
-          select: {
-            title: true,
-            reviewStatus: true,
-            safetyStatus: true,
-            indexEligible: true,
-          },
-        },
-      },
-    });
-    const items = publications.map(({ revisions, _count, ...publication }) => ({
+    const publications = await this.prisma.orm.public.ThreadPublication.where({ ownerId })
+      .select('id', 'status', 'slug', 'updatedAt')
+      .include('changeRequests', (requests) => requests.where({ status: 'PENDING' }).count())
+      .include('revisions', (revisions) =>
+        revisions
+          .select('title', 'reviewStatus', 'safetyStatus', 'indexEligible')
+          .orderBy((revision) => revision.revision.desc())
+          .limit(OWNER_LIST_REVISION_WINDOW),
+      )
+      .orderBy((publication) => publication.updatedAt.desc())
+      .limit(50)
+      .all();
+    const items = publications.map(({ revisions, changeRequests, ...publication }) => ({
       ...publication,
-      pendingChangeRequests: _count.changeRequests,
+      pendingChangeRequests: changeRequests,
       ...pickOwnerListTitle(revisions),
     }));
     return this.resolvePlaceholderTitles(items);
@@ -122,15 +119,16 @@ export class PublicationsRepository {
   ): Promise<OwnedPublicationListItem[]> {
     const pending = items.filter((item) => item.title !== null && isPlaceholderTitle(item.title));
     if (pending.length === 0) return items;
-    const rows = await this.prisma.threadPublicationRevision.findMany({
-      where: {
-        publicationId: { in: pending.map(({ id }) => id) },
-        title: UNTITLED_PUBLICATION_TITLE,
-      },
-      orderBy: { revision: 'desc' },
-      distinct: ['publicationId'],
-      select: { publicationId: true, title: true, content: true },
-    });
+    const rows = await this.prisma.orm.public.ThreadPublicationRevision.where((revision) =>
+      and(
+        revision.publicationId.in(pending.map(({ id }) => id)),
+        revision.title.eq(UNTITLED_PUBLICATION_TITLE),
+      ),
+    )
+      .select('publicationId', 'title', 'content')
+      .orderBy([(revision) => revision.publicationId.asc(), (revision) => revision.revision.desc()])
+      .distinctOn('publicationId')
+      .all();
     const derived = new Map(
       rows.map((row) => [row.publicationId, resolvePublicationTitle(row.title, row.content)]),
     );
@@ -160,10 +158,13 @@ export class PublicationsRepository {
     ownerId: string,
     keyHash: string,
   ): Promise<{ id: string; generationJobId: string; requestHash: string | null } | null> {
-    const found = await this.prisma.threadPublication.findFirst({
-      where: { ownerId, startKeyHash: keyHash, generationJobId: { not: null } },
-      select: { id: true, generationJobId: true, startRequestHash: true },
-    });
+    const found = await this.prisma.orm.public.ThreadPublication.where({
+      ownerId,
+      startKeyHash: keyHash,
+    })
+      .where((publication) => publication.generationJobId.isNotNull())
+      .select('id', 'generationJobId', 'startRequestHash')
+      .first();
     return found?.generationJobId
       ? {
           id: found.id,
@@ -178,12 +179,15 @@ export class PublicationsRepository {
     ownerId: string,
     limit: number,
   ): Promise<Array<{ publicationId: string; jobId: string }>> {
-    const drafts = await this.prisma.threadPublication.findMany({
-      where: { ownerId, status: PublicationStatus.DRAFT, generationJobId: { not: null } },
-      orderBy: { createdAt: 'desc' },
-      take: limit,
-      select: { id: true, generationJobId: true },
-    });
+    const drafts = await this.prisma.orm.public.ThreadPublication.where({
+      ownerId,
+      status: PublicationStatus.DRAFT,
+    })
+      .where((publication) => publication.generationJobId.isNotNull())
+      .select('id', 'generationJobId')
+      .orderBy((publication) => publication.createdAt.desc())
+      .limit(limit)
+      .all();
     return drafts.flatMap(({ id, generationJobId }) =>
       generationJobId ? [{ publicationId: id, jobId: generationJobId }] : [],
     );
@@ -192,14 +196,12 @@ export class PublicationsRepository {
   /** True when any publication or edit review here points at this generation job. */
   async isJobReferenced(jobId: string): Promise<boolean> {
     const [publication, revision] = await Promise.all([
-      this.prisma.threadPublication.findUnique({
-        where: { generationJobId: jobId },
-        select: { id: true },
-      }),
-      this.prisma.threadPublicationRevision.findFirst({
-        where: { revalidationJobId: jobId },
-        select: { id: true },
-      }),
+      this.prisma.orm.public.ThreadPublication.where({ generationJobId: jobId })
+        .select('id')
+        .first(),
+      this.prisma.orm.public.ThreadPublicationRevision.where({ revalidationJobId: jobId })
+        .select('id')
+        .first(),
     ]);
     return publication !== null || revision !== null;
   }
@@ -210,17 +212,19 @@ export class PublicationsRepository {
     metadata: NewPublicationMetadata,
     identity: PublicationStartIdentity | undefined,
   ): Promise<{ id: string; slug: string; ownerId: string } | null> {
-    return this.prisma.$transaction(
+    return this.prisma.transaction(
       async (transaction) => {
         const accountHash = createHash('sha256').update(ownerId).digest('hex');
-        const deleted = await transaction.threadDeletedAccount.findUnique({
-          where: { accountHash },
-          select: { accountHash: true },
-        });
+        const deleted = await transaction.orm.public.ThreadDeletedAccount.where({ accountHash })
+          .select('accountHash')
+          .first();
         if (deleted) return null;
 
-        const publication = await transaction.threadPublication.upsert({
-          where: { generationJobId },
+        const publication = await transaction.orm.public.ThreadPublication.select(
+          'id',
+          'slug',
+          'ownerId',
+        ).upsert({
           create: {
             ownerId,
             generationJobId,
@@ -231,23 +235,22 @@ export class PublicationsRepository {
             startRequestHash: identity?.requestHash ?? null,
           },
           update: {},
-          select: { id: true, slug: true, ownerId: true },
+          conflictOn: ['generationJobId'],
         });
         return publication.ownerId === ownerId
           ? { id: publication.id, slug: publication.slug, ownerId }
           : null;
       },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      { isolationLevel: 'Serializable' },
     );
   }
 
   async findByGenerationJobId(
     generationJobId: string,
   ): Promise<NotificationPublicationTarget | null> {
-    const publication = await this.prisma.threadPublication.findUnique({
-      where: { generationJobId },
-      select: { id: true, ownerId: true, slug: true },
-    });
+    const publication = await this.prisma.orm.public.ThreadPublication.where({ generationJobId })
+      .select('id', 'ownerId', 'slug')
+      .first();
     // A deleted account has no owner left to tell.
     return publication?.ownerId ? { ...publication, ownerId: publication.ownerId } : null;
   }
@@ -261,10 +264,12 @@ export class PublicationsRepository {
     generationJobId: string | null;
     status: PublicationStatus;
   } | null> {
-    const publication = await this.prisma.threadPublication.findFirst({
-      where: { id: publicationId, ownerId },
-      select: { id: true, ownerId: true, generationJobId: true, status: true },
-    });
+    const publication = await this.prisma.orm.public.ThreadPublication.where({
+      id: publicationId,
+      ownerId,
+    })
+      .select('id', 'ownerId', 'generationJobId', 'status')
+      .first();
     return publication?.ownerId === ownerId ? { ...publication, ownerId } : null;
   }
 
@@ -279,7 +284,8 @@ export class PublicationsRepository {
     },
   ): Promise<void> {
     // The flag is stored only when true, so every other article keeps the content it always had.
-    const gaps = draft.gapsDisclosed === true ? { gapsDisclosed: true } : {};
+    const gaps: Record<string, boolean> =
+      draft.gapsDisclosed === true ? { gapsDisclosed: true } : {};
     const serializedContent = JSON.stringify({
       markdown: draft.markdown,
       citations: draft.citations,
@@ -293,15 +299,15 @@ export class PublicationsRepository {
       safety.approved &&
       draft.judgeScore >= MIN_PUBLICATION_JUDGE_SCORE &&
       draft.criticScore >= MIN_PUBLICATION_CRITIC_SCORE;
-    await this.prisma.$transaction(async (transaction) => {
-      const publication = await transaction.threadPublication.findUnique({
-        where: { id: publicationId },
-        select: { status: true },
-      });
+    await this.prisma.transaction(async (transaction) => {
+      const publication = await transaction.orm.public.ThreadPublication.where({
+        id: publicationId,
+      })
+        .select('status')
+        .first();
       if (publication?.status !== PublicationStatus.DRAFT) return;
       const title = derivePublicationTitle(draft.markdown);
-      await transaction.threadPublicationRevision.upsert({
-        where: { publicationId_revision: { publicationId, revision: 1 } },
+      await transaction.orm.public.ThreadPublicationRevision.upsert({
         create: {
           publicationId,
           revision: 1,
@@ -321,12 +327,13 @@ export class PublicationsRepository {
           indexEligible: reviewReady,
         },
         update: {},
+        conflictOn: ['publicationId', 'revision'],
       });
       if (reviewReady) {
-        await transaction.threadPublication.updateMany({
-          where: { id: publicationId, status: PublicationStatus.DRAFT },
-          data: { status: PublicationStatus.READY_FOR_REVIEW },
-        });
+        await transaction.orm.public.ThreadPublication.where({
+          id: publicationId,
+          status: PublicationStatus.DRAFT,
+        }).updateAndCount({ status: PublicationStatus.READY_FOR_REVIEW });
       }
     });
   }
@@ -342,23 +349,22 @@ export class PublicationsRepository {
     publicationId: string,
     ownerId: string,
   ): Promise<PublishOutcome | null> {
-    return this.prisma.$transaction(async (transaction) => {
+    return this.prisma.transaction(async (transaction) => {
       for (let pass = 0; pass < PUBLISH_RACE_PASSES; pass += 1) {
-        const owned = await transaction.threadPublication.findFirst({
-          where: { id: publicationId, ownerId },
-          select: {
-            id: true,
-            slug: true,
-            status: true,
-            publishedAt: true,
-            revisions: {
-              where: PUBLISHABLE_REVISION_WHERE,
-              orderBy: { revision: 'desc' },
-              take: 1,
-              select: { id: true, title: true, content: true, reviewStatus: true },
-            },
-          },
-        });
+        const owned = await transaction.orm.public.ThreadPublication.where({
+          id: publicationId,
+          ownerId,
+        })
+          .select('id', 'slug', 'status', 'publishedAt')
+          .include('revisions', (revisions) =>
+            revisions
+              .where(PUBLISHABLE_REVISION_WHERE)
+              .where((revision) => revision.reviewStatus.in(PUBLISHABLE_REVIEW_STATUSES))
+              .select('id', 'title', 'content', 'reviewStatus')
+              .orderBy((revision) => revision.revision.desc())
+              .limit(1),
+          )
+          .first();
         if (!owned) return null;
         if (owned.status === PublicationStatus.REVOKED) return { kind: 'REVOKED' };
         const revision = owned.revisions[0];
@@ -387,31 +393,40 @@ export class PublicationsRepository {
             };
           }
           const publishedAt = new Date();
-          const again = await transaction.threadPublication.updateMany({
-            where: { id: publicationId, ownerId, status: { in: REPUBLISHABLE_STATUSES } },
-            data: { status: PublicationStatus.PUBLISHED, publishedAt, ...firstSlug },
-          });
-          if (again.count === 1) {
+          const again = await transaction.orm.public.ThreadPublication.where({
+            id: publicationId,
+            ownerId,
+          })
+            .where((publication) => publication.status.in(REPUBLISHABLE_STATUSES))
+            .updateAndCount({ status: PublicationStatus.PUBLISHED, publishedAt, ...firstSlug });
+          if (again === 1) {
             return { kind: 'PUBLISHED', publication: view(publishedAt), newlyPublished: true };
           }
           continue;
         }
 
-        const approved = await transaction.threadPublicationRevision.updateMany({
-          where: { id: revision.id, reviewStatus: RevisionReviewStatus.READY_FOR_REVIEW },
-          data: { reviewStatus: RevisionReviewStatus.OWNER_APPROVED, ownerApprovedAt: new Date() },
+        const approved = await transaction.orm.public.ThreadPublicationRevision.where({
+          id: revision.id,
+          reviewStatus: RevisionReviewStatus.READY_FOR_REVIEW,
+        }).updateAndCount({
+          reviewStatus: RevisionReviewStatus.OWNER_APPROVED,
+          ownerApprovedAt: new Date(),
         });
         // Another request approved it first: read again and answer from what it committed.
-        if (approved.count !== 1) continue;
+        if (approved !== 1) continue;
         const publishedAt = new Date();
-        const published = await transaction.threadPublication.updateMany({
-          where: { id: publicationId, ownerId, status: { in: REPUBLISHABLE_STATUSES } },
-          data: { status: PublicationStatus.PUBLISHED, publishedAt, ...firstSlug },
-        });
-        if (published.count !== 1) {
-          await transaction.threadPublicationRevision.updateMany({
-            where: { id: revision.id },
-            data: { reviewStatus: RevisionReviewStatus.READY_FOR_REVIEW, ownerApprovedAt: null },
+        const published = await transaction.orm.public.ThreadPublication.where({
+          id: publicationId,
+          ownerId,
+        })
+          .where((publication) => publication.status.in(REPUBLISHABLE_STATUSES))
+          .updateAndCount({ status: PublicationStatus.PUBLISHED, publishedAt, ...firstSlug });
+        if (published !== 1) {
+          await transaction.orm.public.ThreadPublicationRevision.where({
+            id: revision.id,
+          }).updateAndCount({
+            reviewStatus: RevisionReviewStatus.READY_FOR_REVIEW,
+            ownerApprovedAt: null,
           });
           return { kind: 'NOT_READY' };
         }
@@ -427,30 +442,30 @@ export class PublicationsRepository {
     input: EditPublicationRevisionDto,
     safety: PublicationSafetyResult,
   ): Promise<EditedRevisionRecord | null> {
-    return this.prisma.$transaction(async (transaction) => {
-      const priorRequest = await transaction.threadPublicationRevision.findUnique({
-        where: { editIdempotencyKey: input.idempotencyKey },
-        select: {
-          id: true,
-          revision: true,
-          reviewStatus: true,
-          safetyStatus: true,
-          safetyReasons: true,
-          editRequestHash: true,
-          revalidationJobId: true,
-          publication: {
-            select: { id: true, ownerId: true, generationJobId: true },
-          },
-        },
-      });
+    return this.prisma.transaction(async (transaction) => {
+      const priorRequest = await transaction.orm.public.ThreadPublicationRevision.where({
+        editIdempotencyKey: input.idempotencyKey,
+      })
+        .select(
+          'id',
+          'revision',
+          'reviewStatus',
+          'safetyStatus',
+          'safetyReasons',
+          'editRequestHash',
+          'revalidationJobId',
+        )
+        .include('publication', (publication) =>
+          publication.select('id', 'ownerId', 'generationJobId'),
+        )
+        .first();
       if (priorRequest) {
-        return priorRequest.publication.id === publicationId &&
-          priorRequest.publication.ownerId === ownerId &&
-          priorRequest.publication.generationJobId
+        const { publication: prior } = withRelation(priorRequest, 'publication');
+        return prior.id === publicationId && prior.ownerId === ownerId && prior.generationJobId
           ? {
               id: priorRequest.id,
               revision: priorRequest.revision,
-              generationJobId: priorRequest.publication.generationJobId,
+              generationJobId: prior.generationJobId,
               revalidationJobId: priorRequest.revalidationJobId,
               reviewStatus: priorRequest.reviewStatus,
               safetyApproved: priorRequest.safetyStatus === PublicationSafetyStatus.APPROVED,
@@ -461,40 +476,30 @@ export class PublicationsRepository {
           : null;
       }
 
-      const publication = await transaction.threadPublication.findFirst({
-        where: {
-          id: publicationId,
-          ownerId,
-          // A DRAFT that already holds a stored revision (blocked by the safety scan, or failed
-          // its review) is editable too: the owner must be able to remove the offending passage.
-          OR: [
-            {
-              status: {
-                in: [
-                  PublicationStatus.READY_FOR_REVIEW,
-                  PublicationStatus.PUBLISHED,
-                  PublicationStatus.UNPUBLISHED,
-                ],
-              },
-            },
-            { status: PublicationStatus.DRAFT, revisions: { some: {} } },
-          ],
-          generationJobId: { not: null },
-        },
-        select: { id: true, ownerId: true, generationJobId: true, status: true },
-      });
+      const publication = await transaction.orm.public.ThreadPublication.where({
+        id: publicationId,
+        ownerId,
+      })
+        .where((candidate) =>
+          and(
+            or(
+              candidate.status.in([
+                PublicationStatus.READY_FOR_REVIEW,
+                PublicationStatus.PUBLISHED,
+                PublicationStatus.UNPUBLISHED,
+              ]),
+              and(candidate.status.eq(PublicationStatus.DRAFT), candidate.revisions.some()),
+            ),
+            candidate.generationJobId.isNotNull(),
+          ),
+        )
+        .select('id', 'ownerId', 'generationJobId', 'status')
+        .first();
       if (!publication?.generationJobId) return null;
-      const latest = await transaction.threadPublicationRevision.findFirst({
-        where: { publicationId },
-        orderBy: { revision: 'desc' },
-        select: {
-          id: true,
-          revision: true,
-          reviewStatus: true,
-          revalidationJobId: true,
-          content: true,
-        },
-      });
+      const latest = await transaction.orm.public.ThreadPublicationRevision.where({ publicationId })
+        .select('id', 'revision', 'reviewStatus', 'revalidationJobId', 'content')
+        .orderBy((revision) => revision.revision.desc())
+        .first();
       if (!latest) return null;
       if (
         latest.reviewStatus === RevisionReviewStatus.PENDING &&
@@ -523,29 +528,26 @@ export class PublicationsRepository {
           : {}),
       };
       const title = derivePublicationTitle(input.markdown);
-      const revision = await transaction.threadPublicationRevision.create({
-        data: {
-          publicationId,
-          revision: latest.revision + 1,
-          title,
-          content,
-          contentHash: hashPublicationContent(content),
-          editIdempotencyKey: input.idempotencyKey,
-          editRequestHash: this.hashEditRequest(input),
-          reviewStatus: RevisionReviewStatus.PENDING,
-          safetyStatus: safety.approved
-            ? PublicationSafetyStatus.APPROVED
-            : PublicationSafetyStatus.REVIEW_REQUIRED,
-          safetyReasons: safety.reasons,
-          indexEligible: false,
-        },
-        select: {
-          id: true,
-          revision: true,
-          reviewStatus: true,
-          safetyStatus: true,
-          safetyReasons: true,
-        },
+      const revision = await transaction.orm.public.ThreadPublicationRevision.select(
+        'id',
+        'revision',
+        'reviewStatus',
+        'safetyStatus',
+        'safetyReasons',
+      ).create({
+        publicationId,
+        revision: latest.revision + 1,
+        title,
+        content,
+        contentHash: hashPublicationContent(content),
+        editIdempotencyKey: input.idempotencyKey,
+        editRequestHash: this.hashEditRequest(input),
+        reviewStatus: RevisionReviewStatus.PENDING,
+        safetyStatus: safety.approved
+          ? PublicationSafetyStatus.APPROVED
+          : PublicationSafetyStatus.REVIEW_REQUIRED,
+        safetyReasons: safety.reasons,
+        indexEligible: false,
       });
       return {
         id: revision.id,
@@ -567,16 +569,15 @@ export class PublicationsRepository {
     ownerId: string,
     revisionId: string,
   ): Promise<boolean> {
-    const removed = await this.prisma.threadPublicationRevision.deleteMany({
-      where: {
-        id: revisionId,
-        publicationId,
-        reviewStatus: RevisionReviewStatus.PENDING,
-        revalidationJobId: null,
-        publication: { ownerId },
-      },
-    });
-    return removed.count === 1;
+    const removed = await this.prisma.orm.public.ThreadPublicationRevision.where({
+      id: revisionId,
+      publicationId,
+      reviewStatus: RevisionReviewStatus.PENDING,
+      revalidationJobId: null,
+    })
+      .where((revision) => revision.publication.some({ ownerId }))
+      .deleteAndCount();
+    return removed === 1;
   }
 
   /** True when an approved, index-eligible revision exists, which is what Publish needs. */
@@ -588,19 +589,23 @@ export class PublicationsRepository {
     publicationId: string,
     ownerId: string,
   ): Promise<LatestRevisionDraft | null> {
-    const found = await this.prisma.threadPublicationRevision.findFirst({
-      where: {
-        publicationId,
-        publication: { ownerId },
-        reviewStatus: {
-          in: [RevisionReviewStatus.READY_FOR_REVIEW, RevisionReviewStatus.OWNER_APPROVED],
-        },
-        safetyStatus: PublicationSafetyStatus.APPROVED,
-        indexEligible: true,
-      },
-      orderBy: { revision: 'desc' },
-      select: { content: true, contentHash: true, judgeScore: true, criticScore: true },
-    });
+    const found = await this.prisma.orm.public.ThreadPublicationRevision.where({
+      publicationId,
+      safetyStatus: PublicationSafetyStatus.APPROVED,
+      indexEligible: true,
+    })
+      .where((revision) =>
+        and(
+          revision.publication.some({ ownerId }),
+          revision.reviewStatus.in([
+            RevisionReviewStatus.READY_FOR_REVIEW,
+            RevisionReviewStatus.OWNER_APPROVED,
+          ]),
+        ),
+      )
+      .select('content', 'contentHash', 'judgeScore', 'criticScore')
+      .orderBy((revision) => revision.revision.desc())
+      .first();
     if (!found) return null;
     const content = latestRevisionContentSchema.safeParse(found.content);
     if (!content.success) return null;
@@ -623,11 +628,11 @@ export class PublicationsRepository {
     markdown: string;
     citations: Array<{ evidenceId: string; url: string }>;
   } | null> {
-    const found = await this.prisma.threadPublicationRevision.findFirst({
-      where: { publicationId, publication: { ownerId } },
-      orderBy: { revision: 'desc' },
-      select: { content: true, safetyStatus: true },
-    });
+    const found = await this.prisma.orm.public.ThreadPublicationRevision.where({ publicationId })
+      .where((revision) => revision.publication.some({ ownerId }))
+      .select('content', 'safetyStatus')
+      .orderBy((revision) => revision.revision.desc())
+      .first();
     if (!found) return null;
     const content = latestRevisionContentSchema.safeParse(found.content);
     if (!content.success) return null;
@@ -639,18 +644,22 @@ export class PublicationsRepository {
   }
 
   async hasPublishableRevision(publicationId: string, ownerId: string): Promise<boolean> {
-    const found = await this.prisma.threadPublicationRevision.findFirst({
-      where: {
-        publicationId,
-        publication: { ownerId },
-        reviewStatus: {
-          in: [RevisionReviewStatus.READY_FOR_REVIEW, RevisionReviewStatus.OWNER_APPROVED],
-        },
-        safetyStatus: PublicationSafetyStatus.APPROVED,
-        indexEligible: true,
-      },
-      select: { id: true },
-    });
+    const found = await this.prisma.orm.public.ThreadPublicationRevision.where({
+      publicationId,
+      safetyStatus: PublicationSafetyStatus.APPROVED,
+      indexEligible: true,
+    })
+      .where((revision) =>
+        and(
+          revision.publication.some({ ownerId }),
+          revision.reviewStatus.in([
+            RevisionReviewStatus.READY_FOR_REVIEW,
+            RevisionReviewStatus.OWNER_APPROVED,
+          ]),
+        ),
+      )
+      .select('id')
+      .first();
     return found !== null;
   }
 
@@ -660,21 +669,22 @@ export class PublicationsRepository {
     revisionId: string,
     revalidationJobId: string,
   ): Promise<boolean> {
-    const attached = await this.prisma.threadPublicationRevision.updateMany({
-      where: {
-        id: revisionId,
-        publicationId,
-        reviewStatus: RevisionReviewStatus.PENDING,
-        revalidationJobId: null,
-        publication: { ownerId },
-      },
-      data: { revalidationJobId },
-    });
-    if (attached.count === 1) return true;
-    const current = await this.prisma.threadPublicationRevision.findFirst({
-      where: { id: revisionId, publicationId, publication: { ownerId } },
-      select: { revalidationJobId: true },
-    });
+    const attached = await this.prisma.orm.public.ThreadPublicationRevision.where({
+      id: revisionId,
+      publicationId,
+      reviewStatus: RevisionReviewStatus.PENDING,
+      revalidationJobId: null,
+    })
+      .where((revision) => revision.publication.some({ ownerId }))
+      .updateAndCount({ revalidationJobId });
+    if (attached === 1) return true;
+    const current = await this.prisma.orm.public.ThreadPublicationRevision.where({
+      id: revisionId,
+      publicationId,
+    })
+      .where((revision) => revision.publication.some({ ownerId }))
+      .select('revalidationJobId')
+      .first();
     return current?.revalidationJobId === revalidationJobId;
   }
 
@@ -683,11 +693,11 @@ export class PublicationsRepository {
     publicationId: string,
     ownerId: string,
   ): Promise<{ id: string; contentHash: string } | null> {
-    const latest = await this.prisma.threadPublicationRevision.findFirst({
-      where: { publicationId, publication: { ownerId } },
-      orderBy: { revision: 'desc' },
-      select: { id: true, contentHash: true, reviewStatus: true, revalidationJobId: true },
-    });
+    const latest = await this.prisma.orm.public.ThreadPublicationRevision.where({ publicationId })
+      .where((revision) => revision.publication.some({ ownerId }))
+      .select('id', 'contentHash', 'reviewStatus', 'revalidationJobId')
+      .orderBy((revision) => revision.revision.desc())
+      .first();
     return latest?.reviewStatus === RevisionReviewStatus.PENDING &&
       latest.revalidationJobId !== null
       ? { id: latest.id, contentHash: latest.contentHash }
@@ -699,16 +709,13 @@ export class PublicationsRepository {
     revisionId: string,
     ownerId: string,
   ): Promise<OwnedRevisionReviewRecord | null> {
-    const revision = await this.prisma.threadPublicationRevision.findFirst({
-      where: { id: revisionId, publicationId, publication: { ownerId } },
-      select: {
-        contentHash: true,
-        reviewStatus: true,
-        safetyStatus: true,
-        safetyReasons: true,
-        revalidationJobId: true,
-      },
-    });
+    const revision = await this.prisma.orm.public.ThreadPublicationRevision.where({
+      id: revisionId,
+      publicationId,
+    })
+      .where((candidate) => candidate.publication.some({ ownerId }))
+      .select('contentHash', 'reviewStatus', 'safetyStatus', 'safetyReasons', 'revalidationJobId')
+      .first();
     return revision
       ? {
           ...revision,
@@ -729,16 +736,15 @@ export class PublicationsRepository {
       criticScore: number | null;
     },
   ): Promise<void> {
-    await this.prisma.$transaction(async (transaction) => {
-      const updated = await transaction.threadPublicationRevision.updateMany({
-        where: {
-          id: revisionId,
-          publicationId,
-          contentHash: result.contentHash,
-          reviewStatus: RevisionReviewStatus.PENDING,
-          publication: { ownerId },
-        },
-        data: {
+    await this.prisma.transaction(async (transaction) => {
+      const updated = await transaction.orm.public.ThreadPublicationRevision.where({
+        id: revisionId,
+        publicationId,
+        contentHash: result.contentHash,
+        reviewStatus: RevisionReviewStatus.PENDING,
+      })
+        .where((revision) => revision.publication.some({ ownerId }))
+        .updateAndCount({
           reviewStatus: result.ready
             ? RevisionReviewStatus.READY_FOR_REVIEW
             : RevisionReviewStatus.STALE,
@@ -747,68 +753,63 @@ export class PublicationsRepository {
           validatedAt: new Date(),
           safetyStatus: PublicationSafetyStatus.APPROVED,
           indexEligible: result.ready,
-        },
-      });
-      if (updated.count === 1 && result.ready) {
+        });
+      if (updated === 1 && result.ready) {
         // The new revision passed: only now do the older unpublished approvals go stale.
-        const passed = await transaction.threadPublicationRevision.findUnique({
-          where: { id: revisionId },
-          select: { revision: true },
-        });
-        await transaction.threadPublicationRevision.updateMany({
-          where: {
-            publicationId,
-            reviewStatus: RevisionReviewStatus.READY_FOR_REVIEW,
-            revision: { lt: passed?.revision ?? 0 },
-          },
-          data: { reviewStatus: RevisionReviewStatus.STALE, indexEligible: false },
-        });
-        await transaction.threadPublication.updateMany({
-          where: {
-            id: publicationId,
-            ownerId,
-            status: { in: [PublicationStatus.READY_FOR_REVIEW, PublicationStatus.DRAFT] },
-          },
-          data: { status: PublicationStatus.READY_FOR_REVIEW },
-        });
+        const passed = await transaction.orm.public.ThreadPublicationRevision.where({
+          id: revisionId,
+        })
+          .select('revision')
+          .first();
+        await transaction.orm.public.ThreadPublicationRevision.where({
+          publicationId,
+          reviewStatus: RevisionReviewStatus.READY_FOR_REVIEW,
+        })
+          .where((revision) => revision.revision.lt(passed?.revision ?? 0))
+          .updateAndCount({ reviewStatus: RevisionReviewStatus.STALE, indexEligible: false });
+        await transaction.orm.public.ThreadPublication.where({ id: publicationId, ownerId })
+          .where((publication) =>
+            publication.status.in([PublicationStatus.READY_FOR_REVIEW, PublicationStatus.DRAFT]),
+          )
+          .updateAndCount({ status: PublicationStatus.READY_FOR_REVIEW });
       }
     });
   }
 
   async findPublic(slug: string): Promise<PublicPublicationRecord | null> {
-    const publication = await this.prisma.threadPublication.findFirst({
-      where: {
-        slug,
-        status: PublicationStatus.PUBLISHED,
-        revisions: {
-          some: {
+    const publication = await this.prisma.orm.public.ThreadPublication.where({
+      slug,
+      status: PublicationStatus.PUBLISHED,
+    })
+      .where((candidate) =>
+        candidate.revisions.some({
+          reviewStatus: RevisionReviewStatus.OWNER_APPROVED,
+          safetyStatus: PublicationSafetyStatus.APPROVED,
+          indexEligible: true,
+        }),
+      )
+      .select(
+        'id',
+        'slug',
+        'ownerId',
+        'contentLocale',
+        'publicationType',
+        'publishedAt',
+        'viewCount',
+        'readerCount',
+      )
+      .include('revisions', (revisions) =>
+        revisions
+          .where({
             reviewStatus: RevisionReviewStatus.OWNER_APPROVED,
             safetyStatus: PublicationSafetyStatus.APPROVED,
             indexEligible: true,
-          },
-        },
-      },
-      select: {
-        id: true,
-        slug: true,
-        ownerId: true,
-        contentLocale: true,
-        publicationType: true,
-        publishedAt: true,
-        viewCount: true,
-        readerCount: true,
-        revisions: {
-          where: {
-            reviewStatus: RevisionReviewStatus.OWNER_APPROVED,
-            safetyStatus: PublicationSafetyStatus.APPROVED,
-            indexEligible: true,
-          },
-          orderBy: { revision: 'desc' },
-          take: 1,
-          select: { revision: true, title: true, content: true },
-        },
-      },
-    });
+          })
+          .select('revision', 'title', 'content')
+          .orderBy((revision) => revision.revision.desc())
+          .limit(1),
+      )
+      .first();
     const revision = publication?.revisions[0];
     const content = z
       .object({
@@ -850,7 +851,9 @@ export class PublicationsRepository {
   }
 
   async countPublicDiscoveries(contentLocale: Locale | null): Promise<number> {
-    return this.prisma.threadPublication.count({ where: this.publicIndexFilter(contentLocale) });
+    return this.publicIndex(contentLocale)
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 
   async findPublicDiscoveries(
@@ -858,37 +861,34 @@ export class PublicationsRepository {
     cursor: { slug: string; publishedAt: Date } | null,
     take: number,
   ): Promise<PublicPublicationDiscoveryItem[]> {
-    const rows = await this.prisma.threadPublication.findMany({
-      where: {
-        ...this.publicIndexFilter(contentLocale),
-        ...(cursor
-          ? {
-              OR: [
-                { publishedAt: { lt: cursor.publishedAt } },
-                { publishedAt: cursor.publishedAt, slug: { lt: cursor.slug } },
-              ],
-            }
-          : {}),
-      },
-      orderBy: [{ publishedAt: 'desc' }, { slug: 'desc' }],
-      take,
-      select: {
-        slug: true,
-        contentLocale: true,
-        publicationType: true,
-        publishedAt: true,
-        revisions: {
-          where: {
-            reviewStatus: RevisionReviewStatus.OWNER_APPROVED,
-            safetyStatus: PublicationSafetyStatus.APPROVED,
-            indexEligible: true,
-          },
-          orderBy: { revision: 'desc' },
-          take: 1,
-          select: { title: true, content: true },
-        },
-      },
-    });
+    const rows = await this.publicIndex(contentLocale)
+      .with((query) =>
+        cursor
+          ? query.where((publication) =>
+              or(
+                publication.publishedAt.lt(cursor.publishedAt),
+                and(
+                  publication.publishedAt.eq(cursor.publishedAt),
+                  publication.slug.lt(cursor.slug),
+                ),
+              ),
+            )
+          : query,
+      )
+      .select('slug', 'contentLocale', 'publicationType', 'publishedAt')
+      .include('revisions', (revisions) =>
+        revisions
+          .where(PUBLIC_REVISION_WHERE)
+          .select('title', 'content')
+          .orderBy((revision) => revision.revision.desc())
+          .limit(1),
+      )
+      .orderBy([
+        (publication) => publication.publishedAt.desc(),
+        (publication) => publication.slug.desc(),
+      ])
+      .limit(take)
+      .all();
 
     return rows.flatMap((row) => {
       const revision = row.revisions[0];
@@ -913,39 +913,33 @@ export class PublicationsRepository {
     skip: number,
     take: number,
   ): Promise<PublicPublicationSitemapItem[]> {
-    const rows = await this.prisma.threadPublication.findMany({
-      where: this.publicIndexFilter(contentLocale),
-      orderBy: [{ publishedAt: 'desc' }, { slug: 'desc' }],
-      skip,
-      take,
-      select: { slug: true, publishedAt: true },
-    });
+    const rows = await this.publicIndex(contentLocale)
+      .select('slug', 'publishedAt')
+      .orderBy([
+        (publication) => publication.publishedAt.desc(),
+        (publication) => publication.slug.desc(),
+      ])
+      .offset(skip)
+      .limit(take)
+      .all();
     return rows.flatMap((row) =>
       row.publishedAt ? [{ slug: row.slug, publishedAt: row.publishedAt }] : [],
     );
   }
 
-  private publicIndexFilter(contentLocale: Locale | null): Prisma.ThreadPublicationWhereInput {
-    return {
-      status: PublicationStatus.PUBLISHED,
-      ...(contentLocale === null ? {} : { contentLocale }),
-      publishedAt: { not: null },
-      revisions: {
-        some: {
-          reviewStatus: RevisionReviewStatus.OWNER_APPROVED,
-          safetyStatus: PublicationSafetyStatus.APPROVED,
-          indexEligible: true,
-        },
-      },
-    };
+  private publicIndex(contentLocale: Locale | null): PrismaModels['ThreadPublication'] {
+    return visiblePublications(this.prisma.orm.public)
+      .where((publication) => publication.publishedAt.isNotNull())
+      .with((query) => (contentLocale === null ? query : query.where({ contentLocale })));
   }
 
   async unpublishOwned(publicationId: string, ownerId: string): Promise<boolean> {
-    const result = await this.prisma.threadPublication.updateMany({
-      where: { id: publicationId, ownerId, status: PublicationStatus.PUBLISHED },
-      data: { status: PublicationStatus.UNPUBLISHED, publishedAt: null },
-    });
-    return result.count === 1;
+    const result = await this.prisma.orm.public.ThreadPublication.where({
+      id: publicationId,
+      ownerId,
+      status: PublicationStatus.PUBLISHED,
+    }).updateAndCount({ status: PublicationStatus.UNPUBLISHED, publishedAt: null });
+    return result === 1;
   }
 
   /** Points a still-draft publication at a fresh job; false when it moved on or is not the owner's. */
@@ -955,49 +949,45 @@ export class PublicationsRepository {
     previousJobId: string,
     newJobId: string,
   ): Promise<boolean> {
-    const result = await this.prisma.threadPublication.updateMany({
-      where: {
-        id: publicationId,
-        ownerId,
-        generationJobId: previousJobId,
-        status: PublicationStatus.DRAFT,
-      },
-      // A new job starts the state over; the failure of the previous one no longer applies.
-      data: {
-        generationJobId: newJobId,
-        generationState: PublicationGenerationState.GENERATING,
-        generationFailureCode: null,
-        generationFailureStep: null,
-        generationFailureRetryable: null,
-        generationStateCheckedAt: null,
-      },
+    const result = await this.prisma.orm.public.ThreadPublication.where({
+      id: publicationId,
+      ownerId,
+      generationJobId: previousJobId,
+      status: PublicationStatus.DRAFT,
+    }).updateAndCount({
+      generationJobId: newJobId,
+      generationState: PublicationGenerationState.GENERATING,
+      generationFailureCode: null,
+      generationFailureStep: null,
+      generationFailureRetryable: null,
+      generationStateCheckedAt: null,
     });
-    return result.count === 1;
+    return result === 1;
   }
 
   /** Removes a DRAFT, READY_FOR_REVIEW or UNPUBLISHED publication (never PUBLISHED or REVOKED); revisions and community rows cascade. */
   async deleteOwnedUnpublished(publicationId: string, ownerId: string): Promise<boolean> {
-    const result = await this.prisma.threadPublication.deleteMany({
-      where: {
-        id: publicationId,
-        ownerId,
-        status: { in: [...OWNER_DELETABLE_PUBLICATION_STATUSES] },
-      },
-    });
-    return result.count === 1;
+    const result = await this.prisma.orm.public.ThreadPublication.where({
+      id: publicationId,
+      ownerId,
+    })
+      .where((publication) => publication.status.in([...OWNER_DELETABLE_PUBLICATION_STATUSES]))
+      .deleteAndCount();
+    return result === 1;
   }
 
   async findOwnedExport(publicationId: string, ownerId: string): Promise<PublicationExport | null> {
-    const publication = await this.prisma.threadPublication.findFirst({
-      where: { id: publicationId, ownerId },
-      select: {
-        revisions: {
-          orderBy: { revision: 'desc' },
-          take: 1,
-          select: { title: true, content: true },
-        },
-      },
-    });
+    const publication = await this.prisma.orm.public.ThreadPublication.where({
+      id: publicationId,
+      ownerId,
+    })
+      .include('revisions', (revisions) =>
+        revisions
+          .select('title', 'content')
+          .orderBy((revision) => revision.revision.desc())
+          .limit(1),
+      )
+      .first();
     const revision = publication?.revisions[0];
     const content = z
       .object({
@@ -1019,25 +1009,30 @@ export class PublicationsRepository {
     userId: string,
     input: SetPublicationReactionDto,
   ): Promise<PublicationReactionSummary | null> {
-    return this.prisma.$transaction(async (transaction) => {
-      const publication = await transaction.threadPublication.findFirst({
-        where: this.publicPublicationWhere(slug),
-        select: { id: true },
-      });
+    return this.prisma.transaction(async (transaction) => {
+      const publication = await publicPublications(transaction.orm.public, slug)
+        .select('id')
+        .first();
       if (!publication) return null;
       const value = input.value as PublicationReactionValue;
-      await transaction.threadPublicationReaction.upsert({
-        where: { publicationId_userId: { publicationId: publication.id, userId } },
+      await transaction.orm.public.ThreadPublicationReaction.upsert({
         create: { publicationId: publication.id, userId, value },
         update: { value },
+        conflictOn: ['publicationId', 'userId'],
       });
       const [likes, dislikes] = await Promise.all([
-        transaction.threadPublicationReaction.count({
-          where: { publicationId: publication.id, value: PublicationReactionValue.LIKE },
-        }),
-        transaction.threadPublicationReaction.count({
-          where: { publicationId: publication.id, value: PublicationReactionValue.DISLIKE },
-        }),
+        transaction.orm.public.ThreadPublicationReaction.where({
+          publicationId: publication.id,
+          value: PublicationReactionValue.LIKE,
+        })
+          .aggregate((agg) => ({ total: agg.count() }))
+          .then(({ total }) => total),
+        transaction.orm.public.ThreadPublicationReaction.where({
+          publicationId: publication.id,
+          value: PublicationReactionValue.DISLIKE,
+        })
+          .aggregate((agg) => ({ total: agg.count() }))
+          .then(({ total }) => total),
       ]);
       return { likes, dislikes, viewerReaction: input.value };
     });
@@ -1047,22 +1042,28 @@ export class PublicationsRepository {
     slug: string,
     userId: string,
   ): Promise<PublicationReactionSummary | null> {
-    return this.prisma.$transaction(async (transaction) => {
-      const publication = await transaction.threadPublication.findFirst({
-        where: this.publicPublicationWhere(slug),
-        select: { id: true },
-      });
+    return this.prisma.transaction(async (transaction) => {
+      const publication = await publicPublications(transaction.orm.public, slug)
+        .select('id')
+        .first();
       if (!publication) return null;
-      await transaction.threadPublicationReaction.deleteMany({
-        where: { publicationId: publication.id, userId },
-      });
+      await transaction.orm.public.ThreadPublicationReaction.where({
+        publicationId: publication.id,
+        userId,
+      }).deleteAndCount();
       const [likes, dislikes] = await Promise.all([
-        transaction.threadPublicationReaction.count({
-          where: { publicationId: publication.id, value: PublicationReactionValue.LIKE },
-        }),
-        transaction.threadPublicationReaction.count({
-          where: { publicationId: publication.id, value: PublicationReactionValue.DISLIKE },
-        }),
+        transaction.orm.public.ThreadPublicationReaction.where({
+          publicationId: publication.id,
+          value: PublicationReactionValue.LIKE,
+        })
+          .aggregate((agg) => ({ total: agg.count() }))
+          .then(({ total }) => total),
+        transaction.orm.public.ThreadPublicationReaction.where({
+          publicationId: publication.id,
+          value: PublicationReactionValue.DISLIKE,
+        })
+          .aggregate((agg) => ({ total: agg.count() }))
+          .then(({ total }) => total),
       ]);
       return { likes, dislikes, viewerReaction: null };
     });
@@ -1072,23 +1073,28 @@ export class PublicationsRepository {
     slug: string,
     viewerId: string | undefined,
   ): Promise<PublicationReactionSummary | null> {
-    const publication = await this.prisma.threadPublication.findFirst({
-      where: this.publicPublicationWhere(slug),
-      select: { id: true },
-    });
+    const publication = await publicPublications(this.prisma.orm.public, slug).select('id').first();
     if (!publication) return null;
     const [likes, dislikes, viewer] = await Promise.all([
-      this.prisma.threadPublicationReaction.count({
-        where: { publicationId: publication.id, value: PublicationReactionValue.LIKE },
-      }),
-      this.prisma.threadPublicationReaction.count({
-        where: { publicationId: publication.id, value: PublicationReactionValue.DISLIKE },
-      }),
+      this.prisma.orm.public.ThreadPublicationReaction.where({
+        publicationId: publication.id,
+        value: PublicationReactionValue.LIKE,
+      })
+        .aggregate((agg) => ({ total: agg.count() }))
+        .then(({ total }) => total),
+      this.prisma.orm.public.ThreadPublicationReaction.where({
+        publicationId: publication.id,
+        value: PublicationReactionValue.DISLIKE,
+      })
+        .aggregate((agg) => ({ total: agg.count() }))
+        .then(({ total }) => total),
       viewerId
-        ? this.prisma.threadPublicationReaction.findUnique({
-            where: { publicationId_userId: { publicationId: publication.id, userId: viewerId } },
-            select: { value: true },
+        ? this.prisma.orm.public.ThreadPublicationReaction.where({
+            publicationId: publication.id,
+            userId: viewerId,
           })
+            .select('value')
+            .first()
         : null,
     ]);
     return { likes, dislikes, viewerReaction: viewer?.value ?? null };
@@ -1103,37 +1109,45 @@ export class PublicationsRepository {
     requesterId: string,
     input: CreatePublicationChangeRequestDto,
   ): Promise<CreateChangeRequestOutcome> {
-    return this.prisma.$transaction(async (transaction) => {
-      const publication = await transaction.threadPublication.findFirst({
-        where: this.publicPublicationWhere(slug),
-        select: { id: true, ownerId: true },
-      });
+    return this.prisma.transaction(async (transaction) => {
+      const publication = await publicPublications(transaction.orm.public, slug)
+        .select('id', 'ownerId')
+        .first();
       if (!publication) return { kind: 'NOT_FOUND' };
       if (publication.ownerId === requesterId) return { kind: 'OWN_THREAD' };
-      await transaction.$queryRaw`SELECT id FROM thread_publications WHERE id = ${publication.id} FOR UPDATE`;
+      await transaction.query(
+        transaction.raw
+          .sql`SELECT id FROM thread_publications WHERE id = ${publication.id} FOR UPDATE`
+          .returnsRow({ id: 'pg/text@1' })
+          .build(),
+      );
       const [byThisPerson, onThisThread] = await Promise.all([
-        transaction.threadPublicationChangeRequest.count({
-          where: { publicationId: publication.id, requesterId, status: 'PENDING' },
-        }),
-        transaction.threadPublicationChangeRequest.count({
-          where: { publicationId: publication.id, status: 'PENDING' },
-        }),
+        transaction.orm.public.ThreadPublicationChangeRequest.where({
+          publicationId: publication.id,
+          requesterId,
+          status: 'PENDING',
+        })
+          .aggregate((agg) => ({ total: agg.count() }))
+          .then(({ total }) => total),
+        transaction.orm.public.ThreadPublicationChangeRequest.where({
+          publicationId: publication.id,
+          status: 'PENDING',
+        })
+          .aggregate((agg) => ({ total: agg.count() }))
+          .then(({ total }) => total),
       ]);
       if (byThisPerson >= MAX_PENDING_CHANGE_REQUESTS_PER_USER) return { kind: 'USER_LIMIT' };
       if (onThisThread >= MAX_PENDING_CHANGE_REQUESTS_PER_PUBLICATION) {
         return { kind: 'THREAD_LIMIT' };
       }
-      const request = await transaction.threadPublicationChangeRequest.create({
-        data: { publicationId: publication.id, requesterId, suggestion: input.suggestion },
-        select: {
-          id: true,
-          suggestion: true,
-          status: true,
-          ownerResponse: true,
-          acceptedRevisionId: true,
-          createdAt: true,
-        },
-      });
+      const request = await transaction.orm.public.ThreadPublicationChangeRequest.select(
+        'id',
+        'suggestion',
+        'status',
+        'ownerResponse',
+        'acceptedRevisionId',
+        'createdAt',
+      ).create({ publicationId: publication.id, requesterId, suggestion: input.suggestion });
       return { kind: 'CREATED', request };
     });
   }
@@ -1143,17 +1157,13 @@ export class PublicationsRepository {
     ownerId: string,
     requestId: string,
   ): Promise<PublicationChangeRequestView | null> {
-    return this.prisma.threadPublicationChangeRequest.findFirst({
-      where: { id: requestId, publicationId, publication: { ownerId } },
-      select: {
-        id: true,
-        suggestion: true,
-        status: true,
-        ownerResponse: true,
-        acceptedRevisionId: true,
-        createdAt: true,
-      },
-    });
+    return this.prisma.orm.public.ThreadPublicationChangeRequest.where({
+      id: requestId,
+      publicationId,
+    })
+      .where((request) => request.publication.some({ ownerId }))
+      .select('id', 'suggestion', 'status', 'ownerResponse', 'acceptedRevisionId', 'createdAt')
+      .first();
   }
 
   async resolveOwnedChangeRequest(
@@ -1163,20 +1173,18 @@ export class PublicationsRepository {
     input: ResolvePublicationChangeRequestDto,
     acceptedRevisionId: string | null,
   ): Promise<boolean> {
-    const result = await this.prisma.threadPublicationChangeRequest.updateMany({
-      where: {
-        id: requestId,
-        publicationId,
-        status: 'PENDING',
-        publication: { ownerId },
-      },
-      data: {
+    const result = await this.prisma.orm.public.ThreadPublicationChangeRequest.where({
+      id: requestId,
+      publicationId,
+      status: 'PENDING',
+    })
+      .where((request) => request.publication.some({ ownerId }))
+      .updateAndCount({
         status: input.status,
         ownerResponse: input.ownerResponse ?? null,
         acceptedRevisionId,
-      },
-    });
-    return result.count === 1;
+      });
+    return result === 1;
   }
 
   async createPublicReport(
@@ -1184,52 +1192,43 @@ export class PublicationsRepository {
     reporterId: string,
     input: CreatePublicationReportDto,
   ): Promise<{ id: string; status: 'OPEN' } | null> {
-    return this.prisma.$transaction(async (transaction) => {
-      const publication = await transaction.threadPublication.findFirst({
-        where: this.publicPublicationWhere(slug),
-        select: { id: true },
-      });
+    return this.prisma.transaction(async (transaction) => {
+      const publication = await publicPublications(transaction.orm.public, slug)
+        .select('id')
+        .first();
       if (!publication) return null;
       if (input.commentId) {
-        const comment = await transaction.threadPublicationComment.findFirst({
-          where: {
-            id: input.commentId,
-            publicationId: publication.id,
-            status: PublicationCommentStatus.VISIBLE,
-          },
-          select: { id: true },
-        });
+        const comment = await transaction.orm.public.ThreadPublicationComment.where({
+          id: input.commentId,
+          publicationId: publication.id,
+          status: PublicationCommentStatus.VISIBLE,
+        })
+          .select('id')
+          .first();
         if (!comment) return null;
       }
-      const report = await transaction.threadPublicationReport.create({
-        data: {
-          publicationId: publication.id,
-          commentId: input.commentId,
-          reporterId,
-          reason: input.reason,
-          details: input.details,
-        },
-        select: { id: true, status: true },
+      const report = await transaction.orm.public.ThreadPublicationReport.select(
+        'id',
+        'status',
+      ).create({
+        publicationId: publication.id,
+        commentId: input.commentId,
+        reporterId,
+        reason: input.reason,
+        details: input.details,
       });
       return { id: report.id, status: 'OPEN' as const };
     });
   }
 
   async findOpenModerationReports(limit = 100): Promise<ModerationReportView[]> {
-    return this.prisma.threadPublicationReport.findMany({
-      where: { status: PublicationReportStatus.OPEN },
-      orderBy: { createdAt: 'asc' },
-      take: limit,
-      select: {
-        id: true,
-        publicationId: true,
-        commentId: true,
-        reason: true,
-        details: true,
-        status: true,
-        createdAt: true,
-      },
-    });
+    return this.prisma.orm.public.ThreadPublicationReport.where({
+      status: PublicationReportStatus.OPEN,
+    })
+      .select('id', 'publicationId', 'commentId', 'reason', 'details', 'status', 'createdAt')
+      .orderBy((report) => report.createdAt.asc())
+      .limit(limit)
+      .all();
   }
 
   async resolveModerationReport(
@@ -1238,36 +1237,34 @@ export class PublicationsRepository {
     status: PublicationReportResolution,
     hideComment: boolean,
   ): Promise<boolean> {
-    return this.prisma.$transaction(async (transaction) => {
-      const report = await transaction.threadPublicationReport.findFirst({
-        where: { id: reportId, status: PublicationReportStatus.OPEN },
-        select: { id: true, commentId: true },
-      });
+    return this.prisma.transaction(async (transaction) => {
+      const report = await transaction.orm.public.ThreadPublicationReport.where({
+        id: reportId,
+        status: PublicationReportStatus.OPEN,
+      })
+        .select('id', 'commentId')
+        .first();
       if (!report) return false;
-      const updated = await transaction.threadPublicationReport.updateMany({
-        where: { id: reportId, status: PublicationReportStatus.OPEN },
-        data: {
-          status:
-            status === PublicationReportResolution.RESOLVED
-              ? PublicationReportStatus.RESOLVED
-              : PublicationReportStatus.DISMISSED,
-          moderatedBy: moderatorId,
-          moderatedAt: new Date(),
-        },
+      const updated = await transaction.orm.public.ThreadPublicationReport.where({
+        id: reportId,
+        status: PublicationReportStatus.OPEN,
+      }).updateAndCount({
+        status:
+          status === PublicationReportResolution.RESOLVED
+            ? PublicationReportStatus.RESOLVED
+            : PublicationReportStatus.DISMISSED,
+        moderatedBy: moderatorId,
+        moderatedAt: new Date(),
       });
-      if (updated.count !== 1) return false;
+      if (updated !== 1) return false;
       if (hideComment && report.commentId) {
-        await transaction.threadPublicationComment.updateMany({
-          where: { id: report.commentId, status: PublicationCommentStatus.VISIBLE },
-          data: { status: PublicationCommentStatus.HIDDEN },
-        });
+        await transaction.orm.public.ThreadPublicationComment.where({
+          id: report.commentId,
+          status: PublicationCommentStatus.VISIBLE,
+        }).updateAndCount({ status: PublicationCommentStatus.HIDDEN });
       }
       return true;
     });
-  }
-
-  private publicPublicationWhere(slug: string): Prisma.ThreadPublicationWhereInput {
-    return publicPublicationWhere(slug);
   }
 
   private hashEditRequest(input: EditPublicationRevisionDto): string {

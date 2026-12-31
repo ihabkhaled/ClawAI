@@ -1,7 +1,9 @@
+import { and } from '@prisma/orm-postgres/orm-client';
 import { Injectable } from '@nestjs/common';
 import { SubscriptionStatus } from '@claw/shared-types';
 
 import { type Subscription } from '../../../generated/prisma';
+import { outboxEventsOfUser } from '../../outbox/utilities/outbox-events-of-user.utility';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import {
   ACCOUNT_DELETION_BATCH_SIZE,
@@ -25,14 +27,15 @@ export class AccountDeletionRepository {
 
   /** Live subscriptions that still hold a provider id, read before anything is anonymised. */
   async findGatewayBoundSubscriptions(userId: string): Promise<Subscription[]> {
-    return this.prisma.subscription.findMany({
-      where: {
-        userId,
-        encryptedGatewaySubscriptionId: { not: null },
-        status: { in: LIVE_SUBSCRIPTION_STATUSES },
-      },
-      take: ACCOUNT_DELETION_MAX_GATEWAY_CANCELS,
-    });
+    return this.prisma.orm.public.Subscription.where({ userId })
+      .where((subscription) =>
+        and(
+          subscription.encryptedGatewaySubscriptionId.isNotNull(),
+          subscription.status.in(LIVE_SUBSCRIPTION_STATUSES),
+        ),
+      )
+      .limit(ACCOUNT_DELETION_MAX_GATEWAY_CANCELS)
+      .all();
   }
 
   /**
@@ -47,72 +50,70 @@ export class AccountDeletionRepository {
     const checkoutSessions = await purgeInBatches(
       async (take) =>
         (
-          await this.prisma.checkoutSession.findMany({
-            where: { userId },
-            select: { id: true },
-            take,
-          })
+          await this.prisma.orm.public.CheckoutSession.where({ userId })
+            .select('id')
+            .limit(take)
+            .all()
         ).map((row) => row.id),
       async (ids) =>
-        (await this.prisma.checkoutSession.deleteMany({ where: { userId, id: { in: ids } } }))
-          .count,
+        this.prisma.orm.public.CheckoutSession.where({ userId })
+          .where((session) => session.id.in(ids))
+          .deleteAndCount(),
       batch,
       cap,
     );
     const prorationQuotes = await purgeInBatches(
       async (take) =>
         (
-          await this.prisma.prorationQuote.findMany({
-            where: { userId },
-            select: { id: true },
-            take,
-          })
+          await this.prisma.orm.public.ProrationQuote.where({ userId })
+            .select('id')
+            .limit(take)
+            .all()
         ).map((row) => row.id),
       async (ids) =>
-        (await this.prisma.prorationQuote.deleteMany({ where: { userId, id: { in: ids } } })).count,
+        this.prisma.orm.public.ProrationQuote.where({ userId })
+          .where((quote) => quote.id.in(ids))
+          .deleteAndCount(),
       batch,
       cap,
     );
     const idempotencyRecords = await purgeInBatches(
       async (take) =>
         (
-          await this.prisma.idempotencyRecord.findMany({
-            where: { userId },
-            select: { id: true },
-            take,
-          })
+          await this.prisma.orm.public.IdempotencyRecord.where({ userId })
+            .select('id')
+            .limit(take)
+            .all()
         ).map((row) => row.id),
       async (ids) =>
-        (await this.prisma.idempotencyRecord.deleteMany({ where: { userId, id: { in: ids } } }))
-          .count,
+        this.prisma.orm.public.IdempotencyRecord.where({ userId })
+          .where((record) => record.id.in(ids))
+          .deleteAndCount(),
       batch,
       cap,
     );
     const paymentMethods = await purgeInBatches(
       async (take) =>
         (
-          await this.prisma.paymentMethod.findMany({
-            where: { userId },
-            select: { id: true },
-            take,
-          })
+          await this.prisma.orm.public.PaymentMethod.where({ userId })
+            .select('id')
+            .limit(take)
+            .all()
         ).map((row) => row.id),
       async (ids) =>
-        (await this.prisma.paymentMethod.deleteMany({ where: { userId, id: { in: ids } } })).count,
+        this.prisma.orm.public.PaymentMethod.where({ userId })
+          .where((method) => method.id.in(ids))
+          .deleteAndCount(),
       batch,
       cap,
     );
     const outboxEvents = await purgeInBatches(
       async (take) =>
-        (
-          await this.prisma.outboxEvent.findMany({
-            where: { payloadJson: { path: ['userId'], equals: userId } },
-            select: { id: true },
-            take,
-          })
-        ).map((row) => row.id),
+        (await outboxEventsOfUser(this.prisma.orm, userId).select('id').limit(take).all()).map(
+          (row) => row.id,
+        ),
       async (ids) =>
-        (await this.prisma.outboxEvent.deleteMany({ where: { id: { in: ids } } })).count,
+        this.prisma.orm.public.OutboxEvent.where((event) => event.id.in(ids)).deleteAndCount(),
       batch,
       cap,
     );
@@ -127,38 +128,38 @@ export class AccountDeletionRepository {
    * The invoice trigger accepts the placeholder only inside this transaction.
    */
   async anonymiseLedger(userId: string, placeholder: string): Promise<LedgerAnonymisationCounts> {
-    return this.prisma.$transaction(
+    return this.prisma.transaction(
       async (tx) => {
-        await tx.$queryRaw`SELECT set_config(${ACCOUNT_ERASURE_SETTING}, 'on', true)`;
+        await tx.query(
+          tx.raw.sql`SELECT set_config(${ACCOUNT_ERASURE_SETTING}, 'on', true) AS "setting"`
+            .returnsRow({ setting: 'pg/text@1' })
+            .build(),
+        );
         const now = new Date();
         // Recipient e-mail of an invoice delivery is personal and has no accounting value.
-        const deliveries = await tx.invoiceDelivery.deleteMany({
-          where: { invoice: { userId } },
+        const deliveries = await tx.orm.public.InvoiceDelivery.where((delivery) =>
+          delivery.invoice.some({ userId }),
+        ).deleteAndCount();
+        const invoices = await tx.orm.public.Invoice.where({ userId }).updateAndCount({
+          userId: placeholder,
         });
-        const invoices = await tx.invoice.updateMany({
-          where: { userId },
-          data: { userId: placeholder },
-        });
-        const transactions = await tx.paymentTransaction.updateMany({
-          where: { userId },
-          data: { userId: placeholder },
-        });
-        const refunds = await tx.refund.updateMany({
-          where: { userId },
-          data: { userId: placeholder, reason: ERASED_REFUND_REASON },
+        const transactions = await tx.orm.public.PaymentTransaction.where({
+          userId,
+        }).updateAndCount({ userId: placeholder });
+        const refunds = await tx.orm.public.Refund.where({ userId }).updateAndCount({
+          userId: placeholder,
+          reason: ERASED_REFUND_REASON,
         });
         // An operator account that was deleted: the refunds it requested keep no trace of it.
-        const refundsRequested = await tx.refund.updateMany({
-          where: { requestedByUserId: userId },
-          data: { requestedByUserId: placeholder },
-        });
-        await tx.subscription.updateMany({
-          where: { userId, status: { in: LIVE_SUBSCRIPTION_STATUSES }, cancelledAt: null },
-          data: { cancelledAt: now },
-        });
-        const ended = await tx.subscription.updateMany({
-          where: { userId, status: { in: LIVE_SUBSCRIPTION_STATUSES } },
-          data: {
+        const refundsRequested = await tx.orm.public.Refund.where({
+          requestedByUserId: userId,
+        }).updateAndCount({ requestedByUserId: placeholder });
+        await tx.orm.public.Subscription.where({ userId, cancelledAt: null })
+          .where((subscription) => subscription.status.in(LIVE_SUBSCRIPTION_STATUSES))
+          .updateAndCount({ cancelledAt: now });
+        const ended = await tx.orm.public.Subscription.where({ userId })
+          .where((subscription) => subscription.status.in(LIVE_SUBSCRIPTION_STATUSES))
+          .updateAndCount((subscription, { fns }) => ({
             status: SubscriptionStatus.CANCELLED,
             cancelAtPeriodEnd: false,
             gracePeriodEndsAt: null,
@@ -169,46 +170,39 @@ export class AccountDeletionRepository {
             scheduledBillingInterval: null,
             scheduledEffectiveAt: null,
             scheduledChangeReason: null,
-            version: { increment: 1 },
-          },
+            version: fns.add(subscription.version, 1),
+          }));
+        const subscriptions = await tx.orm.public.Subscription.where({ userId }).updateAndCount({
+          userId: placeholder,
+          uniqueActiveKey: null,
+          encryptedGatewaySubscriptionId: null,
+          gatewaySubscriptionLookupHash: null,
         });
-        const subscriptions = await tx.subscription.updateMany({
-          where: { userId },
-          data: {
-            userId: placeholder,
-            uniqueActiveKey: null,
-            encryptedGatewaySubscriptionId: null,
-            gatewaySubscriptionLookupHash: null,
-          },
-        });
-        const billingCustomers = await tx.billingCustomer.updateMany({
-          where: { userId },
-          data: {
-            userId: placeholder,
-            encryptedGatewayCustomerId: null,
-            billingEmail: null,
-            status: ERASED_BILLING_CUSTOMER_STATUS,
-          },
+        const billingCustomers = await tx.orm.public.BillingCustomer.where({
+          userId,
+        }).updateAndCount({
+          userId: placeholder,
+          encryptedGatewayCustomerId: null,
+          billingEmail: null,
+          status: ERASED_BILLING_CUSTOMER_STATUS,
         });
         // An admin who edited a setting: the registry keeps the change, not the account (the same end state as
         // auth's ON DELETE SET NULL). The history stays append-only otherwise.
-        await tx.tunableSettingHistory.updateMany({
-          where: { actorUserId: userId },
-          data: { actorUserId: null },
+        await tx.orm.public.TunableSettingHistory.where({ actorUserId: userId }).updateAndCount({
+          actorUserId: null,
         });
-        await tx.tunableSetting.updateMany({
-          where: { updatedByUserId: userId },
-          data: { updatedByUserId: null },
+        await tx.orm.public.TunableSetting.where({ updatedByUserId: userId }).updateAndCount({
+          updatedByUserId: null,
         });
         return {
-          invoices: invoices.count,
-          invoiceDeliveriesDeleted: deliveries.count,
-          transactions: transactions.count,
-          refunds: refunds.count,
-          refundsRequestedByUser: refundsRequested.count,
-          subscriptions: subscriptions.count,
-          subscriptionsEnded: ended.count,
-          billingCustomers: billingCustomers.count,
+          invoices,
+          invoiceDeliveriesDeleted: deliveries,
+          transactions,
+          refunds,
+          refundsRequestedByUser: refundsRequested,
+          subscriptions,
+          subscriptionsEnded: ended,
+          billingCustomers,
         };
       },
       { timeout: ACCOUNT_ERASURE_TRANSACTION_TIMEOUT_MS },

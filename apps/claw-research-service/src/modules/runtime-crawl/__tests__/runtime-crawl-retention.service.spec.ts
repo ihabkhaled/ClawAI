@@ -1,3 +1,4 @@
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import { describe, expect, it, vi } from 'vitest';
 
 import { RUNTIME_CRAWL_DAY_MS } from '../constants/runtime-crawl.constants';
@@ -59,7 +60,7 @@ describe('retention repository query', () => {
     const { RuntimeCrawlRunRepository } =
       await import('../repositories/runtime-crawl-run.repository');
     const deleteMany = vi.fn().mockResolvedValue({ count: 5 });
-    const repo = new RuntimeCrawlRunRepository({ runtimeCrawlRun: { deleteMany } } as never);
+    const repo = new RuntimeCrawlRunRepository(prismaDouble({ runtimeCrawlRun: { deleteMany } }));
     const cutoff = new Date(0);
 
     await expect(repo.deleteFinishedBefore(cutoff)).resolves.toBe(5);

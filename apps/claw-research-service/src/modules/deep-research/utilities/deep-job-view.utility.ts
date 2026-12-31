@@ -43,7 +43,7 @@ export const hasWrittenReport = (job: ResearchJob): boolean =>
   job.reportMarkdown !== null ||
   (typeof job.report === 'object' &&
     job.report !== null &&
-    !Array.isArray(job.report) &&
+    'status' in job.report &&
     job.report['status'] === DeepJobReportStatus.READY);
 
 /** 1 for the next job to run; null when the job is not waiting for a slot. */
@@ -115,9 +115,9 @@ export function toJobView(
     stopReason: job.stopReason,
     topic: job.topic,
     title: job.title ?? job.topic,
-    languages: job.languages,
+    languages: [...job.languages],
     hasReport: hasWrittenReport(job),
-    questions: job.questions,
+    questions: [...job.questions],
     threadId: job.threadId,
     runId: job.runId,
     cancelRequested: job.cancelRequested,

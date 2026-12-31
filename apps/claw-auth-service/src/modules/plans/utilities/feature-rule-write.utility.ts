@@ -1,4 +1,5 @@
-import { type PlanFeatureKey, type Prisma } from '../../../generated/prisma';
+import { type PlanFeatureKey } from '../../../generated/prisma';
+import { type PrismaSession } from '../../../generated/prisma/client';
 import { type FeatureRuleValues } from '../types/feature-rule-values.types';
 
 /**
@@ -7,14 +8,14 @@ import { type FeatureRuleValues } from '../types/feature-rule-values.types';
  * together with its rule) and a caller outside one run exactly the same upsert.
  */
 export async function upsertFeatureRuleOn(
-  client: Pick<Prisma.TransactionClient, 'planFeatureRule'>,
+  client: Pick<PrismaSession, 'orm'>,
   planId: string,
   feature: PlanFeatureKey,
   rule: FeatureRuleValues,
 ): Promise<void> {
-  await client.planFeatureRule.upsert({
-    where: { planId_feature: { planId, feature } },
-    update: rule,
+  await client.orm.public.PlanFeatureRule.upsert({
     create: { planId, feature, ...rule },
+    update: rule,
+    conflictOn: ['planId', 'feature'],
   });
 }

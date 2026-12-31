@@ -1,3 +1,4 @@
+import { requireRow } from '@claw/shared-utilities';
 import { type ThreadJobBudget, type ThreadJobBudgetCall } from '../../../generated/prisma';
 import { ThreadCallReserveOutcome } from '../../credit/enums/thread-call-reserve-outcome.enum';
 import {
@@ -40,13 +41,14 @@ export async function reserveCallInTransaction(
   tx: Tx,
   input: ThreadCallReserveInput,
 ): Promise<ThreadCallReserveResult> {
-  const budget = await tx.threadJobBudget.findUnique({ where: { id: input.budgetId } });
+  const budget = await tx.orm.public.ThreadJobBudget.where({ id: input.budgetId }).first();
   if (!budget) {
     return answer(ThreadCallReserveOutcome.BUDGET_NOT_FOUND, 0n);
   }
-  const existing = await tx.threadJobBudgetCall.findUnique({
-    where: { budgetId_requestId: { budgetId: input.budgetId, requestId: input.requestId } },
-  });
+  const existing = await tx.orm.public.ThreadJobBudgetCall.where({
+    budgetId: input.budgetId,
+    requestId: input.requestId,
+  }).first();
   if (existing) {
     return reuseExistingCall(tx, budget, existing, input);
   }
@@ -57,21 +59,21 @@ export async function reserveCallInTransaction(
   if (input.amountMicroUsd > remaining) {
     return answer(ThreadCallReserveOutcome.CAP_EXCEEDED, remaining);
   }
-  const updated = await tx.threadJobBudget.updateMany({
-    where: { id: budget.id, status: 'ACTIVE' },
-    data: { reservedMicroUsd: { increment: input.amountMicroUsd } },
-  });
-  if (updated.count !== 1) {
+  const updated = await tx.orm.public.ThreadJobBudget.where({
+    id: budget.id,
+    status: 'ACTIVE',
+  }).updateAndCount((row, { fns }) => ({
+    reservedMicroUsd: fns.add(row.reservedMicroUsd, input.amountMicroUsd),
+  }));
+  if (updated !== 1) {
     return answer(ThreadCallReserveOutcome.BUDGET_CLOSED, remaining);
   }
-  await tx.threadJobBudgetCall.create({
-    data: {
-      budgetId: input.budgetId,
-      requestId: input.requestId,
-      creditReservationId: input.creditReservationId,
-      reservedMicroUsd: input.amountMicroUsd,
-      status: 'RESERVED',
-    },
+  await tx.orm.public.ThreadJobBudgetCall.create({
+    budgetId: input.budgetId,
+    requestId: input.requestId,
+    creditReservationId: input.creditReservationId,
+    reservedMicroUsd: input.amountMicroUsd,
+    status: 'RESERVED',
   });
   return answer(ThreadCallReserveOutcome.RESERVED, remaining - input.amountMicroUsd);
 }
@@ -119,22 +121,24 @@ async function resizeCall(
   if (growth > remaining) {
     return answer(ThreadCallReserveOutcome.CAP_EXCEEDED, remaining);
   }
-  const updated = await tx.threadJobBudget.updateMany({
-    where: { id: budget.id, status: 'ACTIVE' },
-    data: { reservedMicroUsd: { increment: growth } },
-  });
-  if (updated.count !== 1) {
+  const updated = await tx.orm.public.ThreadJobBudget.where({
+    id: budget.id,
+    status: 'ACTIVE',
+  }).updateAndCount((row, { fns }) => ({
+    reservedMicroUsd: fns.add(row.reservedMicroUsd, growth),
+  }));
+  if (updated !== 1) {
     return answer(ThreadCallReserveOutcome.BUDGET_CLOSED, remaining);
   }
-  await tx.threadJobBudgetCall.update({
-    where: { id: existing.id },
-    data: {
+  requireRow(
+    await tx.orm.public.ThreadJobBudgetCall.where({ id: existing.id }).updateFirst({
       status: 'RESERVED',
       creditReservationId: input.creditReservationId,
       reservedMicroUsd: input.amountMicroUsd,
       settledAt: null,
-    },
-  });
+    }),
+    'ThreadJobBudgetCall',
+  );
   const replaced =
     existing.creditReservationId !== null &&
     existing.creditReservationId !== input.creditReservationId &&
@@ -150,19 +154,21 @@ export async function settleCallRow(
   call: ThreadJobBudgetCall,
   settledMicroUsd: bigint,
 ): Promise<void> {
-  await tx.threadJobBudgetCall.update({
-    where: { id: call.id },
-    data: {
+  requireRow(
+    await tx.orm.public.ThreadJobBudgetCall.where({ id: call.id }).updateFirst({
       status: 'FINALIZED',
       settledMicroUsd: (call.settledMicroUsd ?? 0n) + settledMicroUsd,
       settledAt: new Date(),
-    },
-  });
-  await tx.threadJobBudget.update({
-    where: { id: call.budgetId },
-    data: {
-      reservedMicroUsd: { decrement: call.reservedMicroUsd },
-      spentMicroUsd: { increment: settledMicroUsd },
-    },
-  });
+    }),
+    'ThreadJobBudgetCall',
+  );
+  requireRow(
+    await tx.orm.public.ThreadJobBudget.where({ id: call.budgetId }).updateFirst(
+      (budget, { fns }) => ({
+        reservedMicroUsd: fns.subtract(budget.reservedMicroUsd, call.reservedMicroUsd),
+        spentMicroUsd: fns.add(budget.spentMicroUsd, settledMicroUsd),
+      }),
+    ),
+    'ThreadJobBudget',
+  );
 }

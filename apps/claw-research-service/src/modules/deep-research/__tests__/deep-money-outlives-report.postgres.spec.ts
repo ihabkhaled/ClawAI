@@ -1,13 +1,10 @@
+import { all } from '@prisma/orm-postgres/orm-client';
 import { randomUUID } from 'node:crypto';
 
 import { DeepResearchSettlement } from '@claw/shared-types';
 
-import {
-  type PrismaClient,
-  type ResearchJob,
-  ResearchJobRemoval,
-  ResearchJobStatus,
-} from '../../../generated/prisma';
+import { type ResearchJob, ResearchJobRemoval, ResearchJobStatus } from '../../../generated/prisma';
+import type { PrismaDatabase } from '../../../generated/prisma/client';
 import { AccountDeletionRepository } from '../../account-deletion/repositories/account-deletion.repository';
 import { DEEP_DELETED_REPORT_MARK } from '../constants/deep-price-policy.constants';
 import { DeepReportSaveResult } from '../enums/deep-report-save-result.enum';
@@ -21,7 +18,10 @@ import {
   addJob,
   bytesOf,
   connect,
+  countCharges,
+  countJobs,
   emptyJobs,
+  jobById,
   minutes,
   NEWER,
   NOW,
@@ -34,7 +34,7 @@ import {
 const URL = process.env['DEEP_PRICE_POLICY_PG_URL'];
 
 describe.skipIf(URL === undefined)('the money of a job whose report is deleted', () => {
-  let prisma: PrismaClient;
+  let prisma: PrismaDatabase;
   let repo: ResearchJobRepository;
   const settle = vi.fn(async () => ({}));
 
@@ -55,11 +55,15 @@ describe.skipIf(URL === undefined)('the money of a job whose report is deleted',
       ...over,
     });
   const charge = (jobId: string): Promise<unknown> =>
-    prisma.researchJobCharge.create({
-      data: { jobId, operationId: randomUUID(), maxMicroUsd: 900n, costMicroUsd: 700n },
+    prisma.orm.public.ResearchJobCharge.create({
+      jobId,
+      operationId: randomUUID(),
+      maxMicroUsd: 900n,
+      costMicroUsd: 700n,
     });
-  const read = async (id: string): Promise<ResearchJob> =>
-    prisma.researchJob.findUniqueOrThrow({ where: { id } });
+  const countSources = async (): Promise<number> =>
+    (await prisma.orm.public.ResearchJobSource.aggregate((agg) => ({ total: agg.count() }))).total;
+  const read = async (id: string): Promise<ResearchJob> => jobById(prisma, id);
 
   beforeAll(() => {
     prisma = connect(URL as string);
@@ -67,12 +71,12 @@ describe.skipIf(URL === undefined)('the money of a job whose report is deleted',
   });
   beforeEach(async () => {
     settle.mockClear();
-    await prisma.researchJobCharge.deleteMany({});
+    await prisma.orm.public.ResearchJobCharge.where(all()).deleteAndCount();
     await emptyJobs(prisma);
   });
   afterAll(async () => {
-    await prisma.researchJobCharge.deleteMany({});
-    await prisma.$disconnect();
+    await prisma.orm.public.ResearchJobCharge.where(all()).deleteAndCount();
+    await prisma.close();
   });
 
   it.each([ResearchJobStatus.COMPLETED, ResearchJobStatus.COMPLETED_PARTIAL])(
@@ -98,7 +102,7 @@ describe.skipIf(URL === undefined)('the money of a job whose report is deleted',
         priceMicroUsd: 5000n,
       });
       expect(JSON.stringify(await bytesOf(prisma, job.id))).not.toContain('private');
-      await expect(prisma.researchJobCharge.count({ where: { jobId: job.id } })).resolves.toBe(1);
+      await expect(countCharges(prisma, job.id)).resolves.toBe(1);
     },
   );
 
@@ -245,23 +249,23 @@ describe.skipIf(URL === undefined)('the money of a job whose report is deleted',
       requestKey: old.requestKey,
       reportMarkdown: DEEP_DELETED_REPORT_MARK,
     });
-    await expect(prisma.researchJobCharge.count({ where: { jobId: old.id } })).resolves.toBe(1);
+    await expect(countCharges(prisma, old.id)).resolves.toBe(1);
     await expect(repo.findOwned(old.id, old.userId)).resolves.toBeNull();
     for (const { id } of [owed, edge]) {
       expect(await read(id)).toMatchObject({ deletedAt: null, reportMarkdown: 'a private report' });
     }
-    await expect(prisma.researchJobSource.count()).resolves.toBe(2);
+    await expect(countSources()).resolves.toBe(2);
   });
 
   it('the database refuses to delete a job from under its charges, as an older image would', async () => {
     const job = await reported({ settledAt: NOW });
     await charge(job.id);
     await expect(
-      prisma.researchJob.deleteMany({
-        where: { finishedAt: { lt: NOW }, settledAt: { not: null } },
-      }),
+      prisma.orm.public.ResearchJob.where((row) => row.finishedAt.lt(NOW))
+        .where((row) => row.settledAt.isNotNull())
+        .deleteAndCount(),
     ).rejects.toThrow();
-    await expect(prisma.researchJobCharge.count({ where: { jobId: job.id } })).resolves.toBe(1);
+    await expect(countCharges(prisma, job.id)).resolves.toBe(1);
   });
 
   it('an account deletion still removes its jobs with their charges', async () => {
@@ -274,7 +278,7 @@ describe.skipIf(URL === undefined)('the money of a job whose report is deleted',
     );
 
     expect(counts).toMatchObject({ jobs: 1, jobCharges: 1, jobsKeptForSettlement: 0 });
-    await expect(prisma.researchJob.count()).resolves.toBe(0);
+    await expect(countJobs(prisma)).resolves.toBe(0);
   });
 
   it('the row kept for a deleted account goes once it is settled, and only then', async () => {
@@ -288,8 +292,8 @@ describe.skipIf(URL === undefined)('the money of a job whose report is deleted',
     await repo.markSettled(kept.id, NOW);
     await expect(repo.deleteSettledOfGoneAccounts(10)).resolves.toBe(1);
 
-    const left = await prisma.researchJob.findMany({ select: { id: true } });
+    const left = await prisma.orm.public.ResearchJob.select('id').all();
     expect(left).toEqual([{ id: other.id }]);
-    await expect(prisma.researchJobCharge.count()).resolves.toBe(0);
+    await expect(countCharges(prisma)).resolves.toBe(0);
   });
 });

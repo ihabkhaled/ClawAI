@@ -261,7 +261,7 @@ describe('ThreadJobBudgetService', () => {
       featureReservationIds: ['feature-reservation'],
     };
     repository.findByRequest.mockResolvedValueOnce(null).mockResolvedValueOnce(winner);
-    repository.create.mockRejectedValue(Object.assign(new Error('unique'), { code: 'P2002' }));
+    repository.create.mockRejectedValue(Object.assign(new Error('unique'), { sqlState: '23505' }));
 
     await expect(
       build().reserve({ userId: 'user-1', requestId: 'request-1', capMicroUsd: 5n }),

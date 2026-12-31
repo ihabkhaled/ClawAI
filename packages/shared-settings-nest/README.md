@@ -60,16 +60,16 @@ export class PaymentTunableSettingsModule {}
 
 ## Extension points (all parameters)
 
-| Option                                 | Why it is a parameter                                                                                                |
-| -------------------------------------- | -------------------------------------------------------------------------------------------------------------------- |
-| `registry`                             | each service owns its keys                                                                                           |
-| `prisma`                               | the service's generated client; only the structural `TunableSettingsPrismaClient` is required (tagged `$executeRaw`) |
-| `actorResolver`                        | auth reads its real role matrix; the others build the actor from the token                                           |
-| `createException`                      | the service's own `BusinessException` shape and filter keep working                                                  |
-| `metrics.prefix`, `metrics.registrar`  | `claw_<service>_settings_*` names and the service's own `/metrics` class                                             |
-| `audit.serviceName`, `audit.publisher` | the `serviceName` of the audit line; the default publisher is the RabbitMQ structured log                            |
-| `controller.*`                         | route prefix, role guard, read and write permission decorators, `CurrentUser`                                        |
-| `imports`                              | modules the resolver or the registrar need                                                                           |
+| Option                                 | Why it is a parameter                                                                                                   |
+| -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `registry`                             | each service owns its keys                                                                                              |
+| `prisma`                               | the service's generated client; only the structural `TunableSettingsPrismaClient` is required (`orm` and `transaction`) |
+| `actorResolver`                        | auth reads its real role matrix; the others build the actor from the token                                              |
+| `createException`                      | the service's own `BusinessException` shape and filter keep working                                                     |
+| `metrics.prefix`, `metrics.registrar`  | `claw_<service>_settings_*` names and the service's own `/metrics` class                                                |
+| `audit.serviceName`, `audit.publisher` | the `serviceName` of the audit line; the default publisher is the RabbitMQ structured log                               |
+| `controller.*`                         | route prefix, role guard, read and write permission decorators, `CurrentUser`                                           |
+| `imports`                              | modules the resolver or the registrar need                                                                              |
 
 The two tables are the contract: `tunable_settings` and `tunable_setting_history` with the columns in
 [ADR-300](../../docs/13-adr/adr-300-shared-tunable-settings-nest-module.md). A service that links the history to its users adds its own foreign

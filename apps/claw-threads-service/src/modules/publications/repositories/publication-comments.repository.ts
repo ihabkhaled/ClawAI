@@ -1,6 +1,8 @@
+import { and, or } from '@prisma/orm-postgres/orm-client';
 import { Injectable } from '@nestjs/common';
 
-import { type Prisma, PublicationReactionValue } from '../../../generated/prisma';
+import { PublicationReactionValue } from '../../../generated/prisma';
+import type { PrismaModels } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import {
   MAX_REPLIES_PER_ROOT,
@@ -19,14 +21,13 @@ import type {
   ReplyPageRecords,
 } from '../types/publication-comments.types';
 import {
-  COMMENT_SELECT,
-  OLDEST_FIRST,
+  COMMENT_COLUMNS,
   VISIBLE_COMMENT as VISIBLE,
 } from '../constants/publication-comments-select.constants';
 import { readablePublicationTitle } from '../utilities/publication-readable-title.utility';
 import { PUBLIC_REVISION_WHERE } from '../constants/public-revision.constants';
 import { placeReply } from '../utilities/comment-placement.utility';
-import { publicPublicationWhere } from '../utilities/public-publication-where.utility';
+import { publicPublications } from '../utilities/public-publication-where.utility';
 
 /**
  * Comment threads, comment votes and mentions (ADR-179). Every read and write goes through the one
@@ -52,36 +53,46 @@ export class PublicationCommentsRepository {
     pageSize: number,
     viewerId: string | undefined,
   ): Promise<CommentPageRecords | null> {
-    const publication = await this.prisma.threadPublication.findFirst({
-      where: publicPublicationWhere(slug),
-      select: { id: true },
-    });
+    const publication = await publicPublications(this.prisma.orm.public, slug).select('id').first();
     if (!publication) return null;
-    const where: Prisma.ThreadPublicationCommentWhereInput = {
-      publicationId: publication.id,
-      rootId: null,
-      OR: [{ status: VISIBLE }, { replies: { some: { status: VISIBLE } } }],
-    };
+    const conversations = (): ReturnType<PrismaModels['ThreadPublicationComment']['where']> =>
+      this.prisma.orm.public.ThreadPublicationComment.where({
+        publicationId: publication.id,
+        rootId: null,
+      }).where((comment) =>
+        or(comment.status.eq(VISIBLE), comment.replies.some({ status: VISIBLE })),
+      );
     const [total, commentTotal, roots] = await Promise.all([
-      this.prisma.threadPublicationComment.count({ where }),
-      this.prisma.threadPublicationComment.count({
-        where: { publicationId: publication.id, status: VISIBLE },
-      }),
-      this.prisma.threadPublicationComment.findMany({
-        where,
-        orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-        skip: (page - 1) * pageSize,
-        take: pageSize,
-        select: {
-          ...COMMENT_SELECT,
-          replies: {
-            where: { status: VISIBLE },
-            orderBy: [...OLDEST_FIRST],
-            take: REPLY_PREVIEW_COUNT + 1,
-            select: COMMENT_SELECT,
-          },
-        },
-      }),
+      conversations()
+        .aggregate((agg) => ({ total: agg.count() }))
+        .then((counted) => counted.total),
+      this.prisma.orm.public.ThreadPublicationComment.where({
+        publicationId: publication.id,
+        status: VISIBLE,
+      })
+        .aggregate((agg) => ({ total: agg.count() }))
+        .then((counted) => counted.total),
+      conversations()
+        .select(...COMMENT_COLUMNS)
+        .include('mentions', (mentions) =>
+          mentions.select('username').orderBy((mention) => mention.username.asc()),
+        )
+        .include('parent', (parent) => parent.select('status'))
+        .include('replies', (replies) =>
+          replies
+            .where({ status: VISIBLE })
+            .select(...COMMENT_COLUMNS)
+            .include('mentions', (mentions) =>
+              mentions.select('username').orderBy((mention) => mention.username.asc()),
+            )
+            .include('parent', (parent) => parent.select('status'))
+            .orderBy([(reply) => reply.createdAt.asc(), (reply) => reply.id.asc()])
+            .limit(REPLY_PREVIEW_COUNT + 1),
+        )
+        .orderBy([(comment) => comment.createdAt.desc(), (comment) => comment.id.desc()])
+        .offset((page - 1) * pageSize)
+        .limit(pageSize)
+        .all(),
     ]);
     const ids = roots.flatMap((root) => [root.id, ...root.replies.map(({ id }) => id)]);
     const [tallies, replyCounts] = await Promise.all([
@@ -96,15 +107,15 @@ export class PublicationCommentsRepository {
     slug: string,
     commentId: string,
   ): Promise<{ id: string; rootId: string } | null> {
-    const publication = await this.prisma.threadPublication.findFirst({
-      where: publicPublicationWhere(slug),
-      select: { id: true },
-    });
+    const publication = await publicPublications(this.prisma.orm.public, slug).select('id').first();
     if (!publication) return null;
-    const comment = await this.prisma.threadPublicationComment.findFirst({
-      where: { id: commentId, publicationId: publication.id, status: VISIBLE },
-      select: { id: true, rootId: true },
-    });
+    const comment = await this.prisma.orm.public.ThreadPublicationComment.where({
+      id: commentId,
+      publicationId: publication.id,
+      status: VISIBLE,
+    })
+      .select('id', 'rootId')
+      .first();
     return comment ? { id: comment.id, rootId: comment.rootId ?? comment.id } : null;
   }
 
@@ -116,33 +127,35 @@ export class PublicationCommentsRepository {
     limit: number,
     viewerId: string | undefined,
   ): Promise<ReplyPageRecords | null> {
-    const publication = await this.prisma.threadPublication.findFirst({
-      where: publicPublicationWhere(slug),
-      select: { id: true },
-    });
+    const publication = await publicPublications(this.prisma.orm.public, slug).select('id').first();
     if (!publication) return null;
-    const root = await this.prisma.threadPublicationComment.findFirst({
-      where: { id: rootId, publicationId: publication.id, rootId: null },
-      select: { id: true },
-    });
+    const root = await this.prisma.orm.public.ThreadPublicationComment.where({
+      id: rootId,
+      publicationId: publication.id,
+      rootId: null,
+    })
+      .select('id')
+      .first();
     if (!root) return null;
-    const rows = await this.prisma.threadPublicationComment.findMany({
-      where: {
-        rootId,
-        status: VISIBLE,
-        ...(cursor
-          ? {
-              OR: [
-                { createdAt: { gt: cursor.createdAt } },
-                { createdAt: cursor.createdAt, id: { gt: cursor.id } },
-              ],
-            }
-          : {}),
-      },
-      orderBy: [...OLDEST_FIRST],
-      take: limit + 1,
-      select: COMMENT_SELECT,
-    });
+    const rows = await this.prisma.orm.public.ThreadPublicationComment.select(...COMMENT_COLUMNS)
+      .include('mentions', (mentions) =>
+        mentions.select('username').orderBy((mention) => mention.username.asc()),
+      )
+      .include('parent', (parent) => parent.select('status'))
+      .where({ rootId, status: VISIBLE })
+      .with((query) =>
+        cursor
+          ? query.where((comment) =>
+              or(
+                comment.createdAt.gt(cursor.createdAt),
+                and(comment.createdAt.eq(cursor.createdAt), comment.id.gt(cursor.id)),
+              ),
+            )
+          : query,
+      )
+      .orderBy([(comment) => comment.createdAt.asc(), (comment) => comment.id.asc()])
+      .limit(limit + 1)
+      .all();
     const hasMore = rows.length > limit;
     const page = hasMore ? rows.slice(0, limit) : rows;
     return {
@@ -166,39 +179,52 @@ export class PublicationCommentsRepository {
     input: { content: string; parentId?: string | undefined },
     mentions: ReadonlyArray<{ userId: string; username: string }>,
   ): Promise<CreateCommentOutcome> {
-    return this.prisma.$transaction(async (tx) => {
+    return this.prisma.transaction(async (tx) => {
       const target = await this.targetOf(tx, slug);
       if (!target) return { kind: 'PUBLICATION_NOT_FOUND' };
 
       let placement: ReturnType<typeof placeReply> = null;
       if (input.parentId !== undefined) {
-        const parent = await tx.threadPublicationComment.findFirst({
-          where: { id: input.parentId, publicationId: target.id },
-          select: { id: true, publicationId: true, rootId: true, authorId: true, status: true },
-        });
+        const parent = await tx.orm.public.ThreadPublicationComment.where({
+          id: input.parentId,
+          publicationId: target.id,
+        })
+          .select('id', 'publicationId', 'rootId', 'authorId', 'status')
+          .first();
         placement = placeReply(parent, target.id);
         if (!placement) return { kind: 'PARENT_NOT_FOUND' };
-        await tx.$queryRaw`SELECT id FROM thread_publication_comments WHERE id = ${placement.rootId} FOR UPDATE`;
-        const replies = await tx.threadPublicationComment.count({
-          where: { rootId: placement.rootId },
-        });
+        await tx.query(
+          tx.raw
+            .sql`SELECT id FROM thread_publication_comments WHERE id = ${placement.rootId} FOR UPDATE`
+            .returnsRow({ id: 'pg/text@1' })
+            .build(),
+        );
+        const replies = (
+          await tx.orm.public.ThreadPublicationComment.where({
+            rootId: placement.rootId,
+          }).aggregate((agg) => ({ total: agg.count() }))
+        ).total;
         if (replies >= MAX_REPLIES_PER_ROOT) return { kind: 'REPLY_LIMIT' };
       }
 
-      const comment = await tx.threadPublicationComment.create({
-        data: {
+      const comment = await tx.orm.public.ThreadPublicationComment.select(...COMMENT_COLUMNS)
+        .include('mentions', (names) =>
+          names.select('username').orderBy((mention) => mention.username.asc()),
+        )
+        .include('parent', (parent) => parent.select('status'))
+        .create({
           publicationId: target.id,
           authorId,
           content: input.content,
           parentId: placement?.parentId ?? null,
           rootId: placement?.rootId ?? null,
           replyToUserId: placement?.replyToUserId ?? null,
-          mentions: {
-            create: mentions.map(({ userId, username }) => ({ userId, username })),
-          },
-        },
-        select: COMMENT_SELECT,
-      });
+          // The ORM refuses a nested create of no rows, so the relation is left out then.
+          ...(mentions.length > 0 && {
+            mentions: (relation) =>
+              relation.create(mentions.map(({ userId, username }) => ({ userId, username }))),
+          }),
+        });
       return {
         kind: 'CREATED',
         comment,
@@ -215,13 +241,13 @@ export class PublicationCommentsRepository {
     userId: string,
     value: CommentReactionValue,
   ): Promise<CommentReactionOutcome | null> {
-    return this.prisma.$transaction(async (tx) => {
+    return this.prisma.transaction(async (tx) => {
       const found = await this.findVoteTarget(tx, slug, commentId);
       if (!found) return null;
-      await tx.threadPublicationCommentReaction.upsert({
-        where: { commentId_userId: { commentId, userId } },
+      await tx.orm.public.ThreadPublicationCommentReaction.upsert({
         create: { commentId, userId, value },
         update: { value },
+        conflictOn: ['commentId', 'userId'],
       });
       return { ...found, summary: await this.summary(tx, commentId, value) };
     });
@@ -232,10 +258,13 @@ export class PublicationCommentsRepository {
     commentId: string,
     userId: string,
   ): Promise<CommentReactionOutcome | null> {
-    return this.prisma.$transaction(async (tx) => {
+    return this.prisma.transaction(async (tx) => {
       const found = await this.findVoteTarget(tx, slug, commentId);
       if (!found) return null;
-      await tx.threadPublicationCommentReaction.deleteMany({ where: { commentId, userId } });
+      await tx.orm.public.ThreadPublicationCommentReaction.where({
+        commentId,
+        userId,
+      }).deleteAndCount();
       return { ...found, summary: await this.summary(tx, commentId, null) };
     });
   }
@@ -247,10 +276,13 @@ export class PublicationCommentsRepository {
   ): Promise<Omit<CommentReactionOutcome, 'summary'> | null> {
     const publication = await this.targetOf(tx, slug);
     if (!publication) return null;
-    const comment = await tx.threadPublicationComment.findFirst({
-      where: { id: commentId, publicationId: publication.id, status: VISIBLE },
-      select: { id: true, authorId: true, content: true },
-    });
+    const comment = await tx.orm.public.ThreadPublicationComment.where({
+      id: commentId,
+      publicationId: publication.id,
+      status: VISIBLE,
+    })
+      .select('id', 'authorId', 'content')
+      .first();
     return comment ? { publication, comment } : null;
   }
 
@@ -260,34 +292,36 @@ export class PublicationCommentsRepository {
     viewerReaction: CommentReactionValue | null,
   ): Promise<CommentReactionSummary> {
     const [likes, dislikes] = await Promise.all([
-      db.threadPublicationCommentReaction.count({
-        where: { commentId, value: PublicationReactionValue.LIKE },
-      }),
-      db.threadPublicationCommentReaction.count({
-        where: { commentId, value: PublicationReactionValue.DISLIKE },
-      }),
+      db.orm.public.ThreadPublicationCommentReaction.where({
+        commentId,
+        value: PublicationReactionValue.LIKE,
+      })
+        .aggregate((agg) => ({ total: agg.count() }))
+        .then(({ total }) => total),
+      db.orm.public.ThreadPublicationCommentReaction.where({
+        commentId,
+        value: PublicationReactionValue.DISLIKE,
+      })
+        .aggregate((agg) => ({ total: agg.count() }))
+        .then(({ total }) => total),
     ]);
     return { likes, dislikes, viewerReaction };
   }
 
   private async targetOf(
-    db: Pick<CommentDbClient, 'threadPublication'>,
+    db: CommentDbClient,
     slug: string,
   ): Promise<PublicationNotificationTarget | null> {
-    const publication = await db.threadPublication.findFirst({
-      where: publicPublicationWhere(slug),
-      select: {
-        id: true,
-        slug: true,
-        ownerId: true,
-        revisions: {
-          where: PUBLIC_REVISION_WHERE,
-          orderBy: { revision: 'desc' },
-          take: 1,
-          select: { title: true, content: true },
-        },
-      },
-    });
+    const publication = await publicPublications(db.orm.public, slug)
+      .select('id', 'slug', 'ownerId')
+      .include('revisions', (revisions) =>
+        revisions
+          .where(PUBLIC_REVISION_WHERE)
+          .select('title', 'content')
+          .orderBy((revision) => revision.revision.desc())
+          .limit(1),
+      )
+      .first();
     return publication
       ? {
           id: publication.id,
@@ -308,24 +342,24 @@ export class PublicationCommentsRepository {
     const result = new Map<string, CommentTally>();
     if (commentIds.length === 0) return result;
     const [grouped, mine] = await Promise.all([
-      this.prisma.threadPublicationCommentReaction.groupBy({
-        by: ['commentId', 'value'],
-        where: { commentId: { in: [...commentIds] } },
-        _count: { _all: true },
-      }),
+      this.prisma.orm.public.ThreadPublicationCommentReaction.where((reaction) =>
+        reaction.commentId.in([...commentIds]),
+      )
+        .groupBy('commentId', 'value')
+        .aggregate((agg) => ({ total: agg.count() })),
       viewerId === undefined
         ? Promise.resolve([])
-        : this.prisma.threadPublicationCommentReaction.findMany({
-            where: { commentId: { in: [...commentIds] }, userId: viewerId },
-            select: { commentId: true, value: true },
-          }),
+        : this.prisma.orm.public.ThreadPublicationCommentReaction.where({ userId: viewerId })
+            .where((reaction) => reaction.commentId.in([...commentIds]))
+            .select('commentId', 'value')
+            .all(),
     ]);
     for (const id of commentIds) result.set(id, { likes: 0, dislikes: 0, viewerReaction: null });
     for (const row of grouped) {
       const tally = result.get(row.commentId);
       if (!tally) continue;
-      if (row.value === PublicationReactionValue.LIKE) tally.likes = row._count._all;
-      else tally.dislikes = row._count._all;
+      if (row.value === PublicationReactionValue.LIKE) tally.likes = row.total;
+      else tally.dislikes = row.total;
     }
     for (const row of mine) {
       const tally = result.get(row.commentId);
@@ -337,13 +371,13 @@ export class PublicationCommentsRepository {
   private async replyCounts(rootIds: readonly string[]): Promise<Map<string, number>> {
     const counts = new Map<string, number>();
     if (rootIds.length === 0) return counts;
-    const grouped = await this.prisma.threadPublicationComment.groupBy({
-      by: ['rootId'],
-      where: { rootId: { in: [...rootIds] }, status: VISIBLE },
-      _count: { _all: true },
-    });
+    const grouped = await this.prisma.orm.public.ThreadPublicationComment.where((comment) =>
+      and(comment.rootId.in([...rootIds]), comment.status.eq(VISIBLE)),
+    )
+      .groupBy('rootId')
+      .aggregate((agg) => ({ total: agg.count() }));
     for (const row of grouped) {
-      if (row.rootId !== null) counts.set(row.rootId, row._count._all);
+      if (row.rootId !== null) counts.set(row.rootId, row.total);
     }
     return counts;
   }

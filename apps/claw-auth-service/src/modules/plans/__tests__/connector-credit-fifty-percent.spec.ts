@@ -1,12 +1,13 @@
 // REQ-PRICE-001: a fresh install gives 40% of the monthly price as credit and limits platform cost to 20%.
-// ADR-209 (50%) is history: its seeder and migration still move an old install and are checked unchanged
+// ADR-209 (50%) is history: its seeder still moves an install left at the column default and is checked
 // below. An existing install gets 40% and 20% from the admin API, not from the catalog.
-import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
-import { join } from 'node:path';
+import { vi } from 'vitest';
 
 import catalogData from '../../../../prisma/seeders/plan-catalog.json';
 import { creditFromPayment } from '../../credit/utilities/credit-conversion.utility';
+import { MIGRATION_SQL } from './support/baseline-sql.helper';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 type CatalogEntry = {
   slug: string;
@@ -20,21 +21,6 @@ const PAID_SLUGS = ['starter', 'plus', 'pro', 'team', 'scale', 'unlimited'];
 const FIFTY_PERCENT_BPS = 5000;
 const CREDIT_BPS = 4000;
 const COST_LIMIT_BPS = 2000;
-const MIGRATION_PATH = join(
-  __dirname,
-  '..',
-  '..',
-  '..',
-  '..',
-  'prisma',
-  'migrations',
-  '20261031150000_connector_credit_fifty_percent',
-  'migration.sql',
-);
-// The path is a fixed in-repo constant, never user input.
-// eslint-disable-next-line security/detect-non-literal-fs-filename
-const SQL = readFileSync(MIGRATION_PATH, 'utf8');
-
 // The credit in micro-USD each plan grants a month at its catalog price (1 cent = 10,000).
 const EXPECTED_CREDIT_MICRO_USD: Record<string, bigint> = {
   free: 0n,
@@ -79,50 +65,43 @@ describe('monthly connector credit and money limit are shares of the price', () 
     }
   });
 
-  describe('migration 20261031150000_connector_credit_fifty_percent', () => {
-    const statements = SQL.split(';')
-      .map((chunk) =>
-        chunk
-          .split('\n')
-          .filter((line) => !line.trim().startsWith('--'))
-          .join('\n')
-          .trim(),
-      )
-      .filter((chunk) => chunk.length > 0);
+  describe('the 50% seeder against existing rows', () => {
+    const seeder = (): {
+      run: (db: unknown, percents: unknown) => Promise<unknown>;
+      payload: { slug: string; bps: number }[];
+    } =>
+      createRequire(__filename)('../../../../prisma/seeders/plan-payg-percent.seeder.cjs') as never;
 
-    it('only updates the plans table, additively: no DDL, no DELETE', () => {
-      expect(statements).toHaveLength(2);
-      for (const statement of statements) {
-        expect(statement).toMatch(/^UPDATE "plans"/);
+    const writes = async (): Promise<
+      { where: Record<string, unknown>; data: Record<string, unknown> }[]
+    > => {
+      const updateMany = vi.fn().mockResolvedValue({ count: 1 });
+      vi.spyOn(console, 'log').mockImplementation(() => undefined);
+      await seeder().run(prismaDouble({ plan: { updateMany } }), seeder().payload);
+      return updateMany.mock.calls.map((call) => call[0]);
+    };
+
+    it('moves only rows still at the column default, so an edited rate survives', async () => {
+      expect(MIGRATION_SQL).toContain('"payg_credit_percent_bps" int4 DEFAULT 3000 NOT NULL');
+      for (const write of await writes()) {
+        expect(write.where['paygCreditPercentBps']).toBe(3000);
       }
-      expect(SQL).not.toMatch(/\b(DROP|DELETE|TRUNCATE|ALTER)\b/i);
     });
 
-    it('moves only rows still at the old shipped value, so an edited rate survives', () => {
-      expect(statements[0]).toContain(`SET "payg_credit_percent_bps" = ${FIFTY_PERCENT_BPS}`);
-      expect(statements[0]).toContain(`"slug" IN ('starter', 'plus')`);
-      expect(statements[0]).toContain('AND "payg_credit_percent_bps" = 3000');
-      expect(statements[1]).toContain(`SET "payg_credit_percent_bps" = ${FIFTY_PERCENT_BPS}`);
-      expect(statements[1]).toContain(`"slug" IN ('pro', 'team', 'scale', 'unlimited')`);
-      expect(statements[1]).toContain('AND "payg_credit_percent_bps" = 2500');
-    });
-
-    it('names exactly the paid slugs and never Free', () => {
-      const named = [...SQL.matchAll(/IN \(([^)]*)\)/g)]
-        .flatMap((match) => (match[1] ?? '').split(','))
-        .map((part) => part.trim().replaceAll("'", ''))
+    it('names exactly the paid slugs for the 50% rate and never Free', async () => {
+      const named = (await writes())
+        .filter((write) => write.data['paygCreditPercentBps'] === FIFTY_PERCENT_BPS)
+        .map((write) => write.where['slug'])
         .sort();
       expect(named).toEqual([...PAID_SLUGS].sort());
-      expect(SQL).not.toMatch(/'free'/);
     });
 
-    it('is idempotent: the guard values can never equal the value it writes', () => {
-      // Run a second time, every migrated row holds 5000, which neither guard (3000, 2500) matches.
-      const guards = [...SQL.matchAll(/AND "payg_credit_percent_bps" = (\d+);/g)].map((match) =>
-        Number(match[1]),
-      );
-      expect(guards.length).toBe(2);
-      expect(guards).not.toContain(FIFTY_PERCENT_BPS);
+    it('is idempotent: the guard value can never equal the rate it writes to a paid plan', async () => {
+      for (const write of await writes()) {
+        if (write.where['slug'] !== 'free') {
+          expect(write.data['paygCreditPercentBps']).not.toBe(write.where['paygCreditPercentBps']);
+        }
+      }
     });
   });
 });

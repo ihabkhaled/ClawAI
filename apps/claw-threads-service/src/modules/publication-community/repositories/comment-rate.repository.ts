@@ -7,8 +7,9 @@ export class CommentRateRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   countSince(authorId: string, since: Date): Promise<number> {
-    return this.prisma.threadPublicationComment.count({
-      where: { authorId, createdAt: { gte: since } },
-    });
+    return this.prisma.orm.public.ThreadPublicationComment.where({ authorId })
+      .where((comment) => comment.createdAt.gte(since))
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 }

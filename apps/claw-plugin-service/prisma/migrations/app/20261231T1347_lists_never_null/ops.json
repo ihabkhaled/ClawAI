@@ -1,0 +1,233 @@
+[
+  {
+    "id": "clean.plugin_catalog_entries.allowed_plan_slugs",
+    "label": "Turn a NULL list in \"plugin_catalog_entries\".\"allowed_plan_slugs\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"plugin_catalog_entries\" SET \"allowed_plan_slugs\" = COALESCE(array_remove(\"allowed_plan_slugs\", NULL), '{}') WHERE \"allowed_plan_slugs\" IS NULL OR array_position(\"allowed_plan_slugs\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"plugin_catalog_entries\" WHERE \"allowed_plan_slugs\" IS NULL OR array_position(\"allowed_plan_slugs\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.plugin_tools.scopes",
+    "label": "Turn a NULL list in \"plugin_tools\".\"scopes\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"plugin_tools\" SET \"scopes\" = COALESCE(array_remove(\"scopes\", NULL), '{}') WHERE \"scopes\" IS NULL OR array_position(\"scopes\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"plugin_tools\" WHERE \"scopes\" IS NULL OR array_position(\"scopes\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.plugin_tools.scopes",
+    "label": "Set NOT NULL on \"plugin_tools\".\"scopes\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "scopes",
+        "table": "plugin_tools"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"scopes\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "plugin_tools",
+          "scopes"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"scopes\" on \"plugin_tools\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"scopes\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"plugin_tools\" WHERE \"scopes\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "plugin_tools",
+            "column": "scopes",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"scopes\"",
+        "sql": "ALTER TABLE \"public\".\"plugin_tools\" ALTER COLUMN \"scopes\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"scopes\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "plugin_tools",
+          "scopes",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "setDefault.plugin_tools.scopes",
+    "label": "Set default on \"plugin_tools\".\"scopes\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "scopes",
+        "table": "plugin_tools"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"scopes\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "plugin_tools",
+          "scopes"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"scopes\" on \"plugin_tools\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set default on \"scopes\"",
+        "sql": "ALTER TABLE \"public\".\"plugin_tools\" ALTER COLUMN \"scopes\" SET DEFAULT '{}'"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "checkConstraint.plugin_catalog_entries.plugin_catalog_entries_allowed_plan_slugs_elem_not_nul_2564761e",
+    "label": "Add check constraint \"plugin_catalog_entries_allowed_plan_slugs_elem_not_nul_2564761e\" on \"plugin_catalog_entries\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "plugin_catalog_entries_allowed_plan_slugs_elem_not_nul_2564761e",
+        "table": "plugin_catalog_entries"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"plugin_catalog_entries_allowed_plan_slugs_elem_not_nul_2564761e\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "plugin_catalog_entries_allowed_plan_slugs_elem_not_nul_2564761e",
+          "public",
+          "\"public\".\"plugin_catalog_entries\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"plugin_catalog_entries_allowed_plan_slugs_elem_not_nul_2564761e\" on \"plugin_catalog_entries\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"plugin_catalog_entries_allowed_plan_slugs_elem_not_nul_2564761e\"",
+        "sql": "ALTER TABLE \"public\".\"plugin_catalog_entries\" ADD CONSTRAINT \"plugin_catalog_entries_allowed_plan_slugs_elem_not_nul_2564761e\" CHECK (array_position(\"allowed_plan_slugs\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"plugin_catalog_entries_allowed_plan_slugs_elem_not_nul_2564761e\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "plugin_catalog_entries_allowed_plan_slugs_elem_not_nul_2564761e",
+          "public",
+          "\"public\".\"plugin_catalog_entries\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.plugin_tools.plugin_tools_scopes_elem_not_null_de6fcc8e",
+    "label": "Add check constraint \"plugin_tools_scopes_elem_not_null_de6fcc8e\" on \"plugin_tools\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "plugin_tools_scopes_elem_not_null_de6fcc8e",
+        "table": "plugin_tools"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"plugin_tools_scopes_elem_not_null_de6fcc8e\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "plugin_tools_scopes_elem_not_null_de6fcc8e",
+          "public",
+          "\"public\".\"plugin_tools\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"plugin_tools_scopes_elem_not_null_de6fcc8e\" on \"plugin_tools\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"plugin_tools_scopes_elem_not_null_de6fcc8e\"",
+        "sql": "ALTER TABLE \"public\".\"plugin_tools\" ADD CONSTRAINT \"plugin_tools_scopes_elem_not_null_de6fcc8e\" CHECK (array_position(\"scopes\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"plugin_tools_scopes_elem_not_null_de6fcc8e\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "plugin_tools_scopes_elem_not_null_de6fcc8e",
+          "public",
+          "\"public\".\"plugin_tools\"",
+          "c"
+        ]
+      }
+    ]
+  }
+]

@@ -52,7 +52,7 @@ export function createFixPrisma(): FixPrismaDouble {
     updateMany: async ({ where, data }: { where: FakeRow; data: FakeRow }) => {
       const found = requests.filter((row) => matches(row, where));
       if (data['state'] === 'CLAIMED' && requests.some((row) => row['state'] === 'CLAIMED')) {
-        throw Object.assign(new Error('unique'), { code: 'P2002' });
+        throw Object.assign(new Error('unique'), { sqlState: '23505' });
       }
       for (const row of found) apply(row, data);
       return { count: found.length };
@@ -83,7 +83,7 @@ export function createFixPrisma(): FixPrismaDouble {
     findUnique: async ({ where }: { where: FakeRow }) =>
       requests.find((row) => matches(row, where)) ?? null,
     // With a filter: the waiting queue, oldest first. Without: the reviewer's page, newest first.
-    findMany: async ({ where, take }: { where: FakeRow; take?: number }) =>
+    findMany: async ({ where = {}, take }: { where?: FakeRow; take?: number }) =>
       where['state'] === undefined
         ? [...requests].reverse()
         : requests.filter((row) => matches(row, where)).slice(0, take),

@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import 'reflect-metadata';
 import { IS_PUBLIC_KEY } from '@claw/shared-auth';
 import { EventPattern } from '@claw/shared-types';
@@ -9,6 +10,14 @@ import { IncidentAccountDeletionConsumer } from '../consumers/incident-account-d
 import { IncidentOwnDataController } from '../controllers/incident-own-data.controller';
 import { IncidentOwnDataRepository } from '../repositories/incident-own-data.repository';
 import { IncidentOwnDataService } from '../services/incident-own-data.service';
+import type { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
+
+/** True when `session` is the transaction's client: only that one reaches `marker`. */
+async function reachesMarker(session: unknown, marker: Mock): Promise<boolean> {
+  await (session as PrismaService).orm.public.TunableSetting.all();
+  return marker.mock.calls.length === 1;
+}
 
 const id = (index: number): string => `00000000-0000-4000-8000-${String(index).padStart(12, '0')}`;
 
@@ -40,6 +49,7 @@ function build(rows: Row[]) {
         (eventId === undefined || item.eventId === eventId),
     );
   const nulled = { updateMany: vi.fn().mockResolvedValue({ count: 0 }) };
+  const inTransaction = vi.fn().mockResolvedValue([]);
   const prisma = {
     incidentEvent: {
       findFirst: vi.fn(async ({ where }: { where: Where }) => matching(where)[0] ?? null),
@@ -59,20 +69,19 @@ function build(rows: Row[]) {
     },
     tunableSetting: nulled,
     tunableSettingHistory: nulled,
-    $transaction: vi.fn(async (work: unknown): Promise<unknown> =>
-      typeof work === 'function'
-        ? (work as (transaction: unknown) => Promise<unknown>)(prisma)
-        : Promise.all(work as Promise<unknown>[]),
+    $transaction: vi.fn(
+      async (work: (transaction: unknown) => Promise<unknown>): Promise<unknown> =>
+        work({ ...prisma, tunableSetting: { ...nulled, findMany: inTransaction } }),
     ),
   };
   const audit = { record: vi.fn().mockResolvedValue(undefined) };
   const keys = { deleteAllForUser: vi.fn().mockResolvedValue(1), findSigningKey: vi.fn() };
   const service = new IncidentOwnDataService(
-    new IncidentOwnDataRepository(prisma as never),
+    new IncidentOwnDataRepository(prismaDouble(prisma)),
     audit,
     keys,
   );
-  return { state, prisma, audit, keys, service };
+  return { state, prisma, inTransaction, audit, keys, service };
 }
 
 const USER_A = { id: 'user-a' } as never;
@@ -118,7 +127,7 @@ describe('own incident data', () => {
   });
 
   it('deletes only the rows of the caller and records it in the same transaction', async () => {
-    const { service, state, audit, prisma } = build([row(1, 'user-a'), row(2, 'user-b')]);
+    const { service, state, audit, inTransaction } = build([row(1, 'user-a'), row(2, 'user-b')]);
     await expect(new IncidentOwnDataController(service).deleteAll(USER_B)).resolves.toEqual({
       deletedEvents: 1,
     });
@@ -130,8 +139,9 @@ describe('own incident data', () => {
         target: 'list',
         after: '1',
       },
-      prisma,
+      expect.anything(),
     );
+    expect(await reachesMarker(audit.record.mock.calls[0]?.[1], inTransaction)).toBe(true);
     await expect(service.deleteAll('user-b')).resolves.toEqual({ deletedEvents: 0 });
   });
 

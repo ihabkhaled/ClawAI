@@ -1,6 +1,7 @@
 import { vi } from 'vitest';
 import { HealthCheckStatus, ServiceStatus } from '../../../common/enums';
 import { HealthService } from '../services/health.service';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('HealthService', () => {
   function buildService(
@@ -33,7 +34,7 @@ describe('HealthService', () => {
             : null,
         ),
     };
-    return new HealthService(prisma as any, binaryService as any, lifecycle as any);
+    return new HealthService(prismaDouble(prisma), binaryService as any, lifecycle as any);
   }
 
   it('returns ok when DB reachable', async () => {

@@ -1,9 +1,24 @@
-import type { HighlightRenditionAspect, Prisma } from '../../../../generated/prisma';
-import type { HIGHLIGHT_CLIP_INCLUDE } from '../constants/highlight-clip.constants';
+import type {
+  HighlightCandidate,
+  HighlightClip,
+  HighlightClipEdit,
+  HighlightJob,
+  HighlightJobModel,
+  HighlightRendition,
+  HighlightRenditionAspect,
+  HighlightVote,
+} from '../../../../generated/prisma';
 
-export type HighlightClipRow = Prisma.HighlightClipGetPayload<{
-  include: typeof HIGHLIGHT_CLIP_INCLUDE;
-}>;
+/** A clip with what its view needs: live renditions, the newest re-cut, the votes and the job. */
+export type HighlightClipRow = HighlightClip & {
+  renditions: HighlightRendition[];
+  edits: HighlightClipEdit[];
+  candidate: Pick<HighlightCandidate, 'finalScore'> & { votes: HighlightVote[] };
+  job: Pick<
+    HighlightJob,
+    'clipsExpireAt' | 'resultsWipedAt' | 'status' | 'durationMs' | 'sourceExpiresAt'
+  > & { models: HighlightJobModel[] };
+};
 
 export type HighlightClipTextChange = {
   title?: string;

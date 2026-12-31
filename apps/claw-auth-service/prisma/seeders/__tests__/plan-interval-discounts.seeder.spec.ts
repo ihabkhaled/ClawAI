@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 import { computeIntervalPriceMinor as typescriptCompute } from '../../../src/modules/plans/utilities/plan-interval-price.utility';
+import { prismaDouble } from '../../../src/infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 const { run, computeIntervalPriceMinor } = require('../plan-interval-discounts.seeder.cjs');
 
 type Row = {
@@ -61,7 +62,7 @@ function makePrisma(active: Row[], plans = [{ id: 'p1', slug: 'pro', ...DEFAULT_
     },
     $transaction: vi.fn((fn: (t: typeof tx) => Promise<unknown>) => fn(tx)),
   };
-  return { prisma, creates, retired, planUpdates };
+  return { prisma: prismaDouble(prisma), creates, retired, planUpdates };
 }
 
 const row = (interval: string, amountMinor: number, version = 1): Row => ({
@@ -112,7 +113,12 @@ describe('plan-interval-discounts seeder', () => {
       ['YEARLY', 19200, 2],
     ]);
     expect(retired).toEqual(['SEMIANNUAL-1', 'YEARLY-1']);
-    expect(planUpdates).toEqual([{ priceMonthly: 20, priceYearly: 192 }]);
+    expect(
+      planUpdates.map(({ priceMonthly, priceYearly }) => ({
+        priceMonthly: Number(priceMonthly),
+        priceYearly: Number(priceYearly),
+      })),
+    ).toEqual([{ priceMonthly: 20, priceYearly: 192 }]);
   });
 
   it('creates an interval that has no version yet', async () => {

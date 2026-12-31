@@ -11,31 +11,34 @@ export class ResearchDisclosureConsentRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async record(input: DeepDisclosureRecordInput): Promise<void> {
-    await this.prisma.researchDisclosureConsent.create({ data: input });
+    await this.prisma.orm.public.ResearchDisclosureConsent.create(input);
   }
 
   /** The newest consent of this owner for this job that was not withdrawn. */
   findActive(jobId: string, userId: string): Promise<ResearchDisclosureConsent | null> {
-    return this.prisma.researchDisclosureConsent.findFirst({
-      where: { jobId, userId, withdrawnAt: null },
-      orderBy: { decidedAt: 'desc' },
-    });
+    return this.prisma.orm.public.ResearchDisclosureConsent.where({
+      jobId,
+      userId,
+      withdrawnAt: null,
+    })
+      .orderBy((consent) => consent.decidedAt.desc())
+      .first();
   }
 
   /** The newest record of this owner for this job, withdrawn or not. */
   findLatest(jobId: string, userId: string): Promise<ResearchDisclosureConsent | null> {
-    return this.prisma.researchDisclosureConsent.findFirst({
-      where: { jobId, userId },
-      orderBy: { decidedAt: 'desc' },
-    });
+    return this.prisma.orm.public.ResearchDisclosureConsent.where({ jobId, userId })
+      .orderBy((consent) => consent.decidedAt.desc())
+      .first();
   }
 
   /** Marks every live record of this owner for this job; the rows stay as the history of the decision. */
   async withdraw(jobId: string, userId: string, at: Date): Promise<number> {
-    const { count } = await this.prisma.researchDisclosureConsent.updateMany({
-      where: { jobId, userId, withdrawnAt: null },
-      data: { withdrawnAt: at },
-    });
+    const count = await this.prisma.orm.public.ResearchDisclosureConsent.where({
+      jobId,
+      userId,
+      withdrawnAt: null,
+    }).updateAndCount({ withdrawnAt: at });
     return count;
   }
 }

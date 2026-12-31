@@ -16,6 +16,7 @@ import type { HighlightModelRate } from '../../../highlights/contracts/types/hig
 import { LiveModelError } from '../../errors/processing.errors';
 import { LiveCouncilService } from '../../services/live-council.service';
 import { LiveModelClient } from '../live-model.adapter';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 vi.mock('../../../../app/config/app.config', () => ({
   AppConfig: {
@@ -165,7 +166,9 @@ describe('the cost row of a Live analysis call', () => {
       upsert: async (args: { create: Record<string, unknown> }) => rows.push(args.create),
     },
   };
-  const writer = { commit: async (_lease: unknown, work: (t: unknown) => unknown) => work(tx) };
+  const writer = {
+    commit: async (_lease: unknown, work: (t: unknown) => unknown) => work(prismaDouble(tx)),
+  };
   const context = { lease: { runId: 'run1' } } as never;
 
   beforeEach(() => rows.splice(0));
@@ -174,7 +177,7 @@ describe('the cost row of a Live analysis call', () => {
     const council = new LiveCouncilService(writer as never, {} as never);
 
     await council.recordCost(
-      tx as never,
+      prismaDouble(tx),
       context,
       { content: 'x', connector: 'GEMINI', model: 'm', latencyMs: 1, costMicroUsd: 1774 },
       true,

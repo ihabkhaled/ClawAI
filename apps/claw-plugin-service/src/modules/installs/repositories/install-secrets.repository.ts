@@ -22,18 +22,20 @@ export class InstallSecretsRepository {
       ciphertext: input.ciphertext,
       keyVersion: input.keyVersion,
     };
-    const row = await this.prisma.pluginCredential.upsert({
-      where: { installId: input.installId },
+    const row = await this.prisma.orm.public.PluginCredential.select('kind', 'updatedAt').upsert({
       create: { ...data, userId: input.userId, installId: input.installId },
       update: data,
-      select: { kind: true, updatedAt: true },
+      conflictOn: ['installId'],
     });
     return { kind: AuthKind[row.kind], updatedAt: row.updatedAt };
   }
 
   async deleteCredential(installId: string, userId: string): Promise<boolean> {
-    const result = await this.prisma.pluginCredential.deleteMany({ where: { installId, userId } });
-    return result.count > 0;
+    const result = await this.prisma.orm.public.PluginCredential.where({
+      installId,
+      userId,
+    }).deleteAndCount();
+    return result > 0;
   }
 
   async saveConsent(
@@ -42,11 +44,14 @@ export class InstallSecretsRepository {
     level: RiskLevel,
   ): Promise<InstallConsentRecord> {
     const grantedAt = new Date();
-    const row = await this.prisma.pluginToolConsent.upsert({
-      where: { installId_toolName: { installId, toolName } },
+    const row = await this.prisma.orm.public.PluginToolConsent.select(
+      'toolName',
+      'level',
+      'grantedAt',
+    ).upsert({
       create: { installId, toolName, level, grantedAt },
       update: { level, grantedAt },
-      select: { toolName: true, level: true, grantedAt: true },
+      conflictOn: ['installId', 'toolName'],
     });
     return { toolName: row.toolName, level: RiskLevel[row.level], grantedAt: row.grantedAt };
   }
@@ -57,16 +62,22 @@ export class InstallSecretsRepository {
    * or ASK rule stays.
    */
   async deleteConsent(installId: string, toolName: string): Promise<boolean> {
-    return this.prisma.$transaction(async (tx) => {
-      const result = await tx.pluginToolConsent.deleteMany({ where: { installId, toolName } });
-      const rules = await tx.pluginToolPermission.deleteMany({
-        where: { installId, toolName, permission: 'ALWAYS' },
-      });
+    return this.prisma.transaction(async (tx) => {
+      const result = await tx.orm.public.PluginToolConsent.where({
+        installId,
+        toolName,
+      }).deleteAndCount();
+      const rules = await tx.orm.public.PluginToolPermission.where({
+        installId,
+        toolName,
+        permission: 'ALWAYS',
+      }).deleteAndCount();
       // A chat grant (`targetKey` is the install id) would keep a write running unasked for up to 24 h.
-      const chat = await tx.pluginChatConsent.deleteMany({
-        where: { targetKey: installId, toolName },
-      });
-      return result.count > 0 || rules.count > 0 || chat.count > 0;
+      const chat = await tx.orm.public.PluginChatConsent.where({
+        targetKey: installId,
+        toolName,
+      }).deleteAndCount();
+      return result > 0 || rules > 0 || chat > 0;
     });
   }
 }

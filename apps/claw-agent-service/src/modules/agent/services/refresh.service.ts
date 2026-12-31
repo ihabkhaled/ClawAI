@@ -83,7 +83,7 @@ export class RefreshService {
     );
     const expiresAt = this.tokenService.refreshExpiry(tokenClass);
     const newRow = await this.refreshRepo.create({
-      device: { connect: { id: device.id } },
+      deviceId: device.id,
       tokenHash: issued.refreshHash,
       jti: issued.refreshJti,
       expiresAt,

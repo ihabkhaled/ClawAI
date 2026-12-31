@@ -1,0 +1,129 @@
+[
+  {
+    "id": "clean.video_shots.reference_file_ids",
+    "label": "Turn a NULL list in \"video_shots\".\"reference_file_ids\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"video_shots\" SET \"reference_file_ids\" = COALESCE(array_remove(\"reference_file_ids\", NULL), '{}') WHERE \"reference_file_ids\" IS NULL OR array_position(\"reference_file_ids\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"video_shots\" WHERE \"reference_file_ids\" IS NULL OR array_position(\"reference_file_ids\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.video_shots.reference_file_ids",
+    "label": "Set NOT NULL on \"video_shots\".\"reference_file_ids\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "reference_file_ids",
+        "table": "video_shots"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"reference_file_ids\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "video_shots",
+          "reference_file_ids"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"reference_file_ids\" on \"video_shots\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"reference_file_ids\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"video_shots\" WHERE \"reference_file_ids\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "video_shots",
+            "column": "reference_file_ids",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"reference_file_ids\"",
+        "sql": "ALTER TABLE \"public\".\"video_shots\" ALTER COLUMN \"reference_file_ids\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"reference_file_ids\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "video_shots",
+          "reference_file_ids",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.video_shots.video_shots_reference_file_ids_elem_not_null_ab88eff8",
+    "label": "Add check constraint \"video_shots_reference_file_ids_elem_not_null_ab88eff8\" on \"video_shots\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "video_shots_reference_file_ids_elem_not_null_ab88eff8",
+        "table": "video_shots"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"video_shots_reference_file_ids_elem_not_null_ab88eff8\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "video_shots_reference_file_ids_elem_not_null_ab88eff8",
+          "public",
+          "\"public\".\"video_shots\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"video_shots_reference_file_ids_elem_not_null_ab88eff8\" on \"video_shots\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"video_shots_reference_file_ids_elem_not_null_ab88eff8\"",
+        "sql": "ALTER TABLE \"public\".\"video_shots\" ADD CONSTRAINT \"video_shots_reference_file_ids_elem_not_null_ab88eff8\" CHECK (array_position(\"reference_file_ids\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"video_shots_reference_file_ids_elem_not_null_ab88eff8\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "video_shots_reference_file_ids_elem_not_null_ab88eff8",
+          "public",
+          "\"public\".\"video_shots\"",
+          "c"
+        ]
+      }
+    ]
+  }
+]

@@ -12,6 +12,7 @@ import {
   DeepResearchPricePolicyVersion as Policy,
   DeepResearchSettlement as Settle,
 } from '@claw/shared-types';
+import { requireRow } from '@claw/shared-utilities';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { type DeepResearchAdmission } from '../../../generated/prisma';
@@ -56,10 +57,12 @@ describe.skipIf(!ENABLED)('the wallet rule on a real PostgreSQL', () => {
   beforeAll(async () => {
     urls = await startDatabases();
     stack = await openStack(urls);
-    await stack.prisma.plan.update({
-      where: { slug: 'pro' },
-      data: { deepResearchStartAllowed: true },
-    });
+    requireRow(
+      await stack.prisma.orm.public.Plan.where({ slug: 'pro' }).updateFirst({
+        deepResearchStartAllowed: true,
+      }),
+      'Plan',
+    );
   }, 360_000);
 
   afterAll(async () => {
@@ -106,13 +109,14 @@ describe.skipIf(!ENABLED)('the wallet rule on a real PostgreSQL', () => {
     });
 
   const rowOf = (job: Job): Promise<DeepResearchAdmission> =>
-    stack.prisma.deepResearchAdmission.findFirstOrThrow({ where: job });
+    stack.prisma.orm.public.DeepResearchAdmission.where(job)
+      .first()
+      .then((row) => requireRow(row, 'DeepResearchAdmission'));
 
   const linesOf = (admissionId: string) =>
-    stack.prisma.deepResearchAdmissionLine.findMany({
-      where: { admissionId },
-      orderBy: [{ attempt: 'asc' }, { lineKey: 'asc' }],
-    });
+    stack.prisma.orm.public.DeepResearchAdmissionLine.where({ admissionId })
+      .orderBy([(line) => line.attempt.asc(), (line) => line.lineKey.asc()])
+      .all();
 
   /** The ledger adds up to the wallet, no hold is open and the user is out exactly `drawn`. */
   async function expectPaid(userId: string, drawn: bigint): Promise<void> {
@@ -149,10 +153,16 @@ describe.skipIf(!ENABLED)('the wallet rule on a real PostgreSQL', () => {
     expect(answers.filter((answer) => answer.outcome === Outcome.PAID)).toHaveLength(2);
     await expectPaid(userId, 10n * DOLLAR);
     // Money that came back frees the day again.
-    const first = await stack.prisma.deepResearchAdmission.findFirstOrThrow({
-      where: { userId, billing: 'WALLET', state: 'ACTIVE' },
-      select: { requestId: true },
-    });
+    const first = requireRow(
+      await stack.prisma.orm.public.DeepResearchAdmission.where({
+        userId,
+        billing: 'WALLET',
+        state: 'ACTIVE',
+      })
+        .select('requestId')
+        .first(),
+      'DeepResearchAdmission',
+    );
     await service().settle({ userId, requestId: first.requestId, settlement: Settle.RELEASE });
     expect((await admit({ userId, requestId: 'later' }, limited)).outcome).toBe(Outcome.PAID);
   });
@@ -209,16 +219,14 @@ describe.skipIf(!ENABLED)('the wallet rule on a real PostgreSQL', () => {
       priceMicroUsd: 2n * DOLLAR,
       since: row.createdAt,
     });
-    await stack.prisma.deepResearchBudgetExtension.create({
-      data: {
-        admissionId: row.id,
-        sequence: 1,
-        approvalKey: 'key-1',
-        addMicroUsd: 2n * DOLLAR,
-        expectedTotalMicroUsd: 7n * DOLLAR,
-        creditRequestId,
-        state: 'APPLIED',
-      },
+    await stack.prisma.orm.public.DeepResearchBudgetExtension.create({
+      admissionId: row.id,
+      sequence: 1,
+      approvalKey: 'key-1',
+      addMicroUsd: 2n * DOLLAR,
+      expectedTotalMicroUsd: 7n * DOLLAR,
+      creditRequestId,
+      state: 'APPLIED',
     });
 
     await settle(job, cause, [used(Key.BASE, usedDollars)]);

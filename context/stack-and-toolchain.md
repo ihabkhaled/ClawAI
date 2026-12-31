@@ -10,7 +10,7 @@
 | Layer    | Choice                                                                                                                                                                                          |
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Runtime  | Node: the exact version in `.nvmrc` (dev, CI, images; glibc, NOT Alpine; rules/80); `engines` is the floor                                                                                      |
-| Backend  | NestJS **12.1**, Prisma **7.10** (Postgres) / Mongoose (Mongo), Zod **4.6**                                                                                                                     |
+| Backend  | NestJS **12.1**, Prisma **8.0** (Postgres) / Mongoose (Mongo), Zod **4.6**                                                                                                                      |
 | Frontend | Next.js **16.4**, React and React DOM **19.3.1**, TanStack Query, Zustand, Tailwind, shadcn/ui                                                                                                  |
 | Language | TypeScript compiled by **TypeScript 7** (the Go-native compiler: the `typescript7` alias, run through `tools/typescript/run-ts7.mjs`) + **tsc-alias** for path rewriting — **NOT `nest build`** |
 | Lint     | **Oxlint** (+ oxlint-tsgolint), Prettier **3.8**                                                                                                                                                |
@@ -41,7 +41,7 @@ Every backend service and shared package compiles with **TypeScript 7**
 ```bash
 npm run typecheck   # node ../../tools/typescript/run-ts7.mjs --noEmit --incremental …
 npm run lint        # oxlint --type-aware src/   (lint:strict adds --max-warnings 0)
-npm run build       # run-ts7.mjs -p tsconfig.build.json [&& copy-generated-prisma.mjs] && tsc-alias -p tsconfig.build.json -f
+npm run build       # tools/typescript/build.mjs -p tsconfig.build.json (TypeScript 7 + import rewriting)
 npm test            # vitest run — an empty suite fails   (test:cov = vitest run --coverage)
 npm run dev         # nodemon + tools/dev/serve-dev.mjs: on every src/ change, build, then serve in one process
 npm start           # node dist/main.js
@@ -154,10 +154,10 @@ locally (CI pins 8.30.1); optional local tools: `osv-scanner` (`OSV_SCANNER_BIN`
 Run inside the service directory (e.g. `apps/claw-chat-service`):
 
 ```bash
-npm run prisma:generate      # prisma generate
-npm run migrate:dev          # prisma migrate dev   (creates a migration)
-npm run migrate              # prisma migrate deploy (applies in entrypoint)
-npm run db:reset             # prisma migrate reset --force
+npm run prisma:generate      # tools/prisma/emit-client.mjs (contract to src/generated/prisma)
+npm run migrate:dev -- --name <what_changed>   # plan a migration from prisma/contract.prisma
+npm run migrate              # apply (tools/prisma/migrate-service.mjs, also the entrypoint)
+npm run seed                 # where the service has a seeder
 ```
 
 Schema changes require a **container rebuild** (migration runs in the

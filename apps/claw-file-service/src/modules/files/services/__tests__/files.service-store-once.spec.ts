@@ -7,7 +7,6 @@ import * as path from 'node:path';
 
 import { vi } from 'vitest';
 
-import { Prisma } from '../../../../generated/prisma';
 import { FilesService } from '../files.service';
 
 const { dirs } = vi.hoisted(() => ({ dirs: { storage: '' } }));
@@ -40,10 +39,7 @@ describe('FilesService.storeImage with an idempotency key', () => {
       create: vi.fn(async (data: Record<string, unknown>) => {
         const id = (data['id'] as string | undefined) ?? `cuid-${String(rows.size)}`;
         if (rows.has(id)) {
-          throw new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
-            code: 'P2002',
-            clientVersion: 'test',
-          });
+          throw Object.assign(new Error('duplicate key'), { sqlState: '23505' });
         }
         rows.set(id, { ...data, id });
         return { ...data, id };

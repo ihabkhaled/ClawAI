@@ -5,6 +5,7 @@ import { LiveRunFailureCode } from '../../../../common/enums/live-run-failure-co
 import { LiveStatusCode } from '../../../../common/enums/live-status-code.enum';
 import { LiveMode, LiveRunStatus, LiveSourceKind } from '../../../../generated/prisma';
 import { RunLifecycleManager } from '../run-lifecycle.manager';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const context = {
   lease: { runId: 'run-1', generation: 4 },
@@ -18,20 +19,26 @@ const context = {
 
 describe('RunLifecycleManager', () => {
   const tx = {
-    liveProcessingRun: { update: vi.fn(), updateMany: vi.fn(), findUnique: vi.fn() },
+    liveProcessingRun: {
+      update: vi.fn().mockResolvedValue({ id: 'run-1' }),
+      updateMany: vi.fn(),
+      findUnique: vi.fn(),
+    },
   };
   const prisma = {
     liveProviderCost: { aggregate: vi.fn().mockResolvedValue({ _sum: { costMicroUsd: 1234n } }) },
     liveViewerSession: { findMany: vi.fn().mockResolvedValue([{ userId: 'a' }, { userId: 'b' }]) },
   };
   const writer = {
-    commit: vi.fn((_lease: unknown, fn: (client: typeof tx) => Promise<unknown>) => fn(tx)),
+    commit: vi.fn((_lease: unknown, fn: (client: unknown) => Promise<unknown>) =>
+      fn(prismaDouble(tx)),
+    ),
   };
   const events = { emit: vi.fn() };
   const rabbit = { publish: vi.fn() };
   const refunds = { refund: vi.fn().mockResolvedValue(0) };
   const manager = new RunLifecycleManager(
-    prisma as never,
+    prismaDouble(prisma),
     writer as never,
     events as never,
     rabbit as never,

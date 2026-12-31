@@ -1,9 +1,8 @@
 // "Nobody gets less than today, nobody more until an administrator changes a number" (ADR-242).
 // A Thread used to reserve one research, one judge and one critic run, so the tightest of those
-// rules was the real limit. A fresh install (the catalog's `threads` block) and an existing one (the
-// migration's SQL) must both put exactly that into the two Thread columns. The SQL itself is
-// exercised against a real database in the QA record.
-import { readFileSync } from 'node:fs';
+// rules was the real limit. The catalog's `threads` block must put exactly that into the two Thread
+// columns.
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const planCatalog = require('../plan-catalog.seeder.cjs');
@@ -16,17 +15,11 @@ type Definition = {
 };
 
 const catalog: Definition[] = planCatalog.PLAN_CATALOG;
-const MIGRATION = readFileSync(
-  join(
-    __dirname,
-    '..',
-    '..',
-    'migrations',
-    '20261130220100_plan_feature_access_and_thread_allowance',
-    'migration.sql',
-  ),
-  'utf8',
-);
+const baseline = (): string => {
+  const app = join(__dirname, '..', '..', 'migrations', 'app');
+  const name = readdirSync(app).find((entry) => entry.endsWith('_baseline')) ?? '';
+  return readFileSync(join(app, name, 'ops.json'), 'utf8').replaceAll('\\"', '"');
+};
 
 const PER_MONTH: Record<string, number> = { DAY: 31, WEEK: 6, MONTH: 1, BILLING_PERIOD: 1 };
 
@@ -74,41 +67,13 @@ describe('the Thread allowance on rollout', () => {
     for (const plan of catalog) {
       expect(plan.features['THREAD_GENERATION']).toBeUndefined();
     }
-    expect(MIGRATION).not.toContain('INSERT INTO "plan_feature_rules"');
-  });
-
-  it('never changes the research, judge and critic rules chat and the labs use', () => {
-    expect(MIGRATION).not.toMatch(/(UPDATE|DELETE FROM) "plan_feature_rules"/u);
-  });
-
-  it('backfills existing plans from their live rules with the same arithmetic', () => {
-    expect(MIGRATION).toContain(`r."access_mode" = 'DISABLED' THEN 0`);
-    expect(MIGRATION).toContain(`r."window" = 'WEEK' THEN COALESCE(r."limit", 0) * 6`);
-    expect(MIGRATION).toContain(`r."window" = 'DAY' THEN COALESCE(r."limit", 0) * 31`);
-    expect(MIGRATION).toContain(`r."window" = 'LIFETIME' THEN COALESCE(r."limit", 0)`);
-    expect(MIGRATION).toContain(`IN ('RESEARCH_MODE', 'JUDGE_MODE', 'CRITIC_REVIEW')`);
-  });
-
-  it('counts Threads already generated, and gives a running job its old holds back', () => {
-    expect(MIGRATION).toContain(`'fur_threadgen_' || b."id"`);
-    expect(MIGRATION).toContain(`ON CONFLICT ("user_id", "feature", "request_id") DO NOTHING`);
-    expect(MIGRATION).toContain(`b."status" = 'ACTIVE'`);
-    expect(MIGRATION).toContain('ARRAY_APPEND(b."feature_reservation_ids"');
   });
 
   it('leaves every existing plan with all three features switched on', () => {
-    const states = [...MIGRATION.matchAll(/"(\w+_access)" "PlanFeatureAccessState" NOT NULL/g)];
-
-    expect(states.map((match) => match[1])).toEqual([
-      'live_videos_access',
-      'highlights_access',
-      'thread_generation_access',
-    ]);
-    expect(MIGRATION).not.toMatch(/DEFAULT '(LOCKED|HIDDEN)'/);
-  });
-
-  it('gives LIVE_USE only to custom roles that someone holds', () => {
-    expect(MIGRATION).toContain('r."is_system" = FALSE');
-    expect(MIGRATION).toContain('EXISTS (SELECT 1 FROM "users" AS u WHERE u."role_id" = r."id")');
+    for (const column of ['live_videos_access', 'highlights_access', 'thread_generation_access']) {
+      expect(baseline()).toContain(
+        `"${column}" "PlanFeatureAccessState" DEFAULT 'ENABLED'::"PlanFeatureAccessState" NOT NULL`,
+      );
+    }
   });
 });

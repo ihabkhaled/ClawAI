@@ -1,19 +1,24 @@
 import type { HighlightErrorCode } from '@claw/shared-types';
 
-import type { Prisma } from '../../../../generated/prisma';
 import type {
-  HIGHLIGHT_JOB_DETAIL_INCLUDE,
-  HIGHLIGHT_JOB_SUMMARY_INCLUDE,
-} from '../constants/highlight-job.constants';
+  HighlightJob,
+  HighlightJobCreateInput,
+  HighlightJobModel,
+  HighlightPickReplacement,
+  HighlightResearchNote,
+  HighlightStageRun,
+} from '../../../../generated/prisma';
 import type { HighlightAdmissionKind } from '../enums/highlight-admission-kind.enum';
 
-export type HighlightJobSummaryRow = Prisma.HighlightJobGetPayload<{
-  include: typeof HIGHLIGHT_JOB_SUMMARY_INCLUDE;
-}>;
+/** `_count.clips` is the number of READY clips. */
+export type HighlightJobSummaryRow = HighlightJob & { _count: { clips: number } };
 
-export type HighlightJobDetailRow = Prisma.HighlightJobGetPayload<{
-  include: typeof HIGHLIGHT_JOB_DETAIL_INCLUDE;
-}>;
+export type HighlightJobDetailRow = HighlightJobSummaryRow & {
+  models: HighlightJobModel[];
+  pickReplacements: HighlightPickReplacement[];
+  stageRuns: HighlightStageRun[];
+  researchNotes: HighlightResearchNote[];
+};
 
 export type HighlightListPosition = {
   createdAt: Date;
@@ -34,7 +39,7 @@ export type HighlightUsageWindow = {
 };
 
 export type HighlightNewJobData = Omit<
-  Prisma.HighlightJobUncheckedCreateInput,
+  HighlightJobCreateInput,
   'models' | 'userId' | 'idempotencyKey'
 >;
 

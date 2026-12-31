@@ -13,6 +13,7 @@ import {
   OLLAMA_LOCAL_TAG_GEMMA3,
   OLLAMA_LOCAL_TAG_QWEN3,
 } from './fixtures/ollama-real-shapes.fixture';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 vi.mock('../../../common/utilities/http.utility', () => ({
   httpGet: vi.fn(),
@@ -199,9 +200,8 @@ describe('ConnectorModelsRepository: an unreported vision answer', () => {
         updateMany: vi.fn().mockReturnValue({}),
         findMany: vi.fn().mockResolvedValue([]),
       },
-      $transaction: vi.fn().mockResolvedValue([{ count: 0 }]),
     };
-    return { repo: new ConnectorModelsRepository(prisma as never), upsert };
+    return { repo: new ConnectorModelsRepository(prismaDouble(prisma)), upsert };
   }
 
   type UpsertArgs = { update: Record<string, unknown>; create: Record<string, unknown> };

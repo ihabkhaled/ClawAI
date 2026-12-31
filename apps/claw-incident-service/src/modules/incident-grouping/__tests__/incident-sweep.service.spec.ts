@@ -10,6 +10,7 @@ import { IncidentRetentionRepository } from '../repositories/incident-retention.
 import { IncidentSweepLockRepository } from '../repositories/incident-sweep-lock.repository';
 import { IncidentSweepService } from '../services/incident-sweep.service';
 import { eventId } from './support/in-memory-grouping-prisma.helper';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const NOW = new Date('2026-12-23T10:00:00.000Z');
 /** The registry default of `incident.sweepBatchSize`. */
@@ -208,7 +209,7 @@ describe('IncidentRetentionRepository', () => {
       findMany: vi.fn().mockResolvedValue([{ eventId: eventId(1) }]),
       deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
     };
-    const repository = new IncidentRetentionRepository({ incidentEvent } as never);
+    const repository = new IncidentRetentionRepository(prismaDouble({ incidentEvent }));
     await expect(repository.deleteExpiredEvents(NOW, 10)).resolves.toBe(1);
     expect(incidentEvent.findMany).toHaveBeenCalledWith(expect.objectContaining({ take: 10 }));
     expect(incidentEvent.deleteMany).toHaveBeenCalledWith({
@@ -218,7 +219,7 @@ describe('IncidentRetentionRepository', () => {
 
   it('deletes nothing when nothing expired', async () => {
     const incidentEvent = { findMany: vi.fn().mockResolvedValue([]), deleteMany: vi.fn() };
-    const repository = new IncidentRetentionRepository({ incidentEvent } as never);
+    const repository = new IncidentRetentionRepository(prismaDouble({ incidentEvent }));
     await expect(repository.deleteExpiredEvents(NOW, 10)).resolves.toBe(0);
     expect(incidentEvent.deleteMany).not.toHaveBeenCalled();
   });

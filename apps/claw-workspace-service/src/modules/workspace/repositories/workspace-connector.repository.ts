@@ -1,67 +1,84 @@
+import { and, optionalFilters, or } from '@prisma/orm-postgres/orm-client';
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 import { type WorkspaceProvider } from '@claw/shared-types';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { WorkspaceConnectorStatus as WorkspaceConnectorStatusEnum } from '../../../common/enums/workspace-connector-status.enum';
 import { WorkspaceSyncStatus as WorkspaceSyncStatusEnum } from '../../../common/enums/workspace-sync-status.enum';
 import type {
-  Prisma,
   WorkspaceConnector,
+  WorkspaceConnectorCreateInput,
+  WorkspaceConnectorUpdateInput,
   WorkspaceHealthEvent,
+  WorkspaceHealthEventCreateInput,
   WorkspaceSyncRun,
+  WorkspaceSyncRunCreateInput,
+  WorkspaceSyncRunUpdateInput,
 } from '../../../generated/prisma';
 import type {
   PaginatedWorkspaceConnectors,
   WorkspaceConnectorWithStats,
 } from '../types/workspace.types';
 import type { ScheduleCandidateFields, StaleCandidateFields } from '../types/sync-cadence.types';
+import { toConnectorWithStats } from '../utilities/connector-stats.utility';
 import type { ListWorkspaceConnectorsQueryDto } from '../dto/list-workspace-connectors-query.dto';
 
 @Injectable()
 export class WorkspaceConnectorRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(data: Prisma.WorkspaceConnectorCreateInput): Promise<WorkspaceConnector> {
-    return this.prisma.workspaceConnector.create({ data });
+  async create(data: WorkspaceConnectorCreateInput): Promise<WorkspaceConnector> {
+    return this.prisma.orm.public.WorkspaceConnector.create(data);
   }
 
   async createWithinLimit(
     userId: string,
-    data: Prisma.WorkspaceConnectorCreateInput,
+    data: WorkspaceConnectorCreateInput,
     limit: number | null,
   ): Promise<WorkspaceConnector | null> {
-    return this.prisma.$transaction(async (transaction) => {
-      await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`workspace:${userId}`}, 0))`;
+    return this.prisma.transaction(async (transaction) => {
+      await transaction.execute(
+        transaction.raw
+          .sql`SELECT pg_advisory_xact_lock(hashtextextended(${`workspace:${userId}`}, 0))`
+          .affectedCount()
+          .build(),
+      );
       if (
         limit !== null &&
-        (await transaction.workspaceConnector.count({ where: { userId } })) >= limit
+        (
+          await transaction.orm.public.WorkspaceConnector.where({ userId }).aggregate((agg) => ({
+            total: agg.count(),
+          }))
+        ).total >= limit
       )
         return null;
-      return transaction.workspaceConnector.create({ data });
+      return transaction.orm.public.WorkspaceConnector.create(data);
     });
   }
 
   async findById(id: string): Promise<WorkspaceConnector | null> {
-    return this.prisma.workspaceConnector.findUnique({ where: { id } });
+    return this.prisma.orm.public.WorkspaceConnector.where({ id }).first();
   }
 
   // Phase 12 — batch lookup for "connectors shared with me": one query for
   // every connector referenced by the caller's grant rows, instead of N.
   async findManyByIds(ids: string[]): Promise<WorkspaceConnector[]> {
-    if (ids.length === 0) return [];
-    return this.prisma.workspaceConnector.findMany({ where: { id: { in: ids } } });
+    return ids.length === 0
+      ? []
+      : this.prisma.orm.public.WorkspaceConnector.where((connector) => connector.id.in(ids)).all();
   }
 
   async findByIdWithStats(id: string): Promise<WorkspaceConnectorWithStats | null> {
-    return this.prisma.workspaceConnector.findUnique({
-      where: { id },
-      include: {
-        _count: { select: { syncRuns: true, healthEvents: true } },
-        healthEvents: {
-          orderBy: { checkedAt: 'desc' },
-          take: 1,
-        },
-      },
-    }) as Promise<WorkspaceConnectorWithStats | null>;
+    const row = await this.prisma.orm.public.WorkspaceConnector.where({ id })
+      .include('healthEvents', (events) =>
+        events.combine({
+          latest: events.orderBy((event) => event.checkedAt.desc()).limit(1),
+          total: events.count(),
+        }),
+      )
+      .include('syncRuns', (runs) => runs.count())
+      .first();
+    return row === null ? null : toConnectorWithStats(row);
   }
 
   /**
@@ -82,15 +99,14 @@ export class WorkspaceConnectorRepository {
     if (providers.length === 0) {
       return [];
     }
-    return this.prisma.workspaceConnector.findMany({
-      where: {
-        userId,
-        provider: { in: [...providers] },
-        status: WorkspaceConnectorStatusEnum.CONNECTED,
-        isEnabled: true,
-      },
-      orderBy: { createdAt: 'desc' },
-    });
+    return this.prisma.orm.public.WorkspaceConnector.where({
+      userId,
+      status: WorkspaceConnectorStatusEnum.CONNECTED,
+      isEnabled: true,
+    })
+      .where((connector) => connector.provider.in([...providers]))
+      .orderBy((connector) => connector.createdAt.desc())
+      .all();
   }
 
   async findAllByUser(
@@ -98,91 +114,89 @@ export class WorkspaceConnectorRepository {
     query: ListWorkspaceConnectorsQueryDto,
   ): Promise<PaginatedWorkspaceConnectors> {
     const skip = (query.page - 1) * query.pageSize;
-    const where: Prisma.WorkspaceConnectorWhereInput = {
-      userId,
-      ...(query.provider !== undefined ? { provider: query.provider } : {}),
-      ...(query.status !== undefined ? { status: query.status } : {}),
-      ...(query.isEnabled !== undefined ? { isEnabled: query.isEnabled } : {}),
-    };
+    const { provider, status, isEnabled } = query;
 
-    const [data, total] = await this.prisma.$transaction([
-      this.prisma.workspaceConnector.findMany({
-        where,
-        skip,
-        take: query.pageSize,
-        orderBy: { createdAt: 'desc' },
-        include: {
-          _count: { select: { syncRuns: true, healthEvents: true } },
-          healthEvents: { orderBy: { checkedAt: 'desc' }, take: 1 },
-        },
-      }),
-      this.prisma.workspaceConnector.count({ where }),
-    ]);
+    const [rows, total] = await this.prisma.transaction(async (transaction) => {
+      const filtered = transaction.orm.public.WorkspaceConnector.where({ userId }).with(
+        optionalFilters({ provider, status, isEnabled }),
+      );
+      const page = await filtered
+        .include('healthEvents', (events) =>
+          events.combine({
+            latest: events.orderBy((event) => event.checkedAt.desc()).limit(1),
+            total: events.count(),
+          }),
+        )
+        .include('syncRuns', (runs) => runs.count())
+        .orderBy((connector) => connector.createdAt.desc())
+        .offset(skip)
+        .limit(query.pageSize)
+        .all();
+      const counted = await filtered.aggregate((agg) => ({ total: agg.count() }));
+      return [page, counted.total] as const;
+    });
 
     return {
-      data: data as WorkspaceConnectorWithStats[],
+      data: rows.map((row) => toConnectorWithStats(row)),
       total,
       page: query.page,
       pageSize: query.pageSize,
     };
   }
 
-  async update(
-    id: string,
-    data: Prisma.WorkspaceConnectorUpdateInput,
-  ): Promise<WorkspaceConnector> {
-    return this.prisma.workspaceConnector.update({ where: { id }, data });
+  async update(id: string, data: WorkspaceConnectorUpdateInput): Promise<WorkspaceConnector> {
+    return this.prisma.orm.public.WorkspaceConnector.where({ id })
+      .updateFirst(data)
+      .then((row) => requireRow(row, 'WorkspaceConnector'));
   }
 
   async delete(id: string): Promise<WorkspaceConnector> {
-    return this.prisma.workspaceConnector.delete({ where: { id } });
+    return this.prisma.orm.public.WorkspaceConnector.where({ id })
+      .deleteFirst()
+      .then((row) => requireRow(row, 'WorkspaceConnector'));
   }
 
-  async createSyncRun(data: Prisma.WorkspaceSyncRunCreateInput): Promise<WorkspaceSyncRun> {
-    return this.prisma.workspaceSyncRun.create({ data });
+  async createSyncRun(data: WorkspaceSyncRunCreateInput): Promise<WorkspaceSyncRun> {
+    return this.prisma.orm.public.WorkspaceSyncRun.create(data);
   }
 
-  async updateSyncRun(
-    id: string,
-    data: Prisma.WorkspaceSyncRunUpdateInput,
-  ): Promise<WorkspaceSyncRun> {
-    return this.prisma.workspaceSyncRun.update({ where: { id }, data });
+  async updateSyncRun(id: string, data: WorkspaceSyncRunUpdateInput): Promise<WorkspaceSyncRun> {
+    return this.prisma.orm.public.WorkspaceSyncRun.where({ id })
+      .updateFirst(data)
+      .then((row) => requireRow(row, 'WorkspaceSyncRun'));
   }
 
   async findSyncRunsByConnectorId(connectorId: string, limit: number): Promise<WorkspaceSyncRun[]> {
-    return this.prisma.workspaceSyncRun.findMany({
-      where: { connectorId },
-      orderBy: { startedAt: 'desc' },
-      take: limit,
-    });
+    return this.prisma.orm.public.WorkspaceSyncRun.where({ connectorId })
+      .orderBy((run) => run.startedAt.desc())
+      .limit(limit)
+      .all();
   }
 
-  async createHealthEvent(
-    data: Prisma.WorkspaceHealthEventCreateInput,
-  ): Promise<WorkspaceHealthEvent> {
-    return this.prisma.workspaceHealthEvent.create({ data });
+  async createHealthEvent(data: WorkspaceHealthEventCreateInput): Promise<WorkspaceHealthEvent> {
+    return this.prisma.orm.public.WorkspaceHealthEvent.create(data);
   }
 
   async findLatestHealthEvent(connectorId: string): Promise<WorkspaceHealthEvent | null> {
-    return this.prisma.workspaceHealthEvent.findFirst({
-      where: { connectorId },
-      orderBy: { checkedAt: 'desc' },
-    });
+    return this.prisma.orm.public.WorkspaceHealthEvent.where({ connectorId })
+      .orderBy((event) => event.checkedAt.desc())
+      .first();
   }
 
   async findHealthEventsByConnectorId(
     connectorId: string,
     limit: number,
   ): Promise<WorkspaceHealthEvent[]> {
-    return this.prisma.workspaceHealthEvent.findMany({
-      where: { connectorId },
-      orderBy: { checkedAt: 'desc' },
-      take: limit,
-    });
+    return this.prisma.orm.public.WorkspaceHealthEvent.where({ connectorId })
+      .orderBy((event) => event.checkedAt.desc())
+      .limit(limit)
+      .all();
   }
 
   async getObjectCount(connectorId: string): Promise<number> {
-    return this.prisma.workspaceObject.count({ where: { connectorId } });
+    return this.prisma.orm.public.WorkspaceObject.where({ connectorId })
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 
   /**
@@ -192,114 +206,103 @@ export class WorkspaceConnectorRepository {
   async findScheduleCandidates(): Promise<
     Array<Pick<WorkspaceConnector, ScheduleCandidateFields>>
   > {
-    return this.prisma.workspaceConnector.findMany({
-      where: {
-        isEnabled: true,
-        status: {
-          notIn: [
-            WorkspaceConnectorStatusEnum.PAUSED,
-            WorkspaceConnectorStatusEnum.PENDING_AUTH,
-            WorkspaceConnectorStatusEnum.DISCONNECTED,
-          ],
-        },
-      },
-      select: {
-        id: true,
-        userId: true,
-        provider: true,
-        status: true,
-        syncIntervalSeconds: true,
-        lastSyncAt: true,
-        lastTickAt: true,
-      },
-    });
+    return this.prisma.orm.public.WorkspaceConnector.where({ isEnabled: true })
+      .where((connector) =>
+        connector.status.notIn([
+          WorkspaceConnectorStatusEnum.PAUSED,
+          WorkspaceConnectorStatusEnum.PENDING_AUTH,
+          WorkspaceConnectorStatusEnum.DISCONNECTED,
+        ]),
+      )
+      .select(
+        'id',
+        'userId',
+        'provider',
+        'status',
+        'syncIntervalSeconds',
+        'lastSyncAt',
+        'lastTickAt',
+      )
+      .all();
   }
 
   async findStaleCandidates(
     olderThan: Date,
   ): Promise<Array<Pick<WorkspaceConnector, StaleCandidateFields>>> {
-    return this.prisma.workspaceConnector.findMany({
-      where: {
-        isEnabled: true,
-        status: {
-          in: [WorkspaceConnectorStatusEnum.CONNECTED, WorkspaceConnectorStatusEnum.DEGRADED],
-        },
-        OR: [{ lastSyncAt: { lt: olderThan } }, { lastSyncAt: null }],
-      },
-      select: {
-        id: true,
-        userId: true,
-        provider: true,
-        status: true,
-        lastSyncAt: true,
-        syncIntervalSeconds: true,
-      },
-    });
+    return this.prisma.orm.public.WorkspaceConnector.where({ isEnabled: true })
+      .where((connector) =>
+        and(
+          connector.status.in([
+            WorkspaceConnectorStatusEnum.CONNECTED,
+            WorkspaceConnectorStatusEnum.DEGRADED,
+          ]),
+          or(connector.lastSyncAt.lt(olderThan), connector.lastSyncAt.isNull()),
+        ),
+      )
+      .select('id', 'userId', 'provider', 'status', 'lastSyncAt', 'syncIntervalSeconds')
+      .all();
   }
 
   async findInFlightRun(connectorId: string): Promise<WorkspaceSyncRun | null> {
-    return this.prisma.workspaceSyncRun.findFirst({
-      where: { connectorId, status: WorkspaceSyncStatusEnum.RUNNING },
-      orderBy: { startedAt: 'desc' },
-    });
+    return this.prisma.orm.public.WorkspaceSyncRun.where({
+      connectorId,
+      status: WorkspaceSyncStatusEnum.RUNNING,
+    })
+      .orderBy((run) => run.startedAt.desc())
+      .first();
   }
 
   async markOrphanedRunsAsFailed(olderThan: Date, reason: string): Promise<number> {
-    const result = await this.prisma.workspaceSyncRun.updateMany({
-      where: {
-        status: WorkspaceSyncStatusEnum.RUNNING,
-        startedAt: { lt: olderThan },
-      },
-      data: {
+    return this.prisma.orm.public.WorkspaceSyncRun.where({
+      status: WorkspaceSyncStatusEnum.RUNNING,
+    })
+      .where((run) => run.startedAt.lt(olderThan))
+      .updateAndCount({
         status: WorkspaceSyncStatusEnum.FAILED,
         completedAt: new Date(),
         errorCode: 'OrphanedRunRecovered',
         errorMessage: reason,
-      },
-    });
-    return result.count;
+      });
   }
 
   async updateCadence(connectorId: string, intervalSeconds: number): Promise<WorkspaceConnector> {
-    return this.prisma.workspaceConnector.update({
-      where: { id: connectorId },
-      data: { syncIntervalSeconds: intervalSeconds },
-    });
+    return this.prisma.orm.public.WorkspaceConnector.where({ id: connectorId })
+      .updateFirst({ syncIntervalSeconds: intervalSeconds })
+      .then((row) => requireRow(row, 'WorkspaceConnector'));
   }
 
   async markPaused(connectorId: string, reason: string | null): Promise<WorkspaceConnector> {
-    return this.prisma.workspaceConnector.update({
-      where: { id: connectorId },
-      data: {
+    return this.prisma.orm.public.WorkspaceConnector.where({ id: connectorId })
+      .updateFirst({
         status: WorkspaceConnectorStatusEnum.PAUSED,
         pausedAt: new Date(),
         pauseReason: reason ?? undefined,
-      },
-    });
+      })
+      .then((row) => requireRow(row, 'WorkspaceConnector'));
   }
 
   async markResumed(connectorId: string): Promise<WorkspaceConnector> {
-    return this.prisma.workspaceConnector.update({
-      where: { id: connectorId },
-      data: {
+    return this.prisma.orm.public.WorkspaceConnector.where({ id: connectorId })
+      .updateFirst({
         status: WorkspaceConnectorStatusEnum.CONNECTED,
         pausedAt: null,
         pauseReason: null,
-      },
-    });
+      })
+      .then((row) => requireRow(row, 'WorkspaceConnector'));
   }
 
   async markDegraded(connectorId: string, reason: string): Promise<WorkspaceConnector> {
-    return this.prisma.workspaceConnector.update({
-      where: { id: connectorId },
-      data: { status: WorkspaceConnectorStatusEnum.DEGRADED, statusReason: reason },
-    });
+    return this.prisma.orm.public.WorkspaceConnector.where({ id: connectorId })
+      .updateFirst({ status: WorkspaceConnectorStatusEnum.DEGRADED, statusReason: reason })
+      .then((row) => requireRow(row, 'WorkspaceConnector'));
   }
 
   async markTick(connectorId: string, tickedAt: Date): Promise<void> {
-    await this.prisma.workspaceConnector.update({
-      where: { id: connectorId },
-      data: { lastTickAt: tickedAt },
-    });
+    requireRow(
+      await this.prisma.orm.public.WorkspaceConnector.where({ id: connectorId }).updateFirst({
+        lastTickAt: tickedAt,
+      }),
+      'WorkspaceConnector',
+    );
   }
 }

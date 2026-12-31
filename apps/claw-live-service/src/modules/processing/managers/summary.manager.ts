@@ -1,3 +1,4 @@
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable, Logger } from '@nestjs/common';
 
 import { LiveStreamEventType } from '../../../common/enums/live-stream-event-type.enum';
@@ -167,11 +168,13 @@ export class SummaryManager {
   /** On ENDED: one FINAL card covering only the analysed cards of the run (plus its web context). */
   async summarizeFinal(context: WorkerContext, memory?: RunMemory): Promise<void> {
     const runId = context.lease.runId;
-    const cards = await this.prisma.liveFeedEvent.findMany({
-      where: { runId, kind: LiveFeedEventKind.SUMMARY },
-      orderBy: { startAt: 'asc' },
-      take: FINAL_MAX_CARDS,
-    });
+    const cards = await this.prisma.orm.public.LiveFeedEvent.where({
+      runId,
+      kind: LiveFeedEventKind.SUMMARY,
+    })
+      .orderBy((event) => event.startAt.asc())
+      .limit(FINAL_MAX_CARDS)
+      .all();
     const first = cards[0];
     const last = cards.at(-1);
     if (!first || !last) return;
@@ -202,8 +205,7 @@ export class SummaryManager {
     const row = await this.writer.commit(context.lease, async (tx) => {
       await this.council.recordCost(tx, context, reply, valid);
       if (!parsed.success || !valid) return null;
-      return tx.liveFeedEvent.upsert({
-        where: { runId_eventKey: { runId, eventKey: FINAL_EVENT_KEY } },
+      return tx.orm.public.LiveFeedEvent.upsert({
         create: {
           runId,
           eventKey: FINAL_EVENT_KEY,
@@ -215,6 +217,7 @@ export class SummaryManager {
           isOpen: false,
         },
         update: {},
+        conflictOn: ['runId', 'eventKey'],
       });
     });
     if (!row) return;
@@ -238,13 +241,11 @@ export class SummaryManager {
     const open = memory.openCard ? `\n${memory.openCard.title}: ${memory.openCard.body}` : '';
     const upToAt = memory.lastMediaAt;
     await this.writer.commit(context.lease, async (tx) => {
-      await tx.liveMemorySnapshot.create({
-        data: {
-          runId: context.lease.runId,
-          upToAt: BigInt(upToAt),
-          summary: `${memory.workingSummary}${open}`.trim(),
-          keyFacts: memory.highlights.slice(-10).map((highlight) => highlight.text),
-        },
+      await tx.orm.public.LiveMemorySnapshot.create({
+        runId: context.lease.runId,
+        upToAt: BigInt(upToAt),
+        summary: `${memory.workingSummary}${open}`.trim(),
+        keyFacts: memory.highlights.slice(-10).map((highlight) => highlight.text),
       });
     });
   }
@@ -326,10 +327,13 @@ export class SummaryManager {
     }
     const events: LiveStreamEvent[] = [];
     if (open) {
-      const closed = await tx.liveFeedEvent.update({
-        where: { id: open.id },
-        data: { isOpen: false, endAt: BigInt(span.first.startAt) },
-      });
+      const closed = requireRow(
+        await tx.orm.public.LiveFeedEvent.where({ id: open.id }).updateFirst({
+          isOpen: false,
+          endAt: BigInt(span.first.startAt),
+        }),
+        'LiveFeedEvent',
+      );
       events.push(feedEventMessage(LiveStreamEventType.CARD_VERSION, closed));
     }
     const created = await this.createCard(tx, runId, reply.current, span.first);
@@ -349,25 +353,24 @@ export class SummaryManager {
     first: TranscriptLine,
   ): Promise<LiveFeedEvent> {
     const eventKey = `summary:${String(first.seq)}`;
-    const existing = await tx.liveFeedEvent.findUnique({
-      where: { runId_eventKey: { runId, eventKey } },
-    });
+    const existing = await tx.orm.public.LiveFeedEvent.where({ runId, eventKey }).first();
     if (existing) return this.bumpVersion(tx, existing.id, current);
-    const row = await tx.liveFeedEvent.create({
-      data: {
-        runId,
-        eventKey,
-        kind: LiveFeedEventKind.SUMMARY,
-        topicKey: eventKey,
-        startAt: BigInt(first.startAt),
-        importance: current.importance,
-        title: current.title,
-        body: current.summary,
-        evidence: [{ seq: first.seq }],
-      },
+    const row = await tx.orm.public.LiveFeedEvent.create({
+      runId,
+      eventKey,
+      kind: LiveFeedEventKind.SUMMARY,
+      topicKey: eventKey,
+      startAt: BigInt(first.startAt),
+      importance: current.importance,
+      title: current.title,
+      body: current.summary,
+      evidence: [{ seq: first.seq }],
     });
-    await tx.liveFeedEventVersion.create({
-      data: { eventId: row.id, version: row.version, title: row.title, body: row.body },
+    await tx.orm.public.LiveFeedEventVersion.create({
+      eventId: row.id,
+      version: row.version,
+      title: row.title,
+      body: row.body,
     });
     return row;
   }
@@ -377,17 +380,20 @@ export class SummaryManager {
     eventId: string,
     current: SummaryReply['current'],
   ): Promise<LiveFeedEvent> {
-    const row = await tx.liveFeedEvent.update({
-      where: { id: eventId },
-      data: {
+    const row = requireRow(
+      await tx.orm.public.LiveFeedEvent.where({ id: eventId }).updateFirst((event, { fns }) => ({
         title: current.title,
         body: current.summary,
         importance: current.importance,
-        version: { increment: 1 },
-      },
-    });
-    await tx.liveFeedEventVersion.create({
-      data: { eventId: row.id, version: row.version, title: row.title, body: row.body },
+        version: fns.add(event.version, 1),
+      })),
+      'LiveFeedEvent',
+    );
+    await tx.orm.public.LiveFeedEventVersion.create({
+      eventId: row.id,
+      version: row.version,
+      title: row.title,
+      body: row.body,
     });
     return row;
   }
@@ -408,25 +414,21 @@ export class SummaryManager {
         continue;
       const tokens = [...wordTokens(highlight.title)].sort().join(' ');
       const eventKey = `hl:${sha256Hex(`${highlight.type}|${tokens}`).slice(0, 24)}`;
-      const existing = await tx.liveFeedEvent.findUnique({
-        where: { runId_eventKey: { runId, eventKey } },
-      });
+      const existing = await tx.orm.public.LiveFeedEvent.where({ runId, eventKey }).first();
       if (existing) continue;
-      const row = await tx.liveFeedEvent.create({
-        data: {
-          runId,
-          eventKey,
-          kind: LiveFeedEventKind.HIGHLIGHT,
-          highlightType: highlight.type,
-          startAt: BigInt(last.startAt),
-          endAt: BigInt(last.endAt),
-          importance: highlight.importance,
-          confidence: highlight.confidence,
-          title: highlight.title,
-          body: highlight.summary,
-          evidence: [{ seq: last.seq, quote: highlight.quote }],
-          isOpen: false,
-        },
+      const row = await tx.orm.public.LiveFeedEvent.create({
+        runId,
+        eventKey,
+        kind: LiveFeedEventKind.HIGHLIGHT,
+        highlightType: highlight.type,
+        startAt: BigInt(last.startAt),
+        endAt: BigInt(last.endAt),
+        importance: highlight.importance,
+        confidence: highlight.confidence,
+        title: highlight.title,
+        body: highlight.summary,
+        evidence: [{ seq: last.seq, quote: highlight.quote }],
+        isOpen: false,
       });
       remembered.push({ type: highlight.type, text, at: last.startAt });
       events.push(feedEventMessage(LiveStreamEventType.HIGHLIGHT, row));

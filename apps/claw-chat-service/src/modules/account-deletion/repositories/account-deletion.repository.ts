@@ -1,3 +1,4 @@
+import { and, or } from '@prisma/orm-postgres/orm-client';
 import { Injectable } from '@nestjs/common';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
@@ -19,43 +20,44 @@ export class AccountDeletionRepository {
 
   /** The next shares the user published, with the file-service copies their messages carry. */
   async findShareBatch(userId: string, limit: number): Promise<ShareBatch> {
-    const shares = await this.prisma.chatShare.findMany({
-      where: { ownerUserId: userId },
-      select: { id: true },
-      orderBy: { id: 'asc' },
-      take: limit,
-    });
+    const shares = await this.prisma.orm.public.ChatShare.where({ ownerUserId: userId })
+      .select('id')
+      .orderBy((share) => share.id.asc())
+      .limit(limit)
+      .all();
     const shareIds = shares.map((share) => share.id);
     if (shareIds.length === 0) return { shareIds, storedFileIds: [] };
-    const assets = await this.prisma.chatShareMessageAsset.findMany({
-      where: { message: { chatShareId: { in: shareIds } } },
-      select: { storedFileId: true },
-    });
+    const assets = await this.prisma.orm.public.ChatShareMessageAsset.where((asset) =>
+      asset.message.some((message) => message.chatShareId.in(shareIds)),
+    )
+      .select('storedFileId')
+      .all();
     return { shareIds, storedFileIds: assets.map((asset) => asset.storedFileId) };
   }
 
   /** Removes the shares, their published messages and their image rows. The public page is gone. */
   async deleteShares(userId: string, shareIds: string[]): Promise<ShareDeletionCounts> {
     if (shareIds.length === 0) return { shares: 0, messages: 0, assets: 0 };
-    const assets = await this.prisma.chatShareMessageAsset.deleteMany({
-      where: { message: { chatShareId: { in: shareIds }, share: { ownerUserId: userId } } },
-    });
-    const messages = await this.prisma.chatShareMessage.deleteMany({
-      where: { chatShareId: { in: shareIds }, share: { ownerUserId: userId } },
-    });
-    const shares = await this.prisma.chatShare.deleteMany({
-      where: { id: { in: shareIds }, ownerUserId: userId },
-    });
-    return { shares: shares.count, messages: messages.count, assets: assets.count };
+    const assets = await this.prisma.orm.public.ChatShareMessageAsset.where((asset) =>
+      asset.message.some((message) =>
+        and(message.chatShareId.in(shareIds), message.share.some({ ownerUserId: userId })),
+      ),
+    ).deleteAndCount();
+    const messages = await this.prisma.orm.public.ChatShareMessage.where((message) =>
+      and(message.chatShareId.in(shareIds), message.share.some({ ownerUserId: userId })),
+    ).deleteAndCount();
+    const shares = await this.prisma.orm.public.ChatShare.where({ ownerUserId: userId })
+      .where((share) => share.id.in(shareIds))
+      .deleteAndCount();
+    return { shares: shares, messages: messages, assets: assets };
   }
 
   async findThreadIds(userId: string, limit: number): Promise<string[]> {
-    const threads = await this.prisma.chatThread.findMany({
-      where: { userId },
-      select: { id: true },
-      orderBy: { id: 'asc' },
-      take: limit,
-    });
+    const threads = await this.prisma.orm.public.ChatThread.where({ userId })
+      .select('id')
+      .orderBy((thread) => thread.id.asc())
+      .limit(limit)
+      .all();
     return threads.map((thread) => thread.id);
   }
 
@@ -76,100 +78,104 @@ export class AccountDeletionRepository {
       turnCharges: 0,
     };
     if (threadIds.length === 0) return empty;
-    const page = await this.prisma.chatMessage.findMany({
-      where: { threadId: { in: threadIds }, thread: { userId } },
-      select: { id: true },
-      orderBy: { id: 'asc' },
-      take: limit,
-    });
+    const page = await this.prisma.orm.public.ChatMessage.where((message) =>
+      and(message.threadId.in(threadIds), message.thread.some({ userId })),
+    )
+      .select('id')
+      .orderBy((message) => message.id.asc())
+      .limit(limit)
+      .all();
     const messageIds = page.map((message) => message.id);
     if (messageIds.length === 0) return empty;
 
-    const attachments = await this.prisma.messageAttachment.deleteMany({
-      where: { messageId: { in: messageIds }, message: { thread: { userId } } },
-    });
-    const deliveryRecords = await this.prisma.fileDeliveryRecord.deleteMany({
-      where: { messageId: { in: messageIds }, message: { thread: { userId } } },
-    });
-    const receipts = await this.prisma.chatMessageContextReceipt.deleteMany({
-      where: { messageId: { in: messageIds }, userId },
-    });
+    const attachments = await this.prisma.orm.public.MessageAttachment.where((attachment) =>
+      and(
+        attachment.messageId.in(messageIds),
+        attachment.message.some((message) => message.thread.some({ userId })),
+      ),
+    ).deleteAndCount();
+    const deliveryRecords = await this.prisma.orm.public.FileDeliveryRecord.where((record) =>
+      and(
+        record.messageId.in(messageIds),
+        record.message.some((message) => message.thread.some({ userId })),
+      ),
+    ).deleteAndCount();
+    const receipts = await this.prisma.orm.public.ChatMessageContextReceipt.where({ userId })
+      .where((receipt) => receipt.messageId.in(messageIds))
+      .deleteAndCount();
     // A turn key is `<user message id>:<timestamp>`; these rows name a message and nothing else.
-    const turnCharges = await this.prisma.turnCharge.deleteMany({
-      where: { OR: messageIds.map((id) => ({ turnKey: { startsWith: `${id}:` } })) },
-    });
-    const messages = await this.prisma.chatMessage.deleteMany({
-      where: { id: { in: messageIds }, thread: { userId } },
-    });
+    const turnCharges = await this.prisma.orm.public.TurnCharge.where((charge) =>
+      or(...messageIds.map((id) => charge.turnKey.like(`${id}:%`))),
+    ).deleteAndCount();
+    const messages = await this.prisma.orm.public.ChatMessage.where((message) =>
+      and(message.id.in(messageIds), message.thread.some({ userId })),
+    ).deleteAndCount();
     return {
-      messages: messages.count,
-      attachments: attachments.count,
-      deliveryRecords: deliveryRecords.count,
-      receipts: receipts.count,
-      turnCharges: turnCharges.count,
+      messages: messages,
+      attachments: attachments,
+      deliveryRecords: deliveryRecords,
+      receipts: receipts,
+      turnCharges: turnCharges,
     };
   }
 
   /** Removes the threads themselves, after their messages are gone. Returns the threads removed. */
   async deleteThreads(userId: string, threadIds: string[]): Promise<number> {
     if (threadIds.length === 0) return 0;
-    await this.prisma.backgroundRun.deleteMany({
-      where: { threadId: { in: threadIds }, thread: { userId } },
-    });
-    await this.prisma.chatMessageContextReceipt.deleteMany({
-      where: { threadId: { in: threadIds }, userId },
-    });
-    await this.prisma.fileDeliveryRecord.deleteMany({
-      where: { threadId: { in: threadIds }, userId },
-    });
-    const threads = await this.prisma.chatThread.deleteMany({
-      where: { id: { in: threadIds }, userId },
-    });
-    return threads.count;
+    await this.prisma.orm.public.BackgroundRun.where((run) =>
+      and(run.threadId.in(threadIds), run.thread.some({ userId })),
+    ).deleteAndCount();
+    await this.prisma.orm.public.ChatMessageContextReceipt.where({ userId })
+      .where((receipt) => receipt.threadId.in(threadIds))
+      .deleteAndCount();
+    await this.prisma.orm.public.FileDeliveryRecord.where({ userId })
+      .where((record) => record.threadId.in(threadIds))
+      .deleteAndCount();
+    const threads = await this.prisma.orm.public.ChatThread.where({ userId })
+      .where((thread) => thread.id.in(threadIds))
+      .deleteAndCount();
+    return threads;
   }
 
   /** Context receipts the user still owns after their threads went (they have no thread foreign key). */
   async deleteReceiptBatch(userId: string, limit: number): Promise<number> {
-    const rows = await this.prisma.chatMessageContextReceipt.findMany({
-      where: { userId },
-      select: { id: true },
-      orderBy: { id: 'asc' },
-      take: limit,
-    });
+    const rows = await this.prisma.orm.public.ChatMessageContextReceipt.where({ userId })
+      .select('id')
+      .orderBy((receipt) => receipt.id.asc())
+      .limit(limit)
+      .all();
     if (rows.length === 0) return 0;
-    const result = await this.prisma.chatMessageContextReceipt.deleteMany({
-      where: { id: { in: rows.map((row) => row.id) }, userId },
-    });
-    return result.count;
+    const result = await this.prisma.orm.public.ChatMessageContextReceipt.where({ userId })
+      .where((receipt) => receipt.id.in(rows.map((row) => row.id)))
+      .deleteAndCount();
+    return result;
   }
 
   /** File delivery records the user still owns after their messages went. */
   async deleteDeliveryRecordBatch(userId: string, limit: number): Promise<number> {
-    const rows = await this.prisma.fileDeliveryRecord.findMany({
-      where: { userId },
-      select: { id: true },
-      orderBy: { id: 'asc' },
-      take: limit,
-    });
+    const rows = await this.prisma.orm.public.FileDeliveryRecord.where({ userId })
+      .select('id')
+      .orderBy((record) => record.id.asc())
+      .limit(limit)
+      .all();
     if (rows.length === 0) return 0;
-    const result = await this.prisma.fileDeliveryRecord.deleteMany({
-      where: { id: { in: rows.map((row) => row.id) }, userId },
-    });
-    return result.count;
+    const result = await this.prisma.orm.public.FileDeliveryRecord.where({ userId })
+      .where((record) => record.id.in(rows.map((row) => row.id)))
+      .deleteAndCount();
+    return result;
   }
 
   async deletePromptTemplateBatch(userId: string, limit: number): Promise<number> {
-    const rows = await this.prisma.promptTemplate.findMany({
-      where: { userId },
-      select: { id: true },
-      orderBy: { id: 'asc' },
-      take: limit,
-    });
+    const rows = await this.prisma.orm.public.PromptTemplate.where({ userId })
+      .select('id')
+      .orderBy((template) => template.id.asc())
+      .limit(limit)
+      .all();
     if (rows.length === 0) return 0;
-    const result = await this.prisma.promptTemplate.deleteMany({
-      where: { id: { in: rows.map((row) => row.id) }, userId },
-    });
-    return result.count;
+    const result = await this.prisma.orm.public.PromptTemplate.where({ userId })
+      .where((template) => template.id.in(rows.map((row) => row.id)))
+      .deleteAndCount();
+    return result;
   }
 
   /**
@@ -178,20 +184,18 @@ export class AccountDeletionRepository {
    * Returns the rows touched; a second run finds none.
    */
   async forgetSettingsActor(userId: string): Promise<number> {
-    const history = await this.prisma.tunableSettingHistory.updateMany({
-      where: { actorUserId: userId },
-      data: { actorUserId: null },
-    });
-    const settings = await this.prisma.tunableSetting.updateMany({
-      where: { updatedByUserId: userId },
-      data: { updatedByUserId: null },
-    });
-    return history.count + settings.count;
+    const history = await this.prisma.orm.public.TunableSettingHistory.where({
+      actorUserId: userId,
+    }).updateAndCount({ actorUserId: null });
+    const settings = await this.prisma.orm.public.TunableSetting.where({
+      updatedByUserId: userId,
+    }).updateAndCount({ updatedByUserId: null });
+    return history + settings;
   }
 
   /** The daily counters: at most two rows per day the user ever chatted, so one statement is bounded. */
   async deleteDailyUsage(userId: string): Promise<number> {
-    const result = await this.prisma.chatDailyUsage.deleteMany({ where: { userId } });
-    return result.count;
+    const result = await this.prisma.orm.public.ChatDailyUsage.where({ userId }).deleteAndCount();
+    return result;
   }
 }

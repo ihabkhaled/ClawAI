@@ -1,6 +1,8 @@
 /// <reference types="vitest/globals" />
 import { createRequire } from 'node:module';
 
+import { prismaDouble } from '../../../src/infrastructure/database/prisma/__tests__/support/prisma-double.helper';
+
 const require = createRequire(import.meta.url);
 const seeder = require('../live-policy.seeder.cjs') as {
   run: (prisma: unknown) => Promise<{ inserted: boolean; reason: string }>;
@@ -28,7 +30,7 @@ describe('seedAll: the Live and the Highlight seed are independent', () => {
     };
     const log = quiet();
 
-    const failures = await seeder.seedAll(prisma, log);
+    const failures = await seeder.seedAll(prismaDouble(prisma), log);
 
     expect(failures).toEqual(['live-policy.seeder']);
     expect(prisma.highlightPolicyVersion.create).toHaveBeenCalledTimes(1);
@@ -45,7 +47,7 @@ describe('seedAll: the Live and the Highlight seed are independent', () => {
     };
     const log = quiet();
 
-    const failures = await seeder.seedAll(prisma, log);
+    const failures = await seeder.seedAll(prismaDouble(prisma), log);
 
     expect(failures).toEqual(['highlight-policy.seeder']);
     expect(prisma.livePolicyVersion.count).toHaveBeenCalled();
@@ -61,7 +63,7 @@ describe('seedAll: the Live and the Highlight seed are independent', () => {
       highlightPolicyVersion: { count: vi.fn().mockResolvedValue(1), create: vi.fn() },
     };
 
-    const failures = await seeder.seedAll(prisma, quiet());
+    const failures = await seeder.seedAll(prismaDouble(prisma), quiet());
 
     expect(failures).toEqual([]);
     expect(prisma.highlightPolicyVersion.create).not.toHaveBeenCalled();
@@ -74,7 +76,7 @@ describe('live policy seeder', () => {
       livePolicyVersion: { count: vi.fn().mockResolvedValue(0), create: vi.fn() },
     };
 
-    await expect(seeder.run(prisma)).resolves.toMatchObject({ inserted: true });
+    await expect(seeder.run(prismaDouble(prisma))).resolves.toMatchObject({ inserted: true });
     expect(prisma.livePolicyVersion.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
         version: 1,
@@ -117,7 +119,7 @@ describe('live policy seeder', () => {
       ],
     });
 
-    await expect(seeder.run(prisma)).resolves.toMatchObject({ inserted: false });
+    await expect(seeder.run(prismaDouble(prisma))).resolves.toMatchObject({ inserted: false });
     expect(prisma.livePolicyVersion.create).not.toHaveBeenCalled();
     expect(tx.livePolicyVersion.create).not.toHaveBeenCalled();
   });
@@ -134,7 +136,7 @@ describe('live policy seeder', () => {
       serverPullPlatforms: ['TWITCH', 'FACEBOOK'],
     });
 
-    await expect(seeder.run(prisma)).resolves.toMatchObject({ inserted: true });
+    await expect(seeder.run(prismaDouble(prisma))).resolves.toMatchObject({ inserted: true });
     expect(tx.livePolicyVersion.updateMany).toHaveBeenCalledWith({
       where: { activeKey: 'active' },
       data: { activeKey: null },
@@ -165,7 +167,7 @@ describe('live policy seeder', () => {
 
   it('leaves server pull off when the admin turned it off (an empty list)', async () => {
     const { prisma, tx } = existingPolicy({ serverPullPlatforms: [], recordedVideoMaxSeconds: 0 });
-    await seeder.run(prisma);
+    await seeder.run(prismaDouble(prisma));
     expect(createdVersions(tx.livePolicyVersion.create)[0]?.config['serverPullPlatforms']).toEqual(
       [],
     );
@@ -178,7 +180,7 @@ describe('live policy seeder', () => {
       recordedVideoMaxSeconds: 0,
     });
 
-    await expect(seeder.run(prisma)).resolves.toMatchObject({ inserted: true });
+    await expect(seeder.run(prismaDouble(prisma))).resolves.toMatchObject({ inserted: true });
     const created = createdVersions(tx.livePolicyVersion.create);
     expect(created).toHaveLength(1);
     expect(created[0]).toEqual({

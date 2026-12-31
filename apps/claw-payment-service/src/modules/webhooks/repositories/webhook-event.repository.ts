@@ -1,3 +1,4 @@
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable, Logger } from '@nestjs/common';
 import { WebhookEventStatus } from '@claw/shared-types';
 
@@ -23,11 +24,11 @@ export class WebhookEventRepository {
   // receiving the same retry concurrently cannot both win.
   async claim(data: RecordWebhookData): Promise<WebhookEvent | null> {
     this.logger.debug(`claim: gateway=${data.gateway} type=${data.eventType}`);
-    const result = await this.prisma.webhookEvent.createMany({
-      data: [{ ...data, status: WebhookEventStatus.RECEIVED }],
-      skipDuplicates: true,
-    });
-    if (result.count === 0) {
+    const result = await this.prisma.orm.public.WebhookEvent.createAndCount(
+      [{ ...data, status: WebhookEventStatus.RECEIVED }],
+      { onConflict: 'skip' },
+    );
+    if (result === 0) {
       this.logger.warn(
         `claim: duplicate webhook gateway=${data.gateway} type=${data.eventType} — ignored`,
       );
@@ -41,17 +42,17 @@ export class WebhookEventRepository {
     providerEventId: string,
   ): Promise<WebhookEvent | null> {
     this.logger.debug(`findByProviderEventId: gateway=${gateway}`);
-    return this.prisma.webhookEvent.findUnique({
-      where: { gateway_providerEventId: { gateway, providerEventId } },
-    });
+    return this.prisma.orm.public.WebhookEvent.where({ gateway, providerEventId }).first();
   }
 
   async markProcessing(id: string): Promise<WebhookEvent> {
     this.logger.debug(`markProcessing: ${id}`);
-    return this.prisma.webhookEvent.update({
-      where: { id },
-      data: { status: WebhookEventStatus.PROCESSING, attempts: { increment: 1 } },
-    });
+    return this.prisma.orm.public.WebhookEvent.where({ id })
+      .updateFirst((event, { fns }) => ({
+        status: WebhookEventStatus.PROCESSING,
+        attempts: fns.add(event.attempts, 1),
+      }))
+      .then((row) => requireRow(row, 'WebhookEvent'));
   }
 
   async markProcessed(
@@ -60,61 +61,59 @@ export class WebhookEventRepository {
     relatedTransactionId: string | null,
   ): Promise<WebhookEvent> {
     this.logger.debug(`markProcessed: ${id}`);
-    return this.prisma.webhookEvent.update({
-      where: { id },
-      data: {
+    return this.prisma.orm.public.WebhookEvent.where({ id })
+      .updateFirst({
         status: WebhookEventStatus.PROCESSED,
         processedAt: new Date(),
         relatedSubscriptionId,
         relatedTransactionId,
-      },
-    });
+      })
+      .then((row) => requireRow(row, 'WebhookEvent'));
   }
 
   // `errorCode` is a stable machine code. A provider error body must never
   // reach this column.
   async markFailed(id: string, errorCode: string): Promise<WebhookEvent> {
     this.logger.error(`markFailed: ${id} code=${errorCode}`);
-    return this.prisma.webhookEvent.update({
-      where: { id },
-      data: { status: WebhookEventStatus.FAILED, errorCode },
-    });
+    return this.prisma.orm.public.WebhookEvent.where({ id })
+      .updateFirst({ status: WebhookEventStatus.FAILED, errorCode })
+      .then((row) => requireRow(row, 'WebhookEvent'));
   }
 
   async markIgnored(id: string): Promise<WebhookEvent> {
     this.logger.debug(`markIgnored: ${id}`);
-    return this.prisma.webhookEvent.update({
-      where: { id },
-      data: { status: WebhookEventStatus.IGNORED, processedAt: new Date() },
-    });
+    return this.prisma.orm.public.WebhookEvent.where({ id })
+      .updateFirst({ status: WebhookEventStatus.IGNORED, processedAt: new Date() })
+      .then((row) => requireRow(row, 'WebhookEvent'));
   }
 
   // Records a rejected signature. Written even though nothing is processed, so
   // a forgery attempt is visible to the security dashboard rather than silent.
   async recordInvalidSignature(data: RecordWebhookData): Promise<void> {
     this.logger.error(`recordInvalidSignature: gateway=${data.gateway} type=${data.eventType}`);
-    await this.prisma.webhookEvent.createMany({
-      data: [{ ...data, signatureValid: false, status: WebhookEventStatus.SIGNATURE_INVALID }],
-      skipDuplicates: true,
-    });
+    await this.prisma.orm.public.WebhookEvent.createAndCount(
+      [{ ...data, signatureValid: false, status: WebhookEventStatus.SIGNATURE_INVALID }],
+      { onConflict: 'skip' },
+    );
   }
 
   // Verified-but-unprocessed events, for the reconciliation sweep.
   async findRetryable(maxAttempts: number, limit: number): Promise<WebhookEvent[]> {
     this.logger.debug(`findRetryable: maxAttempts=${String(maxAttempts)}`);
-    return this.prisma.webhookEvent.findMany({
-      where: {
-        status: WebhookEventStatus.FAILED,
-        signatureValid: true,
-        attempts: { lt: maxAttempts },
-      },
-      orderBy: { receivedAt: 'asc' },
-      take: limit,
-    });
+    return this.prisma.orm.public.WebhookEvent.where({
+      status: WebhookEventStatus.FAILED,
+      signatureValid: true,
+    })
+      .where((event) => event.attempts.lt(maxAttempts))
+      .orderBy((event) => event.receivedAt.asc())
+      .limit(limit)
+      .all();
   }
 
   async countByStatus(status: WebhookEventStatus): Promise<number> {
     this.logger.debug(`countByStatus: ${status}`);
-    return this.prisma.webhookEvent.count({ where: { status } });
+    return this.prisma.orm.public.WebhookEvent.where({ status })
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 }

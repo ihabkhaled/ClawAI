@@ -1,0 +1,367 @@
+// use prisma-8
+
+capabilities {
+  conn.interactiveTransactions
+  db.checkConstraint
+  db.defaultInInsert
+  db.distinctOn
+  db.forKeyShare
+  db.forNoKeyUpdate
+  db.forShare
+  db.forUpdate
+  db.fullJoin
+  db.indexNullsOrder
+  db.insertOnConflictSkip
+  db.insertOnConflictTarget
+  db.insertOnConflictWithoutTarget
+  db.jsonAgg
+  db.jsonAggWithoutTruncation
+  db.lateral
+  db.lockNowait
+  db.lockOf
+  db.lockSkipLocked
+  db.outerReferencesInDerivedTables
+  db.returning
+  db.rightJoin
+  db.scalarList
+}
+
+namespace public {
+  model ContextPack {
+    id           String                         @id @onCreate(cuid(2))
+    userId       String                         @map("user_id")
+    name         String
+    description  String?
+    // === Context V2 additions ===
+    scope        pg.enum(ContextPackScope)      @default("USER")
+    scopeRef     String?                        @map("scope_ref")
+    legacyScope  String?                        @map("legacy_scope")
+    tags         String[]                      @default([])
+    visibility   pg.enum(ContextPackVisibility) @default("PRIVATE")
+    isEnabled    Boolean                        @default(true) @map("is_enabled")
+    pausedUntil  DateTime(storage: timestamp)?  @map("paused_until")
+    pinned       Boolean                        @default(false)
+    color        String?
+    icon         String?
+    version      Int                            @default(1)
+    templateId   String?                        @map("template_id")
+    ownerUserId  String                         @map("owner_user_id")
+    useCount     Int                            @default(0) @map("use_count")
+    lastUsedAt   DateTime(storage: timestamp)?  @map("last_used_at")
+    qualityScore Float                          @default(0.5) @map("quality_score")
+    createdAt    DateTime(storage: timestamp)   @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt    DateTime(storage: timestamp)   @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    attachments  ContextPackAttachment[]
+    items        ContextPackItem[]
+    usages       ContextPackUsage[]
+    versions     ContextPackVersion[]
+
+    @@index([userId], map: "context_packs_user_id_idx")
+    @@index([scope, scopeRef], map: "context_packs_scope_scope_ref_idx")
+    @@index([visibility], map: "context_packs_visibility_idx")
+    @@map("context_packs")
+  }
+
+  model ContextPackAttachment {
+    id            String                       @id @onCreate(cuid(2))
+    contextPackId String                       @map("context_pack_id")
+    scope         pg.enum(ContextPackScope)
+    scopeRef      String                       @map("scope_ref")
+    attachedBy    String                       @map("attached_by")
+    isActive      Boolean                      @default(true) @map("is_active")
+    attachedAt    DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("attached_at")
+    contextPack   ContextPack                  @relation(fields: [contextPackId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "context_pack_attachments_pack_scope_ref_unique", map: "context_pack_attachments_contextPackId_fkey")
+
+    @@index([contextPackId, scope, scopeRef], map: "context_pack_attachments_pack_scope_ref_unique", unique: true)
+    @@index([scope, scopeRef], map: "context_pack_attachments_scope_scope_ref_idx")
+    @@map("context_pack_attachments")
+  }
+
+  model ContextPackItem {
+    id                 String                        @id @onCreate(cuid(2))
+    contextPackId      String                        @map("context_pack_id")
+    itemType           pg.enum(ContextPackItemType)  @default("TEXT") @map("item_type")
+    legacyType         String?                       @map("legacy_type")
+    content            String?
+    fileId             String?                       @map("file_id")
+    url                String?
+    memoryRefId        String?                       @map("memory_ref_id")
+    sortOrder          Int                           @default(0) @map("sort_order")
+    isEnabled          Boolean                       @default(true) @map("is_enabled")
+    pinned             Boolean                       @default(false)
+    tokenCountEstimate Int                           @default(0) @map("token_count_estimate")
+    compressedSummary  String?                       @map("compressed_summary")
+    embeddedAt         DateTime(storage: timestamp)? @map("embedded_at")
+    createdAt          DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt          DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    contextPack        ContextPack                   @relation(fields: [contextPackId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+    embedding Raw(sql`vector(768)`)?
+
+    @@index([contextPackId], map: "context_pack_items_context_pack_id_idx")
+    @@index([sortOrder], map: "context_pack_items_sort_order_idx")
+    @@index([isEnabled], map: "context_pack_items_is_enabled_idx")
+    @@map("context_pack_items")
+  }
+
+  model ContextPackTemplate {
+    id          String                       @id @onCreate(cuid(2))
+    name        String
+    description String?
+    category    String
+    isSystem    Boolean                      @default(false) @map("is_system")
+    payloadJson Json(storage: jsonb)         @map("payload_json")
+    createdAt   DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+
+    @@index([category], map: "context_pack_templates_category_idx")
+    @@index([isSystem], map: "context_pack_templates_isSystem_idx")
+    @@map("context_pack_templates")
+  }
+
+  model ContextPackUsage {
+    id            String                       @id @onCreate(cuid(2))
+    contextPackId String                       @map("context_pack_id")
+    userId        String                       @map("user_id")
+    threadId      String                       @map("thread_id")
+    messageId     String                       @map("message_id")
+    itemIdsUsed   String[]                    @default([]) @map("item_ids_used")
+    score         Float?
+    createdAt     DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    contextPack   ContextPack                  @relation(fields: [contextPackId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "context_pack_usages_packId_createdAt_idx", map: "context_pack_usages_contextPackId_fkey")
+
+    @@index([contextPackId, createdAt], map: "context_pack_usages_packId_createdAt_idx")
+    @@index([threadId], map: "context_pack_usages_thread_id_idx")
+    @@map("context_pack_usages")
+  }
+
+  model ContextPackVersion {
+    id            String                       @id @onCreate(cuid(2))
+    contextPackId String                       @map("context_pack_id")
+    version       Int
+    payloadJson   Json(storage: jsonb)         @map("payload_json")
+    summary       String?
+    changedBy     String                       @map("changed_by")
+    createdAt     DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    contextPack   ContextPack                  @relation(fields: [contextPackId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "context_pack_versions_packId_version_unique", map: "context_pack_versions_contextPackId_fkey")
+
+    @@index([contextPackId, version], map: "context_pack_versions_packId_version_unique", unique: true)
+    @@index([contextPackId, createdAt], map: "context_pack_versions_packId_createdAt_idx")
+    @@map("context_pack_versions")
+  }
+
+  model MemoryAuditLog {
+    id        String                       @id @onCreate(cuid(2))
+    memoryId  String?                      @map("memory_id")
+    userId    String                       @map("user_id")
+    action    pg.enum(MemoryAuditAction)
+    actor     String
+    details   Json(storage: jsonb)?
+    createdAt DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+
+    @@index([memoryId], map: "memory_audit_logs_memory_id_idx")
+    @@index([userId, createdAt], map: "memory_audit_logs_userId_createdAt_idx")
+    @@map("memory_audit_logs")
+  }
+
+  model MemoryPreference {
+    userId               String                       @id @map("user_id")
+    pausedAll            Boolean                      @default(false) @map("paused_all")
+    autoApproveThreshold Float                        @default(0.85) @map("auto_approve_threshold")
+    defaultRetention     pg.enum(MemoryRetention)     @default("PERMANENT") @map("default_retention")
+    defaultExpiresInDays Int?                         @map("default_expires_in_days")
+    redactByDefault      Boolean                      @default(true) @map("redact_by_default")
+    updatedAt            DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+    @@map("memory_preferences")
+  }
+
+  model MemoryRecord {
+    id              String                        @id @onCreate(cuid(2))
+    userId          String                        @map("user_id")
+    type            pg.enum(MemoryType)
+    content         String
+    sourceThreadId  String?                       @map("source_thread_id")
+    sourceMessageId String?                       @map("source_message_id")
+    isEnabled       Boolean                       @default(true) @map("is_enabled")
+    // === Memory V2 additions ===
+    scope           pg.enum(MemoryScope)          @default("USER")
+    scopeRef        String?                       @map("scope_ref")
+    tags            String[]                     @default([])
+    category        String?
+    priority        Int                           @default(50)
+    confidence      Float                         @default(1)
+    source          pg.enum(MemorySource)         @default("USER_MANUAL")
+    sensitivity     pg.enum(MemorySensitivity)    @default("NORMAL")
+    textOrigin      pg.enum(MemoryTextOrigin)?    @map("text_origin")
+    retentionPolicy pg.enum(MemoryRetention)      @default("PERMANENT") @map("retention_policy")
+    expiresAt       DateTime(storage: timestamp)? @map("expires_at")
+    pinned          Boolean                       @default(false)
+    pausedUntil     DateTime(storage: timestamp)? @map("paused_until")
+    qualityScore    Float                         @default(0.5) @map("quality_score")
+    useCount        Int                           @default(0) @map("use_count")
+    lastUsedAt      DateTime(storage: timestamp)? @map("last_used_at")
+    provenanceJson  Json(storage: jsonb)?         @map("provenance_json")
+    embeddedAt      DateTime(storage: timestamp)? @map("embedded_at")
+    createdAt       DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt       DateTime(storage: timestamp)  @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    embedding Raw(sql`vector(768)`)?
+
+    @@index([userId], map: "memory_records_user_id_idx")
+    @@index([type], map: "memory_records_type_idx")
+    @@index([isEnabled], map: "memory_records_is_enabled_idx")
+    @@index([scope, scopeRef], map: "memory_records_scope_scope_ref_idx")
+    @@index([userId, scope, isEnabled, updatedAt], map: "memory_records_userId_scope_isEnabled_updatedAt_idx")
+    @@index([expiresAt], map: "memory_records_expires_at_idx")
+    @@map("memory_records")
+  }
+
+  model MemorySuggestion {
+    id                String                          @id @onCreate(cuid(2))
+    userId            String                          @map("user_id")
+    type              pg.enum(MemoryType)
+    content           String
+    sourceThreadId    String?                         @map("source_thread_id")
+    sourceMessageId   String?                         @map("source_message_id")
+    confidence        Float
+    sensitivity       pg.enum(MemorySensitivity)      @default("NORMAL")
+    textOrigin        pg.enum(MemoryTextOrigin)?      @map("text_origin")
+    reason            String?
+    status            pg.enum(MemorySuggestionStatus) @default("PENDING")
+    decidedAt         DateTime(storage: timestamp)?   @map("decided_at")
+    decidedBy         String?                         @map("decided_by")
+    resultingMemoryId String?                         @map("resulting_memory_id")
+    createdAt         DateTime(storage: timestamp)    @default(now()) @onCreate(now()) @map("created_at")
+
+    @@index([userId, status], map: "memory_suggestions_userId_status_idx")
+    @@index([createdAt], map: "memory_suggestions_created_at_idx")
+    @@map("memory_suggestions")
+  }
+
+  model MemoryUsage {
+    id        String                       @id @onCreate(cuid(2))
+    memoryId  String                       @map("memory_id")
+    userId    String                       @map("user_id")
+    threadId  String                       @map("thread_id")
+    messageId String                       @map("message_id")
+    score     Float
+    reason    String?
+    createdAt DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+
+    @@index([memoryId], map: "memory_usages_memory_id_idx")
+    @@index([userId, createdAt], map: "memory_usages_userId_createdAt_idx")
+    @@index([threadId], map: "memory_usages_thread_id_idx")
+    @@index([messageId], map: "memory_usages_message_id_idx")
+    @@map("memory_usages")
+  }
+
+  // Stream 30 — Unified inbox + cross-provider semantic search.
+  // One embedding row per (workspaceObjectId, contentHash). Cosine search
+  // powered by pgvector ivfflat index on `embedding`.
+  model WorkspaceObjectEmbedding {
+    id                String                                 @id @onCreate(cuid(2))
+    workspaceObjectId String(storage: varchar, length: 128)  @map("workspace_object_id")
+    userId            String(storage: varchar, length: 128)  @map("user_id")
+    provider          String(storage: varchar, length: 64)
+    objectType        String(storage: varchar, length: 64)   @map("object_type")
+    contentHash       String(storage: varchar, length: 64)   @map("content_hash")
+    contentSnippet    String(storage: varchar, length: 2048) @map("content_snippet")
+    createdAt         DateTime(storage: timestamp)           @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt         DateTime(storage: timestamp)           @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    // pgvector — dimension matches nomic-embed-text default (768).
+    embedding Raw(sql`vector(768)`)
+
+    @@index([workspaceObjectId, contentHash], map: "workspace_object_embeddings_object_hash_key", unique: true)
+    @@index([userId], map: "workspace_object_embeddings_user_id_idx")
+    @@index([provider], map: "workspace_object_embeddings_provider_idx")
+    @@map("workspace_object_embeddings")
+  }
+
+  native_enum MemoryType {
+    SUMMARY = "SUMMARY"
+    FACT = "FACT"
+    PREFERENCE = "PREFERENCE"
+    INSTRUCTION = "INSTRUCTION"
+  }
+
+  native_enum MemoryScope {
+    USER = "USER"
+    THREAD = "THREAD"
+    WORKSPACE = "WORKSPACE"
+    PROJECT = "PROJECT"
+  }
+
+  native_enum MemorySource {
+    USER_MANUAL = "USER_MANUAL"
+    AI_EXTRACTED = "AI_EXTRACTED"
+    AUTOMATION_LEARNING = "AUTOMATION_LEARNING"
+    IMPORTED = "IMPORTED"
+  }
+
+  /// Whether the text of a memory was the user's own words or came from outside. No value: not known.
+  native_enum MemoryTextOrigin {
+    OWN = "OWN"
+    OUTSIDE = "OUTSIDE"
+  }
+
+  native_enum MemorySensitivity {
+    NORMAL = "NORMAL"
+    SENSITIVE = "SENSITIVE"
+    REDACTED = "REDACTED"
+  }
+
+  native_enum MemoryRetention {
+    PERMANENT = "PERMANENT"
+    EXPIRING = "EXPIRING"
+    AUTO_DECAY = "AUTO_DECAY"
+  }
+
+  native_enum MemorySuggestionStatus {
+    PENDING = "PENDING"
+    APPROVED = "APPROVED"
+    REJECTED = "REJECTED"
+    AUTO_APPROVED = "AUTO_APPROVED"
+    DISMISSED = "DISMISSED"
+    EXPIRED = "EXPIRED"
+  }
+
+  native_enum MemoryAuditAction {
+    CREATED = "CREATED"
+    UPDATED = "UPDATED"
+    DELETED = "DELETED"
+    USED = "USED"
+    APPROVED = "APPROVED"
+    REJECTED = "REJECTED"
+    TOGGLED = "TOGGLED"
+    PAUSED = "PAUSED"
+    RESUMED = "RESUMED"
+    REDACTED = "REDACTED"
+    IMPORTED = "IMPORTED"
+    EXPORTED = "EXPORTED"
+  }
+
+  native_enum ContextPackScope {
+    USER = "USER"
+    WORKSPACE = "WORKSPACE"
+    PROJECT = "PROJECT"
+    THREAD = "THREAD"
+  }
+
+  native_enum ContextPackItemType {
+    TEXT = "TEXT"
+    FILE = "FILE"
+    URL = "URL"
+    MARKDOWN = "MARKDOWN"
+    SNIPPET = "SNIPPET"
+    MEMORY_REF = "MEMORY_REF"
+  }
+
+  native_enum ContextPackVisibility {
+    PRIVATE = "PRIVATE"
+    WORKSPACE = "WORKSPACE"
+    PUBLIC = "PUBLIC"
+  }
+}
+
+namespace unbound {
+  extension vector {
+  }
+}

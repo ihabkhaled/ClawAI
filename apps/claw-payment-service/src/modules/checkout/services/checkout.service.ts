@@ -34,6 +34,7 @@ import {
   type StartPlanChangeCheckoutInput,
 } from '../types/checkout.types';
 import { checkoutSessionExpiry } from '../utilities/checkout-session-expiry.utility';
+import { toScaledRate } from '../utilities/scaled-rate.utility';
 import { toCheckoutSessionView } from '../utilities/checkout-view.utility';
 import { ChargeResolverService } from './charge-resolver.service';
 
@@ -184,7 +185,7 @@ export class CheckoutService {
       chargeAmountMinor: charge.chargeAmountMinor,
       chargeCurrency: charge.chargeCurrency,
       fxQuoteId: charge.fxQuoteId,
-      fxFinalRateScaled: charge.fxFinalRateScaled,
+      fxFinalRateScaled: toScaledRate(charge.fxFinalRateScaled),
       idempotencyKey: input.idempotencyKey,
       stateNonce: randomBytes(CHECKOUT_STATE_NONCE_BYTES).toString('hex'),
       expiresAt: checkoutSessionExpiry(this.settings),
@@ -214,9 +215,9 @@ export class CheckoutService {
       chargeAmountMinor: charge.chargeAmountMinor,
       chargeCurrency: charge.chargeCurrency,
       fxQuoteId: charge.fxQuoteId,
-      fxFinalRateScaled: charge.fxFinalRateScaled,
+      fxFinalRateScaled: toScaledRate(charge.fxFinalRateScaled),
       prorationQuoteId: input.prorationQuoteId,
-      subscription: { connect: { id: input.subscriptionId } },
+      subscriptionId: input.subscriptionId,
       idempotencyKey: input.idempotencyKey,
       stateNonce: randomBytes(CHECKOUT_STATE_NONCE_BYTES).toString('hex'),
       expiresAt: checkoutSessionExpiry(this.settings),

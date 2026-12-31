@@ -1,8 +1,34 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync } from 'node:fs';
 
 import { AssistantModelRole, RouterProvider } from '../../../generated/prisma';
 import { ASSISTANT_MODEL_SEED_ENTRIES } from '../constants/assistant-model-seed.constants';
 import { replaceAssistantModelsSchema } from '../dto/replace-assistant-models.dto';
+
+const BASELINE = '20261231T1347_baseline';
+const BASELINE_AND_LATER = readdirSync('prisma/migrations/app').filter(
+  (name) => name >= BASELINE && name !== 'refs',
+);
+
+interface Operation {
+  id: string;
+  execute: Array<{ sql: string }>;
+}
+
+// An import, not a file read: the folder name is only known at run time.
+const operations = async (name: string): Promise<Operation[]> => {
+  const module = (await import(`../../../../prisma/migrations/app/${name}/ops.json`)) as {
+    default: Operation[];
+  };
+  return module.default;
+};
+
+const sqlOf = (operation: Operation): string[] => operation.execute.map((step) => step.sql);
+
+const assistantRoleSql = async (): Promise<string> =>
+  (await operations(BASELINE))
+    .filter((operation) => operation.id === 'createNativeEnumType.AssistantModelRole')
+    .flatMap(sqlOf)
+    .join('\n');
 
 describe('assistant model seed', () => {
   // Found on the local stack (fin-live-jobs): DEEP_RESEARCH_WRITER seeds timeoutMs 180000 but the replace route capped it at
@@ -116,16 +142,9 @@ describe('assistant model seed', () => {
     }
   });
 
-  // A new enum value is a Postgres ALTER TYPE; without the migration every
-  // replica's boot seed fails on an unknown enum label.
-  it('ships the migration that adds the VISION_HELPER role', () => {
-    const sql = readFileSync(
-      'prisma/migrations/20260925150000_add_vision_helper_role/migration.sql',
-      'utf8',
-    );
-    expect(sql).toContain(
-      `ALTER TYPE "AssistantModelRole" ADD VALUE IF NOT EXISTS 'VISION_HELPER'`,
-    );
+  // A role the database does not know fails every replica's boot seed on an unknown enum label.
+  it('ships the migration that adds the VISION_HELPER role', async () => {
+    expect(await assistantRoleSql()).toContain(`'VISION_HELPER'`);
   });
 
   // 2026-12-24: "Read aloud" defaults to the AUDIO_AUTO speech list, so the role is not seeded; an
@@ -138,25 +157,20 @@ describe('assistant model seed', () => {
     expect(voices).toEqual([]);
   });
 
-  it('ships the migration that empties the old seeded TTS voice rows and nothing else', () => {
-    const sql = readFileSync(
-      'prisma/migrations/20261224180000_tts_voice_default_to_speech_chain/migration.sql',
-      'utf8',
-    );
+  // The old upgrade step that deleted the seeded voice rows ran before the v8 baseline. A database
+  // made from the migrations must still hold no assistant model row of its own.
+  it('ships no migration that writes assistant model rows', async () => {
+    const statements = (await Promise.all(BASELINE_AND_LATER.map(operations)))
+      .flat()
+      .flatMap(sqlOf);
 
-    expect(sql).toContain(`DELETE FROM "assistant_models"`);
-    expect(sql).toContain(`'gemini-3.8-flash-lite-tts'`);
-    expect(sql).toContain(`'tts-1'`);
-    expect(sql).toContain(`= 2`);
-    expect(sql).not.toContain('DROP');
+    expect(
+      statements.filter((sql) => /(INSERT INTO|DELETE FROM|UPDATE) "?assistant_models/.test(sql)),
+    ).toEqual([]);
   });
 
-  it('ships the migration that adds the TTS_VOICE role', () => {
-    const sql = readFileSync(
-      'prisma/migrations/20260925230000_add_tts_voice_role/migration.sql',
-      'utf8',
-    );
-    expect(sql).toContain(`ALTER TYPE "AssistantModelRole" ADD VALUE IF NOT EXISTS 'TTS_VOICE'`);
+  it('ships the migration that adds the TTS_VOICE role', async () => {
+    expect(await assistantRoleSql()).toContain(`'TTS_VOICE'`);
   });
 
   // Deep research roles: only models whose price the catalog holds, Gemini only (the roles dial Gemini and Ollama Cloud).
@@ -174,12 +188,8 @@ describe('assistant model seed', () => {
     }
   });
 
-  it('ships the migration that adds the planner and notes roles', () => {
-    const sql = readFileSync(
-      'prisma/migrations/20261217120000_assistant_roles_research_planner_notes/migration.sql',
-      'utf8',
-    );
-    expect(sql).toContain(`ADD VALUE IF NOT EXISTS 'RESEARCH_PLANNER'`);
-    expect(sql).toContain(`ADD VALUE IF NOT EXISTS 'RESEARCH_NOTES'`);
+  it('ships the migration that adds the planner and notes roles', async () => {
+    expect(await assistantRoleSql()).toContain(`'RESEARCH_PLANNER'`);
+    expect(await assistantRoleSql()).toContain(`'RESEARCH_NOTES'`);
   });
 });

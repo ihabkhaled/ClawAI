@@ -1,11 +1,15 @@
+import type { InputJsonObject } from '../../contracts/types/highlight-json.types';
+import {
+  openPgDatabase,
+  type PgDatabase,
+  runStatement,
+} from '../../__tests__/support/highlight-pg.helper';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
-import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { PrismaClient } from '../../../../generated/prisma';
 import { highlightPolicySchema } from '../schemas/highlight-policy.schema';
 
 // The 2026-12-01 policy migration on REAL Postgres. Skipped unless HIGHLIGHT_PG_SPEC_OWNER_URL
@@ -15,10 +19,7 @@ import { highlightPolicySchema } from '../schemas/highlight-policy.schema';
 const OWNER_URL = process.env['HIGHLIGHT_PG_SPEC_OWNER_URL'] ?? '';
 // eslint-disable-next-line security/detect-non-literal-fs-filename -- this service's own migration file
 const MIGRATION = readFileSync(
-  join(
-    __dirname,
-    '../../../../../prisma/migrations/20261201090000_highlight_vision_picks_optional/migration.sql',
-  ),
+  join(__dirname, 'fixtures/20261201090000_highlight_vision_picks_optional.sql'),
   'utf8',
 );
 
@@ -29,29 +30,36 @@ const seeder = require('../../../../../prisma/seeders/highlight-policy.seeder.cj
 /** What production holds before this migration: the old default, with the feature switched on. */
 const STORED = { ...seeder.DEFAULT_POLICY_CONFIG, featureEnabled: true, minVisionModels: 2 };
 
-let prisma: PrismaClient;
+let prisma: PgDatabase;
 
-const rows = () => prisma.highlightPolicyVersion.findMany({ orderBy: { version: 'asc' } });
-const migrate = (): Promise<unknown> => prisma.$executeRawUnsafe(MIGRATION);
+const rows = () =>
+  prisma.orm.public.HighlightPolicyVersion.orderBy((row) => row.version.asc()).all();
+const migrate = (): Promise<unknown> => runStatement(prisma, MIGRATION);
 
 async function store(config: object): Promise<void> {
-  await prisma.highlightPolicyVersion.create({
-    data: { version: 4, activeKey: 'active', config },
+  await prisma.orm.public.HighlightPolicyVersion.create({
+    version: 4,
+    activeKey: 'active',
+    config: config as InputJsonObject,
   });
 }
 
 describe.skipIf(OWNER_URL === '')('the optional seeing picks migration on real Postgres', () => {
   beforeAll(() => {
-    prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: OWNER_URL }) });
+    prisma = openPgDatabase(OWNER_URL);
   });
 
   beforeEach(async () => {
-    await prisma.highlightPolicyVersion.deleteMany({});
+    await prisma.orm.public.HighlightPolicyVersion.where((row) =>
+      row.id.isNotNull(),
+    ).deleteAndCount();
   });
 
   afterAll(async () => {
-    await prisma.highlightPolicyVersion.deleteMany({});
-    await prisma.$disconnect();
+    await prisma.orm.public.HighlightPolicyVersion.where((row) =>
+      row.id.isNotNull(),
+    ).deleteAndCount();
+    await prisma.close();
   });
 
   it('publishes a new active version that differs in minVisionModels only', async () => {

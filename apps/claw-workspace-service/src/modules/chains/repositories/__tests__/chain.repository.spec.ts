@@ -2,6 +2,7 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { CHAIN_STEP_INTERRUPTED_MESSAGE } from '../../constants/chain-cadence.constants';
 import { ChainRepository } from '../chain.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 function makeRepo(count: number): {
   repo: ChainRepository;
@@ -10,11 +11,12 @@ function makeRepo(count: number): {
 } {
   const updateMany = vi.fn().mockResolvedValue({ count });
   const updateSteps = vi.fn().mockResolvedValue({ count });
-  const repo = new ChainRepository({
-    workspaceChainRun: { updateMany },
-    workspaceChainRunStep: { updateMany: updateSteps },
-    $transaction: (operations: Promise<unknown>[]) => Promise.all(operations),
-  } as never);
+  const repo = new ChainRepository(
+    prismaDouble({
+      workspaceChainRun: { updateMany },
+      workspaceChainRunStep: { updateMany: updateSteps },
+    }),
+  );
   return { repo, updateMany, updateSteps };
 }
 

@@ -1,6 +1,5 @@
 import { Injectable } from '@nestjs/common';
 
-import { Prisma } from '../../../../generated/prisma';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import {
   HIGHLIGHT_WORKER_ROLE_LOCK_KEY,
@@ -16,13 +15,17 @@ export class HighlightWorkerRoleRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async apply(statements: readonly string[]): Promise<void> {
-    await this.prisma.$transaction(
+    await this.prisma.transaction(
       async (tx) => {
-        await tx.$executeRaw(
-          Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${HIGHLIGHT_WORKER_ROLE_LOCK_KEY}))`,
+        await tx.execute(
+          tx.raw.sql`SELECT pg_advisory_xact_lock(hashtext(${HIGHLIGHT_WORKER_ROLE_LOCK_KEY}))`
+            .affectedCount()
+            .build(),
         );
         for (const statement of statements) {
-          await tx.$executeRawUnsafe(statement);
+          // The whole statement is the template's one literal part: nothing is bound or spliced.
+          const literal = Object.assign([statement], { raw: [statement] });
+          await tx.execute(tx.raw.sql(literal).affectedCount().build());
         }
       },
       { timeout: HIGHLIGHT_WORKER_ROLE_TIMEOUT_MS },

@@ -1,6 +1,6 @@
+import { all } from '@prisma/orm-postgres/orm-client';
 import { Injectable } from '@nestjs/common';
 import {
-  Prisma,
   type RouterModelProfile,
   type RouterTopicProfile,
   type RouterWorkspacePrior,
@@ -8,8 +8,18 @@ import {
   type RoutingFeedbackRecord,
   type RoutingOutcomeRecord,
 } from '../../../generated/prisma';
+import type { PrismaSession } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
-import { CALIBRATION_COMMIT_LOCK_KEY } from '../constants/routing-education.constants';
+import { acquireTransactionLock } from '../../../common/utilities/advisory-lock.utility';
+import { toDecimal, withDecimals } from '../../../common/utilities/decimal.utility';
+import {
+  MODEL_PROFILE_DECIMAL_FIELDS,
+  TOPIC_PROFILE_DECIMAL_FIELDS,
+} from '../constants/routing-decimal-columns.constants';
+import {
+  CALIBRATION_COMMIT_LOCK_KEY,
+  CALIBRATION_COMMIT_TRANSACTION_TIMEOUT_MS,
+} from '../constants/routing-education.constants';
 import type {
   CommitCalibrationBatchInput,
   CreateRoutingFeedbackInput,
@@ -24,38 +34,29 @@ export class RoutingEducationRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async findDecisionByMessageId(messageId: string): Promise<RoutingDecisionWithEducation | null> {
-    return this.prisma.routingDecision.findFirst({
-      where: { messageId },
-      include: {
-        outcomes: true,
-        feedbackRecords: true,
-      },
-      orderBy: { createdAt: 'desc' },
-    }) as Promise<RoutingDecisionWithEducation | null>;
+    return this.prisma.orm.public.RoutingDecision.where({ messageId })
+      .include('outcomes')
+      .include('feedbackRecords')
+      .orderBy((decision) => decision.createdAt.desc())
+      .first();
   }
 
   async findDecisionByAssistantMessageId(
     assistantMessageId: string,
   ): Promise<RoutingDecisionWithEducation | null> {
-    return this.prisma.routingDecision.findFirst({
-      where: {
-        outcomes: {
-          some: {
-            assistantMessageId,
-          },
-        },
-      },
-      include: {
-        outcomes: true,
-        feedbackRecords: true,
-      },
-      orderBy: { createdAt: 'desc' },
-    }) as Promise<RoutingDecisionWithEducation | null>;
+    return this.prisma.orm.public.RoutingDecision.where((decision) =>
+      decision.outcomes.some({
+        assistantMessageId,
+      }),
+    )
+      .include('outcomes')
+      .include('feedbackRecords')
+      .orderBy((decision) => decision.createdAt.desc())
+      .first();
   }
 
   async upsertOutcomeRecord(input: CreateRoutingOutcomeInput): Promise<RoutingOutcomeRecord> {
-    return this.prisma.routingOutcomeRecord.upsert({
-      where: { routingDecisionId: input.routingDecisionId },
+    return this.prisma.orm.public.RoutingOutcomeRecord.upsert({
       create: {
         routingDecisionId: input.routingDecisionId,
         messageId: input.messageId ?? null,
@@ -66,12 +67,12 @@ export class RoutingEducationRepository {
         executionStatus: input.executionStatus,
         executionSuccess: input.executionSuccess,
         actualLatencyMs: input.actualLatencyMs ?? null,
-        actualCostEstimate: input.actualCostEstimate ?? null,
+        actualCostEstimate: toDecimal(input.actualCostEstimate ?? null),
         finalStatus: input.finalStatus ?? 'completed',
         fallbackUsed: input.fallbackUsed ?? false,
         judgeOutcome: input.judgeOutcome ?? 'NONE',
-        judgeConfidence: input.judgeConfidence ?? null,
-        criticScore: input.criticScore ?? null,
+        judgeConfidence: toDecimal(input.judgeConfidence ?? null),
+        criticScore: toDecimal(input.criticScore ?? null),
         issueTags: input.issueTags ?? [],
         revised: input.revised ?? false,
         escalated: input.escalated ?? false,
@@ -88,12 +89,12 @@ export class RoutingEducationRepository {
         executionStatus: input.executionStatus,
         executionSuccess: input.executionSuccess,
         actualLatencyMs: input.actualLatencyMs ?? null,
-        actualCostEstimate: input.actualCostEstimate ?? null,
+        actualCostEstimate: toDecimal(input.actualCostEstimate ?? null),
         finalStatus: input.finalStatus ?? 'completed',
         fallbackUsed: input.fallbackUsed ?? false,
         judgeOutcome: input.judgeOutcome ?? 'NONE',
-        judgeConfidence: input.judgeConfidence ?? null,
-        criticScore: input.criticScore ?? null,
+        judgeConfidence: toDecimal(input.judgeConfidence ?? null),
+        criticScore: toDecimal(input.criticScore ?? null),
         issueTags: input.issueTags ?? [],
         revised: input.revised ?? false,
         escalated: input.escalated ?? false,
@@ -101,34 +102,30 @@ export class RoutingEducationRepository {
         evaluatorVersion: input.evaluatorVersion ?? null,
         workspaceId: input.workspaceId ?? null,
       },
+      conflictOn: ['routingDecisionId'],
     });
   }
 
   async createFeedbackRecord(input: CreateRoutingFeedbackInput): Promise<RoutingFeedbackRecord> {
-    return this.prisma.routingFeedbackRecord.create({
-      data: {
-        routingDecisionId: input.routingDecisionId ?? null,
-        messageId: input.messageId,
-        threadId: input.threadId,
-        assistantMessageId: input.assistantMessageId ?? null,
-        feedbackValue: input.feedbackValue,
-        source: input.source ?? 'thumbs',
-        weight: input.weight ?? 1,
-        taskFamily: input.taskFamily ?? null,
-      },
+    return this.prisma.orm.public.RoutingFeedbackRecord.create({
+      routingDecisionId: input.routingDecisionId ?? null,
+      messageId: input.messageId,
+      threadId: input.threadId,
+      assistantMessageId: input.assistantMessageId ?? null,
+      feedbackValue: input.feedbackValue,
+      source: input.source ?? 'thumbs',
+      weight: toDecimal(input.weight ?? 1),
+      taskFamily: input.taskFamily ?? null,
     });
   }
 
   async findEducationWindow(windowDays: number): Promise<RoutingDecisionWithEducation[]> {
     const since = new Date(Date.now() - windowDays * 86_400_000);
-    return this.prisma.routingDecision.findMany({
-      where: { createdAt: { gte: since } },
-      include: {
-        outcomes: true,
-        feedbackRecords: true,
-      },
-      orderBy: { createdAt: 'desc' },
-    }) as Promise<RoutingDecisionWithEducation[]>;
+    return this.prisma.orm.public.RoutingDecision.where((decision) => decision.createdAt.gte(since))
+      .include('outcomes')
+      .include('feedbackRecords')
+      .orderBy((decision) => decision.createdAt.desc())
+      .all();
   }
 
   /**
@@ -147,18 +144,15 @@ export class RoutingEducationRepository {
     const now = new Date();
     // Serialise the whole replace. See CALIBRATION_COMMIT_LOCK_KEY: the
     // delete-then-insert below races itself under concurrent rebuilds and the
-    // resulting P2002 takes the process down. The lock is transaction-scoped,
+    // resulting unique violation takes the process down. The lock is transaction-scoped,
     // so it is released on COMMIT or ROLLBACK without any cleanup path.
-    const [, , snapshot] = await this.prisma.$transaction([
-      this.prisma.$queryRaw(
-        Prisma.sql`SELECT pg_advisory_xact_lock(${CALIBRATION_COMMIT_LOCK_KEY})::text`,
-      ),
-      this.prisma.routingCalibrationSnapshot.updateMany({
-        data: { active: false },
-        where: { active: true },
-      }),
-      this.prisma.routingCalibrationSnapshot.create({
-        data: {
+    return this.prisma.transaction(
+      async (tx) => {
+        await acquireTransactionLock(tx, CALIBRATION_COMMIT_LOCK_KEY);
+        await tx.orm.public.RoutingCalibrationSnapshot.where({ active: true }).updateAndCount({
+          active: false,
+        });
+        const snapshot = await tx.orm.public.RoutingCalibrationSnapshot.create({
           version: input.version,
           windowDays: input.windowDays,
           summary: input.summary,
@@ -166,19 +160,12 @@ export class RoutingEducationRepository {
           modelProfiles: input.modelProfiles,
           topicProfiles: input.topicProfiles,
           active: true,
-        },
-      }),
-      this.prisma.routerModelProfile.deleteMany(),
-      this.prisma.routerModelProfile.createMany({
-        data: input.modelProfileRows.map((record) => ({ ...record, lastUpdated: now })),
-      }),
-      this.prisma.routerTopicProfile.deleteMany(),
-      this.prisma.routerTopicProfile.createMany({
-        data: input.topicProfileRows.map((record) => ({ ...record, lastUpdated: now })),
-      }),
-    ]);
-
-    return snapshot;
+        });
+        await this.replaceProfiles(tx, input.modelProfileRows, input.topicProfileRows, now);
+        return snapshot;
+      },
+      { timeout: CALIBRATION_COMMIT_TRANSACTION_TIMEOUT_MS },
+    );
   }
 
   /**
@@ -195,75 +182,98 @@ export class RoutingEducationRepository {
     const now = new Date();
     // Same lock as the commit path: a rollback replaces the same live tables
     // the same way, so it must not interleave with a concurrent rebuild either.
-    await this.prisma.$transaction([
-      this.prisma.$queryRaw(
-        Prisma.sql`SELECT pg_advisory_xact_lock(${CALIBRATION_COMMIT_LOCK_KEY})::text`,
-      ),
-      this.prisma.routingCalibrationSnapshot.updateMany({
-        data: { active: false },
-        where: { active: true },
-      }),
-      this.prisma.routingCalibrationSnapshot.updateMany({
-        data: { active: true },
-        where: { version: input.version },
-      }),
-      this.prisma.routerModelProfile.deleteMany(),
-      this.prisma.routerModelProfile.createMany({
-        data: input.modelProfileRows.map((record) => ({ ...record, lastUpdated: now })),
-      }),
-      this.prisma.routerTopicProfile.deleteMany(),
-      this.prisma.routerTopicProfile.createMany({
-        data: input.topicProfileRows.map((record) => ({ ...record, lastUpdated: now })),
-      }),
-    ]);
+    await this.prisma.transaction(
+      async (tx) => {
+        await acquireTransactionLock(tx, CALIBRATION_COMMIT_LOCK_KEY);
+        await tx.orm.public.RoutingCalibrationSnapshot.where({ active: true }).updateAndCount({
+          active: false,
+        });
+        await tx.orm.public.RoutingCalibrationSnapshot.where({
+          version: input.version,
+        }).updateAndCount({ active: true });
+        await this.replaceProfiles(tx, input.modelProfileRows, input.topicProfileRows, now);
+      },
+      { timeout: CALIBRATION_COMMIT_TRANSACTION_TIMEOUT_MS },
+    );
+  }
+
+  private async replaceProfiles(
+    tx: PrismaSession,
+    modelRows: RouterModelProfileRecord[],
+    topicRows: RouterTopicProfileRecord[],
+    now: Date,
+  ): Promise<void> {
+    await tx.orm.public.RouterModelProfile.where(all()).deleteAndCount();
+    await tx.orm.public.RouterModelProfile.createAndCount(
+      modelRows.map((record) => ({
+        ...withDecimals(record, MODEL_PROFILE_DECIMAL_FIELDS),
+        lastUpdated: now,
+      })),
+    );
+    await tx.orm.public.RouterTopicProfile.where(all()).deleteAndCount();
+    await tx.orm.public.RouterTopicProfile.createAndCount(
+      topicRows.map((record) => ({
+        ...withDecimals(record, TOPIC_PROFILE_DECIMAL_FIELDS),
+        lastUpdated: now,
+      })),
+    );
   }
 
   async getLatestCalibrationSnapshot(): Promise<RoutingCalibrationSnapshot | null> {
-    return this.prisma.routingCalibrationSnapshot.findFirst({
-      where: { active: true },
-      orderBy: { generatedAt: 'desc' },
-    });
+    return this.prisma.orm.public.RoutingCalibrationSnapshot.where({ active: true })
+      .orderBy((snapshot) => snapshot.generatedAt.desc())
+      .first();
   }
 
   async getCalibrationSnapshotByVersion(
     version: string,
   ): Promise<RoutingCalibrationSnapshot | null> {
-    return this.prisma.routingCalibrationSnapshot.findFirst({
-      where: { version },
-      orderBy: { generatedAt: 'desc' },
-    });
+    return this.prisma.orm.public.RoutingCalibrationSnapshot.where({ version })
+      .orderBy((snapshot) => snapshot.generatedAt.desc())
+      .first();
   }
 
   /** The snapshot immediately before the currently active one, if any. */
   async getPreviousCalibrationSnapshot(): Promise<RoutingCalibrationSnapshot | null> {
-    const recent = await this.prisma.routingCalibrationSnapshot.findMany({
-      orderBy: { generatedAt: 'desc' },
-      take: 2,
-    });
+    const recent = await this.prisma.orm.public.RoutingCalibrationSnapshot.orderBy((snapshot) =>
+      snapshot.generatedAt.desc(),
+    )
+      .limit(2)
+      .all();
     return recent[1] ?? null;
   }
 
   async listModelProfiles(taskFamily?: string, limit = 25): Promise<RouterModelProfile[]> {
-    return this.prisma.routerModelProfile.findMany({
-      where: taskFamily ? { taskFamily } : undefined,
-      orderBy: [{ weightedSuccessScore: 'desc' }, { confidenceInProfile: 'desc' }],
-      take: limit,
-    });
+    return this.prisma.orm.public.RouterModelProfile.with((query) =>
+      taskFamily ? query.where({ taskFamily }) : query,
+    )
+      .orderBy([
+        (profile) => profile.weightedSuccessScore.desc(),
+        (profile) => profile.confidenceInProfile.desc(),
+      ])
+      .limit(limit)
+      .all();
   }
 
   async listTopicProfiles(taskFamily?: string, limit = 25): Promise<RouterTopicProfile[]> {
-    return this.prisma.routerTopicProfile.findMany({
-      where: taskFamily ? { taskFamily } : undefined,
-      orderBy: [{ weightedSuccessScore: 'desc' }, { confidenceInProfile: 'desc' }],
-      take: limit,
-    });
+    return this.prisma.orm.public.RouterTopicProfile.with((query) =>
+      taskFamily ? query.where({ taskFamily }) : query,
+    )
+      .orderBy([
+        (profile) => profile.weightedSuccessScore.desc(),
+        (profile) => profile.confidenceInProfile.desc(),
+      ])
+      .limit(limit)
+      .all();
   }
 
   async findBestModelProfile(taskFamily: string): Promise<RouterModelProfile | null> {
-    return this.prisma.routerModelProfile.findFirst({
-      where: { taskFamily },
-      orderBy: [{ weightedSuccessScore: 'desc' }, { confidenceInProfile: 'desc' }],
-    });
+    return this.prisma.orm.public.RouterModelProfile.where({ taskFamily })
+      .orderBy([
+        (profile) => profile.weightedSuccessScore.desc(),
+        (profile) => profile.confidenceInProfile.desc(),
+      ])
+      .first();
   }
 
   async findModelProfile(
@@ -271,9 +281,7 @@ export class RoutingEducationRepository {
     model: string,
     taskFamily: string,
   ): Promise<RouterModelProfile | null> {
-    return this.prisma.routerModelProfile.findFirst({
-      where: { provider, model, taskFamily },
-    });
+    return this.prisma.orm.public.RouterModelProfile.where({ provider, model, taskFamily }).first();
   }
 
   // V6 learning evolution (ADR-070) ───────────────────────────────────────
@@ -284,11 +292,12 @@ export class RoutingEducationRepository {
     model: string,
     taskFamily: string,
   ): Promise<RouterWorkspacePrior | null> {
-    return this.prisma.routerWorkspacePrior.findUnique({
-      where: {
-        workspaceId_provider_model_taskFamily: { workspaceId, provider, model, taskFamily },
-      },
-    });
+    return this.prisma.orm.public.RouterWorkspacePrior.where({
+      workspaceId,
+      provider,
+      model,
+      taskFamily,
+    }).first();
   }
 
   /**
@@ -309,31 +318,24 @@ export class RoutingEducationRepository {
     confidenceInPrior: number;
     scoreVersion: string | null;
   }): Promise<RouterWorkspacePrior> {
-    return this.prisma.routerWorkspacePrior.upsert({
-      where: {
-        workspaceId_provider_model_taskFamily: {
-          workspaceId: input.workspaceId,
-          provider: input.provider,
-          model: input.model,
-          taskFamily: input.taskFamily,
-        },
-      },
+    return this.prisma.orm.public.RouterWorkspacePrior.upsert({
       create: {
         workspaceId: input.workspaceId,
         provider: input.provider,
         model: input.model,
         taskFamily: input.taskFamily,
         routeCount: input.routeCount,
-        successRate: input.successRate,
-        confidenceInPrior: input.confidenceInPrior,
+        successRate: toDecimal(input.successRate),
+        confidenceInPrior: toDecimal(input.confidenceInPrior),
         scoreVersion: input.scoreVersion,
       },
       update: {
         routeCount: input.routeCount,
-        successRate: input.successRate,
-        confidenceInPrior: input.confidenceInPrior,
+        successRate: toDecimal(input.successRate),
+        confidenceInPrior: toDecimal(input.confidenceInPrior),
         scoreVersion: input.scoreVersion,
       },
+      conflictOn: ['workspaceId', 'provider', 'model', 'taskFamily'],
     });
   }
 }

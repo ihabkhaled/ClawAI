@@ -4,7 +4,7 @@
 //    system_settings rows, so an administrator can read and edit them from the settings API without
 //    knowing the key names. The code reads the same values as defaults when a row is absent, so this
 //    seeder changes nothing about behaviour: it only creates rows that do not exist yet. An
-//    administrator's edited value is never overwritten (skipDuplicates on the unique key), and a
+//    administrator's edited value is never overwritten (a duplicate key is skipped), and a
 //    cleared value ('') still reads as the default.
 // 2. BACKFILL. Every account ALREADY banned for life gets its device hashes marked, so a new sign-up
 //    from those devices is refused from the first deploy. ON CONFLICT DO NOTHING makes a rerun a no-op.
@@ -37,25 +37,30 @@ const BACKFILL_SQL = (kind, column) => `
   WHERE u."banned_at" IS NOT NULL AND u."banned_until" IS NULL
   ON CONFLICT ("hash_kind", "hash_value", "source_user_id", "reason_code") DO NOTHING`;
 
-async function run(prisma) {
-  const created = await prisma.systemSetting.createMany({
-    data: Object.entries(SETTING_DEFAULTS).map(([key, value]) => ({ key, value })),
-    skipDuplicates: true,
-  });
-  const fingerprintMarks = await prisma.$executeRawUnsafe(
-    BACKFILL_SQL('FINGERPRINT', 'fingerprint_hash'),
+/** Runs fixed SQL text (no values) and answers how many rows it wrote. */
+async function executeText(db, text) {
+  const template = Object.assign([text], { raw: [text] });
+  const { affectedRows } = await db.execute(db.raw.sql(template).affectedCount().build());
+  return affectedRows;
+}
+
+async function run(db) {
+  const created = await db.orm.public.SystemSetting.createAndCount(
+    Object.entries(SETTING_DEFAULTS).map(([key, value]) => ({ key, value })),
+    { onConflict: 'skip' },
   );
-  const deviceIdMarks = await prisma.$executeRawUnsafe(BACKFILL_SQL('DEVICE_ID', 'device_id_hash'));
+  const fingerprintMarks = await executeText(db, BACKFILL_SQL('FINGERPRINT', 'fingerprint_hash'));
+  const deviceIdMarks = await executeText(db, BACKFILL_SQL('DEVICE_ID', 'device_id_hash'));
   console.warn(
-    `[seed] abuse-defense: settings=${created.count} fingerprintMarks=${fingerprintMarks} deviceIdMarks=${deviceIdMarks}`,
+    `[seed] abuse-defense: settings=${created} fingerprintMarks=${fingerprintMarks} deviceIdMarks=${deviceIdMarks}`,
   );
-  return { settings: created.count, fingerprintMarks, deviceIdMarks };
+  return { settings: created, fingerprintMarks, deviceIdMarks };
 }
 
 module.exports = {
   name: 'abuse-defense',
   // v2 (2026-11-28): adds the signal retention row. v1 already ran on existing installs, so the new
-  // row needs a new version; the settings are createMany/skipDuplicates and the backfill is
+  // row needs a new version; the settings are inserted with duplicates skipped and the backfill is
   // ON CONFLICT DO NOTHING, so running both again changes nothing that exists.
   version: 2,
   payload: { settings: SETTING_DEFAULTS, backfillReason: BACKFILL_REASON },

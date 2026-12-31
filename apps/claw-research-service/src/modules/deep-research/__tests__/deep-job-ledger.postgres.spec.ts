@@ -1,16 +1,18 @@
+import { requireRow } from '@claw/shared-utilities';
+import { all } from '@prisma/orm-postgres/orm-client';
 import {
-  type PrismaClient,
   ResearchChargeStatus,
   type ResearchJob,
   ResearchJobStatus,
 } from '../../../generated/prisma';
+import type { PrismaDatabase } from '../../../generated/prisma/client';
 import { DeepJobHoldResult } from '../enums/deep-job-hold-result.enum';
 import { runLedgerKey } from '../../governance/utilities/spend-cost.utility';
 import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 import { ResearchJobEvidenceRepository } from '../repositories/research-job-evidence.repository';
 import { ResearchJobReportChargeRepository } from '../repositories/research-job-report-charge.repository';
 import { ResearchJobChargeRepository } from '../repositories/research-job-charge.repository';
-import { addJob, connect, emptyJobs, NEWER, NOW } from './deep-price-policy-pg-harness';
+import { addJob, connect, emptyJobs, jobById, NEWER, NOW } from './deep-price-policy-pg-harness';
 
 /**
  * The job's charge ledger on real PostgreSQL: the cap holds with two workers at once, one call is held once, and
@@ -19,8 +21,8 @@ import { addJob, connect, emptyJobs, NEWER, NOW } from './deep-price-policy-pg-h
 const URL = process.env['DEEP_LEDGER_PG_URL'];
 
 describe.skipIf(URL === undefined)('the charge ledger of one job', () => {
-  const clients: PrismaClient[] = [];
-  let prisma: PrismaClient;
+  const clients: PrismaDatabase[] = [];
+  let prisma: PrismaDatabase;
   let charges: ResearchJobChargeRepository;
 
   const running = (over: Parameters<typeof addJob>[1] = {}): Promise<ResearchJob> =>
@@ -39,26 +41,29 @@ describe.skipIf(URL === undefined)('the charge ledger of one job', () => {
   ): Promise<DeepJobHoldResult> =>
     using.hold({ jobId: job.id, leaseToken: 'lease', operationId, lineKey: 'BASE', maxMicroUsd });
   const money = async (id: string): Promise<{ held: number; cost: number }> => {
-    const row = await prisma.researchJob.findUniqueOrThrow({ where: { id } });
+    const row = await jobById(prisma, id);
     return { held: Number(row.heldMicroUsd), cost: Number(row.costMicroUsd) };
   };
   const rows = (jobId: string, status?: ResearchChargeStatus): Promise<number> =>
-    prisma.researchJobCharge.count({
-      where: { jobId, ...(status === undefined ? {} : { status }) },
-    });
+    prisma.orm.public.ResearchJobCharge.where({
+      jobId,
+      ...(status === undefined ? {} : { status }),
+    })
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then((result) => result.total);
 
   beforeAll(() => {
     clients.push(connect(URL as string), connect(URL as string));
-    [prisma] = clients as [PrismaClient, PrismaClient];
+    [prisma] = clients as [PrismaDatabase, PrismaDatabase];
     charges = new ResearchJobChargeRepository(prisma as never);
   });
   beforeEach(async () => {
-    await prisma.researchJobCharge.deleteMany({});
+    await prisma.orm.public.ResearchJobCharge.where(all()).deleteAndCount();
     await emptyJobs(prisma);
   });
   afterAll(async () => {
-    await prisma.researchJobCharge.deleteMany({});
-    await Promise.all(clients.map((client) => client.$disconnect()));
+    await prisma.orm.public.ResearchJobCharge.where(all()).deleteAndCount();
+    await Promise.all(clients.map((client) => client.close()));
   });
 
   it('never passes the cap with two workers holding 50 calls each at once', async () => {
@@ -160,7 +165,7 @@ describe.skipIf(URL === undefined)('the charge ledger of one job', () => {
 
     expect(await money(job.id)).toEqual({ held: 0, cost });
     await expect(
-      prisma.researchJobCharge.findFirst({ where: { jobId: job.id } }),
+      prisma.orm.public.ResearchJobCharge.where({ jobId: job.id }).first(),
     ).resolves.toMatchObject({ costMicroUsd: 90n });
   });
 
@@ -169,9 +174,8 @@ describe.skipIf(URL === undefined)('the charge ledger of one job', () => {
     for (let round = 0; round < 40; round += 1) {
       const job = await running();
       await hold(job, 'a', 40);
-      await prisma.researchJob.update({
-        where: { id: job.id },
-        data: { status: ResearchJobStatus.CANCELLED },
+      await prisma.orm.public.ResearchJob.where({ id: job.id }).updateFirst({
+        status: ResearchJobStatus.CANCELLED,
       });
 
       const late = other?.settle(job.id, 'a', 30);
@@ -228,9 +232,9 @@ describe.skipIf(URL === undefined)('the charge ledger of one job', () => {
       await on(job, VIDEO, id, 100);
     }
     await charges.settle(job.id, 'in-time', 60);
-    await prisma.researchJob.update({
-      where: { id: job.id },
-      data: { status: ResearchJobStatus.CANCELLED, finishedAt: new Date(Date.now() - 60_000) },
+    await prisma.orm.public.ResearchJob.where({ id: job.id }).updateFirst({
+      status: ResearchJobStatus.CANCELLED,
+      finishedAt: new Date(Date.now() - 60_000),
     });
     await charges.settle(job.id, 'after-the-end', 50);
     await charges.closeOpen(job.id);
@@ -246,17 +250,23 @@ describe.skipIf(URL === undefined)('the charge ledger of one job', () => {
   it("puts a cost booked after the search on the month's spend too, once, like on the job", async () => {
     const job = await running({ finalizationReserveMicroUsd: 500n });
     const ledgerKey = runLedgerKey(job.runId);
-    await prisma.researchCostEntry.create({
-      data: { ledgerKey, origin: 'RUN', userId: job.userId, runId: job.runId },
+    await prisma.orm.public.ResearchCostEntry.create({
+      ledgerKey,
+      origin: 'RUN',
+      userId: job.userId,
+      runId: job.runId,
     });
     const spent = async (): Promise<number> =>
       Number(
-        (await prisma.researchCostEntry.findUniqueOrThrow({ where: { ledgerKey } })).costMicroUsd,
+        requireRow(
+          await prisma.orm.public.ResearchCostEntry.where({ ledgerKey }).first(),
+          'ResearchCostEntry',
+        ).costMicroUsd,
       );
     await hold(job, 'search', 100);
     await hold(job, 'slow', 100);
     // The copy of the job the worker holds was read before this booking.
-    const stale = await prisma.researchJob.findUniqueOrThrow({ where: { id: job.id } });
+    const stale = await jobById(prisma, job.id);
     await charges.settle(job.id, 'search', 40);
     expect(await spent()).toBe(0);
 
@@ -358,13 +368,13 @@ describe.skipIf(URL === undefined)('the charge ledger of one job', () => {
   it('keeps a cost that arrives after the job was settled on its row only', async () => {
     const job = await running();
     await hold(job, 'a', 40);
-    await prisma.researchJob.update({ where: { id: job.id }, data: { settledAt: NOW } });
+    await prisma.orm.public.ResearchJob.where({ id: job.id }).updateFirst({ settledAt: NOW });
 
     await charges.settle(job.id, 'a', 35);
 
     expect(await money(job.id)).toEqual({ held: 0, cost: 0 });
     await expect(
-      prisma.researchJobCharge.findFirst({ where: { jobId: job.id } }),
+      prisma.orm.public.ResearchJobCharge.where({ jobId: job.id }).first(),
     ).resolves.toMatchObject({ status: ResearchChargeStatus.SETTLED, costMicroUsd: 35n });
   });
 });

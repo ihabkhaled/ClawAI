@@ -16,9 +16,11 @@ import { OAuthTokenManager } from '../managers/oauth-token.manager';
 import { WorkspaceHealthManager } from '../managers/workspace-health.manager';
 import { WorkspaceSyncManager } from '../managers/workspace-sync.manager';
 import { ProviderAppConfigService } from './provider-app-config.service';
+import type { InputJsonValue } from '../../../common/types/database-json.types';
 import {
-  type Prisma,
   type WorkspaceConnector,
+  type WorkspaceConnectorCreateInput,
+  type WorkspaceConnectorUpdateInput,
   WorkspaceProviderAppConfigStatus,
   WorkspaceProviderAuthMode,
 } from '../../../generated/prisma';
@@ -101,7 +103,7 @@ export class WorkspaceConnectorService {
       status: encryptedTokens
         ? WorkspaceConnectorStatus.UNKNOWN
         : WorkspaceConnectorStatus.PENDING_AUTH,
-      metadata: dto.metadata as Prisma.InputJsonValue | undefined,
+      metadata: dto.metadata as InputJsonValue | undefined,
     });
 
     void this.publishEvent(EventPattern.WORKSPACE_CONNECTOR_CREATED, {
@@ -131,12 +133,12 @@ export class WorkspaceConnectorService {
     dto: UpdateWorkspaceConnectorDto,
   ): Promise<WorkspaceConnectorWithStats> {
     await this.getConnectorRaw(id, userId);
-    const updateData: Prisma.WorkspaceConnectorUpdateInput = {
+    const updateData: WorkspaceConnectorUpdateInput = {
       ...(dto.name !== undefined ? { name: dto.name } : {}),
       ...(dto.permissionLevel !== undefined ? { permissionLevel: dto.permissionLevel } : {}),
       ...(dto.scopes !== undefined ? { scopes: dto.scopes } : {}),
       ...(dto.isEnabled !== undefined ? { isEnabled: dto.isEnabled } : {}),
-      ...(dto.metadata !== undefined ? { metadata: dto.metadata as Prisma.InputJsonValue } : {}),
+      ...(dto.metadata !== undefined ? { metadata: dto.metadata as InputJsonValue } : {}),
     };
     await this.repository.update(id, updateData);
     void this.publishEvent(EventPattern.WORKSPACE_CONNECTOR_UPDATED, {
@@ -306,7 +308,7 @@ export class WorkspaceConnectorService {
 
   private async createWithinLimit(
     userId: string,
-    data: Prisma.WorkspaceConnectorCreateInput,
+    data: WorkspaceConnectorCreateInput,
   ): Promise<WorkspaceConnector> {
     const entitlements = await this.entitlementService.resolve(userId);
     if (!entitlements.isAdmin && entitlements.plan?.featureGates.allowWorkspaces !== true) {
@@ -356,7 +358,7 @@ export class WorkspaceConnectorService {
       userId,
       name: `${stateData.provider} — ${appConfig.name}`,
       provider: stateData.provider as WorkspaceProvider,
-      appConfig: { connect: { id: appConfig.id } },
+      providerAppConfigId: appConfig.id,
       authMode: WorkspaceProviderAuthMode.OAUTH2,
       status: WorkspaceConnectorStatus.CONNECTED,
       encryptedTokens,

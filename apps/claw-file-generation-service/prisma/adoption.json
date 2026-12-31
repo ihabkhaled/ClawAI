@@ -1,0 +1,9 @@
+{
+  "prisma7Migrations": [
+    "20260919140000_init",
+    "20260919180000_add_xlsx_pptx_zip_formats",
+    "20260919190000_add_file_title_description",
+    "20261222110000_file_studio_formats_and_kinds",
+    "20261222120000_file_studio_kinds_and_settings"
+  ]
+}

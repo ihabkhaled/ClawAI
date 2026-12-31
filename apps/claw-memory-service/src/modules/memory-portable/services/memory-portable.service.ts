@@ -1,5 +1,5 @@
 import { BadRequestException, Injectable, Logger } from '@nestjs/common';
-import type { MemoryRecord } from '../../../generated/prisma';
+import type { MemoryRecord } from '../../../infrastructure/database/prisma/visible-columns.types';
 import { BusinessException } from '../../../common/errors';
 import { maskSecrets } from '../../../common/utilities/mask-secrets.utility';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
@@ -29,11 +29,10 @@ export class MemoryPortableService {
   ) {}
 
   async exportNdjson(userId: string): Promise<string> {
-    const memories = await this.prisma.memoryRecord.findMany({
-      where: { userId },
-      orderBy: { createdAt: 'asc' },
-      take: 10_000,
-    });
+    const memories = await this.prisma.orm.public.MemoryRecord.where({ userId })
+      .orderBy((record) => record.createdAt.asc())
+      .limit(10_000)
+      .all();
     return memories.map((m) => JSON.stringify(this.serialise(m))).join('\n');
   }
 

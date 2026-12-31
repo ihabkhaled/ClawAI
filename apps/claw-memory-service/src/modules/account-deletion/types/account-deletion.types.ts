@@ -1,5 +1,4 @@
 /** What a batch removal reports, the shape of a Prisma `deleteMany` result. */
-export type BatchCount = { count: number };
 
 export type AccountDeletionCounts = {
   memories: number;

@@ -5,6 +5,7 @@ import { FakeHighlightPrisma } from '../../jobs/__tests__/fixtures/highlight-fak
 import { HighlightPurgeRepository } from '../repositories/highlight-purge.repository';
 import { HighlightJobPurgeService } from '../services/highlight-job-purge.service';
 import { HighlightUserPurgeService } from '../services/highlight-user-purge.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 function build() {
   const prisma = new FakeHighlightPrisma();
@@ -39,7 +40,7 @@ function build() {
       steps.push('replay');
     }),
   };
-  const repository = new HighlightPurgeRepository(prisma as never);
+  const repository = new HighlightPurgeRepository(prismaDouble(prisma));
   const purge = new HighlightJobPurgeService(
     repository,
     publications as never,
@@ -148,7 +149,7 @@ describe('HighlightJobPurgeService.purgeJob', () => {
   it('works with no other package present', async () => {
     const prisma = new FakeHighlightPrisma();
     prisma.highlightJob.add({ id: 'job1', userId: 'alice', status: 'DELETING', generation: 4 });
-    const purge = new HighlightJobPurgeService(new HighlightPurgeRepository(prisma as never));
+    const purge = new HighlightJobPurgeService(new HighlightPurgeRepository(prismaDouble(prisma)));
     await purge.purgeJob(lease('job1'));
     expect(prisma.highlightJob.rows).toEqual([]);
   });

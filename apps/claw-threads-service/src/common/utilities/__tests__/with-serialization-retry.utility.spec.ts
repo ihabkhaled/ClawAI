@@ -1,10 +1,9 @@
 import { ServiceUnavailableException } from '@nestjs/common';
 
-import { Prisma } from '../../../generated/prisma';
 import { isWriteConflict, withSerializationRetry } from '../with-serialization-retry.utility';
 
-const known = (code: string) =>
-  new Prisma.PrismaClientKnownRequestError('x', { code, clientVersion: 'test' });
+/** 40001 serialization failure, 40P01 deadlock, 23505 unique violation, 23503 foreign key. */
+const failed = (sqlState: string) => Object.assign(new Error('x'), { sqlState });
 
 describe('withSerializationRetry', () => {
   it('returns the first result without waiting', async () => {
@@ -15,22 +14,23 @@ describe('withSerializationRetry', () => {
   });
 
   it('recognises only the two write-conflict codes', () => {
-    expect(isWriteConflict(known('P2034'))).toBe(true);
-    expect(isWriteConflict(known('P2002'))).toBe(true);
-    expect(isWriteConflict(known('P2025'))).toBe(false);
-    expect(isWriteConflict(new Error('P2034'))).toBe(false);
-    expect(isWriteConflict('P2034')).toBe(false);
+    expect(isWriteConflict(failed('40001'))).toBe(true);
+    expect(isWriteConflict(failed('40P01'))).toBe(true);
+    expect(isWriteConflict(failed('23505'))).toBe(true);
+    expect(isWriteConflict(failed('23503'))).toBe(false);
+    expect(isWriteConflict(new Error('40001'))).toBe(false);
+    expect(isWriteConflict('40001')).toBe(false);
   });
 
   it('retries a conflict and stops at the first success', async () => {
-    const task = vi.fn().mockRejectedValueOnce(known('P2034')).mockResolvedValueOnce('done');
+    const task = vi.fn().mockRejectedValueOnce(failed('40001')).mockResolvedValueOnce('done');
 
     await expect(withSerializationRetry(task, 3, 1)).resolves.toBe('done');
     expect(task).toHaveBeenCalledTimes(2);
   });
 
   it('turns exhausted conflicts into a 503, with exactly the allowed attempts', async () => {
-    const task = vi.fn().mockRejectedValue(known('P2034'));
+    const task = vi.fn().mockRejectedValue(failed('40001'));
 
     await expect(withSerializationRetry(task, 3, 1)).rejects.toBeInstanceOf(
       ServiceUnavailableException,
@@ -39,9 +39,9 @@ describe('withSerializationRetry', () => {
   });
 
   it('throws any other error at once', async () => {
-    const task = vi.fn().mockRejectedValue(known('P2025'));
+    const task = vi.fn().mockRejectedValue(failed('23503'));
 
-    await expect(withSerializationRetry(task, 3, 1)).rejects.toMatchObject({ code: 'P2025' });
+    await expect(withSerializationRetry(task, 3, 1)).rejects.toMatchObject({ sqlState: '23503' });
     expect(task).toHaveBeenCalledTimes(1);
   });
 });

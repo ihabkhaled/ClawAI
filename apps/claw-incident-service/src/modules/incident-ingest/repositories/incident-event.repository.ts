@@ -26,11 +26,10 @@ export class IncidentEventRepository {
       }
     }
 
-    const created = await this.prisma.incidentEvent.createManyAndReturn({
-      data: [...firstById.values()].map((row) => toEventRow(row)),
-      skipDuplicates: true,
-      select: { eventId: true },
-    });
+    const created = await this.prisma.orm.public.IncidentEvent.select('eventId').createAll(
+      [...firstById.values()].map((row) => toEventRow(row)),
+      { onConflict: 'skip' },
+    );
     const stored = new Set(created.map((row) => row.eventId));
     const duplicates = [
       ...repeated,
@@ -45,10 +44,11 @@ export class IncidentEventRepository {
 
   /** The counter moves only on the sender's own row: an id of another account is a duplicate and nothing more. */
   private async countMismatches(duplicates: readonly IncidentEventToStore[]): Promise<string[]> {
-    const existing = await this.prisma.incidentEvent.findMany({
-      where: { eventId: { in: duplicates.map((row) => row.event.event_id) } },
-      select: { eventId: true, contentHash: true },
-    });
+    const existing = await this.prisma.orm.public.IncidentEvent.where((event) =>
+      event.eventId.in(duplicates.map((row) => row.event.event_id)),
+    )
+      .select('eventId', 'contentHash')
+      .all();
     const hashById = new Map(existing.map((row) => [row.eventId, row.contentHash]));
     const changed = duplicates.filter((row) => {
       const hash = hashById.get(row.event.event_id);
@@ -58,10 +58,11 @@ export class IncidentEventRepository {
     if (first === undefined) return [];
 
     const mismatchedIds = [...new Set(changed.map((row) => row.event.event_id))];
-    await this.prisma.incidentEvent.updateMany({
-      where: { eventId: { in: mismatchedIds }, userId: first.sender.userId },
-      data: { mismatchCount: { increment: 1 } },
-    });
+    await this.prisma.orm.public.IncidentEvent.where({ userId: first.sender.userId })
+      .where((event) => event.eventId.in(mismatchedIds))
+      .updateAndCount((event, { fns }) => ({
+        mismatchCount: fns.raw`${event.mismatchCount} + ${1}`.returns('pg/int4@1'),
+      }));
     return mismatchedIds;
   }
 }

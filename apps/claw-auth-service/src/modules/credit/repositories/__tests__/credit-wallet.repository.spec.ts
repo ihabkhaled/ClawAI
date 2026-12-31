@@ -2,14 +2,15 @@ import { describe, expect, it, vi } from 'vitest';
 
 import { type CreditMovementStep } from '../../types/credit.types';
 import { CreditWalletRepository } from '../credit-wallet.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const params = { userId: 'u1', periodKey: '2026-12', grantResetsAt: new Date('2027-01-01') };
 const wallet = { id: 'w1', userId: 'u1' };
-const unique = Object.assign(new Error('unique'), { code: 'P2002' });
+const unique = Object.assign(new Error('unique'), { sqlState: '23505' });
 
 function build(upsert: ReturnType<typeof vi.fn>, findUnique: ReturnType<typeof vi.fn>) {
   const prisma = { userCreditWallet: { upsert, findUnique } };
-  return new CreditWalletRepository(prisma as never);
+  return new CreditWalletRepository(prismaDouble(prisma));
 }
 
 describe('CreditWalletRepository.ensure', () => {
@@ -83,7 +84,7 @@ describe('CreditWalletRepository.applyMovements with a gate', () => {
       db.holdState = 'FINALIZED';
       return Promise.resolve(1);
     });
-    return { db, gate, repository: new CreditWalletRepository(prisma as never) };
+    return { db, gate, repository: new CreditWalletRepository(prismaDouble(prisma)) };
   }
 
   it('marks the hold and moves the money together', async () => {

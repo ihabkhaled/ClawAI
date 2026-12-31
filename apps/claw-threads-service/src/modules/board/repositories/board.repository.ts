@@ -1,9 +1,8 @@
 import { Injectable } from '@nestjs/common';
 
-import type { Prisma } from '../../../generated/prisma';
+import type { PrismaSession } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import type {
-  BoardCountRow,
   BoardListParams,
   BoardRow,
   BoardSuggestRow,
@@ -28,40 +27,42 @@ export class BoardRepository {
    * The `%` and `<%` operators read those settings, and a pooled connection must never depend on a
    * value another request (or another service) left behind.
    */
-  private searching<T>(run: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
-    return this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw(buildThresholdQuery());
+  private searching<T>(run: (tx: PrismaSession) => Promise<T>): Promise<T> {
+    return this.prisma.transaction(async (tx) => {
+      await tx.query(buildThresholdQuery());
       return run(tx);
     });
   }
 
   list(params: BoardListParams): Promise<BoardRow[]> {
     const query = buildListQuery(params);
-    return params.q
-      ? this.searching((tx) => tx.$queryRaw<BoardRow[]>(query))
-      : this.prisma.$queryRaw<BoardRow[]>(query);
+    const rows = params.q
+      ? this.searching(async (tx) => tx.query(query))
+      : Promise.resolve(this.prisma.query(query));
+    // The reaction column is the database enum read as text, so its values are the enum's.
+    return rows.then((found) => found as BoardRow[]);
   }
 
   async count(params: BoardListParams): Promise<number> {
     const query = buildCountQuery(params);
     const rows = params.q
-      ? await this.searching((tx) => tx.$queryRaw<BoardCountRow[]>(query))
-      : await this.prisma.$queryRaw<BoardCountRow[]>(query);
+      ? await this.searching(async (tx) => tx.query(query))
+      : await this.prisma.query(query);
     return firstTotal(rows);
   }
 
   suggest(q: string, lang: string): Promise<BoardSuggestRow[]> {
     const query = buildSuggestQuery(q, lang);
-    return this.searching((tx) => tx.$queryRaw<BoardSuggestRow[]>(query));
+    return this.searching(async (tx) => tx.query(query));
   }
 
   async suggestCount(q: string, lang: string): Promise<number> {
     const query = buildSuggestCountQuery(q, lang);
-    return firstTotal(await this.searching((tx) => tx.$queryRaw<BoardCountRow[]>(query)));
+    return firstTotal(await this.searching(async (tx) => tx.query(query)));
   }
 
   closestWords(tokens: readonly string[], lang: string): Promise<BoardTokenCorrection[]> {
     const query = buildDidYouMeanQuery(tokens, lang);
-    return this.searching((tx) => tx.$queryRaw<BoardTokenCorrection[]>(query));
+    return this.searching(async (tx) => tx.query(query));
   }
 }

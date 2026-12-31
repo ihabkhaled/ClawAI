@@ -42,7 +42,7 @@ export interface LegacyRouteSummary {
   model: string;
   confidence: number | null;
   /** What shaped this pick — the closest legacy analog to "constraints". */
-  reasonTags: string[];
+  reasonTags: readonly string[];
   privacyClass: string | null;
   quality: ComparisonQualitySignal;
   cost: ComparisonCostSignal;

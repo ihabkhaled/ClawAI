@@ -1,7 +1,6 @@
-import type { Prisma } from '../../../generated/prisma';
-
+import type { InputJsonValue } from '../../../common/types/database-json.types';
 /** `bundle.validation` as chat stores it with the run: JSON passed through, read only by `researchClaimsOf`. */
-export type ResearchBundleValidation = { claims: Prisma.InputJsonValue[] };
+export type ResearchBundleValidation = { claims: InputJsonValue[] };
 
 /** One assessed claim of a research run (ADR-243), as far as chat reads it. */
 export type ResearchClaimView = {

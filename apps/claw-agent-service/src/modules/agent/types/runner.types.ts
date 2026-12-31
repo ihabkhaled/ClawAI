@@ -1,10 +1,10 @@
-import type { Prisma } from '../../../generated/prisma';
-import type { RUNNER_SELECT } from '../constants/runner.constants';
+import type { AgentSession } from '../../../generated/prisma';
+import type { RUNNER_COLUMNS } from '../constants/runner.constants';
 import type { RunnerApprovalPolicy } from '../../../common/enums/runner-approval-policy.enum';
 import type { RunnerComplianceDecision } from '../../fleet/types/runner-policy.types';
 import type { RuntimeProtocolDescriptor } from './runtime-protocol.types';
 
-export type RunnerRow = Prisma.AgentSessionGetPayload<{ select: typeof RUNNER_SELECT }>;
+export type RunnerRow = Pick<AgentSession, (typeof RUNNER_COLUMNS)[number]>;
 
 /** F100: the self-reported part of a heartbeat; either field may be absent. */
 export type RunnerHeartbeatReport = {

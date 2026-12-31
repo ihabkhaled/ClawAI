@@ -2,6 +2,7 @@ import { ImportInstallOutcome } from '../../../../common/enums/import-install-ou
 import { IMPORT_QUOTA } from '../../constants/plugin-import.constants';
 import { type DraftRecord, type ImportPreview } from '../../types/plugin-import.types';
 import { PluginImportRepository } from '../plugin-import.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const PREVIEW = { name: 'Thing', version: '1.0.0', components: [] } as unknown as ImportPreview;
 const DRAFT: DraftRecord = {
@@ -35,8 +36,9 @@ function build(usage: { count: number; bytes: number }, createError?: unknown) {
         };
       }),
       findFirst: vi.fn(),
-      delete: vi.fn(),
+      delete: vi.fn().mockResolvedValue({}),
     },
+    importedPluginFile: { createMany: vi.fn().mockResolvedValue({ count: 1 }) },
     pluginImportAudit: { create: vi.fn() },
     pluginImportDraft: { deleteMany: vi.fn() },
   };
@@ -55,7 +57,7 @@ function build(usage: { count: number; bytes: number }, createError?: unknown) {
     },
     pluginImportAudit: { deleteMany: vi.fn() },
   };
-  return { tx, prisma, repository: new PluginImportRepository(prisma as never) };
+  return { tx, prisma, repository: new PluginImportRepository(prismaDouble(prisma)) };
 }
 
 describe('plugin import repository', () => {
@@ -67,6 +69,9 @@ describe('plugin import repository', () => {
     expect(result.outcome).toBe(ImportInstallOutcome.INSTALLED);
     expect(tx.importedPlugin.create).toHaveBeenCalledWith({
       data: expect.objectContaining({ userId: 'user-1', nameKey: 'thing', totalBytes: 6 }),
+    });
+    expect(tx.importedPluginFile.createMany).toHaveBeenCalledWith({
+      data: [{ pluginId: 'p1', path: 'skills/a/SKILL.md', content: 'héllo', bytes: 6 }],
     });
     expect(tx.pluginImportAudit.create).toHaveBeenCalledWith({
       data: expect.objectContaining({
@@ -94,7 +99,7 @@ describe('plugin import repository', () => {
   });
 
   it('turns a duplicate name into a stable code', async () => {
-    const { repository } = build({ count: 0, bytes: 0 }, { code: 'P2002' });
+    const { repository } = build({ count: 0, bytes: 0 }, { sqlState: '23505' });
     expect(await repository.installDraft(DRAFT, 'thing')).toEqual({
       outcome: ImportInstallOutcome.DUPLICATE,
     });

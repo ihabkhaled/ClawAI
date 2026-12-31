@@ -1,4 +1,4 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import { BillingGateway, CheckoutPurpose } from '@claw/shared-types';
 
 import { PaymobCardTokenService } from '../paymob-card-token.service';

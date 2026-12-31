@@ -1,3 +1,4 @@
+import { type Expression } from '@prisma/orm-family-sql/relational-core/expression';
 import type {
   ClientSurface,
   ModelCostRates,
@@ -6,15 +7,33 @@ import type {
 } from '@claw/shared-types';
 import type { clampOutputTokensToBalance } from '@claw/shared-utilities';
 
-import type { CreditLedgerKind, Prisma, UserCreditWallet } from '../../../generated/prisma';
+import type { CreditLedgerKind, UserCreditWallet } from '../../../generated/prisma';
+import type { PrismaSession } from '../../../generated/prisma/client';
 import type {
   CREDIT_FIXED_PRICE_MIXED,
   CREDIT_FIXED_PRICE_NOT_ALLOWED,
   CREDIT_FIXED_PRICE_REQUIRED,
 } from '../constants/credit.constants';
 
-/** Alias so the movement type below reads without a nested namespace lookup. */
-export type PrismaUserCreditWalletUpdateInput = Prisma.UserCreditWalletUpdateInput;
+/** A balance moved relative to what is stored, never set to a value read earlier. */
+export type CreditWalletDelta = { increment: bigint } | { decrement: bigint };
+
+/** What one movement does to the wallet row: balances move by a delta, the period stamp is set. */
+export type CreditWalletUpdate = {
+  grantMicroUsd?: CreditWalletDelta;
+  purchasedMicroUsd?: CreditWalletDelta;
+  reservedMicroUsd?: CreditWalletDelta;
+  lifetimeGrantedMicroUsd?: CreditWalletDelta;
+  lifetimePurchasedMicroUsd?: CreditWalletDelta;
+  lifetimeConsumedMicroUsd?: CreditWalletDelta;
+  periodGrantMicroUsd?: bigint;
+  periodGrantPriceVersionId?: string | null;
+  periodGrantPlanId?: string | null;
+  periodGrantPercentBps?: number | null;
+  periodKey?: string;
+  grantResetsAt?: Date;
+  paidPeriodStartAt?: Date | null;
+};
 
 /**
  * A model's price as auth-service sees it, after the routing-service lookup.
@@ -179,10 +198,10 @@ export type CreditLedgerDraft = CreditLedgerAttribution & {
  * (a hold going RESERVED -> FINALIZED or RELEASED). Returns how many rows it changed: 0 means another actor got
  * there first, and the movement is then not applied at all.
  */
-export type CreditStateGate = (tx: Prisma.TransactionClient) => Promise<number>;
+export type CreditStateGate = (tx: PrismaSession) => Promise<number>;
 
 export type CreditMovementStep = {
-  walletUpdate: PrismaUserCreditWalletUpdateInput;
+  walletUpdate: CreditWalletUpdate;
   ledger: CreditLedgerDraft;
 };
 
@@ -365,3 +384,6 @@ export type TokenWindowCall = Pick<
   CreditReserveInput,
   'userId' | 'provider' | 'surface' | 'promptTokens' | 'requestedMaxOutputTokens'
 >;
+
+/** A bigint column expression, as the client's `fns` answer it. */
+export type Int8Expression = Expression<{ codecId: 'pg/int8@1'; nullable: false }>;

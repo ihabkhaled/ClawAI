@@ -57,6 +57,7 @@ import {
 import { createLoadedSettingsReader } from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { IncidentIngestController } from '../../controllers/incident-ingest.controller';
 import { IncidentAuthenticityManager } from '../../managers/incident-authenticity.manager';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import { IncidentBatchManager } from '../../managers/incident-batch.manager';
 import { IncidentEventRepository } from '../../repositories/incident-event.repository';
 import { IncidentIngestService } from '../../services/incident-ingest.service';
@@ -237,7 +238,7 @@ export class IngestHarness {
         IncidentRefusalService,
         IncidentSanitizerService,
         { provide: CachedSettingsReader, useValue: reader },
-        { provide: PrismaService, useValue: this.table },
+        { provide: PrismaService, useValue: prismaDouble(this.table) },
         { provide: INCIDENT_BUDGETS, useValue: this.budgets },
         { provide: INCIDENT_CONFIG, useValue: this.config },
         { provide: INCIDENT_KEYS, useValue: this.keys },

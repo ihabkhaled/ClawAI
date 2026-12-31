@@ -1,9 +1,10 @@
-import { PrismaPg } from '@prisma/adapter-pg';
+import { all } from '@prisma/orm-postgres/orm-client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { PrismaClient, ResearchChargeStatus, ResearchJobStatus } from '../../../generated/prisma';
-import type { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
+import { ResearchChargeStatus, ResearchJobStatus } from '../../../generated/prisma';
+import { createPrismaDatabase, type PrismaDatabase } from '../../../generated/prisma/client';
 import { ResearchJobGaugesRepository } from '../repositories/research-job-gauges.repository';
+import type { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 
 /**
  * The per-job alert counts against a REAL PostgreSQL with the research migrations applied and made-up rows. Skipped
@@ -15,30 +16,28 @@ const ago = (minutes: number): Date => new Date(NOW.getTime() - minutes * 60_000
 const ahead = (minutes: number): Date => ago(-minutes);
 
 describe.skipIf(URL === undefined)('Deep research alert counts against PostgreSQL', () => {
-  let prisma: PrismaClient;
+  let prisma: PrismaDatabase;
   let repo: ResearchJobGaugesRepository;
   let n = 0;
 
   const job = async (data: Record<string, unknown>): Promise<string> => {
     n += 1;
-    const created = await prisma.researchJob.create({
-      data: {
-        userId: 'made-up',
-        runId: `da-run-${String(n)}`,
-        topic: 'made up',
-        maxQueries: 10,
-        maxPages: 10,
-        maxMinutes: 10,
-        planState: {},
-        expiresAt: ahead(600),
-        ...data,
-      },
+    const created = await prisma.orm.public.ResearchJob.create({
+      userId: 'made-up',
+      runId: `da-run-${String(n)}`,
+      topic: 'made up',
+      maxQueries: 10,
+      maxPages: 10,
+      maxMinutes: 10,
+      planState: {},
+      expiresAt: ahead(600),
+      ...data,
     });
     return created.id;
   };
   const wipe = async (): Promise<void> => {
-    await prisma.researchJobCharge.deleteMany({});
-    await prisma.researchJob.deleteMany({});
+    await prisma.orm.public.ResearchJobCharge.where(all()).deleteAndCount();
+    await prisma.orm.public.ResearchJob.where(all()).deleteAndCount();
   };
   const done = { status: ResearchJobStatus.COMPLETED, finishedAt: ago(30), requestKey: null };
 
@@ -46,13 +45,13 @@ describe.skipIf(URL === undefined)('Deep research alert counts against PostgreSQ
     if (!(URL ?? '').includes('throwaway')) {
       throw new Error('DEEP_ALERTS_TEST_DATABASE_URL must be a throwaway database');
     }
-    prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: URL ?? '' }) });
+    prisma = createPrismaDatabase(URL ?? '');
     repo = new ResearchJobGaugesRepository(prisma as unknown as PrismaService);
   });
 
   afterAll(async () => {
     await wipe();
-    await prisma.$disconnect();
+    await prisma.close();
   });
 
   it('counts a silent worker, an expired job and an overdue answer, never a healthy or ended one', async () => {
@@ -79,14 +78,12 @@ describe.skipIf(URL === undefined)('Deep research alert counts against PostgreSQ
     await job({ ...done, maxCostMicroUsd: null, costMicroUsd: 9_999_999n });
     await job({ ...done, finishedAt: ago(3000), maxCostMicroUsd: 1000n, costMicroUsd: 5000n });
     const billed = await job({ ...done, maxCostMicroUsd: 1000n, costMicroUsd: 10n });
-    await prisma.researchJobCharge.create({
-      data: {
-        jobId: billed,
-        operationId: 'op-1',
-        status: ResearchChargeStatus.SETTLED,
-        maxMicroUsd: 10n,
-        costMicroUsd: 11n,
-      },
+    await prisma.orm.public.ResearchJobCharge.create({
+      jobId: billed,
+      operationId: 'op-1',
+      status: ResearchChargeStatus.SETTLED,
+      maxMicroUsd: 10n,
+      costMicroUsd: 11n,
     });
 
     expect(await repo.overspentJobs(ago(1440), 10)).toBe(2);

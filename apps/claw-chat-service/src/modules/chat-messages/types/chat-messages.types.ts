@@ -1,4 +1,5 @@
-import { type MessageRole, type Prisma, type RoutingMode } from '../../../generated/prisma';
+import { type MessageRole, type RoutingMode } from '../../../generated/prisma';
+import type { InputJsonValue } from '../../../common/types/database-json.types';
 
 export type CreateMessageData = {
   id?: string;
@@ -13,7 +14,7 @@ export type CreateMessageData = {
   outputTokens?: number;
   latencyMs?: number;
   usedFallback?: boolean;
-  metadata?: Prisma.InputJsonValue;
+  metadata?: InputJsonValue;
 };
 
 export type MessageFilters = {

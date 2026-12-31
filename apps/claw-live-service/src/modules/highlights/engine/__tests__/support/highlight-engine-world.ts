@@ -2,7 +2,6 @@
 // Prisma double; with HIGHLIGHT_TEST_DATABASE_URL (a throwaway database with the live-service
 // migrations applied, never the app's own) the same specs run on real Postgres.
 import { randomUUID } from 'node:crypto';
-import { PrismaPg } from '@prisma/adapter-pg';
 import {
   type HighlightPlanPolicy,
   type HighlightPolicyConfig,
@@ -14,8 +13,9 @@ import {
   type HighlightJob,
   type HighlightStageRun,
   type HighlightWorkUnit,
-  PrismaClient,
 } from '../../../../../generated/prisma';
+import { createPrismaDatabase } from '../../../../../generated/prisma/client';
+import type { PrismaService } from '../../../../../infrastructure/database/prisma/prisma.service';
 import { HIGHLIGHT_STAGE_ORDER } from '../../../contracts/constants/highlight-stage.constants';
 import { HighlightUnitOutcomeKind } from '../../../contracts/enums/highlight-unit-outcome-kind.enum';
 import type { HighlightEventDraft } from '../../../contracts/types/highlight-event.types';
@@ -120,17 +120,25 @@ export type WorldOptions = {
   heartbeatPath?: string;
 };
 
-export function createPrisma(): PrismaClient {
+export function createPrisma(): PrismaService {
   return REAL_DATABASE_URL === undefined
-    ? (new FakeHighlightPrisma().client() as PrismaClient)
-    : new PrismaClient({ adapter: new PrismaPg({ connectionString: REAL_DATABASE_URL }) });
+    ? (new FakeHighlightPrisma().client() as PrismaService)
+    : (createPrismaDatabase(REAL_DATABASE_URL) as unknown as PrismaService);
+}
+
+/** Closes the throwaway database's pool; the in-memory double holds nothing. */
+export async function closePrisma(prisma: PrismaService): Promise<void> {
+  if (REAL_DATABASE_URL === undefined) return;
+  await (prisma as unknown as { close: () => Promise<void> }).close();
 }
 
 /** An empty store for one spec: a new in-memory double, or the emptied throwaway database. */
-export async function freshPrisma(current: PrismaClient): Promise<PrismaClient> {
+export async function freshPrisma(current: PrismaService): Promise<PrismaService> {
   if (REAL_DATABASE_URL === undefined) return createPrisma();
-  await current.highlightJob.deleteMany({});
-  await current.highlightTombstone.deleteMany({});
+  await current.orm.public.HighlightJob.where((job) => job.id.isNotNull()).deleteAndCount();
+  await current.orm.public.HighlightTombstone.where((row) =>
+    row.jobId.isNotNull(),
+  ).deleteAndCount();
   return current;
 }
 
@@ -142,7 +150,7 @@ export type FakePolicy = {
 };
 
 export type Engine = {
-  prisma: PrismaClient;
+  prisma: PrismaService;
   timings: HighlightEngineTimings;
   published: { jobId: string; event: HighlightEventDraft }[];
   config: HighlightPolicyConfig;
@@ -160,7 +168,7 @@ export type Engine = {
   pass: () => Promise<void>;
 };
 
-export function createEngine(prisma: PrismaClient, options: WorldOptions = {}): Engine {
+export function createEngine(prisma: PrismaService, options: WorldOptions = {}): Engine {
   const timings = { ...FAST_TIMINGS, ...options.timings };
   const published: { jobId: string; event: HighlightEventDraft }[] = [];
   const events = {
@@ -178,10 +186,10 @@ export function createEngine(prisma: PrismaClient, options: WorldOptions = {}): 
   };
   const deletion = {
     purgeJob: vi.fn(async (lease: HighlightJobLease) => {
-      await prisma.highlightJob.deleteMany({ where: { id: lease.jobId } });
+      await prisma.orm.public.HighlightJob.where({ id: lease.jobId }).deleteAndCount();
     }),
   };
-  const db = prisma as never;
+  const db = prisma;
   const registry = new HighlightStageRegistryService();
   const overrides = new Map<string, HandlerOverrides>(Object.entries(options.handlers ?? {}));
   for (const stage of HIGHLIGHT_STAGE_ORDER) {
@@ -244,101 +252,94 @@ export function createEngine(prisma: PrismaClient, options: WorldOptions = {}): 
 export function persistReadyClips(count?: number): HighlightStageHandler['persist'] {
   return async (tx, ctx) => {
     for (let rank = 1; rank <= (count ?? ctx.job.clipCount); rank += 1) {
-      const candidate = await tx.highlightCandidate.create({
-        data: {
-          jobId: ctx.job.id,
-          candidateKey: `candidate-${String(rank)}`,
-          startMs: 0,
-          endMs: 20_000,
-          category: 'FUNNY',
-          reason: 'spec',
-        },
+      const candidate = await tx.orm.public.HighlightCandidate.create({
+        jobId: ctx.job.id,
+        candidateKey: `candidate-${String(rank)}`,
+        startMs: 0,
+        endMs: 20_000,
+        category: 'FUNNY',
+        reason: 'spec',
       });
-      await tx.highlightClip.create({
-        data: {
-          jobId: ctx.job.id,
-          rank,
-          candidateId: candidate.id,
-          startMs: 0,
-          endMs: 20_000,
-          category: 'FUNNY',
-          status: 'READY',
-          language: 'en',
-        },
+      await tx.orm.public.HighlightClip.create({
+        jobId: ctx.job.id,
+        rank,
+        candidateId: candidate.id,
+        startMs: 0,
+        endMs: 20_000,
+        category: 'FUNNY',
+        status: 'READY',
+        language: 'en',
       });
     }
   };
 }
 
 export async function seedJob(
-  prisma: PrismaClient,
+  prisma: PrismaService,
   overrides: Record<string, unknown> = {},
 ): Promise<string> {
-  const row = await prisma.highlightJob.create({
-    data: {
-      userId: 'user-1',
-      planSlug: 'pro',
-      idempotencyKey: randomUUID(),
-      requestHash: 'hash',
-      sourceUrl: 'https://video.example.test/watch/1',
-      sourceIdentity: 'example:1',
-      platform: 'YOUTUBE',
-      watchUrl: 'https://video.example.test/watch/1',
-      durationMs: 600_000,
-      outputLanguage: 'en',
-      aspect: 'PORTRAIT',
-      clipCount: 2,
-      clipMinMs: 20_000,
-      clipMaxMs: 60_000,
-      policyVersion: 1,
-      estimateLowMicroUsd: 1n,
-      estimateHighMicroUsd: 2n,
-      approvedMaxMicroUsd: 5_000_000n,
-      models: {
-        create: [{ position: 0, provider: 'provider', model: 'model-a', supportsVision: true }],
-      },
-      ...overrides,
-    },
+  const row = await prisma.orm.public.HighlightJob.create({
+    userId: 'user-1',
+    planSlug: 'pro',
+    idempotencyKey: randomUUID(),
+    requestHash: 'hash',
+    sourceUrl: 'https://video.example.test/watch/1',
+    sourceIdentity: 'example:1',
+    platform: 'YOUTUBE',
+    watchUrl: 'https://video.example.test/watch/1',
+    durationMs: 600_000,
+    outputLanguage: 'en',
+    aspect: 'PORTRAIT',
+    clipCount: 2,
+    clipMinMs: 20_000,
+    clipMaxMs: 60_000,
+    policyVersion: 1,
+    estimateLowMicroUsd: 1n,
+    estimateHighMicroUsd: 2n,
+    approvedMaxMicroUsd: 5_000_000n,
+    models: (models) =>
+      models.create([
+        { position: 0, provider: 'provider', model: 'model-a', supportsVision: true },
+      ]),
+    ...overrides,
   });
   return row.id;
 }
 
-export async function readJob(prisma: PrismaClient, id: string): Promise<HighlightJob> {
-  const row = await prisma.highlightJob.findUnique({ where: { id } });
+export async function readJob(prisma: PrismaService, id: string): Promise<HighlightJob> {
+  const row = await prisma.orm.public.HighlightJob.where({ id }).first();
   if (row === null) throw new Error('job not found');
   return row;
 }
 
 export async function readUnits(
-  prisma: PrismaClient,
+  prisma: PrismaService,
   jobId: string,
   stage: HighlightStage,
 ): Promise<HighlightWorkUnit[]> {
-  return prisma.highlightWorkUnit.findMany({ where: { jobId, stage } });
+  return prisma.orm.public.HighlightWorkUnit.where({ jobId, stage }).all();
 }
 
 export async function readStage(
-  prisma: PrismaClient,
+  prisma: PrismaService,
   jobId: string,
   stage: HighlightStage,
 ): Promise<HighlightStageRun | null> {
-  return prisma.highlightStageRun.findUnique({ where: { jobId_stage: { jobId, stage } } });
+  return prisma.orm.public.HighlightStageRun.where({ jobId, stage }).first();
 }
 
 /** Time travel: every retry backoff and resume time of the job is due now. */
-export async function makeDue(prisma: PrismaClient, jobId: string): Promise<void> {
+export async function makeDue(prisma: PrismaService, jobId: string): Promise<void> {
   const past = new Date(Date.now() - 1000);
-  await prisma.highlightJob.updateMany({ where: { id: jobId }, data: { resumeAt: past } });
-  await prisma.highlightWorkUnit.updateMany({
-    where: { jobId, status: 'PENDING' },
-    data: { nextAttemptAt: past },
+  await prisma.orm.public.HighlightJob.where({ id: jobId }).updateAndCount({ resumeAt: past });
+  await prisma.orm.public.HighlightWorkUnit.where({ jobId, status: 'PENDING' }).updateAndCount({
+    nextAttemptAt: past,
   });
 }
 
 /** As if the holder died: its lease ran out without being given back. */
-export async function expireLease(prisma: PrismaClient, jobId: string): Promise<void> {
-  await prisma.highlightJob.updateMany({
-    where: { id: jobId },
-    data: { leaseExpiresAt: new Date(Date.now() - 1000) },
+export async function expireLease(prisma: PrismaService, jobId: string): Promise<void> {
+  await prisma.orm.public.HighlightJob.where({ id: jobId }).updateAndCount({
+    leaseExpiresAt: new Date(Date.now() - 1000),
   });
 }

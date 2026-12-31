@@ -57,9 +57,11 @@ export class AutomationPreferenceService {
   async listForUser(userId: string): Promise<AutomationPreferenceUserView[]> {
     this.logger.debug(`listForUser: userId=${userId}`);
     const stored = await this.repo.listByUser(userId);
-    const map = new Map(stored.map((row) => [row.actionKind, row]));
+    const map = new Map<string, (typeof stored)[number]>(
+      stored.map((row) => [row.actionKind, row]),
+    );
     const allKinds = Object.values(AiActionKind);
-    return allKinds.map((kind) => {
+    return allKinds.map((kind): AutomationPreferenceUserView => {
       const row = map.get(kind);
       return row === undefined
         ? {

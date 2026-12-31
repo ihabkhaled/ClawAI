@@ -1,6 +1,9 @@
-import type { Prisma } from '../../../../generated/prisma';
-import type { HIGHLIGHT_PUBLICATION_INCLUDE } from '../constants/highlight-publication.constants';
+import type { Shape } from '@prisma/orm-postgres/components/runtime';
 
-export type HighlightPublicationRow = Prisma.HighlightPublicationGetPayload<{
-  include: typeof HIGHLIGHT_PUBLICATION_INCLUDE;
-}>;
+import type { Models } from '../../../../generated/prisma';
+
+/** An upload record with what the owner's view needs of its rendition and account. */
+export type HighlightPublicationRow = Shape<
+  Models.public_HighlightPublication,
+  { rendition: { '+': 'aspect' }; account: { '+': 'channelTitle' } }
+>;

@@ -1,3 +1,4 @@
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable, Logger, type OnModuleInit } from '@nestjs/common';
 import { type Permission } from '@claw/shared-types';
 
@@ -43,7 +44,7 @@ export class PermissionsSeederService implements OnModuleInit {
       );
     } catch (error) {
       // Startup must not crash if the DB is briefly unreachable — the entry-
-      // point already retries `prisma migrate deploy` 10 times before this
+      // point already retries `prisma db migrate` 10 times before this
       // module ever boots, but we still soft-fail so a transient blip doesn't
       // take the whole auth service down.
       this.logger.error(`onModuleInit: reconciliation failed — ${(error as Error).message}`);
@@ -71,7 +72,7 @@ export class PermissionsSeederService implements OnModuleInit {
     wantedPermissions: readonly Permission[],
     reconcileEnabled: boolean,
   ): Promise<RolePermissionReconciliationResult> {
-    const role = await this.prisma.role.findUnique({ where: { slug } });
+    const role = await this.prisma.orm.public.Role.where({ slug }).first();
     if (!role) {
       // System roles are created by prisma/seed.{js,ts} on first boot. If the
       // role row is missing, the seeder hasn't run yet (fresh DB) or the
@@ -106,16 +107,18 @@ export class PermissionsSeederService implements OnModuleInit {
     wanted: readonly Permission[],
     hardReconcile: boolean,
   ): Promise<{ toAdd: Permission[]; toRemove: Permission[]; finalGrantCount: number }> {
-    return this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT "id" FROM "roles" WHERE "id" = ${roleId} FOR NO KEY UPDATE`;
-      const role = await tx.role.findUnique({
-        where: { id: roleId },
-        select: { offeredPermissions: true },
-      });
-      const existing = await tx.rolePermission.findMany({
-        where: { roleId },
-        select: { permission: true },
-      });
+    return this.prisma.transaction(async (tx) => {
+      await tx.query(
+        tx.raw.sql`SELECT "id" FROM "roles" WHERE "id" = ${roleId} FOR NO KEY UPDATE`
+          .returnsRow({ id: 'pg/text@1' })
+          .build(),
+      );
+      const role = await tx.orm.public.Role.where({ id: roleId })
+        .select('offeredPermissions')
+        .first();
+      const existing = await tx.orm.public.RolePermission.where({ roleId })
+        .select('permission')
+        .all();
       const plan = planSystemRoleReconcile({
         wanted,
         granted: existing.map((grant) => grant.permission),
@@ -123,18 +126,23 @@ export class PermissionsSeederService implements OnModuleInit {
         hardReconcile,
       });
       if (plan.toAdd.length > 0) {
-        await tx.rolePermission.createMany({
-          data: plan.toAdd.map((permission) => ({ roleId, permission })),
-          skipDuplicates: true,
-        });
+        await tx.orm.public.RolePermission.createAndCount(
+          plan.toAdd.map((permission) => ({ roleId, permission })),
+          { onConflict: 'skip' },
+        );
       }
       if (plan.toRemove.length > 0) {
-        await tx.rolePermission.deleteMany({
-          where: { roleId, permission: { in: plan.toRemove } },
-        });
+        await tx.orm.public.RolePermission.where({ roleId })
+          .where((permission) => permission.permission.in(plan.toRemove))
+          .deleteAndCount();
       }
       if (plan.offeredChanged) {
-        await tx.role.update({ where: { id: roleId }, data: { offeredPermissions: plan.offered } });
+        requireRow(
+          await tx.orm.public.Role.where({ id: roleId }).updateFirst({
+            offeredPermissions: plan.offered,
+          }),
+          'Role',
+        );
       }
       return {
         toAdd: plan.toAdd,

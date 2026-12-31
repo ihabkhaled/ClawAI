@@ -2,13 +2,14 @@
 
 import { vi } from 'vitest';
 import { DeletedAccountsRepository } from '../repositories/deleted-accounts.repository';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const build = () => {
   const prisma = {
     tunableSettingHistory: { updateMany: vi.fn(async () => ({ count: 2 })) },
     tunableSetting: { updateMany: vi.fn(async () => ({ count: 1 })) },
   };
-  return { prisma, repository: new DeletedAccountsRepository(prisma as never) };
+  return { prisma, repository: new DeletedAccountsRepository(prismaDouble(prisma)) };
 };
 
 describe('DeletedAccountsRepository.anonymiseSettingsActor', () => {

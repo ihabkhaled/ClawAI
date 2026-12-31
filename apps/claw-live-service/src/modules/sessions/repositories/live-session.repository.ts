@@ -1,3 +1,5 @@
+import { and, or } from '@prisma/orm-postgres/orm-client';
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 
 import {
@@ -5,7 +7,7 @@ import {
   type LiveMode,
   LiveSessionState,
   type LiveViewerSession,
-  type Prisma,
+  type LiveViewerSessionCreateInput,
 } from '../../../generated/prisma';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import {
@@ -19,8 +21,8 @@ import type { LiveHeartbeatWrite, LiveRunAccrualView } from '../types/live-sessi
 export class LiveSessionRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  create(data: Prisma.LiveViewerSessionUncheckedCreateInput): Promise<LiveViewerSession> {
-    return this.prisma.liveViewerSession.create({ data });
+  create(data: LiveViewerSessionCreateInput): Promise<LiveViewerSession> {
+    return this.prisma.orm.public.LiveViewerSession.create(data);
   }
 
   /**
@@ -28,15 +30,22 @@ export class LiveSessionRepository {
    * insert run one at a time per user, across replicas; null means the limit was reached.
    */
   createWithinLimit(
-    data: Prisma.LiveViewerSessionUncheckedCreateInput,
+    data: LiveViewerSessionCreateInput,
     maxOpen: number,
   ): Promise<LiveViewerSession | null> {
-    return this.prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${LIVE_SESSION_LOCK_PREFIX}${data.userId}`}, 0))`;
-      const open = await tx.liveViewerSession.count({
-        where: { userId: data.userId, state: { in: [...LIVE_OPEN_SESSION_STATES] } },
-      });
-      return open >= maxOpen ? null : tx.liveViewerSession.create({ data });
+    return this.prisma.transaction(async (tx) => {
+      await tx.execute(
+        tx.raw
+          .sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${LIVE_SESSION_LOCK_PREFIX}${data.userId}`}, 0))`
+          .affectedCount()
+          .build(),
+      );
+      const open = (
+        await tx.orm.public.LiveViewerSession.where({ userId: data.userId })
+          .where((session) => session.state.in([...LIVE_OPEN_SESSION_STATES]))
+          .aggregate((agg) => ({ total: agg.count() }))
+      ).total;
+      return open >= maxOpen ? null : tx.orm.public.LiveViewerSession.create(data);
     });
   }
 
@@ -45,71 +54,68 @@ export class LiveSessionRepository {
    * heartbeat since `since`. A reload has just closed it, so a closed one counts too.
    */
   async isStillWatching(userId: string, streamId: string, since: Date): Promise<boolean> {
-    const found = await this.prisma.liveViewerSession.findFirst({
-      where: { userId, streamId, runId: { not: null }, lastHeartbeatAt: { gte: since } },
-      select: { id: true },
-    });
+    const found = await this.prisma.orm.public.LiveViewerSession.where({ userId, streamId })
+      .where((session) => and(session.runId.isNotNull(), session.lastHeartbeatAt.gte(since)))
+      .select('id')
+      .first();
     return found !== null;
   }
 
   findOwned(sessionId: string, userId: string): Promise<LiveViewerSession | null> {
-    return this.prisma.liveViewerSession.findFirst({ where: { id: sessionId, userId } });
+    return this.prisma.orm.public.LiveViewerSession.where({ id: sessionId, userId }).first();
   }
 
   findById(sessionId: string): Promise<LiveViewerSession | null> {
-    return this.prisma.liveViewerSession.findUnique({ where: { id: sessionId } });
+    return this.prisma.orm.public.LiveViewerSession.where({ id: sessionId }).first();
   }
 
   async findStreamCapability(streamId: string): Promise<LiveCapability | null> {
-    const stream = await this.prisma.liveStream.findUnique({
-      where: { id: streamId },
-      select: { capability: true },
-    });
+    const stream = await this.prisma.orm.public.LiveStream.where({ id: streamId })
+      .select('capability')
+      .first();
     return stream?.capability ?? null;
   }
 
   countOpen(userId: string): Promise<number> {
-    return this.prisma.liveViewerSession.count({
-      where: { userId, state: { in: [...LIVE_OPEN_SESSION_STATES] } },
-    });
+    return this.prisma.orm.public.LiveViewerSession.where({ userId })
+      .where((session) => session.state.in([...LIVE_OPEN_SESSION_STATES]))
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 
   findRun(runId: string): Promise<LiveRunAccrualView | null> {
-    return this.prisma.liveProcessingRun.findUnique({
-      where: { id: runId },
-      select: {
-        status: true,
-        failureCode: true,
-        lastWorkAt: true,
-        workingSince: true,
-        leaseExpiresAt: true,
-        startedAt: true,
-        processedMediaSeconds: true,
-      },
-    });
+    return this.prisma.orm.public.LiveProcessingRun.where({ id: runId })
+      .select(
+        'status',
+        'failureCode',
+        'lastWorkAt',
+        'workingSince',
+        'leaseExpiresAt',
+        'startedAt',
+        'processedMediaSeconds',
+      )
+      .first();
   }
 
   /** Applies a heartbeat, fenced on the state it was computed from. False when the state moved. */
   async recordHeartbeat(sessionId: string, write: LiveHeartbeatWrite): Promise<boolean> {
-    const result = await this.prisma.liveViewerSession.updateMany({
-      // A summary's media accrual is also fenced on what was already accrued, so two heartbeats
-      // racing on the same progress can never bill it twice.
-      where: {
-        id: sessionId,
-        state: write.expectedState,
-        ...(write.media ? { accruedMediaSeconds: write.media.from } : {}),
-      },
-      data: {
+    const result = await this.prisma.orm.public.LiveViewerSession.where({
+      id: sessionId,
+      state: write.expectedState,
+    })
+      .with((query) =>
+        write.media ? query.where({ accruedMediaSeconds: write.media.from }) : query,
+      )
+      .updateAndCount((session, { fns }) => ({
         state: write.state,
         lastHeartbeatAt: write.lastHeartbeatAt,
         lastPlaybackAt: write.lastPlaybackAt,
         ...(write.pendingIncrement > 0
-          ? { pendingSeconds: { increment: write.pendingIncrement } }
+          ? { pendingSeconds: fns.add(session.pendingSeconds, write.pendingIncrement) }
           : {}),
         ...(write.media ? { accruedMediaSeconds: write.media.to } : {}),
-      },
-    });
-    return result.count === 1;
+      }));
+    return result === 1;
   }
 
   /** Moves a summary's processed media into pendingSeconds, fenced on what was already accrued. */
@@ -117,72 +123,77 @@ export class LiveSessionRepository {
     sessionId: string,
     media: { from: number; to: number },
   ): Promise<boolean> {
-    const result = await this.prisma.liveViewerSession.updateMany({
-      where: { id: sessionId, summary: true, accruedMediaSeconds: media.from },
-      data: {
-        accruedMediaSeconds: media.to,
-        pendingSeconds: { increment: media.to - media.from },
-      },
-    });
-    return result.count === 1;
+    const result = await this.prisma.orm.public.LiveViewerSession.where({
+      id: sessionId,
+      summary: true,
+      accruedMediaSeconds: media.from,
+    }).updateAndCount((session, { fns }) => ({
+      accruedMediaSeconds: media.to,
+      pendingSeconds: fns.add(session.pendingSeconds, media.to - media.from),
+    }));
+    return result === 1;
   }
 
   /** Liveness only (no state, no accrual) — used when the fenced write lost a race. */
   async touch(sessionId: string, at: Date, playbackAt: bigint): Promise<void> {
-    await this.prisma.liveViewerSession.updateMany({
-      where: { id: sessionId, state: { not: LiveSessionState.DETACHED } },
-      data: { lastHeartbeatAt: at, lastPlaybackAt: playbackAt },
-    });
+    await this.prisma.orm.public.LiveViewerSession.where({ id: sessionId })
+      .where((session) => session.state.neq(LiveSessionState.DETACHED))
+      .updateAndCount({ lastHeartbeatAt: at, lastPlaybackAt: playbackAt });
   }
 
   async approve(sessionId: string, at: Date, cap: bigint | null, resume: boolean): Promise<void> {
-    await this.prisma.liveViewerSession.updateMany({
-      where: {
-        id: sessionId,
-        state: { notIn: [LiveSessionState.DETACHED, LiveSessionState.UNSUPPORTED] },
-      },
-      data: {
+    await this.prisma.orm.public.LiveViewerSession.where({ id: sessionId })
+      .where((session) =>
+        session.state.notIn([LiveSessionState.DETACHED, LiveSessionState.UNSUPPORTED]),
+      )
+      .updateAndCount({
         paidApprovedAt: at,
         spendingCapMicroUsd: cap,
         ...(resume ? { state: LiveSessionState.ACTIVE } : {}),
-      },
-    });
+      });
   }
 
   async updateLanguage(sessionId: string, language: string): Promise<void> {
-    await this.prisma.liveViewerSession.update({ where: { id: sessionId }, data: { language } });
+    requireRow(
+      await this.prisma.orm.public.LiveViewerSession.where({ id: sessionId }).updateFirst({
+        language,
+      }),
+      'LiveViewerSession',
+    );
   }
 
   async switchRun(sessionId: string, mode: LiveMode, runId: string): Promise<void> {
-    await this.prisma.liveViewerSession.update({
-      where: { id: sessionId },
-      // The billed media count belongs to the old run (summaries never switch; this is a backstop).
-      // Seconds still pending (billing could not settle them yet) stay owed by the session.
-      data: { mode, runId, accruedMediaSeconds: 0 },
-    });
+    requireRow(
+      await this.prisma.orm.public.LiveViewerSession.where({ id: sessionId }).updateFirst({
+        mode,
+        runId,
+        accruedMediaSeconds: 0,
+      }),
+      'LiveViewerSession',
+    );
   }
 
   /** The one winning closer gets true; a second close (reaper, beacon, DELETE) is a no-op. */
   async markDetached(sessionId: string, at: Date): Promise<boolean> {
-    const result = await this.prisma.liveViewerSession.updateMany({
-      where: { id: sessionId, state: { not: LiveSessionState.DETACHED } },
-      data: { state: LiveSessionState.DETACHED, detachedAt: at },
-    });
-    return result.count === 1;
+    const result = await this.prisma.orm.public.LiveViewerSession.where({ id: sessionId })
+      .where((session) => session.state.neq(LiveSessionState.DETACHED))
+      .updateAndCount({ state: LiveSessionState.DETACHED, detachedAt: at });
+    return result === 1;
   }
 
   /** Open sessions with a run whose last heartbeat (or start, before any) is older than `before`. */
-  findStale(before: Date, limit: number): Promise<LiveViewerSession[]> {
-    return this.prisma.liveViewerSession.findMany({
-      where: {
-        state: { in: [...LIVE_OPEN_SESSION_STATES] },
-        runId: { not: null },
-        OR: [
-          { lastHeartbeatAt: { lt: before } },
-          { lastHeartbeatAt: null, startedAt: { lt: before } },
-        ],
-      },
-      take: limit,
-    });
+  async findStale(before: Date, limit: number): Promise<LiveViewerSession[]> {
+    return this.prisma.orm.public.LiveViewerSession.where((session) =>
+      and(
+        session.state.in([...LIVE_OPEN_SESSION_STATES]),
+        session.runId.isNotNull(),
+        or(
+          session.lastHeartbeatAt.lt(before),
+          and(session.lastHeartbeatAt.isNull(), session.startedAt.lt(before)),
+        ),
+      ),
+    )
+      .limit(limit)
+      .all();
   }
 }

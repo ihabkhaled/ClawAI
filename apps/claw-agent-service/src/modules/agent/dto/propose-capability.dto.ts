@@ -14,7 +14,7 @@ import { DeviceScope } from '../../../common/enums/device-scope.enum';
  * impose their own structural validation downstream.
  */
 export const proposeCapabilitySchema = z.object({
-  deviceId: z.string().cuid(),
+  deviceId: z.string().cuid2(),
   capabilityClass: z.nativeEnum(CapabilityClass),
   capabilityOperation: z.nativeEnum(CapabilityOperation),
   targetDescriptor: z.record(z.string(), z.unknown()),
@@ -22,8 +22,8 @@ export const proposeCapabilitySchema = z.object({
   blastRadius: z.nativeEnum(CapabilityBlastRadius),
   reversibility: z.nativeEnum(CapabilityReversibility),
   requiredScopes: z.array(z.nativeEnum(DeviceScope)).max(20).default([]),
-  recipeRunId: z.string().cuid().optional(),
-  parentInvocationId: z.string().cuid().optional(),
+  recipeRunId: z.string().cuid2().optional(),
+  parentInvocationId: z.string().cuid2().optional(),
   metadata: z.record(z.string(), z.unknown()).optional(),
 });
 

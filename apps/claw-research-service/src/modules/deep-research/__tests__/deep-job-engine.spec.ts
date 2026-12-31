@@ -19,6 +19,7 @@ import { makeAdmission, startRequest } from './deep-admission-harness';
 import { SOURCE_COLUMN_DEFAULTS } from './deep-research-row-defaults';
 import type { DeepJobSliceContext } from '../types/deep-research.types';
 import type { EvidenceBundle } from '../../research/types/evidence-bundle.types';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const minute = 60_000;
 
@@ -88,7 +89,7 @@ function makeEngine() {
     researchCatalogSource: { findMany: vi.fn(async () => []) },
     $transaction: async <T>(work: (tx: unknown) => Promise<T>) => work(prisma),
   };
-  const evidence = new ResearchJobEvidenceRepository(prisma as never);
+  const evidence = new ResearchJobEvidenceRepository(prismaDouble(prisma));
   const jobs = {
     findById: rig.store.findById,
     findOwned: async (id: string, userId: string) => {

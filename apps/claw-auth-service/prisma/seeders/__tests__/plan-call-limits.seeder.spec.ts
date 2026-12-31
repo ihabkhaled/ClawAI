@@ -1,12 +1,13 @@
 import { vi } from 'vitest';
 
+import { prismaDouble } from '../../../src/infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 const seeder = require('../plan-call-limits.seeder.cjs');
 
 type Where = { slug: string } & Record<string, unknown>;
 
 // A plan table that honours `where: { column: null }` the way Prisma does.
 function fakePrisma(rows: Record<string, Record<string, unknown>>): {
-  prisma: { plan: { updateMany: ReturnType<typeof vi.fn> } };
+  prisma: ReturnType<typeof prismaDouble>;
   rows: Record<string, Record<string, unknown>>;
 } {
   const updateMany = vi.fn(
@@ -20,7 +21,7 @@ function fakePrisma(rows: Record<string, Record<string, unknown>>): {
       return { count: 1 };
     },
   );
-  return { prisma: { plan: { updateMany } }, rows };
+  return { prisma: prismaDouble({ plan: { updateMany } }), rows };
 }
 
 const emptyRow = (): Record<string, unknown> => ({

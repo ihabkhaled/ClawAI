@@ -344,7 +344,6 @@ import {
   type ChatMessage,
   type ChatThread,
   MessageRole,
-  Prisma,
   RoutingMode,
 } from '../../../generated/prisma';
 import { THREAD_TITLE_SCAN_LIMIT } from '../../chat-threads/constants/thread-title.constants';
@@ -478,6 +477,7 @@ import {
   isCreditPayableResearch,
   runInCreditTurn,
 } from '../utilities/credit-turn.utility';
+import type { InputJsonValue, JsonValue } from '../../../common/types/database-json.types';
 
 @Injectable()
 export class ChatMessagesService implements OnModuleInit {
@@ -1174,7 +1174,7 @@ export class ChatMessagesService implements OnModuleInit {
         const metadata = this.buildMessageMetadata(dto, run, quotes);
         await this.chatMessagesRepository.updateMetadata(
           message.id,
-          (metadata ?? {}) as Prisma.InputJsonValue,
+          (metadata ?? {}) as InputJsonValue,
         );
       }
       return run;
@@ -1244,7 +1244,7 @@ export class ChatMessagesService implements OnModuleInit {
       keepingMediaLinks(
         current?.metadata,
         withMediaLinkMetadata(metadata, turn.links, turn.fileIds),
-      ) as Prisma.InputJsonValue,
+      ) as InputJsonValue,
     );
     return turn.fileIds;
   }
@@ -2859,8 +2859,8 @@ export class ChatMessagesService implements OnModuleInit {
       ...(contextSaveMode === undefined ? {} : { contextSaveMode }),
       effortProfile: effort,
     };
-    await this.chatMessagesRepository.updateMetadata(message.id, metadata as Prisma.InputJsonValue);
-    return { ...message, metadata: metadata as Prisma.JsonValue };
+    await this.chatMessagesRepository.updateMetadata(message.id, metadata as InputJsonValue);
+    return { ...message, metadata: metadata as JsonValue };
   }
 
   /** The write half of an edit: replace, prune below, run again. */
@@ -2900,12 +2900,9 @@ export class ChatMessagesService implements OnModuleInit {
     // What the old text linked to goes with it.
     const stripped = withoutMediaLinks(rerun.metadata);
     if (stripped !== null) {
-      await this.chatMessagesRepository.updateMetadata(
-        message.id,
-        stripped as Prisma.InputJsonValue,
-      );
+      await this.chatMessagesRepository.updateMetadata(message.id, stripped as InputJsonValue);
     }
-    const turn = stripped === null ? rerun : { ...rerun, metadata: stripped as Prisma.JsonValue };
+    const turn = stripped === null ? rerun : { ...rerun, metadata: stripped as JsonValue };
     const publish = async (current: ChatMessage): Promise<void> =>
       this.publishRerun(current, userId, content, forcedProvider, forcedModel, entitlements);
     if (!(await this.hasLinkWork(turn.threadId, content))) {
@@ -3208,7 +3205,7 @@ export class ChatMessagesService implements OnModuleInit {
       thread?.userId ?? 'system',
       routedMessages,
       threadSettings,
-      thread?.contextPackIds ?? undefined,
+      thread?.contextPackIds ? [...thread.contextPackIds] : undefined,
       fileIds,
       undefined,
       payload.routingMode as RoutingMode,
@@ -4046,7 +4043,7 @@ export class ChatMessagesService implements OnModuleInit {
       const stored = await this.chatMessagesRepository.findById(user.id);
       await this.chatMessagesRepository.updateMetadata(
         user.id,
-        keepingMediaLinks(stored?.metadata, userMetadata) as Prisma.InputJsonValue,
+        keepingMediaLinks(stored?.metadata, userMetadata) as InputJsonValue,
       );
     }
   }
@@ -4613,7 +4610,7 @@ export class ChatMessagesService implements OnModuleInit {
       outputTokens: llmResponse.outputTokens,
       latencyMs: llmResponse.latencyMs,
       usedFallback: llmResponse.usedFallback,
-      metadata: metadata as Prisma.InputJsonValue,
+      metadata: metadata as InputJsonValue,
     });
     if (llmResponse.imageGenerationId) {
       void this.linkImageGeneration(llmResponse.imageGenerationId, payload.threadId, stored.id);

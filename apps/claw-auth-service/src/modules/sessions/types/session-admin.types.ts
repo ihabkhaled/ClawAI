@@ -80,15 +80,6 @@ export interface GlobalChallengeResult {
   expiresInSeconds: number;
 }
 
-export interface IdRow {
-  id: string;
-}
-
-export interface CountRow {
-  families: number;
-  total_rows: number;
-}
-
 export interface StoredChallenge {
   adminId: string;
   action: string;

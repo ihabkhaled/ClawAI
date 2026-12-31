@@ -5,6 +5,7 @@ import { LiveMode, LiveSourceKind } from '../../../../generated/prisma';
 import { FFMPEG_VISION_INPUT_GUARD } from '../../constants/processing.constants';
 import { createRunMemory } from '../../utilities/run-memory.utility';
 import { VisionManager } from '../vision.manager';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const context = (mode: LiveMode) => ({
   lease: { runId: 'run-1', generation: 1 },
@@ -26,7 +27,9 @@ const jpeg = { exitCode: 0, stdout: Buffer.from([0xff, 0xd8, 0xff]), stderrTail:
 describe('VisionManager', () => {
   const tx = { liveProviderCost: { upsert: vi.fn() }, liveFeedEvent: { upsert: vi.fn() } };
   const writer = {
-    commit: vi.fn((_lease: unknown, fn: (client: typeof tx) => Promise<unknown>) => fn(tx)),
+    commit: vi.fn((_lease: unknown, fn: (client: unknown) => Promise<unknown>) =>
+      fn(prismaDouble(tx)),
+    ),
   };
   const model = { complete: vi.fn() };
   const policy = {

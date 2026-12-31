@@ -2,6 +2,7 @@ import { LiveFeedEventKind } from '../../../../generated/prisma';
 import { LiveCouncilService } from '../../services/live-council.service';
 import { createRunMemory } from '../../utilities/run-memory.utility';
 import { ReportManager } from '../report.manager';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const ORIGIN = 1_700_000_000_000;
 const MAIN = [{ connector: 'OLLAMA', model: 'gemma', style: 'OLLAMA' }];
@@ -43,7 +44,9 @@ describe('ReportManager', () => {
     liveViewerSession: { findFirst: vi.fn() },
   };
   const writer = {
-    commit: vi.fn((_lease: unknown, fn: (client: typeof tx) => Promise<unknown>) => fn(tx)),
+    commit: vi.fn((_lease: unknown, fn: (client: unknown) => Promise<unknown>) =>
+      fn(prismaDouble(tx)),
+    ),
   };
   const model = { complete: vi.fn() };
   const policy = {
@@ -55,7 +58,7 @@ describe('ReportManager', () => {
   const events = { emit: vi.fn() };
   const translations = { translateCard: vi.fn() };
   const manager = new ReportManager(
-    prisma as never,
+    prismaDouble(prisma),
     writer as never,
     new LiveCouncilService(writer as never, model as never),
     policy as never,

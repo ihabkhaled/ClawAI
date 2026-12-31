@@ -1,23 +1,24 @@
 import { Injectable } from '@nestjs/common';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
-import type { Prisma, UserAutomationPreference } from '../../../generated/prisma';
+import type { InputJsonValue } from '../../../common/types/database-json.types';
+import type {
+  UserAutomationPreference,
+  UserAutomationPreferenceCreateInput,
+} from '../../../generated/prisma';
 
 @Injectable()
 export class AutomationPreferenceRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async listByUser(userId: string): Promise<UserAutomationPreference[]> {
-    return this.prisma.userAutomationPreference.findMany({
-      where: { userId },
-      orderBy: { actionKind: 'asc' },
-    });
+    return this.prisma.orm.public.UserAutomationPreference.where({ userId })
+      .orderBy((preference) => preference.actionKind.asc())
+      .all();
   }
 
   async findOne(userId: string, actionKind: string): Promise<UserAutomationPreference | null> {
-    return this.prisma.userAutomationPreference.findUnique({
-      where: { userId_actionKind: { userId, actionKind } },
-    });
+    return this.prisma.orm.public.UserAutomationPreference.where({ userId, actionKind }).first();
   }
 
   /**
@@ -28,22 +29,18 @@ export class AutomationPreferenceRepository {
   async countTodayForBudget(userId: string, actionKind: string): Promise<number> {
     const startOfTodayUtc = new Date();
     startOfTodayUtc.setUTCHours(0, 0, 0, 0);
-    return this.prisma.aiActionApprovalQueue.count({
-      where: {
-        userId,
-        actionKind,
-        createdAt: { gte: startOfTodayUtc },
-      },
-    });
+    return this.prisma.orm.public.AiActionApprovalQueue.where({ userId, actionKind })
+      .where((queue) => queue.createdAt.gte(startOfTodayUtc))
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 
   async upsert(
     userId: string,
     actionKind: string,
-    data: Prisma.UserAutomationPreferenceUpdateInput,
+    data: Partial<UserAutomationPreferenceCreateInput>,
   ): Promise<UserAutomationPreference> {
-    return this.prisma.userAutomationPreference.upsert({
-      where: { userId_actionKind: { userId, actionKind } },
+    return this.prisma.orm.public.UserAutomationPreference.upsert({
       create: {
         userId,
         actionKind,
@@ -53,10 +50,10 @@ export class AutomationPreferenceRepository {
             ? data.autoApproveBelowRiskScore
             : null,
         perDayBudget: typeof data.perDayBudget === 'number' ? data.perDayBudget : null,
-        providers:
-          (data.providers as Prisma.InputJsonValue | undefined) ?? ([] as Prisma.InputJsonValue),
+        providers: (data.providers as InputJsonValue | undefined) ?? ([] as InputJsonValue),
       },
       update: data,
+      conflictOn: ['userId', 'actionKind'],
     });
   }
 }

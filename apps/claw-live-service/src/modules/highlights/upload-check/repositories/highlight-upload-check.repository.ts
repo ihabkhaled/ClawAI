@@ -1,11 +1,10 @@
 import type { HighlightErrorCode } from '@claw/shared-types';
+import { param } from '@prisma/orm-postgres/runtime';
 import { Injectable } from '@nestjs/common';
 
-import { Prisma } from '../../../../generated/prisma';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import type {
   HighlightUploadClaim,
-  HighlightUploadClaimRow,
   HighlightUploadPassed,
 } from '../types/highlight-upload-check.types';
 
@@ -20,10 +19,16 @@ import type {
 export class HighlightUploadCheckRepository {
   constructor(private readonly prisma: PrismaService) {}
 
+  private async changed(statement: {
+    affectedCount(): { build(): Parameters<PrismaService['execute']>[0] };
+  }): Promise<number> {
+    return (await this.prisma.execute(statement.affectedCount().build())).affectedRows;
+  }
+
   /** Atomically takes the oldest queued check whose lease is free and whose retry time is due. */
   async claimNext(owner: string, leaseMs: number): Promise<HighlightUploadClaim | null> {
     const leaseSeconds = leaseMs / 1000;
-    const rows = await this.prisma.$queryRaw<HighlightUploadClaimRow[]>(Prisma.sql`
+    const statement = this.prisma.raw.sql`
       UPDATE highlight_uploads AS u
          SET check_lease_owner = ${owner},
              check_lease_expires_at = timezone('utc', now()) + make_interval(secs => ${leaseSeconds}),
@@ -46,7 +51,21 @@ export class HighlightUploadCheckRepository {
         ) AS next
        WHERE u.id = next.id
       RETURNING u.id, u.size_bytes, u.check_max_seconds, u.check_max_height, u.check_max_bytes,
-                u.check_generation, u.check_attempts, u.check_queued_at`);
+                u.check_generation, u.check_attempts, u.check_queued_at`;
+    const rows = await this.prisma.query(
+      statement
+        .returnsRow({
+          id: 'pg/text@1',
+          size_bytes: 'pg/int8@1',
+          check_max_seconds: 'pg/int4@1',
+          check_max_height: 'pg/int4@1',
+          check_max_bytes: 'pg/int8@1',
+          check_generation: 'pg/int4@1',
+          check_attempts: 'pg/int4@1',
+          check_queued_at: 'pg/timestamp-date@1',
+        })
+        .build(),
+    );
     const row = rows[0];
     if (row === undefined) return null;
     return {
@@ -64,7 +83,7 @@ export class HighlightUploadCheckRepository {
   /** Extends the lease; false when the claim is no longer this worker's (then the check stops). */
   async renew(claim: HighlightUploadClaim, owner: string, leaseMs: number): Promise<boolean> {
     const leaseSeconds = leaseMs / 1000;
-    const changed = await this.prisma.$executeRaw(Prisma.sql`
+    const changed = await this.changed(this.prisma.raw.sql`
       UPDATE highlight_uploads
          SET check_lease_expires_at = timezone('utc', now()) + make_interval(secs => ${leaseSeconds}),
              updated_at = timezone('utc', now())
@@ -79,10 +98,12 @@ export class HighlightUploadCheckRepository {
     owner: string,
     facts: HighlightUploadPassed,
   ): Promise<boolean> {
-    const changed = await this.prisma.$executeRaw(Prisma.sql`
+    const changed = await this.changed(this.prisma.raw.sql`
       UPDATE highlight_uploads
          SET status = 'READY'::"HighlightUploadStatus",
-             duration_ms = ${facts.durationMs}, width = ${facts.width}, height = ${facts.height},
+             duration_ms = ${facts.durationMs},
+             width = ${param(facts.width, { codecId: 'pg/int4@1' })},
+             height = ${param(facts.height, { codecId: 'pg/int4@1' })},
              sha256 = ${facts.sha256},
              scanned_at = timezone('utc', now()),
              check_lease_owner = NULL, check_lease_expires_at = NULL,
@@ -98,7 +119,7 @@ export class HighlightUploadCheckRepository {
     owner: string,
     code: HighlightErrorCode,
   ): Promise<boolean> {
-    const changed = await this.prisma.$executeRaw(Prisma.sql`
+    const changed = await this.changed(this.prisma.raw.sql`
       UPDATE highlight_uploads
          SET status = 'REJECTED'::"HighlightUploadStatus", failure_code = ${code},
              check_lease_owner = NULL, check_lease_expires_at = NULL,
@@ -111,7 +132,7 @@ export class HighlightUploadCheckRepository {
   /** The scanner gave no verdict: hand the claim back, to be taken again after `delayMs`. */
   async retryLater(claim: HighlightUploadClaim, owner: string, delayMs: number): Promise<boolean> {
     const delaySeconds = delayMs / 1000;
-    const changed = await this.prisma.$executeRaw(Prisma.sql`
+    const changed = await this.changed(this.prisma.raw.sql`
       UPDATE highlight_uploads
          SET check_lease_owner = NULL, check_lease_expires_at = NULL,
              check_retry_at = timezone('utc', now()) + make_interval(secs => ${delaySeconds}),

@@ -1,15 +1,25 @@
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable, Logger } from '@nestjs/common';
-import { ModelLifecycle, type Prisma } from '../../../generated/prisma';
-import { MEDIA_MODALITY_KINDS } from '../constants/router-models.constants';
+import { and, optionalFilters, or } from '@prisma/orm-postgres/orm-client';
+import type { Expression } from '@prisma/orm-family-sql/relational-core/expression';
+import { ModelLifecycle } from '../../../generated/prisma';
+import { withDecimals } from '../../../common/utilities/decimal.utility';
+import { MODEL_IMPORT_TRANSACTION_TIMEOUT_MS } from '../constants/model-import.constants';
+import {
+  MEDIA_MODALITY_KINDS,
+  REGISTRY_DECIMAL_FIELDS,
+} from '../constants/router-models.constants';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { type RouterModelCatalogEntry } from '../types/model-cost-catalog.types';
 import { type RouterModelSizeRow } from '../types/model-size.types';
 import {
   type FindExecutionCandidatesFilter,
+  type RouterModelRegistryCreate,
   type RouterModelRegistryRecord,
+  type RouterModelRegistryUpdate,
   type RouterModelRegistryUpsert,
 } from '../types/router-model-registry.types';
-import { byProvider } from '../utilities/model-import.utility';
+import { matchesKeys } from '../utilities/model-import.utility';
 import { mapPrismaToRecord } from '../utilities/router-model-record.utility';
 
 @Injectable()
@@ -20,7 +30,7 @@ export class RouterModelRegistryRepository {
 
   async findById(id: string): Promise<RouterModelRegistryRecord | null> {
     this.logger.debug(`findById id=${id}`);
-    const row = await this.prisma.routerModelRegistry.findUnique({ where: { id } });
+    const row = await this.prisma.orm.public.RouterModelRegistry.where({ id }).first();
     return row ? mapPrismaToRecord(row) : null;
   }
 
@@ -29,9 +39,10 @@ export class RouterModelRegistryRepository {
     modelKey: string,
   ): Promise<RouterModelRegistryRecord | null> {
     this.logger.debug(`findByProviderAndModelKey provider=${provider} modelKey=${modelKey}`);
-    const row = await this.prisma.routerModelRegistry.findUnique({
-      where: { provider_modelKey: { provider, modelKey } },
-    });
+    const row = await this.prisma.orm.public.RouterModelRegistry.where({
+      provider,
+      modelKey,
+    }).first();
     return row ? mapPrismaToRecord(row) : null;
   }
 
@@ -40,9 +51,9 @@ export class RouterModelRegistryRepository {
     keys: ReadonlyArray<{ provider: string; modelKey: string }>,
   ): Promise<RouterModelRegistryRecord[]> {
     if (keys.length === 0) return [];
-    const rows = await this.prisma.routerModelRegistry.findMany({
-      where: { OR: byProvider(keys) },
-    });
+    const rows = await this.prisma.orm.public.RouterModelRegistry.where((registry) =>
+      matchesKeys(registry, keys),
+    ).all();
     return rows.map(mapPrismaToRecord);
   }
 
@@ -53,34 +64,36 @@ export class RouterModelRegistryRepository {
     const same = rows.filter((row) => row.state === 'SAME');
     const enriched = same.filter((row) => row.update.lastEnrichedAt !== undefined);
     const plain = same.filter((row) => row.update.lastEnrichedAt === undefined);
-    await this.prisma.$transaction([
-      this.prisma.routerModelRegistry.createMany({
-        data: added.map((row) => row.create as Prisma.RouterModelRegistryCreateManyInput),
-      }),
-      ...changed.map(({ provider, modelKey, create, update }) =>
-        this.prisma.routerModelRegistry.upsert({
-          where: { provider_modelKey: { provider, modelKey } },
-          create,
-          update,
-        }),
-      ),
-      ...[plain, enriched]
-        .filter((group) => group.length > 0)
-        .map((group) =>
-          this.prisma.routerModelRegistry.updateMany({
-            where: { OR: byProvider(group) },
-            data: {
-              lastSyncedAt: new Date(),
-              ...(group === enriched ? { lastEnrichedAt: new Date() } : {}),
-            },
-          }),
-        ),
-    ]);
+    await this.prisma.transaction(
+      async (tx) => {
+        if (added.length > 0) {
+          await tx.orm.public.RouterModelRegistry.createAndCount(
+            added.map((row) => withDecimals(row.create, REGISTRY_DECIMAL_FIELDS)),
+          );
+        }
+        for (const { create, update } of changed) {
+          await tx.orm.public.RouterModelRegistry.upsert({
+            create: withDecimals(create, REGISTRY_DECIMAL_FIELDS),
+            update: withDecimals(update, REGISTRY_DECIMAL_FIELDS),
+            conflictOn: ['provider', 'modelKey'],
+          });
+        }
+        for (const group of [plain, enriched].filter((candidate) => candidate.length > 0)) {
+          await tx.orm.public.RouterModelRegistry.where((registry) =>
+            matchesKeys(registry, group),
+          ).updateAndCount({
+            lastSyncedAt: new Date(),
+            ...(group === enriched ? { lastEnrichedAt: new Date() } : {}),
+          });
+        }
+      },
+      { timeout: MODEL_IMPORT_TRANSACTION_TIMEOUT_MS },
+    );
   }
 
   async list(filters: {
     provider?: string;
-    lifecycle?: Prisma.RouterModelRegistryWhereInput['lifecycle'];
+    lifecycle?: ModelLifecycle;
     isLocal?: boolean;
     isRouterOnly?: boolean;
     isExecutionCapable?: boolean;
@@ -88,31 +101,35 @@ export class RouterModelRegistryRepository {
     skip: number;
     take: number;
   }): Promise<{ items: RouterModelRegistryRecord[]; total: number }> {
-    const where: Prisma.RouterModelRegistryWhereInput = {};
-    if (filters.provider !== undefined) where.provider = filters.provider;
-    if (filters.lifecycle !== undefined) where.lifecycle = filters.lifecycle;
-    if (filters.isLocal !== undefined) where.isLocal = filters.isLocal;
-    if (filters.isRouterOnly !== undefined) where.isRouterOnly = filters.isRouterOnly;
-    if (filters.isExecutionCapable !== undefined) {
-      where.isExecutionCapable = filters.isExecutionCapable;
-    }
-    if (filters.search !== undefined && filters.search.length > 0) {
-      where.OR = [
-        { displayName: { contains: filters.search, mode: 'insensitive' } },
-        { modelKey: { contains: filters.search, mode: 'insensitive' } },
-        { family: { contains: filters.search, mode: 'insensitive' } },
-      ];
-    }
-
-    const [rows, total] = await this.prisma.$transaction([
-      this.prisma.routerModelRegistry.findMany({
-        where,
-        orderBy: [{ provider: 'asc' }, { displayName: 'asc' }],
-        skip: filters.skip,
-        take: filters.take,
-      }),
-      this.prisma.routerModelRegistry.count({ where }),
-    ]);
+    const { search } = filters;
+    const [rows, total] = await this.prisma.transaction(async (tx) => {
+      const matching = tx.orm.public.RouterModelRegistry.with(
+        optionalFilters({
+          provider: filters.provider,
+          lifecycle: filters.lifecycle,
+          isLocal: filters.isLocal,
+          isRouterOnly: filters.isRouterOnly,
+          isExecutionCapable: filters.isExecutionCapable,
+        }),
+      ).with((query) =>
+        search
+          ? query.where((registry) =>
+              or(
+                registry.displayName.ilike(`%${search}%`),
+                registry.modelKey.ilike(`%${search}%`),
+                registry.family.ilike(`%${search}%`),
+              ),
+            )
+          : query,
+      );
+      const page = await matching
+        .orderBy([(registry) => registry.provider.asc(), (registry) => registry.displayName.asc()])
+        .offset(filters.skip)
+        .limit(filters.take)
+        .all();
+      const counted = await matching.aggregate((agg) => ({ total: agg.count() }));
+      return [page, counted.total] as const;
+    });
 
     this.logger.debug(`list total=${total} returned=${rows.length}`);
     return { items: rows.map(mapPrismaToRecord), total };
@@ -128,11 +145,12 @@ export class RouterModelRegistryRepository {
    * how many models still need a real rate.
    */
   async listCatalogEntries(): Promise<RouterModelCatalogEntry[]> {
-    const rows = await this.prisma.routerModelRegistry.findMany({
-      where: { lifecycle: { not: ModelLifecycle.REMOVED } },
-      select: { provider: true, modelKey: true, displayName: true },
-      orderBy: [{ provider: 'asc' }, { modelKey: 'asc' }],
-    });
+    const rows = await this.prisma.orm.public.RouterModelRegistry.where((registry) =>
+      registry.lifecycle.neq(ModelLifecycle.REMOVED),
+    )
+      .select('provider', 'modelKey', 'displayName')
+      .orderBy([(registry) => registry.provider.asc(), (registry) => registry.modelKey.asc()])
+      .all();
     this.logger.debug(`listCatalogEntries count=${rows.length}`);
     return rows;
   }
@@ -145,18 +163,19 @@ export class RouterModelRegistryRepository {
    * records.
    */
   async listSizeRows(): Promise<RouterModelSizeRow[]> {
-    const rows = await this.prisma.routerModelRegistry.findMany({
-      where: { lifecycle: { not: ModelLifecycle.REMOVED } },
-      select: {
-        provider: true,
-        modelKey: true,
-        contextWindowTokens: true,
-        maxContextTokens: true,
-        parameterCountBillions: true,
-        activeParameterCountBillions: true,
-      },
-      orderBy: [{ provider: 'asc' }, { modelKey: 'asc' }],
-    });
+    const rows = await this.prisma.orm.public.RouterModelRegistry.where((registry) =>
+      registry.lifecycle.neq(ModelLifecycle.REMOVED),
+    )
+      .select(
+        'provider',
+        'modelKey',
+        'contextWindowTokens',
+        'maxContextTokens',
+        'parameterCountBillions',
+        'activeParameterCountBillions',
+      )
+      .orderBy([(registry) => registry.provider.asc(), (registry) => registry.modelKey.asc()])
+      .all();
     this.logger.debug(`listSizeRows count=${rows.length}`);
     return rows;
   }
@@ -164,77 +183,90 @@ export class RouterModelRegistryRepository {
   async findExecutionCandidates(
     filter: FindExecutionCandidatesFilter,
   ): Promise<RouterModelRegistryRecord[]> {
-    const where: Prisma.RouterModelRegistryWhereInput = {
+    let query = this.prisma.orm.public.RouterModelRegistry.where({
       lifecycle: ModelLifecycle.ACTIVE,
       isExecutionCapable: true,
-    };
+    });
     if (filter.excludeRouterOnly !== false) {
-      where.isRouterOnly = false;
-    }
-    if (filter.requiredModalitiesIn !== undefined && filter.requiredModalitiesIn.length > 0) {
-      where.modalitiesIn = { hasEvery: filter.requiredModalitiesIn };
-    }
-    if (filter.requiredModalitiesOut !== undefined && filter.requiredModalitiesOut.length > 0) {
-      where.modalitiesOut = { hasEvery: filter.requiredModalitiesOut };
+      query = query.where({ isRouterOnly: false });
     }
     // Image / video / audio OUTPUT models cannot answer a chat turn, so a text
     // candidate list leaves them out. Asking for a media output (or opting in
     // with `includeMediaOutput`, as a media-tool target list does) keeps them.
-    if (filter.includeMediaOutput !== true) {
-      const wantsMedia = (filter.requiredModalitiesOut ?? []).some((kind) =>
-        MEDIA_MODALITY_KINDS.includes(kind),
+    const wantsMedia = (filter.requiredModalitiesOut ?? []).some((kind) =>
+      MEDIA_MODALITY_KINDS.includes(kind),
+    );
+    const excludedOutputs =
+      filter.includeMediaOutput !== true && !wantsMedia ? MEDIA_MODALITY_KINDS : [];
+    const { domain, excludeProviders } = filter;
+    // List columns have no filter methods in Prisma 8, so each value is asked for with `ANY`.
+    query = query.where((registry, { fns }) => {
+      const holds = (
+        value: string,
+        column: typeof registry.modalitiesIn | typeof registry.domainTags,
+      ): Expression<{ codecId: 'pg/bool@1'; nullable: boolean }> =>
+        fns.raw`${value} = ANY(${column}::text[])`.returns('pg/bool@1');
+      return and(
+        ...(filter.requiredModalitiesIn ?? []).map((kind) => holds(kind, registry.modalitiesIn)),
+        ...(filter.requiredModalitiesOut ?? []).map((kind) => holds(kind, registry.modalitiesOut)),
+        ...excludedOutputs.map((media) =>
+          fns.raw`NOT (${media} = ANY(${registry.modalitiesOut}::text[]))`.returns('pg/bool@1'),
+        ),
+        ...(domain === undefined ? [] : [holds(domain, registry.domainTags)]),
       );
-      if (!wantsMedia) where.NOT = { modalitiesOut: { hasSome: MEDIA_MODALITY_KINDS } };
+    });
+    if (excludeProviders !== undefined && excludeProviders.length > 0) {
+      query = query.where((registry) => registry.provider.notIn(excludeProviders));
     }
-    if (filter.domain !== undefined) {
-      where.domainTags = { has: filter.domain };
-    }
-    if (filter.excludeProviders !== undefined && filter.excludeProviders.length > 0) {
-      where.provider = { notIn: filter.excludeProviders };
-    }
-    const rows = await this.prisma.routerModelRegistry.findMany({ where });
+    const rows = await query.all();
     this.logger.debug(`findExecutionCandidates count=${rows.length}`);
     return rows.map(mapPrismaToRecord);
   }
 
-  async create(data: Prisma.RouterModelRegistryCreateInput): Promise<RouterModelRegistryRecord> {
+  async create(data: RouterModelRegistryCreate): Promise<RouterModelRegistryRecord> {
     this.logger.log(
       `create provider=${data.provider} modelKey=${data.modelKey} source=${data.metadataSource ?? 'unknown'}`,
     );
-    const row = await this.prisma.routerModelRegistry.create({ data });
+    const row = await this.prisma.orm.public.RouterModelRegistry.create(
+      withDecimals(data, REGISTRY_DECIMAL_FIELDS),
+    );
     return mapPrismaToRecord(row);
   }
 
-  async update(
-    id: string,
-    data: Prisma.RouterModelRegistryUpdateInput,
-  ): Promise<RouterModelRegistryRecord> {
+  async update(id: string, data: RouterModelRegistryUpdate): Promise<RouterModelRegistryRecord> {
     this.logger.log(`update id=${id}`);
-    const row = await this.prisma.routerModelRegistry.update({ where: { id }, data });
+    const row = requireRow(
+      await this.prisma.orm.public.RouterModelRegistry.where({ id }).updateFirst(
+        withDecimals(data, REGISTRY_DECIMAL_FIELDS),
+      ),
+      'RouterModelRegistry',
+    );
     return mapPrismaToRecord(row);
   }
 
   async upsert(
     provider: string,
     modelKey: string,
-    create: Prisma.RouterModelRegistryCreateInput,
-    update: Prisma.RouterModelRegistryUpdateInput,
+    create: RouterModelRegistryCreate,
+    update: RouterModelRegistryUpdate,
   ): Promise<RouterModelRegistryRecord> {
     this.logger.log(`upsert provider=${provider} modelKey=${modelKey}`);
-    const row = await this.prisma.routerModelRegistry.upsert({
-      where: { provider_modelKey: { provider, modelKey } },
-      create,
-      update,
+    const row = await this.prisma.orm.public.RouterModelRegistry.upsert({
+      create: withDecimals(create, REGISTRY_DECIMAL_FIELDS),
+      update: withDecimals(update, REGISTRY_DECIMAL_FIELDS),
+      conflictOn: ['provider', 'modelKey'],
     });
     return mapPrismaToRecord(row);
   }
 
   async softDelete(id: string): Promise<RouterModelRegistryRecord> {
     this.logger.log(`softDelete id=${id} -> lifecycle=REMOVED`);
-    const row = await this.prisma.routerModelRegistry.update({
-      where: { id },
-      data: { lifecycle: ModelLifecycle.REMOVED },
-    });
+    const row = requireRow(
+      await this.prisma.orm.public.RouterModelRegistry.where({ id }).updateFirst({
+        lifecycle: ModelLifecycle.REMOVED,
+      }),
+      'RouterModelRegistry',
+    );
     return mapPrismaToRecord(row);
   }
 
@@ -244,13 +276,16 @@ export class RouterModelRegistryRepository {
   /// payload. The caller is responsible for stripping protected keys.
   async patchIntelligence(
     id: string,
-    enrichment: Prisma.RouterModelRegistryUpdateInput,
+    enrichment: RouterModelRegistryUpdate,
   ): Promise<RouterModelRegistryRecord> {
     this.logger.log(`patchIntelligence id=${id}`);
-    const row = await this.prisma.routerModelRegistry.update({
-      where: { id },
-      data: { ...enrichment, lastEnrichedAt: new Date() },
-    });
+    const row = requireRow(
+      await this.prisma.orm.public.RouterModelRegistry.where({ id }).updateFirst({
+        ...withDecimals(enrichment, REGISTRY_DECIMAL_FIELDS),
+        lastEnrichedAt: new Date(),
+      }),
+      'RouterModelRegistry',
+    );
     return mapPrismaToRecord(row);
   }
 }

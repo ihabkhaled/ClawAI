@@ -1,0 +1,1294 @@
+// use prisma-8
+
+capabilities {
+  conn.interactiveTransactions
+  db.checkConstraint
+  db.defaultInInsert
+  db.distinctOn
+  db.forKeyShare
+  db.forNoKeyUpdate
+  db.forShare
+  db.forUpdate
+  db.fullJoin
+  db.indexNullsOrder
+  db.insertOnConflictSkip
+  db.insertOnConflictTarget
+  db.insertOnConflictWithoutTarget
+  db.jsonAgg
+  db.jsonAggWithoutTruncation
+  db.lateral
+  db.lockNowait
+  db.lockOf
+  db.lockSkipLocked
+  db.outerReferencesInDerivedTables
+  db.returning
+  db.rightJoin
+  db.scalarList
+}
+
+namespace public {
+  /// One immutable revision of the router's configuration.
+  ///
+  /// RoutingPolicy, the existing config aggregate, is mutated in place: there is
+  /// no way to see what the router was doing before an edit, and no way to roll
+  /// one back. Revisions here are append-only — an edit publishes revision N+1 and
+  /// marks N SUPERSEDED — which is also what makes optimistic concurrency
+  /// possible: a save carries the revision it was based on and loses the race
+  /// rather than silently overwriting a concurrent admin.
+  ///
+  /// `scope` is GLOBAL today. routing-service has no tenant columns anywhere, so
+  /// per-tenant configuration needs a scoping migration first; the column exists
+  /// so that arrives as data rather than as a schema change.
+  /// One candidate for an assistant model role, tried in `order`.
+  ///
+  /// Ordered rather than single because these calls fail closed: the research
+  /// gate that cannot reach a model answers "no web", so a single unreachable
+  /// model silently disables the feature instead of breaking loudly. Production
+  /// runs no local Ollama, which is exactly how a local default ends up looking
+  /// implemented and doing nothing.
+  model AssistantModel {
+    id           String                       @id @onCreate(cuid(2))
+    role         pg.enum(AssistantModelRole)
+    order        Int
+    enabled      Boolean                      @default(true)
+    /// The endpoint this candidate calls. Nullable for the same reason as a chain
+    /// entry's: a seeded alias is recorded before discovery confirms it exists.
+    deploymentId String?                      @map("deployment_id")
+    modelAlias   String                       @map("model_alias")
+    provider     pg.enum(RouterProvider)
+    timeoutMs    Int                          @default(6000) @map("timeout_ms")
+    maxTokens    Int                          @default(64) @map("max_tokens")
+    createdAt    DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt    DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+    @@index([role, order], map: "assistant_models_role_order_key", unique: true)
+    @@index([role, enabled], map: "assistant_models_role_enabled_idx")
+    @@map("assistant_models")
+  }
+
+  /// Canonical registry of every model the router knows.
+  /// Distinct from the existing `RouterModelProfile` table which tracks per-task
+  /// learned metrics (per (provider,model,taskFamily,topicKey)). The registry
+  /// records identity, capabilities, economics, and lifecycle — one row per model.
+  model RouterModelRegistry {
+    id                           String                            @id @onCreate(cuid(2))
+    // identity
+    // "OPENAI" | "ANTHROPIC" | "GEMINI" | "GROK" | "BEDROCK" | "DEEPSEEK" | "OLLAMA" | "LLAMACPP" | ...
+    provider                     String
+    modelKey                     String                            @map("model_key")
+    displayName                  String                            @map("display_name")
+    family                       String?
+    // for cloud models — id from connector-service
+    connectorId                  String?                           @map("connector_id")
+    // for local models — id from ollama/llamacpp service
+    runtimeId                    String?                           @map("runtime_id")
+    // classification flags
+    isLocal                      Boolean                           @default(false) @map("is_local")
+    isRouterOnly                 Boolean                           @default(false) @map("is_router_only")
+    isExecutionCapable           Boolean                           @default(true) @map("is_execution_capable")
+    lifecycle                    pg.enum(ModelLifecycle)           @default("ACTIVE")
+    // capabilities
+    modalitiesIn                 pg.enum(ModalityKind)[]          @default([]) @map("modalities_in")
+    modalitiesOut                pg.enum(ModalityKind)[]          @default([]) @map("modalities_out")
+    contextWindowTokens          Int?                              @map("context_window_tokens")
+    maxOutputTokens              Int?                              @map("max_output_tokens")
+    domainTags                   pg.enum(DomainTag)[]             @default([]) @map("domain_tags")
+    notRecommendedFor            pg.enum(DomainTag)[]             @default([]) @map("not_recommended_for")
+    // economics
+    inputCostPer1M               Decimal(precision: 12, scale: 6)? @map("input_cost_per_1m")
+    outputCostPer1M              Decimal(precision: 12, scale: 6)? @map("output_cost_per_1m")
+    costConfidence               pg.enum(CostConfidence)           @default("UNKNOWN") @map("cost_confidence")
+    costClass                    pg.enum(CostClass)?               @map("cost_class")
+    // performance (rolled from telemetry)
+    latencyP50Ms                 Int?                              @map("latency_p50_ms")
+    latencyP95Ms                 Int?                              @map("latency_p95_ms")
+    latencyClass                 pg.enum(LatencyClass)?            @map("latency_class")
+    // quality / safety
+    qualityTier                  pg.enum(QualityTier)              @default("B") @map("quality_tier")
+    hallucinationRisk            Decimal(precision: 4, scale: 3)?  @map("hallucination_risk")
+    judgeSuitability             Boolean                           @default(false) @map("judge_suitability")
+    searchSuitability            Boolean                           @default(false) @map("search_suitability")
+    fallbackSuitability          Boolean                           @default(true) @map("fallback_suitability")
+    // privacy
+    privacySupport               pg.enum(PrivacyClass)             @default("CLOUD_PERMITTED") @map("privacy_support")
+    // metadata
+    // seed | connector_sync | ollama_sync | llamacpp_sync | admin_override | learned
+    metadataSource               String                            @default("seed") @map("metadata_source")
+    externalCardUrl              String?                           @map("external_card_url")
+    notes                        String?
+    // ─── Semantic Router Flagship — Phase 3: Model Intelligence enrichment ───
+    // All fields below are additive and nullable / default-falsy. They surface
+    // richer capability / cost / latency / domain metadata for the AI Route
+    // Planner (Phase 4), Fallback Executor (Phase 5), and Learning Loop
+    // (Phase 9). They MUST stay backwards compatible — the v1 hot path does
+    // not read any of them.
+    //
+    // Capability flags. Unknown capability = NULL (NOT false). The planner
+    // treats null as "do not assume; do not select for high-risk".
+    supportsStreaming            Boolean?                          @default(false) @map("supports_streaming")
+    supportsTools                Boolean?                          @default(false) @map("supports_tools")
+    supportsStructuredOutput     Boolean?                          @default(false) @map("supports_structured_output")
+    supportsVision               Boolean?                          @default(false) @map("supports_vision")
+    supportsAudioInput           Boolean?                          @default(false) @map("supports_audio_input")
+    supportsAudioOutput          Boolean?                          @default(false) @map("supports_audio_output")
+    supportsVideoInput           Boolean?                          @default(false) @map("supports_video_input")
+    supportsFileInput            Boolean?                          @default(false) @map("supports_file_input")
+    supportsEmbeddings           Boolean?                          @default(false) @map("supports_embeddings")
+    supportsLongContext          Boolean?                          @default(false) @map("supports_long_context")
+    // Token ceilings as exposed by upstream cards (already covered by
+    // contextWindowTokens/maxOutputTokens above — these aliases let the
+    // intelligence shape stay 1:1 with §6.1 of the flagship prompt).
+    maxContextTokens             Int?                              @map("max_context_tokens")
+    maxOutputTokensIntel         Int?                              @map("max_output_tokens_intel")
+    // Model size shown beside the model's name in every picker (ADR-234), in
+    // BILLIONS of parameters: 0.5 = 500M, 7.6, 671, 1000 = 1T. Total parameters;
+    // `activeParameterCountBillions` is the per-token share of a mixture-of-experts
+    // model (671 total / 37 active). NULL = the maker publishes no count (every
+    // closed model) — never a guess. Filled by a runtime's own report (Ollama /
+    // llama.cpp), the published-count table, or an admin; an admin value is pinned
+    // against sync like every other override-managed field.
+    parameterCountBillions       Decimal(precision: 9, scale: 3)?  @map("parameter_count_billions")
+    activeParameterCountBillions Decimal(precision: 9, scale: 3)?  @map("active_parameter_count_billions")
+    // Domain / role guidance for the planner. String arrays so future
+    // taxonomy additions don't require a new migration.
+    domainStrengths              String[]                         @default([]) @map("domain_strengths")
+    roleStrengths                String[]                         @default([]) @map("role_strengths")
+    weakDomains                  String[]                         @default([]) @map("weak_domains")
+    bestFor                      String[]                         @default([]) @map("best_for")
+    avoidFor                     String[]                         @default([]) @map("avoid_for")
+    languageStrengths            String[]                         @default([]) @map("language_strengths")
+    // Quality / cost / latency / privacy as STRING tier labels separate from
+    // the existing typed enum columns. This keeps the canonical enum columns
+    // untouched while giving the planner a free-form override hook.
+    qualityTierLabel             String?                           @map("quality_tier_label")
+    costClassLabel               String?                           @map("cost_class_label")
+    costConfidenceLabel          String?                           @map("cost_confidence_label")
+    estimatedInputCostPer1M      Float?                            @map("estimated_input_cost_per_1m")
+    estimatedOutputCostPer1M     Float?                            @map("estimated_output_cost_per_1m")
+    latencyClassLabel            String?                           @map("latency_class_label")
+    privacyClassLabel            String?                           @map("privacy_class_label")
+    // adminOverrideJson is the "freeze" block. Sync passes MUST NOT overwrite
+    // any key present here. See `ModelIntelligenceService.applyOverrides()`
+    // and `RouterSyncManager.applySnapshot()`.
+    adminOverrideJson            Json(storage: jsonb)?             @map("admin_override_json")
+    lastEnrichedAt               DateTime(storage: timestamp)?     @map("last_enriched_at")
+    // bookkeeping
+    createdAt                    DateTime(storage: timestamp)      @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt                    DateTime(storage: timestamp)      @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    lastSyncedAt                 DateTime(storage: timestamp)?     @map("last_synced_at")
+    deployments                  ModelDeployment[]
+    evidence                     CapabilityEvidence[]
+    overrides                    RouterAdminOverride[]
+
+    @@index([provider, modelKey], map: "router_model_registry_provider_model_key_key", unique: true)
+    @@index([provider], map: "router_model_registry_provider_idx")
+    @@index([lifecycle], map: "router_model_registry_lifecycle_idx")
+    @@index([isExecutionCapable, lifecycle], map: "router_model_registry_is_execution_capable_lifecycle_idx")
+    @@index([isRouterOnly], map: "router_model_registry_is_router_only_idx")
+    @@map("router_model_registry")
+  }
+
+  /// One reachable endpoint for one model definition.
+  ///
+  /// A definition can have many deployments — the same underlying model behind a
+  /// direct API key, behind a private-cloud gateway, and behind a local runtime —
+  /// each with its own credentials, region, privacy class, limits, price and
+  /// health. Nothing here stores a secret: `connectorId` references a
+  /// connector-service record and the key never leaves that service.
+  model ModelDeployment {
+    id                       String                             @id @onCreate(cuid(2))
+    definitionId             String                             @map("definition_id")
+    // ── identity ──
+    /// Stable composite identity, e.g. "GEMINI:gemini-2.5-flash:conn_abc123".
+    /// An explicit column rather than a multi-column unique because connectorId
+    /// and runtimeId are nullable, and Postgres treats NULLs as distinct — a
+    /// composite unique would silently permit duplicate local deployments.
+    deploymentKey            String                             @map("deployment_key")
+    provider                 pg.enum(RouterProvider)
+    /// Custom provider key carried from connector-service; null for built-ins.
+    runtimeProviderKey       String?                            @map("runtime_provider_key")
+    /// The id the provider itself expects on the wire, which is not always the
+    /// definition's modelKey (aliases, dated snapshots, ":cloud" suffixes).
+    providerModelId          String                             @map("provider_model_id")
+    connectorId              String?                            @map("connector_id")
+    runtimeId                String?                            @map("runtime_id")
+    // ── placement ──
+    deploymentType           pg.enum(DeploymentType)            @map("deployment_type")
+    region                   String?
+    privacyClass             pg.enum(PrivacyClass)              @default("CLOUD_PERMITTED") @map("privacy_class")
+    activationState          pg.enum(DeploymentActivationState) @default("REQUIRES_VALIDATION") @map("activation_state")
+    quarantineReason         String?                            @map("quarantine_reason")
+    // ── per-endpoint capability overrides; NULL means "inherit the definition" ──
+    contextWindowTokens      Int?                               @map("context_window_tokens")
+    maxOutputTokens          Int?                               @map("max_output_tokens")
+    supportsTools            Boolean?                           @map("supports_tools")
+    supportsStructuredOutput Boolean?                           @map("supports_structured_output")
+    supportsStreaming        Boolean?                           @map("supports_streaming")
+    supportsVision           Boolean?                           @map("supports_vision")
+    // ── limits and economics ──
+    rateLimitRpm             Int?                               @map("rate_limit_rpm")
+    rateLimitTpm             Int?                               @map("rate_limit_tpm")
+    billingModel             pg.enum(BillingModel)              @default("UNKNOWN") @map("billing_model")
+    /// Points at ModelCostVersion.activeKey rather than duplicating rates, so
+    /// pricing stays immutable and versioned in one place.
+    costVersionKey           String?                            @map("cost_version_key")
+    // ── health ──
+    lastHealthyAt            DateTime(storage: timestamp)?      @map("last_healthy_at")
+    lastHealthCheckAt        DateTime(storage: timestamp)?      @map("last_health_check_at")
+    lastValidatedAt          DateTime(storage: timestamp)?      @map("last_validated_at")
+    // ── bookkeeping ──
+    metadataSource           String                             @default("seed") @map("metadata_source")
+    createdAt                DateTime(storage: timestamp)       @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt                DateTime(storage: timestamp)       @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    evidence                 CapabilityEvidence[]
+    definition               RouterModelRegistry                @relation(fields: [definitionId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([deploymentKey], map: "model_deployments_deployment_key_key", unique: true)
+    @@index([definitionId], map: "model_deployments_definition_id_idx")
+    @@index([provider], map: "model_deployments_provider_idx")
+    @@index([activationState], map: "model_deployments_activation_state_idx")
+    @@index([activationState, provider], map: "model_deployments_activation_state_provider_idx")
+    @@index([deploymentType], map: "model_deployments_deployment_type_idx")
+    @@map("model_deployments")
+  }
+
+  /// A single sourced capability claim about a definition or a deployment.
+  ///
+  /// Capability flags on RouterModelRegistry are unsourced booleans: a wrong one
+  /// has no audit trail, no expiry and no way to tell a marketing claim from a
+  /// measured probe. Each row here carries its provenance, confidence and
+  /// staleness so ranking can discount weak evidence instead of trusting it.
+  model CapabilityEvidence {
+    id               String                          @id @onCreate(cuid(2))
+    /// Subject is EITHER a deployment or a definition. Endpoint-specific facts
+    /// (this connector's tool support) hang off the deployment; model-intrinsic
+    /// facts (this family reasons well) hang off the definition.
+    deploymentId     String?                         @map("deployment_id")
+    definitionId     String?                         @map("definition_id")
+    capability       String
+    value            Json(storage: jsonb)
+    source           pg.enum(EvidenceSource)
+    /// Where the claim came from — a provider doc URL, a lab run id, an admin id.
+    sourceRef        String?                         @map("source_ref")
+    confidence       Decimal(precision: 4, scale: 3) @default(0.5)
+    observedAt       DateTime(storage: timestamp)    @map("observed_at")
+    validFrom        DateTime(storage: timestamp)?   @map("valid_from")
+    expiresAt        DateTime(storage: timestamp)?   @map("expires_at")
+    benchmarkVersion String?                         @map("benchmark_version")
+    rubricVersion    String?                         @map("rubric_version")
+    createdAt        DateTime(storage: timestamp)    @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt        DateTime(storage: timestamp)    @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    deployment       ModelDeployment?                @relation(fields: [deploymentId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "capability_evidence_deployment_id_capability_idx")
+    definition       RouterModelRegistry?            @relation(fields: [definitionId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "capability_evidence_definition_id_capability_idx")
+
+    @@index([deploymentId, capability], map: "capability_evidence_deployment_id_capability_idx")
+    @@index([definitionId, capability], map: "capability_evidence_definition_id_capability_idx")
+    @@index([source], map: "capability_evidence_source_idx")
+    @@index([expiresAt], map: "capability_evidence_expires_at_idx")
+    @@map("capability_evidence")
+  }
+
+  model ModelCostVersion {
+    id                                       String                          @id @onCreate(cuid(2))
+    provider                                 String
+    modelKey                                 String                          @map("model_key")
+    version                                  Int
+    currency                                 String                          @default("USD")
+    // Per-million-token rates, integer micro-USD. Nullable because providers
+    // publish different subsets; a null rate contributes zero to the estimate and
+    // LOWERS the confidence rather than silently pricing the modality as free.
+    inputPerMillionMicroUsd                  BigInt?                         @map("input_per_million_micro_usd")
+    outputPerMillionMicroUsd                 BigInt?                         @map("output_per_million_micro_usd")
+    cachedInputPerMillionMicroUsd            BigInt?                         @map("cached_input_per_million_micro_usd")
+    /// Per million AUDIO input tokens, where audio is priced apart. NULL = the input rate.
+    audioInputPerMillionMicroUsd             BigInt?                         @map("audio_input_per_million_micro_usd")
+    /// Per million CACHED audio tokens, where listed apart. NULL = the cached input rate.
+    cachedAudioInputPerMillionMicroUsd       BigInt?                         @map("cached_audio_input_per_million_micro_usd")
+    cacheWritePerMillionMicroUsd             BigInt?                         @map("cache_write_per_million_micro_usd")
+    reasoningPerMillionMicroUsd              BigInt?                         @map("reasoning_per_million_micro_usd")
+    /// Long-prompt tier: a request whose whole prompt is over this many tokens is billed at the three
+    /// rates below, output included. NULL = one price for every prompt size.
+    longContextThresholdTokens               BigInt?                         @map("long_context_threshold_tokens")
+    longContextInputPerMillionMicroUsd       BigInt?                         @map("long_context_input_per_million_micro_usd")
+    longContextCachedInputPerMillionMicroUsd BigInt?                         @map("long_context_cached_input_per_million_micro_usd")
+    longContextOutputPerMillionMicroUsd      BigInt?                         @map("long_context_output_per_million_micro_usd")
+    // Per-unit rates, integer micro-USD. Units: image = one generated image;
+    // audio = one SECOND of input audio (speech-to-text); ttsPerCharacter = one
+    // character of synthesised speech (text-to-speech).
+    imagePerUnitMicroUsd                     BigInt?                         @map("image_per_unit_micro_usd")
+    audioPerUnitMicroUsd                     BigInt?                         @map("audio_per_unit_micro_usd")
+    videoPerUnitMicroUsd                     BigInt?                         @map("video_per_unit_micro_usd")
+    toolCallPerUnitMicroUsd                  BigInt?                         @map("tool_call_per_unit_micro_usd")
+    searchCallPerUnitMicroUsd                BigInt?                         @map("search_call_per_unit_micro_usd")
+    // One provider-run code execution (container session or run), apart from plugin tool turns. Null = none published, 0 = known zero.
+    codeRunPerUnitMicroUsd                   BigInt?                         @map("code_run_per_unit_micro_usd")
+    ttsPerCharacterMicroUsd                  BigInt?                         @map("tts_per_character_micro_usd")
+    costClass                                pg.enum(CostClass)              @default("STANDARD") @map("cost_class")
+    confidence                               pg.enum(CostConfidence)         @default("UNKNOWN")
+    source                                   pg.enum(ModelCostSource)        @default("SEED")
+    // An automated sync must NEVER overwrite an active administrator override.
+    // Losing a hand-negotiated enterprise rate to a nightly scrape would silently
+    // mis-bill every request on that model until someone noticed.
+    isAdminOverride                          Boolean                         @default(false) @map("is_admin_override")
+    // Local-model compute accounting. Null for cloud models.
+    localComputeOwnership                    pg.enum(LocalComputeOwnership)? @map("local_compute_ownership")
+    isActive                                 Boolean                         @default(true) @map("is_active")
+    // Emulated partial-unique index: carries "<provider>:<modelKey>" while this
+    // row is the live price and NULL once retired. Postgres treats every NULL as
+    // distinct, so retired rows coexist freely but a second ACTIVE price for one
+    // model is rejected by the database itself.
+    activeKey                                String?                         @map("active_key")
+    effectiveFrom                            DateTime(storage: timestamp)    @default(now()) @onCreate(now()) @map("effective_from")
+    retiredAt                                DateTime(storage: timestamp)?   @map("retired_at")
+    lastVerifiedAt                           DateTime(storage: timestamp)?   @map("last_verified_at")
+    createdAt                                DateTime(storage: timestamp)    @default(now()) @onCreate(now()) @map("created_at")
+    createdByUserId                          String?                         @map("created_by_user_id")
+    notes                                    String?
+
+    @@index([provider, modelKey, version], map: "model_cost_versions_provider_model_key_version_key", unique: true)
+    @@index([activeKey], map: "model_cost_versions_active_key_key", unique: true)
+    @@index([provider, modelKey], map: "model_cost_versions_provider_model_key_idx")
+    @@index([isActive], map: "model_cost_versions_is_active_idx")
+    @@map("model_cost_versions")
+  }
+
+  model ReplayRun {
+    id              String                          @id @onCreate(cuid(2))
+    name            String?
+    filters         Json(storage: jsonb)
+    totalReplayed   Int                             @map("total_replayed")
+    changedCount    Int                             @map("changed_count")
+    suspiciousCount Int                             @map("suspicious_count")
+    avgConfOld      Decimal(precision: 5, scale: 4) @map("avg_conf_old")
+    avgConfNew      Decimal(precision: 5, scale: 4) @map("avg_conf_new")
+    avgImprovement  Decimal(precision: 6, scale: 4) @map("avg_improvement")
+    labelBreakdown  Json(storage: jsonb)            @map("label_breakdown")
+    createdAt       DateTime(storage: timestamp)    @default(now()) @onCreate(now()) @map("created_at")
+    cases           ReplayCase[]
+
+    @@index([createdAt], map: "replay_runs_created_at_idx")
+    @@map("replay_runs")
+  }
+
+  model ReplayCase {
+    id                    String                           @id @onCreate(cuid(2))
+    runId                 String                           @map("run_id")
+    decisionId            String?                          @map("decision_id")
+    messagePreview        String                           @map("message_preview")
+    messageContent        String?                          @map("message_content")
+    hasOriginalContent    Boolean                          @map("has_original_content")
+    oldProvider           String                           @map("old_provider")
+    oldModel              String                           @map("old_model")
+    oldConfidence         Decimal(precision: 5, scale: 4)? @map("old_confidence")
+    oldCostClass          String?                          @map("old_cost_class")
+    newProvider           String                           @map("new_provider")
+    newModel              String                           @map("new_model")
+    newConfidence         Decimal(precision: 5, scale: 4)  @map("new_confidence")
+    newCostClass          String                           @map("new_cost_class")
+    changed               Boolean
+    improvementScore      Decimal(precision: 6, scale: 4)  @map("improvement_score")
+    outcomeLabel          pg.enum(OutcomeLabel)            @map("outcome_label")
+    isSuspicious          Boolean                          @map("is_suspicious")
+    suspiciousReasons     String[]                       @default([]) @map("suspicious_reasons")
+    isConfirmedRegression Boolean                          @default(false) @map("is_confirmed_regression")
+    reviewNotes           String?                          @map("review_notes")
+    isPromoted            Boolean                          @default(false) @map("is_promoted")
+    reviewedAt            DateTime(storage: timestamp)?    @map("reviewed_at")
+    createdAt             DateTime(storage: timestamp)     @default(now()) @onCreate(now()) @map("created_at")
+    run                   ReplayRun                        @relation(fields: [runId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([runId], map: "replay_cases_run_id_idx")
+    @@index([isSuspicious], map: "replay_cases_is_suspicious_idx")
+    @@index([outcomeLabel], map: "replay_cases_outcome_label_idx")
+    @@index([isConfirmedRegression], map: "replay_cases_is_confirmed_regression_idx")
+    @@map("replay_cases")
+  }
+
+  /// Per-(profile, fieldName) admin override that survives upstream sync.
+  /// Sync workers MUST skip writing fields that have an active override.
+  model RouterAdminOverride {
+    id         String                       @id @onCreate(cuid(2))
+    profileId  String                       @map("profile_id")
+    fieldName  String                       @map("field_name")
+    fieldValue Json(storage: jsonb)         @map("field_value")
+    reason     String?
+    setBy      String                       @map("set_by")
+    setAt      DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("set_at")
+    isActive   Boolean                      @default(true) @map("is_active")
+    profile    RouterModelRegistry          @relation(fields: [profileId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([profileId, fieldName], map: "router_admin_overrides_profile_id_field_name_key", unique: true)
+    @@index([profileId], map: "router_admin_overrides_profile_id_idx")
+    @@index([isActive], map: "router_admin_overrides_is_active_idx")
+    @@map("router_admin_overrides")
+  }
+
+  model RouterConfiguration {
+    id                                String                             @id @onCreate(cuid(2))
+    scope                             String                             @default("GLOBAL")
+    revision                          Int
+    status                            pg.enum(RouterConfigurationStatus) @default("DRAFT")
+    mode                              pg.enum(RouterConfigurationMode)   @default("CLOUD_FIRST")
+    enabled                           Boolean                            @default(false)
+    // ── budgets, all hard ceilings ──
+    totalDeadlineMs                   Int                                @default(5000) @map("total_deadline_ms")
+    maxAttempts                       Int                                @default(6) @map("max_attempts")
+    maxRouterInputTokens              Int                                @default(1800) @map("max_router_input_tokens")
+    maxRouterOutputTokens             Int                                @default(320) @map("max_router_output_tokens")
+    // ── decision policy ──
+    minConfidence                     Decimal(precision: 4, scale: 3)    @default(0.75) @map("min_confidence")
+    lowConfidenceAction               pg.enum(LowConfidenceAction)       @default("QUALITY_ESCALATION_THEN_DETERMINISTIC") @map("low_confidence_action")
+    /// With no usable router, fail with a typed error rather than picking
+    /// arbitrarily — an unexplained model choice is worse than an honest refusal.
+    failClosedWhenNoEligibleRouter    Boolean                            @default(true) @map("fail_closed_when_no_eligible_router")
+    skipProviderOnProviderWideFailure Boolean                            @default(true) @map("skip_provider_on_provider_wide_failure")
+    safeTraceLevel                    String                             @default("DETAILED_FACTORS") @map("safe_trace_level")
+    /// Keeps the legacy local router reachable by chain order alone, so rollback
+    /// is a configuration change rather than a deploy.
+    legacyLocalRollbackEnabled        Boolean                            @default(true) @map("legacy_local_rollback_enabled")
+    // ── revision bookkeeping ──
+    supersedesRevision                Int?                               @map("supersedes_revision")
+    publishedAt                       DateTime(storage: timestamp)?      @map("published_at")
+    publishedBy                       String?                            @map("published_by")
+    createdAt                         DateTime(storage: timestamp)       @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt                         DateTime(storage: timestamp)       @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    entries                           RouterChainEntry[]
+
+    @@index([scope, revision], map: "router_configurations_scope_revision_key", unique: true)
+    @@index([scope, status], map: "router_configurations_scope_status_idx")
+    @@map("router_configurations")
+  }
+
+  /// One ordered attempt target within a configuration revision.
+  ///
+  /// Entries belong to a revision rather than to a mutable configuration, so the
+  /// chain a decision used can be reconstructed exactly.
+  model RouterChainEntry {
+    id                          String                           @id @onCreate(cuid(2))
+    configurationId             String                           @map("configuration_id")
+    order                       Int
+    enabled                     Boolean                          @default(true)
+    role                        pg.enum(RouterChainEntryRole)    @default("PROVIDER_FALLBACK")
+    /// The endpoint this entry calls. Nullable so a seeded bootstrap alias can be
+    /// recorded before discovery has confirmed the model exists — the entry is
+    /// simply not runnable until it resolves.
+    deploymentId                String?                          @map("deployment_id")
+    /// The alias the seed was written against, kept for the admin UI and for
+    /// discovery to match on. Never used to call a provider directly.
+    modelAlias                  String                           @map("model_alias")
+    provider                    pg.enum(RouterProvider)
+    attemptTimeoutMs            Int                              @default(1600) @map("attempt_timeout_ms")
+    retries                     Int                              @default(0)
+    /// Canonical RouterErrorCode names that route TO this entry. Empty means the
+    /// entry is reachable by ordinary chain order.
+    triggers                    String[]                       @default([])
+    skipWhenProviderCircuitOpen Boolean                          @default(true) @map("skip_when_provider_circuit_open")
+    /// Per-entry overrides; NULL inherits the configuration.
+    minConfidence               Decimal(precision: 4, scale: 3)? @map("min_confidence")
+    maxCostMicroUsd             BigInt?                          @map("max_cost_micro_usd")
+    /// Billing model of the endpoint as configured, so a subscription entry is
+    /// never costed as if it were per-token.
+    billingModel                pg.enum(BillingModel)            @default("UNKNOWN") @map("billing_model")
+    lastValidatedAt             DateTime(storage: timestamp)?    @map("last_validated_at")
+    createdAt                   DateTime(storage: timestamp)     @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt                   DateTime(storage: timestamp)     @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    configuration               RouterConfiguration              @relation(fields: [configurationId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "router_chain_entries_configuration_id_order_key")
+
+    @@index([configurationId, order], map: "router_chain_entries_configuration_id_order_key", unique: true)
+    @@index([configurationId, enabled], map: "router_chain_entries_configuration_id_enabled_idx")
+    @@index([provider], map: "router_chain_entries_provider_idx")
+    @@map("router_chain_entries")
+  }
+
+  /// Phase 12: Circuit-breaker state per provider/runtime scope.
+  /// Survives container restarts so a flapping provider doesn't reset on
+  /// every redeploy. State transitions are managed by CircuitBreakerManager.
+  model RouterCircuitBreaker {
+    id               String                        @id @onCreate(cuid(2))
+    scope            String
+    state            String
+    failureCount     Int                           @default(0) @map("failure_count")
+    openedAt         DateTime(storage: timestamp)? @map("opened_at")
+    lastTransitionAt DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("last_transition_at")
+    createdAt        DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt        DateTime(storage: timestamp)  @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+    @@index([scope], map: "router_circuit_breakers_scope_key", unique: true)
+    @@map("router_circuit_breakers")
+  }
+
+  /// Phase 10: Learned-score table. Per-(profile, domain, taskFamily) success
+  /// metrics that the scoring engine reads to nudge ranking. Separate from
+  /// RouterModelRegistry so manual admin overrides stay clean and learning
+  /// can be bounded/rolled back without touching the canonical registry.
+  model RouterLearnedScore {
+    id                String                          @id @onCreate(cuid(2))
+    profileKey        String                          @map("profile_key")
+    domain            pg.enum(DomainTag)
+    taskFamily        String                          @map("task_family")
+    successRate       Decimal(precision: 6, scale: 4) @default(0.6) @map("success_rate")
+    feedbackPositive  Int                             @default(0) @map("feedback_positive")
+    feedbackNegative  Int                             @default(0) @map("feedback_negative")
+    judgeVerified     Int                             @default(0) @map("judge_verified")
+    judgeRevised      Int                             @default(0) @map("judge_revised")
+    judgeEscalated    Int                             @default(0) @map("judge_escalated")
+    fallbackTriggered Int                             @default(0) @map("fallback_triggered")
+    totalRoutes       Int                             @default(0) @map("total_routes")
+    lastUpdatedAt     DateTime(storage: timestamp)    @default(now()) @onCreate(now()) @map("last_updated_at")
+    createdAt         DateTime(storage: timestamp)    @default(now()) @onCreate(now()) @map("created_at")
+
+    @@index([profileKey, domain, taskFamily], map: "router_learned_scores_profile_key_domain_task_family_key", unique: true)
+    @@index([profileKey], map: "router_learned_scores_profile_key_idx")
+    @@index([domain], map: "router_learned_scores_domain_idx")
+    @@map("router_learned_scores")
+  }
+
+  model RouterModelProfile {
+    id                           String                           @id @onCreate(cuid(2))
+    provider                     String
+    model                        String
+    taskFamily                   String                           @map("task_family")
+    topicKey                     String                           @map("topic_key")
+    routeCount                   Int                              @default(0) @map("route_count")
+    successRate                  Decimal(precision: 6, scale: 4)  @default(0) @map("success_rate")
+    thumbsUpRate                 Decimal(precision: 6, scale: 4)  @default(0) @map("thumbs_up_rate")
+    thumbsDownRate               Decimal(precision: 6, scale: 4)  @default(0) @map("thumbs_down_rate")
+    judgeVerifiedRate            Decimal(precision: 6, scale: 4)  @default(0) @map("judge_verified_rate")
+    judgeRevisedRate             Decimal(precision: 6, scale: 4)  @default(0) @map("judge_revised_rate")
+    judgeEscalatedRate           Decimal(precision: 6, scale: 4)  @default(0) @map("judge_escalated_rate")
+    averageLatencyMs             Int                              @default(0) @map("average_latency_ms")
+    averageCostEstimate          Decimal(precision: 12, scale: 8) @default(0) @map("average_cost_estimate")
+    fallbackSuccessRate          Decimal(precision: 6, scale: 4)  @default(0) @map("fallback_success_rate")
+    hallucinationRiskScore       Decimal(precision: 6, scale: 4)  @default(0) @map("hallucination_risk_score")
+    calibrationTrustScore        Decimal(precision: 6, scale: 4)  @default(0) @map("calibration_trust_score")
+    weightedSuccessScore         Decimal(precision: 6, scale: 4)  @default(0) @map("weighted_success_score")
+    weightedDissatisfactionScore Decimal(precision: 6, scale: 4)  @default(0) @map("weighted_dissatisfaction_score")
+    sampleSize                   Int                              @default(0) @map("sample_size")
+    confidenceInProfile          Decimal(precision: 6, scale: 4)  @default(0) @map("confidence_in_profile")
+    // V5 learning evolution (ADR-069) — versioned scores, confidence interval,
+    // evaluator attribution. Nullable/defaulted: additive migration, every row
+    // predating this batch reads as "no version / no interval / no evaluator
+    // recorded yet" rather than a fabricated value.
+    scoreVersion                 String?                          @map("score_version")
+    successRateLowerBound        Decimal(precision: 6, scale: 4)? @map("success_rate_lower_bound")
+    successRateUpperBound        Decimal(precision: 6, scale: 4)? @map("success_rate_upper_bound")
+    evaluatorVersions            String[]                        @default([]) @map("evaluator_versions")
+    lastUpdated                  DateTime(storage: timestamp)     @default(now()) @onCreate(now()) @map("last_updated")
+
+    @@index([provider, model, taskFamily, topicKey], map: "router_model_profiles_provider_model_task_family_topic_key_key", unique: true)
+    @@index([taskFamily, topicKey], map: "router_model_profiles_task_family_topic_key_idx")
+    @@index([weightedSuccessScore], map: "router_model_profiles_weighted_success_score_idx")
+    @@index([scoreVersion], map: "router_model_profiles_score_version_idx")
+    @@map("router_model_profiles")
+  }
+
+  /// One router-inference attempt, whatever its outcome.
+  ///
+  /// The only durable fallback evidence today is RoutingDecision's flat
+  /// fallbackProvider/fallbackModel pair, which cannot say how many attempts were
+  /// made, which failed, why, or how long each took. Without that, "the router
+  /// fell back" is unanswerable after the fact and the pack's fault-injection
+  /// evidence has nothing to assert against.
+  ///
+  /// Carries safe codes and a truncated provider message only — never a payload,
+  /// never a prompt, because these rows feed a trace event.
+  model RouterProviderAttempt {
+    id              String                       @id @onCreate(cuid(2))
+    /// Correlates every attempt of one routing decision.
+    traceId         String                       @map("trace_id")
+    /// Set once the decision row exists; an attempt is recorded even when the
+    /// walk never produced one.
+    decisionId      String?                      @map("decision_id")
+    attemptOrder    Int                          @map("attempt_order")
+    chainEntryId    String?                      @map("chain_entry_id")
+    chainOrder      Int?                         @map("chain_order")
+    provider        pg.enum(RouterProvider)
+    providerModelId String                       @map("provider_model_id")
+    deploymentId    String?                      @map("deployment_id")
+    succeeded       Boolean
+    /// Canonical RouterErrorCode name. Null on success.
+    errorCode       String?                      @map("error_code")
+    safeMessage     String?                      @map("safe_message")
+    /// True when this attempt was the single permitted schema repair.
+    wasRepair       Boolean                      @default(false) @map("was_repair")
+    latencyMs       Int                          @map("latency_ms")
+    inputTokens     Int?                         @map("input_tokens")
+    outputTokens    Int?                         @map("output_tokens")
+    createdAt       DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+
+    @@index([traceId, attemptOrder], map: "router_provider_attempts_trace_id_attempt_order_key", unique: true)
+    @@index([decisionId], map: "router_provider_attempts_decision_id_idx")
+    @@index([provider, succeeded], map: "router_provider_attempts_provider_succeeded_idx")
+    @@index([errorCode], map: "router_provider_attempts_error_code_idx")
+    @@index([createdAt], map: "router_provider_attempts_created_at_idx")
+    @@map("router_provider_attempts")
+  }
+
+  model RouterTopicProfile {
+    id                    String                           @id @onCreate(cuid(2))
+    taskFamily            String                           @map("task_family")
+    topicKey              String                           @map("topic_key")
+    bestProvider          String?                          @map("best_provider")
+    bestModel             String?                          @map("best_model")
+    routeCount            Int                              @default(0) @map("route_count")
+    successRate           Decimal(precision: 6, scale: 4)  @default(0) @map("success_rate")
+    thumbsUpRate          Decimal(precision: 6, scale: 4)  @default(0) @map("thumbs_up_rate")
+    thumbsDownRate        Decimal(precision: 6, scale: 4)  @default(0) @map("thumbs_down_rate")
+    judgeVerifiedRate     Decimal(precision: 6, scale: 4)  @default(0) @map("judge_verified_rate")
+    judgeEscalatedRate    Decimal(precision: 6, scale: 4)  @default(0) @map("judge_escalated_rate")
+    fallbackSuccessRate   Decimal(precision: 6, scale: 4)  @default(0) @map("fallback_success_rate")
+    weightedSuccessScore  Decimal(precision: 6, scale: 4)  @default(0) @map("weighted_success_score")
+    ambiguityScore        Decimal(precision: 6, scale: 4)  @default(0) @map("ambiguity_score")
+    confidenceInProfile   Decimal(precision: 6, scale: 4)  @default(0) @map("confidence_in_profile")
+    // V5 learning evolution (ADR-069) — see RouterModelProfile for rationale.
+    scoreVersion          String?                          @map("score_version")
+    successRateLowerBound Decimal(precision: 6, scale: 4)? @map("success_rate_lower_bound")
+    successRateUpperBound Decimal(precision: 6, scale: 4)? @map("success_rate_upper_bound")
+    evaluatorVersions     String[]                        @default([]) @map("evaluator_versions")
+    lastUpdated           DateTime(storage: timestamp)     @default(now()) @onCreate(now()) @map("last_updated")
+
+    @@index([taskFamily, topicKey], map: "router_topic_profiles_task_family_topic_key_key", unique: true)
+    @@index([weightedSuccessScore], map: "router_topic_profiles_weighted_success_score_idx")
+    @@index([scoreVersion], map: "router_topic_profiles_score_version_idx")
+    @@map("router_topic_profiles")
+  }
+
+  /// Phase 9: Router workflows. Multi-step pipelines the router can choose
+  /// instead of (or in addition to) a single LLM model.
+  model RouterWorkflow {
+    id               String                       @id @onCreate(cuid(2))
+    workflowKey      String                       @map("workflow_key")
+    kind             pg.enum(WorkflowKind)
+    displayName      String                       @map("display_name")
+    description      String?
+    steps            Json(storage: jsonb)
+    defaultModelTier String                       @default("A") @map("default_model_tier")
+    isEnabled        Boolean                      @default(true) @map("is_enabled")
+    createdAt        DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt        DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+    @@index([workflowKey], map: "router_workflows_workflow_key_key", unique: true)
+    @@index([kind], map: "router_workflows_kind_idx")
+    @@map("router_workflows")
+  }
+
+  /// V6 learning evolution (ADR-070) — hierarchical personalization, workspace
+  /// tier only. A bounded secondary signal layered ON TOP of RouterModelProfile
+  /// (global tier), never a replacement for it: calibrateDecision always
+  /// computes the global calibration first, and only nudges its confidence
+  /// when a workspace prior exists with enough samples to trust. A separate
+  /// table rather than a nullable column on RouterModelProfile so the existing
+  /// global unique constraint, upsert logic, and every current reader is
+  /// untouched by this batch — zero risk to the live global learning path.
+  model RouterWorkspacePrior {
+    id                String                          @id @onCreate(cuid(2))
+    /// Opaque reference to claw-workspace-service's Workspace. Never joined
+    /// (cross-service DB boundary) — always filtered on directly, so a prior
+    /// row is never visible outside the workspace that produced it.
+    workspaceId       String                          @map("workspace_id")
+    provider          String
+    model             String
+    taskFamily        String                          @map("task_family")
+    routeCount        Int                             @default(0) @map("route_count")
+    successRate       Decimal(precision: 6, scale: 4) @default(0) @map("success_rate")
+    confidenceInPrior Decimal(precision: 6, scale: 4) @default(0) @map("confidence_in_prior")
+    scoreVersion      String?                         @map("score_version")
+    lastUpdated       DateTime(storage: timestamp)    @default(now()) @onCreate(now()) @map("last_updated")
+    createdAt         DateTime(storage: timestamp)    @default(now()) @onCreate(now()) @map("created_at")
+
+    @@index([workspaceId, provider, model, taskFamily], map: "router_workspace_priors_workspace_id_provider_model_task_fa_key", unique: true)
+    @@index([workspaceId], map: "router_workspace_priors_workspace_id_idx")
+    @@map("router_workspace_priors")
+  }
+
+  model RoutingCalibrationSnapshot {
+    id            String                       @id @onCreate(cuid(2))
+    version       String
+    windowDays    Int                          @map("window_days")
+    summary       Json(storage: jsonb)
+    promptHints   Json(storage: jsonb)         @map("prompt_hints")
+    // V5 learning evolution (ADR-069) — batch recalibration first, rollback.
+    // Full point-in-time copy of the profile rows this snapshot produced,
+    // written BEFORE those rows are promoted to the live RouterModelProfile /
+    // RouterTopicProfile tables. Nullable: pre-ADR-069 snapshot rows have none.
+    // rollbackCalibration() restores a prior version's copy without
+    // recomputing from raw RoutingOutcomeRecord/RoutingFeedbackRecord history.
+    modelProfiles Json(storage: jsonb)?        @map("model_profiles")
+    topicProfiles Json(storage: jsonb)?        @map("topic_profiles")
+    active        Boolean                      @default(true)
+    generatedAt   DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("generated_at")
+
+    @@index([generatedAt], map: "routing_calibration_snapshots_generated_at_idx")
+    @@index([active], map: "routing_calibration_snapshots_active_idx")
+    @@index([version], map: "routing_calibration_snapshots_version_idx")
+    @@map("routing_calibration_snapshots")
+  }
+
+  /// One candidate's ranking for one decision.
+  ///
+  /// Scoring is stateless today: the engine returns a ranking and nothing keeps
+  /// it, so `router.candidate.scored` and `router.candidate.excluded` have no
+  /// backing store and replay can only compare winners, never rankings.
+  model RoutingCandidateScore {
+    id              String                           @id @onCreate(cuid(2))
+    traceId         String                           @map("trace_id")
+    decisionId      String?                          @map("decision_id")
+    deploymentId    String                           @map("deployment_id")
+    /// Denormalised so a score stays readable after a deployment is retired.
+    provider        pg.enum(RouterProvider)
+    providerModelId String                           @map("provider_model_id")
+    eligible        Boolean
+    /// Safe exclusion code when not eligible. Null when it was.
+    exclusionReason String?                          @map("exclusion_reason")
+    /// Aggregate 0..1. Null for a candidate excluded before scoring.
+    score           Decimal(precision: 5, scale: 4)?
+    uncertainty     Decimal(precision: 5, scale: 4)?
+    /// Per-factor contributions keyed by factor code, e.g. DOMAIN_MATCH.
+    factors         Json(storage: jsonb)?
+    rank            Int?
+    createdAt       DateTime(storage: timestamp)     @default(now()) @onCreate(now()) @map("created_at")
+
+    @@index([traceId, deploymentId], map: "routing_candidate_scores_trace_id_deployment_id_key", unique: true)
+    @@index([decisionId], map: "routing_candidate_scores_decision_id_idx")
+    @@index([traceId, eligible], map: "routing_candidate_scores_trace_id_eligible_idx")
+    @@index([exclusionReason], map: "routing_candidate_scores_exclusion_reason_idx")
+    @@map("routing_candidate_scores")
+  }
+
+  model RoutingDecision {
+    id                      String                           @id @onCreate(cuid(2))
+    messageId               String?                          @map("message_id")
+    threadId                String                           @map("thread_id")
+    // The sender. Lets account deletion find the rows that hold this person's prompt text. Rows written
+    // before this column existed carry null and cannot be attributed.
+    userId                  String?                          @map("user_id")
+    messageContent          String?                          @map("message_content")
+    selectedProvider        String                           @map("selected_provider")
+    selectedModel           String                           @map("selected_model")
+    routingMode             pg.enum(RoutingMode)             @map("routing_mode")
+    confidence              Decimal(precision: 5, scale: 4)?
+    reasonTags              String[]                       @default([]) @map("reason_tags")
+    privacyClass            String?                          @map("privacy_class")
+    costClass               String?                          @map("cost_class")
+    fallbackProvider        String?                          @map("fallback_provider")
+    fallbackModel           String?                          @map("fallback_model")
+    complexityClass         pg.enum(ComplexityClass)?        @map("complexity_class")
+    detectedCategory        String?                          @map("detected_category")
+    secondaryCategory       String?                          @map("secondary_category")
+    matchCount              Int?                             @map("match_count")
+    selectedExecutionPath   String?                          @map("selected_execution_path")
+    routeRoadmap            Json(storage: jsonb)?            @map("route_roadmap")
+    modelInventorySnapshot  Json(storage: jsonb)?            @map("model_inventory_snapshot")
+    connectorHealthSnapshot Json(storage: jsonb)?            @map("connector_health_snapshot")
+    capabilityMatchScore    Decimal(precision: 5, scale: 4)? @map("capability_match_score")
+    latencyScore            Decimal(precision: 5, scale: 4)? @map("latency_score")
+    riskScore               Decimal(precision: 5, scale: 4)? @map("risk_score")
+    uncertaintyScore        Decimal(precision: 5, scale: 4)? @map("uncertainty_score")
+    explanation             Json(storage: jsonb)?
+    routingDurationMs       Int?                             @map("routing_duration_ms")
+    // Semantic Router Flagship Phase 2 — shadow-mode analyzer output.
+    // Populated async by SemanticIntentAnalyzerManager when
+    // ROUTING_SEMANTIC_ANALYZER_ENABLED=true. Phase 4 promotes this to
+    // an input for the AI Route Planner; until then it's observe-only.
+    semanticAnalysis        Json(storage: jsonb)?            @map("semantic_analysis")
+    // Semantic Router Flagship Phase 4 — shadow-mode planner output. Chained
+    // after semanticAnalysis (uses it as input). Stored AIRoutePlanRecord
+    // including status, plan, validationIssues, attempts, durationMs.
+    aiRoutePlan             Json(storage: jsonb)?            @map("ai_route_plan")
+    // Semantic Router Flagship Phase 6 — live workflow wiring. Optional so
+    // the v1 hot path keeps writing rows when the wiring is disabled.
+    // Today only DIRECT_LLM + SEARCH_FIRST are LIVE; the rest are surfaced
+    // through `selectedWorkflow=NULL` plus the workflowReason string.
+    selectedWorkflow        pg.enum(WorkflowKind)?           @map("selected_workflow")
+    workflowReason          String?                          @map("workflow_reason")
+    createdAt               DateTime(storage: timestamp)     @default(now()) @onCreate(now()) @map("created_at")
+    feedbackRecords         RoutingFeedbackRecord[]
+    outcomes                RoutingOutcomeRecord[]
+
+    @@index([messageId], map: "routing_decisions_message_id_idx")
+    @@index([threadId], map: "routing_decisions_thread_id_idx")
+    @@index([userId], map: "routing_decisions_user_id_idx")
+    @@index([routingMode], map: "routing_decisions_routing_mode_idx")
+    @@index([selectedProvider, selectedModel], map: "routing_decisions_selected_provider_selected_model_idx")
+    @@index([detectedCategory], map: "routing_decisions_detected_category_idx")
+    @@index([createdAt], map: "routing_decisions_created_at_idx")
+    @@index([selectedWorkflow], map: "routing_decisions_selected_workflow_idx")
+    @@map("routing_decisions")
+  }
+
+  model RoutingFeedbackRecord {
+    id                 String                          @id @onCreate(cuid(2))
+    routingDecisionId  String?                         @map("routing_decision_id")
+    messageId          String                          @map("message_id")
+    threadId           String                          @map("thread_id")
+    assistantMessageId String?                         @map("assistant_message_id")
+    feedbackValue      pg.enum(FeedbackValue)          @map("feedback_value")
+    source             String                          @default("thumbs")
+    weight             Decimal(precision: 6, scale: 4) @default(1)
+    taskFamily         String?                         @map("task_family")
+    createdAt          DateTime(storage: timestamp)    @default(now()) @onCreate(now()) @map("created_at")
+    routingDecision    RoutingDecision?                @relation(fields: [routingDecisionId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+    @@index([routingDecisionId], map: "routing_feedback_records_routing_decision_id_idx")
+    @@index([threadId], map: "routing_feedback_records_thread_id_idx")
+    @@index([feedbackValue], map: "routing_feedback_records_feedback_value_idx")
+    @@map("routing_feedback_records")
+  }
+
+  model RoutingOutcomeRecord {
+    id                     String                            @id @onCreate(cuid(2))
+    routingDecisionId      String                            @map("routing_decision_id")
+    messageId              String?                           @map("message_id")
+    assistantMessageId     String?                           @map("assistant_message_id")
+    threadId               String                            @map("thread_id")
+    finalExecutionProvider String                            @map("final_execution_provider")
+    finalExecutionModel    String                            @map("final_execution_model")
+    executionStatus        pg.enum(RoutingExecutionStatus)   @map("execution_status")
+    executionSuccess       Boolean                           @default(true) @map("execution_success")
+    actualLatencyMs        Int?                              @map("actual_latency_ms")
+    actualCostEstimate     Decimal(precision: 12, scale: 8)? @map("actual_cost_estimate")
+    finalStatus            String                            @default("completed") @map("final_status")
+    fallbackUsed           Boolean                           @default(false) @map("fallback_used")
+    judgeOutcome           pg.enum(JudgeOutcome)             @default("NONE") @map("judge_outcome")
+    judgeConfidence        Decimal(precision: 5, scale: 4)?  @map("judge_confidence")
+    criticScore            Decimal(precision: 5, scale: 4)?  @map("critic_score")
+    issueTags              String[]                        @default([]) @map("issue_tags")
+    revised                Boolean                           @default(false)
+    escalated              Boolean                           @default(false)
+    followUpSignal         String?                           @map("follow_up_signal")
+    // V5 learning evolution — raw, per-observation evaluator/rubric identity.
+    // Nullable: most rows predate any judge run reporting a version, and this
+    // stays a true raw observation rather than a fabricated default. Rolls up
+    // into RouterModelProfile.evaluatorVersions / RouterTopicProfile.evaluatorVersions
+    // at aggregation time (see ADR-069).
+    evaluatorVersion       String?                           @map("evaluator_version")
+    // V6 learning evolution (ADR-070) — opaque reference to claw-workspace-
+    // service's Workspace, never joined (cross-service DB boundary). Nullable:
+    // no current caller populates it; RouterWorkspacePrior aggregation simply
+    // skips a row with no workspaceId, same as it always has.
+    workspaceId            String?                           @map("workspace_id")
+    createdAt              DateTime(storage: timestamp)      @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt              DateTime(storage: timestamp)      @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    routingDecision        RoutingDecision                   @relation(fields: [routingDecisionId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([routingDecisionId], map: "routing_outcome_records_routing_decision_id_key", unique: true)
+    @@index([threadId], map: "routing_outcome_records_thread_id_idx")
+    @@index([executionStatus], map: "routing_outcome_records_execution_status_idx")
+    @@index([judgeOutcome], map: "routing_outcome_records_judge_outcome_idx")
+    @@index([workspaceId], map: "routing_outcome_records_workspace_id_idx")
+    @@map("routing_outcome_records")
+  }
+
+  model RoutingPolicy {
+    id          String                       @id @onCreate(cuid(2))
+    name        String
+    routingMode pg.enum(RoutingMode)         @map("routing_mode")
+    priority    Int                          @default(0)
+    isActive    Boolean                      @default(true) @map("is_active")
+    config      Json(storage: jsonb)
+    createdAt   DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt   DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+    @@index([routingMode], map: "routing_policies_routing_mode_idx")
+    @@index([isActive], map: "routing_policies_is_active_idx")
+    @@index([priority], map: "routing_policies_priority_idx")
+    @@map("routing_policies")
+  }
+
+  /// Ledger of versioned seeds that have run against this database.
+  ///
+  /// routing-service's three existing seed scripts have no ledger, no lock and no
+  /// checksum, so a fresh deployment boots with an empty registry unless an
+  /// operator remembers to run them by hand. A row here makes a seed replayable
+  /// and observable: the same (name, version) never applies twice, and a changed
+  /// payload for an already-applied version surfaces as a loud mismatch rather
+  /// than silently overwriting admin edits.
+  model SeedExecution {
+    id          String                        @id @onCreate(cuid(2))
+    name        String
+    version     Int
+    checksum    String
+    status      String
+    startedAt   DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("started_at")
+    completedAt DateTime(storage: timestamp)? @map("completed_at")
+    /// Sanitized failure reason. Never a stack trace or a provider payload.
+    error       String?
+    createdAt   DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt   DateTime(storage: timestamp)  @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+    @@index([name, version], map: "seed_executions_name_version_key", unique: true)
+    @@index([name], map: "seed_executions_name_idx")
+    @@index([status], map: "seed_executions_status_idx")
+    @@map("seed_executions")
+  }
+
+  /// Phase 2: Domain/Career/Major Taxonomy. One row per professional role.
+  /// Routes use this to map (prompt → role → expected domain + privacy default).
+  model TaxonomyRole {
+    id             String                       @id @onCreate(cuid(2))
+    roleKey        String                       @map("role_key")
+    displayName    String                       @map("display_name")
+    industryKey    String                       @map("industry_key")
+    domainKey      pg.enum(DomainTag)           @map("domain_key")
+    capabilities   String[]                    @default([])
+    privacyDefault pg.enum(PrivacyClass)        @default("CLOUD_PERMITTED") @map("privacy_default")
+    createdAt      DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt      DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+    @@index([roleKey], map: "taxonomy_roles_role_key_key", unique: true)
+    @@index([industryKey], map: "taxonomy_roles_industry_key_idx")
+    @@index([domainKey], map: "taxonomy_roles_domain_key_idx")
+    @@map("taxonomy_roles")
+  }
+
+  // The actor is an opaque auth-service user id with NO foreign key (this database never joins to auth's). Account
+  // erasure nulls it (account-deletion `detachUserReferences`), the same end state as auth's ON DELETE SET NULL.
+  model TunableSetting {
+    id              String                                @id @onCreate(cuid(2))
+    key             String(storage: varchar, length: 128)
+    value           String
+    version         Int                                   @default(1)
+    defaultHash     String(storage: varchar, length: 64)? @map("default_hash")
+    updatedAt       DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    updatedByUserId String?                               @map("updated_by_user_id")
+
+    @@index([key], map: "tunable_settings_key_key", unique: true)
+    @@map("tunable_settings")
+  }
+
+  // Append-only: one row per admin change or reset, written in the same transaction as the change. Never updated or
+  // deleted by code, except that account erasure nulls `actor_user_id`.
+  model TunableSettingHistory {
+    id          String                                @id @onCreate(cuid(2))
+    key         String(storage: varchar, length: 128)
+    action      String(storage: varchar, length: 16)
+    oldValue    String?                               @map("old_value")
+    newValue    String?                               @map("new_value")
+    version     Int
+    reason      String(storage: varchar, length: 500)
+    actorUserId String?                               @map("actor_user_id")
+    createdAt   DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @map("created_at")
+
+    @@index([key, createdAt], map: "tunable_setting_history_key_created_at_idx")
+    @@index([actorUserId], map: "tunable_setting_history_actor_user_id_idx")
+    @@map("tunable_setting_history")
+  }
+
+  native_enum ComplexityClass {
+    SIMPLE = "SIMPLE"
+    MEDIUM = "MEDIUM"
+    COMPLEX = "COMPLEX"
+    EXPERT = "EXPERT"
+  }
+
+  native_enum RoutingMode {
+    AUTO = "AUTO"
+    MANUAL_MODEL = "MANUAL_MODEL"
+    LOCAL_ONLY = "LOCAL_ONLY"
+    PRIVACY_FIRST = "PRIVACY_FIRST"
+    LOW_LATENCY = "LOW_LATENCY"
+    HIGH_REASONING = "HIGH_REASONING"
+    COST_SAVER = "COST_SAVER"
+  }
+
+  native_enum OutcomeLabel {
+    CORRECT_IMPROVEMENT = "CORRECT_IMPROVEMENT"
+    BAD_REGRESSION = "BAD_REGRESSION"
+    COST_WIN = "COST_WIN"
+    QUALITY_WIN = "QUALITY_WIN"
+    UNCERTAIN = "UNCERTAIN"
+  }
+
+  native_enum FeedbackValue {
+    POSITIVE = "POSITIVE"
+    NEGATIVE = "NEGATIVE"
+  }
+
+  native_enum RoutingExecutionStatus {
+    SUCCEEDED = "SUCCEEDED"
+    FAILED = "FAILED"
+    DEGRADED = "DEGRADED"
+    NO_EXECUTION_MODEL = "NO_EXECUTION_MODEL"
+  }
+
+  native_enum JudgeOutcome {
+    VERIFIED = "VERIFIED"
+    REVISED = "REVISED"
+    ESCALATED = "ESCALATED"
+    UNAVAILABLE = "UNAVAILABLE"
+    NONE = "NONE"
+  }
+
+  native_enum ModelLifecycle {
+    ACTIVE = "ACTIVE"
+    PREVIEW = "PREVIEW"
+    DEPRECATED = "DEPRECATED"
+    DISABLED = "DISABLED"
+    REMOVED = "REMOVED"
+  }
+
+  native_enum CostConfidence {
+    EXACT = "EXACT"
+    ESTIMATED = "ESTIMATED"
+    UNKNOWN = "UNKNOWN"
+  }
+
+  native_enum CostClass {
+    FREE = "FREE"
+    CHEAP = "CHEAP"
+    STANDARD = "STANDARD"
+    PREMIUM = "PREMIUM"
+    ULTRA = "ULTRA"
+  }
+
+  native_enum LatencyClass {
+    REALTIME = "REALTIME"
+    FAST = "FAST"
+    MEDIUM = "MEDIUM"
+    SLOW = "SLOW"
+    HEAVY = "HEAVY"
+  }
+
+  native_enum QualityTier {
+    S = "S"
+    A = "A"
+    B = "B"
+    C = "C"
+    D = "D"
+  }
+
+  native_enum PrivacyClass {
+    PUBLIC_OK = "PUBLIC_OK"
+    CLOUD_PERMITTED = "CLOUD_PERMITTED"
+    LOCAL_PREFERRED = "LOCAL_PREFERRED"
+    LOCAL_ONLY = "LOCAL_ONLY"
+  }
+
+  native_enum ModalityKind {
+    TEXT = "TEXT"
+    CODE = "CODE"
+    IMAGE_INPUT = "IMAGE_INPUT"
+    IMAGE_OUTPUT = "IMAGE_OUTPUT"
+    AUDIO_INPUT = "AUDIO_INPUT"
+    AUDIO_OUTPUT = "AUDIO_OUTPUT"
+    VIDEO_INPUT = "VIDEO_INPUT"
+    VIDEO_OUTPUT = "VIDEO_OUTPUT"
+    FILE_INPUT = "FILE_INPUT"
+    PDF_INPUT = "PDF_INPUT"
+    SPREADSHEET_INPUT = "SPREADSHEET_INPUT"
+    WEB_INPUT = "WEB_INPUT"
+    YOUTUBE_INPUT = "YOUTUBE_INPUT"
+    STRUCTURED_OUTPUT = "STRUCTURED_OUTPUT"
+    TOOL_CALLING = "TOOL_CALLING"
+    STREAMING = "STREAMING"
+    EMBEDDING = "EMBEDDING"
+  }
+
+  native_enum WorkflowKind {
+    DIRECT_LLM = "DIRECT_LLM"
+    SEARCH_FIRST = "SEARCH_FIRST"
+    EXTRACT_FIRST = "EXTRACT_FIRST"
+    PDF_EXTRACTION = "PDF_EXTRACTION"
+    YOUTUBE_TRANSCRIPT = "YOUTUBE_TRANSCRIPT"
+    IMAGE_ANALYSIS = "IMAGE_ANALYSIS"
+    IMAGE_GENERATION = "IMAGE_GENERATION"
+    VIDEO_ANALYSIS = "VIDEO_ANALYSIS"
+    AUDIO_TRANSCRIBE = "AUDIO_TRANSCRIBE"
+    FILE_GENERATION = "FILE_GENERATION"
+    CODE_REVIEW = "CODE_REVIEW"
+    COMPARE_ENSEMBLE = "COMPARE_ENSEMBLE"
+    JUDGE_PIPELINE = "JUDGE_PIPELINE"
+  }
+
+  native_enum DomainTag {
+    GENERAL = "GENERAL"
+    CODING = "CODING"
+    MEDICAL = "MEDICAL"
+    LEGAL = "LEGAL"
+    FINANCE = "FINANCE"
+    MARKETING = "MARKETING"
+    EDUCATION = "EDUCATION"
+    CREATIVE_WRITING = "CREATIVE_WRITING"
+    RESEARCH = "RESEARCH"
+    MECHANICAL = "MECHANICAL"
+    AUTOMOTIVE = "AUTOMOTIVE"
+    BIOLOGY = "BIOLOGY"
+    CHEMISTRY = "CHEMISTRY"
+    PHYSICS = "PHYSICS"
+    MULTIMEDIA = "MULTIMEDIA"
+    BUSINESS = "BUSINESS"
+    HR = "HR"
+    SALES = "SALES"
+    TRANSLATION = "TRANSLATION"
+    MENTAL_HEALTH = "MENTAL_HEALTH"
+    LITERATURE = "LITERATURE"
+  }
+
+  /// Canonical provider identity. OLLAMA and OLLAMA_CLOUD are deliberately
+  /// distinct: connector-service already rewrites any localhost Ollama base URL
+  /// to https://ollama.com/api, so one identifier was covering both a local
+  /// runtime and a third-party cloud endpoint with completely different privacy
+  /// and billing semantics.
+  native_enum RouterProvider {
+    OPENAI = "OPENAI"
+    ANTHROPIC = "ANTHROPIC"
+    GEMINI = "GEMINI"
+    DEEPSEEK = "DEEPSEEK"
+    GROK = "GROK"
+    AWS_BEDROCK = "AWS_BEDROCK"
+    OLLAMA = "OLLAMA"
+    OLLAMA_CLOUD = "OLLAMA_CLOUD"
+    LLAMACPP = "LLAMACPP"
+    // Connector presets batch 2 (ADR-116/117) — OpenAI-compatible providers
+    // whose base URL, links and model-list shape live in CONNECTOR_PRESETS
+    // (@claw/shared-utilities). Mirrors ConnectorProvider in claw-connector-service.
+    OPENROUTER = "OPENROUTER"
+    GROQ = "GROQ"
+    CEREBRAS = "CEREBRAS"
+    SAMBANOVA = "SAMBANOVA"
+    DEEPINFRA = "DEEPINFRA"
+    FIREWORKS = "FIREWORKS"
+    TOGETHER = "TOGETHER"
+    MISTRAL = "MISTRAL"
+    MOONSHOT = "MOONSHOT"
+    ZAI = "ZAI"
+    QWEN = "QWEN"
+    CLOUDFLARE = "CLOUDFLARE"
+    VERCEL_AI_GATEWAY = "VERCEL_AI_GATEWAY"
+    PERPLEXITY = "PERPLEXITY"
+    COHERE = "COHERE"
+    CUSTOM_OPENAI_COMPATIBLE = "CUSTOM_OPENAI_COMPATIBLE"
+  }
+
+  native_enum DeploymentType {
+    CLOUD_API = "CLOUD_API"
+    CLOUD_SUBSCRIPTION = "CLOUD_SUBSCRIPTION"
+    PRIVATE_CLOUD = "PRIVATE_CLOUD"
+    LOCAL = "LOCAL"
+    AIR_GAPPED = "AIR_GAPPED"
+  }
+
+  /// A deployment is never eligible on the word of a seed alone. Seeded rows land
+  /// in REQUIRES_VALIDATION and only discovery + a health check can promote them.
+  native_enum DeploymentActivationState {
+    REQUIRES_VALIDATION = "REQUIRES_VALIDATION"
+    ACTIVE = "ACTIVE"
+    UNHEALTHY = "UNHEALTHY"
+    QUARANTINED = "QUARANTINED"
+    DISABLED = "DISABLED"
+    RETIRED = "RETIRED"
+  }
+
+  /// Ollama Cloud bills by subscription/usage-limit rather than per token, so a
+  /// fabricated per-token price would be worse than admitting the unknown.
+  native_enum BillingModel {
+    TOKEN = "TOKEN"
+    REQUEST = "REQUEST"
+    SUBSCRIPTION = "SUBSCRIPTION"
+    USAGE_LIMIT = "USAGE_LIMIT"
+    UNKNOWN = "UNKNOWN"
+  }
+
+  /// Deployment policy for a router configuration. CLOUD_FIRST is the new SaaS
+  /// default; the local and private modes stay first-class so an air-gapped
+  /// install is a configuration choice rather than a fork.
+  native_enum RouterConfigurationMode {
+    CLOUD_FIRST = "CLOUD_FIRST"
+    HYBRID = "HYBRID"
+    PRIVATE_CLOUD = "PRIVATE_CLOUD"
+    LOCAL_ONLY = "LOCAL_ONLY"
+  }
+
+  /// A revision is immutable once PUBLISHED. Editing produces a new revision, so
+  /// "what was the router doing at 14:03" always has an answer, and rollback is
+  /// publishing an older revision's content as a newer one rather than mutating
+  /// history.
+  native_enum RouterConfigurationStatus {
+    DRAFT = "DRAFT"
+    PUBLISHED = "PUBLISHED"
+    SUPERSEDED = "SUPERSEDED"
+  }
+
+  /// What a chain entry is for. Role is documentation for operators and a
+  /// validation aid — the coordinator branches on canonical error scope, never on
+  /// this — but a chain whose roles contradict its order is a misconfiguration
+  /// worth refusing.
+  /// A model job that is NOT "which model answers this turn".
+  ///
+  /// These run beside routing, not inside it: the research gate asks whether a
+  /// turn needs the web at all, before any answering model is chosen. They live
+  /// here rather than in environment variables because picking a model is an
+  /// operator decision that has to be changeable without a deploy — and because
+  /// a model named in an env var cannot be validated against the catalog, which
+  /// is how a chain full of retired aliases went unnoticed for a month.
+  native_enum AssistantModelRole {
+    RESEARCH_GATE = "RESEARCH_GATE"
+    /// Writes the content of an AI-generated file (F0, 2026-09-19).
+    FILE_WRITER = "FILE_WRITER"
+    /// Describes an attached image for a lane whose model cannot see (ADR-120,
+    /// multimodal batch 5). Its output is framed as derived observations.
+    VISION_HELPER = "VISION_HELPER"
+    /// Reads an assistant reply aloud (text-to-speech, multimodal batch 9).
+    /// chat-service tries candidates in order; metered on PaygSurface.TTS.
+    TTS_VOICE = "TTS_VOICE"
+    /// Harness council (research engine, 2026-11-27): ALL enabled entries are asked IN PARALLEL whether a turn needs
+    /// research, how deep (0-5), in which languages and with which sub-questions; chat-service merges the votes and
+    /// decides as soon as a majority cannot be overturned. Falls back to RESEARCH_GATE when none answers.
+    HARNESS_COUNCIL = "HARNESS_COUNCIL"
+    /// Research source comparison (ADR-252): research-service asks the FIRST model it can dial (Gemini or Ollama Cloud)
+    /// which sentences of different sources state the same or the opposite point. Empty = off.
+    RESEARCH_VALIDATION = "RESEARCH_VALIDATION"
+    /// Deep research report writer (ADR-307): chat-service uses the first entry the user's plan may use when the model the
+    /// user picked fails, and when the chat is on Auto.
+    DEEP_RESEARCH_WRITER = "DEEP_RESEARCH_WRITER"
+    /// Deep research planner: reads only the topic and focus, returns search queries, languages and countries.
+    /// research-service asks the FIRST model it can dial (Gemini or Ollama Cloud). Empty = the code writes the queries.
+    RESEARCH_PLANNER = "RESEARCH_PLANNER"
+    /// Deep research notes: writes a short note per studied page (untrusted text). Empty = plain sources, no note.
+    RESEARCH_NOTES = "RESEARCH_NOTES"
+  }
+
+  native_enum RouterChainEntryRole {
+    PRIMARY = "PRIMARY"
+    MODEL_FALLBACK = "MODEL_FALLBACK"
+    PROVIDER_FALLBACK = "PROVIDER_FALLBACK"
+    PROVIDER_MODEL_FALLBACK = "PROVIDER_MODEL_FALLBACK"
+    LAST_RESORT = "LAST_RESORT"
+    QUALITY_ESCALATION = "QUALITY_ESCALATION"
+  }
+
+  /// What happens when a decision is valid but under the confidence floor.
+  /// Distinct from provider failure throughout: the call succeeded.
+  native_enum LowConfidenceAction {
+    QUALITY_ESCALATION_THEN_DETERMINISTIC = "QUALITY_ESCALATION_THEN_DETERMINISTIC"
+    DETERMINISTIC_ONLY = "DETERMINISTIC_ONLY"
+    FAIL_CLOSED = "FAIL_CLOSED"
+  }
+
+  /// Where a capability claim came from. A provider marketing page and a measured
+  /// lab probe must never be indistinguishable once stored.
+  native_enum EvidenceSource {
+    PROVIDER_DECLARED = "PROVIDER_DECLARED"
+    MANUAL_VERIFIED = "MANUAL_VERIFIED"
+    LAB_MEASURED = "LAB_MEASURED"
+    PRODUCTION_OBSERVED = "PRODUCTION_OBSERVED"
+    LEARNED_AGGREGATE = "LEARNED_AGGREGATE"
+  }
+
+  native_enum ModelCostSource {
+    SEED = "SEED"
+    PROVIDER_SYNC = "PROVIDER_SYNC"
+    ADMIN_OVERRIDE = "ADMIN_OVERRIDE"
+    // Cost the provider itself reported for a completed call — the most accurate
+    // source, used to reconcile an estimate against reality.
+    PROVIDER_REPORTED = "PROVIDER_REPORTED"
+  }
+
+  // Who pays for a local model's compute. Local inference is NOT free: someone
+  // bought the GPU and someone pays for the electricity. Only compute the USER
+  // owns is genuinely zero-cost to the platform.
+  native_enum LocalComputeOwnership {
+    USER_OWNED = "USER_OWNED"
+    PLATFORM_HOSTED = "PLATFORM_HOSTED"
+  }
+}

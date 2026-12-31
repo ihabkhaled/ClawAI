@@ -1,4 +1,5 @@
 import { AccountDeletionRepository } from '../account-deletion.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 function build(batches: string[][]) {
   const findMany = vi.fn();
@@ -14,7 +15,7 @@ function build(batches: string[][]) {
     tunableSetting: { updateMany: vi.fn(async () => ({ count: 0 })) },
     tunableSettingHistory: { updateMany: vi.fn(async () => ({ count: 0 })) },
   };
-  return { prisma, repository: new AccountDeletionRepository(prisma as never) };
+  return { prisma, repository: new AccountDeletionRepository(prismaDouble(prisma)) };
 }
 
 describe('FileGeneration AccountDeletionRepository', () => {

@@ -5,122 +5,110 @@ import { test } from 'node:test';
 
 import { repoPath } from '../lib/repo.mjs';
 
-// A failed deployment puts the previous images back but never reverses a migration. The previous Prisma client refuses
-// a whole query when one row holds an enum value it does not know: auth-service, rolled back past FILE_TRANSFORM, could
-// read no plan at all (2026-12-22). So the value and the rows that use it land in two releases (expand, then use): the
-// release a failed deployment goes back to then reads them, with nothing to run. For going back further, or when one
-// release carries both, the second migration ships scripts/rollback/<migration>.sql; the deployer names it, a person runs it.
+// A failed deployment puts the previous images back but never reverses a migration. The previous client refuses a
+// whole query when one row holds an enum value it does not know: auth-service, rolled back past FILE_TRANSFORM, could
+// read no plan at all (2026-12-22). So the value and the rows that use it land in two releases (expand, then use). For
+// going back further, or when one release carries both, the second migration ships scripts/rollback/<migration>.sql;
+// the deployer names it, a person runs it.
+//
+// Two kinds of file. `<14 digits>_name.sql` belongs to a Prisma 7 migration, which Prisma 8 folded into the baseline:
+// only the file itself can be checked. Every other file belongs to a Prisma 8 migration (migrations/app/<name>).
 
 const ROLLBACK_DIR = 'scripts/rollback';
-// Older migrations are deployed; nothing rolls back past them.
-const FIRST_CHECKED = '20261222';
+const PRISMA_7_NAME = /^\d{14}_\w+$/u;
 
-const migrations = readdirSync(repoPath('apps'))
-  .map((app) => `apps/${app}/prisma/migrations`)
-  .filter((dir) => existsSync(repoPath(dir)))
-  .flatMap((dir) =>
-    readdirSync(repoPath(dir), { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => ({
-        dir,
-        name: entry.name,
-        sql: withoutComments(`${dir}/${entry.name}/migration.sql`),
-      })),
-  );
+const services = readdirSync(repoPath('apps'))
+  .map((app) => `apps/${app}`)
+  .filter((dir) => existsSync(repoPath(dir, 'prisma/adoption.json')));
 
-function withoutComments(path) {
-  return readFileSync(repoPath(path), 'utf8').replaceAll(/--.*$/gmu, '');
-}
+/** Every Prisma 8 migration after a baseline, with the SQL of its ops.json. */
+const migrations = services.flatMap((service) =>
+  readdirSync(repoPath(service, 'prisma/migrations/app'))
+    .filter((name) => name !== 'refs' && !name.endsWith('_baseline'))
+    .map((name) => ({
+      service,
+      name,
+      sql: JSON.parse(
+        readFileSync(repoPath(service, 'prisma/migrations/app', name, 'ops.json'), 'utf8'),
+      )
+        .flatMap((operation) => operation.execute.map((step) => step.sql))
+        .join(';\n'),
+    })),
+);
 
-/** The enum values a service's checked migrations add to types its previous release already has. */
-const newValuesOf = (service) =>
-  migrations
-    .filter(({ dir, name }) => dir === service && name >= FIRST_CHECKED)
-    .flatMap(({ sql }) => [...sql.matchAll(/ADD VALUE (?:IF NOT EXISTS )?'([^']+)'/gu)])
-    .map((match) => match[1]);
+const rollbackFiles = readdirSync(repoPath(ROLLBACK_DIR));
 
-/** What the rollback files of a service's migrations say, without comments. */
-const rollbackSqlOf = (service) =>
-  migrations
-    .filter(
-      ({ dir, name }) => dir === service && existsSync(repoPath(`${ROLLBACK_DIR}/${name}.sql`)),
-    )
-    .map(({ name }) => withoutComments(`${ROLLBACK_DIR}/${name}.sql`))
-    .join('\n');
+const withoutComments = (text) => text.replaceAll(/--.*$/gmu, '');
+const readRollback = (file) => readFileSync(repoPath(ROLLBACK_DIR, file), 'utf8');
 
-/** The enum values this service's checked migrations add that `migration` also writes into rows. */
-function newValuesWritten(migration) {
-  const added = newValuesOf(migration.dir);
-  const writes = migration.sql.split(';').filter((s) => /\b(?:INSERT\s+INTO|UPDATE)\b/iu.test(s));
-  return added.filter((value) => writes.some((statement) => statement.includes(`'${value}'`)));
-}
+const addedValues = (sql) =>
+  [...sql.matchAll(/ADD VALUE (?:IF NOT EXISTS )?'([^']+)'/gu)].map((match) => match[1]);
+
+const writesRows = (sql) => /\b(?:INSERT\s+INTO|UPDATE\s+"|DELETE\s+FROM)/iu.test(sql);
+
+test('the detectors see an added value and a row write', () => {
+  assert.deepEqual(addedValues(`ALTER TYPE "public"."K" ADD VALUE IF NOT EXISTS 'NEW'`), ['NEW']);
+  assert.ok(writesRows('UPDATE "public"."plans" SET "a" = 1'));
+  assert.ok(!writesRows('ALTER TABLE "t" ADD CONSTRAINT "f" FOREIGN KEY ("a") ON UPDATE CASCADE'));
+});
 
 test('a migration that adds an enum value writes no rows, so it can land one release earlier', () => {
   const mixed = migrations
-    .filter(({ name, sql }) => name >= FIRST_CHECKED && sql.includes('ADD VALUE'))
-    .filter(({ sql }) => /\b(?:INSERT\s+INTO|UPDATE\s+"|DELETE\s+FROM)/iu.test(sql))
-    .map(({ dir, name }) => `${dir}/${name}`);
+    .filter(({ sql }) => addedValues(sql).length > 0 && writesRows(sql))
+    .map(({ service, name }) => `${service}: ${name}`);
   assert.deepEqual(mixed, [], 'split it: the value in one migration, the rows in the next release');
 });
 
-test('a migration that writes rows with a new enum value ships the SQL that takes them out', () => {
-  const missing = migrations
-    .filter(({ name }) => name >= FIRST_CHECKED)
-    .filter((migration) => newValuesWritten(migration).length > 0)
-    .filter(({ name }) => !existsSync(repoPath(`${ROLLBACK_DIR}/${name}.sql`)))
-    .map(({ dir, name }) => `${dir}/${name}`);
+test('every new enum value is taken out by a rollback file, also one only the new code writes', () => {
+  const taken = rollbackFiles.map((file) => withoutComments(readRollback(file))).join('\n');
+  const missing = migrations.flatMap(({ service, name, sql }) =>
+    addedValues(sql)
+      .filter((value) => !taken.includes(`'${value}'`))
+      .map((value) => `${service}: ${name}: ${value}`),
+  );
   assert.deepEqual(missing, [], `write ${ROLLBACK_DIR}/<migration>.sql for these`);
 });
 
-test('every new enum value is taken out by a rollback file, also one only the new code writes', () => {
-  const missing = [...new Set(migrations.map(({ dir }) => dir))].flatMap((service) => {
-    const sql = rollbackSqlOf(service);
-    return newValuesOf(service)
-      .filter((value) => !sql.includes(`'${value}'`))
-      .map((value) => `${service}: ${value}`);
+for (const file of rollbackFiles) {
+  const name = basename(file, '.sql');
+  const prisma7 = PRISMA_7_NAME.test(name);
+
+  test(`${ROLLBACK_DIR}/${file} belongs to a migration`, () => {
+    if (!prisma7) {
+      assert.ok(
+        migrations.some((migration) => migration.name === name),
+        'no migration has this name',
+      );
+      return;
+    }
+    const covered = services.some((service) => {
+      const { prisma7Migrations } = JSON.parse(
+        readFileSync(repoPath(service, 'prisma/adoption.json'), 'utf8'),
+      );
+      return prisma7Migrations.includes(name);
+    });
+    assert.ok(covered, 'no Prisma 7 release has this migration: no database ever applied it');
   });
-  assert.deepEqual(
-    missing,
-    [],
-    `the previous image cannot read a row with these; see ${ROLLBACK_DIR}`,
-  );
-});
 
-test('the check sees the migration it was written for', () => {
-  const allowance = migrations.find(({ name }) => name.endsWith('plan_file_transform_allowance'));
-  assert.deepEqual(newValuesWritten(allowance), ['FILE_TRANSFORM']);
-});
-
-for (const file of readdirSync(repoPath(ROLLBACK_DIR))) {
-  test(`${ROLLBACK_DIR}/${file} belongs to a migration and lets the next release run it again`, () => {
-    const name = basename(file, '.sql');
-    const sql = withoutComments(`${ROLLBACK_DIR}/${file}`);
-    const migration = migrations.find((candidate) => candidate.name === name);
-    assert.ok(migration, 'no migration has this name');
-    assert.ok(
-      sql.includes(`DELETE FROM "_prisma_migrations" WHERE "migration_name" = '${name}'`),
-      'it must forget the migration, or the rows never come back',
-    );
+  test(`${ROLLBACK_DIR}/${file} loses no row and can run twice`, () => {
+    const raw = readRollback(file);
+    const sql = withoutComments(raw);
+    if (prisma7) {
+      assert.match(raw, /^-- Only for a database still on Prisma 7:/u);
+      assert.match(raw, /docs\/11-runbooks\/runbook-prisma-8-migration\.md/u);
+      assert.ok(
+        sql.includes(`DELETE FROM "_prisma_migrations" WHERE "migration_name" = '${name}'`),
+        'it must forget the migration, or Prisma 7 never puts the rows back',
+      );
+    }
     assert.doesNotMatch(sql, /\b(?:DROP|TRUNCATE|ALTER)\b/iu, 'it takes rows out, never structure');
-    // Rows are put aside, not lost: whatever leaves a table has a "rolled_back_" table, and the migration, which the
-    // next release runs again, puts it back and removes that table.
+    assert.doesNotMatch(sql, /CREATE TABLE (?!IF NOT EXISTS)/u, 'safe to run twice');
     const aside = [...sql.matchAll(/CREATE TABLE IF NOT EXISTS "(rolled_back_\w+)"/gu)].map(
       (match) => match[1],
     );
     assert.ok(aside.length > 0, 'it must keep what it takes out');
     for (const [, source] of sql.matchAll(/DELETE FROM "(?!_prisma_migrations")(\w+)"/gu)) {
       assert.ok(aside.includes(`rolled_back_${source}`), `rows of ${source} would be lost`);
-    }
-    for (const table of aside) {
-      assert.match(migration.sql, new RegExp(`to_regclass\\('"${table}"'\\) IS NOT NULL`, 'u'));
-      assert.match(migration.sql, new RegExp(`FROM "${table}"[^]*?DROP TABLE "${table}"`, 'u'));
-    }
-    for (const value of newValuesWritten(migration)) {
-      assert.match(
-        sql,
-        new RegExp(`::text = '${value}'`, 'u'),
-        'compare as text: the value may not exist',
-      );
     }
   });
 }

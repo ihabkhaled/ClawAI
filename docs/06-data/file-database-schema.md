@@ -10,7 +10,7 @@ PostgreSQL database for the file service (port 5446). Stores file metadata and t
 Database: claw_files
 Port: 5446 (host) / 5432 (container)
 URL: postgresql://claw:claw_secret@pg-files:5432/claw_files?schema=public
-Prisma schema: apps/claw-file-service/prisma/schema.prisma
+Prisma contract: apps/claw-file-service/prisma/contract.prisma
 ```
 
 ---

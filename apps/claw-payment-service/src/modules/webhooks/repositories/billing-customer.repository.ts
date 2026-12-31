@@ -11,9 +11,7 @@ export class BillingCustomerRepository {
 
   async findByUserAndGateway(userId: string, gateway: string): Promise<BillingCustomer | null> {
     this.logger.debug(`findByUserAndGateway: user=${userId} gateway=${gateway}`);
-    return this.prisma.billingCustomer.findUnique({
-      where: { userId_gateway: { userId, gateway } },
-    });
+    return this.prisma.orm.public.BillingCustomer.where({ userId, gateway }).first();
   }
 
   /**
@@ -26,10 +24,10 @@ export class BillingCustomerRepository {
   async ensureForUser(userId: string, gateway: string): Promise<BillingCustomer> {
     this.logger.debug(`ensureForUser: user=${userId} gateway=${gateway}`);
     try {
-      return await this.prisma.billingCustomer.upsert({
-        where: { userId_gateway: { userId, gateway } },
-        update: {},
+      return await this.prisma.orm.public.BillingCustomer.upsert({
         create: { userId, gateway },
+        update: {},
+        conflictOn: ['userId', 'gateway'],
       });
     } catch (error: unknown) {
       // Prisma reads then inserts, so a first-time buyer's two activations can both insert. The

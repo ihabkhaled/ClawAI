@@ -96,7 +96,7 @@ out by the inventory audit (`portCoverageGaps`) and detailed in
 | plugin            | 4021            | PostgreSQL (`claw_plugin`)            |
 | incident          | 4024            | PostgreSQL (`claw_incident`)          |
 
-Most PostgreSQL services use **Prisma 7.8**; the three Mongo services (audit,
+Most PostgreSQL services use **Prisma 8**; the three Mongo services (audit,
 client-logs, server-logs) use **Mongoose**. `health` has no database.
 
 **`security-watchdog` (port 4100 default, no port published) breaks this pattern on purpose.** It

@@ -15,9 +15,10 @@ export class BinaryReleaseRepository {
     archiveSha256: string;
   } | null> {
     this.logger.debug(`findActive: platform=${platform}`);
-    const row = await this.prisma.binaryRelease.findFirst({
-      where: { platform, isActive: true },
-    });
+    const row = await this.prisma.orm.public.BinaryRelease.where({
+      platform,
+      isActive: true,
+    }).first();
     if (!row) {
       return null;
     }
@@ -38,12 +39,10 @@ export class BinaryReleaseRepository {
     binaryPath: string;
   }): Promise<void> {
     this.logger.log(`upsertActive: ${payload.platform} v${payload.version}`);
-    await this.prisma.binaryRelease.updateMany({
-      where: { platform: payload.platform },
-      data: { isActive: false },
-    });
-    await this.prisma.binaryRelease.upsert({
-      where: { version_platform: { version: payload.version, platform: payload.platform } },
+    await this.prisma.orm.public.BinaryRelease.where({ platform: payload.platform }).updateAndCount(
+      { isActive: false },
+    );
+    await this.prisma.orm.public.BinaryRelease.upsert({
       create: {
         version: payload.version,
         platform: payload.platform,
@@ -58,6 +57,7 @@ export class BinaryReleaseRepository {
         binaryPath: payload.binaryPath,
         isActive: true,
       },
+      conflictOn: ['version', 'platform'],
     });
   }
 }

@@ -1,7 +1,10 @@
+import { requireRow } from '@claw/shared-utilities';
+import { param } from '@prisma/orm-postgres/runtime';
 import { Injectable } from '@nestjs/common';
 
-import { HighlightJobStatus, Prisma } from '../../../../generated/prisma';
+import { HighlightJobStatus } from '../../../../generated/prisma';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import { toEnumMember } from '../../contracts/utilities/highlight-enum.utility';
 import { HIGHLIGHT_PLATFORM_CHARGE_KEY_PREFIX } from '../../contracts/constants/highlight-platform-charge.constants';
 import {
   HIGHLIGHT_COST_CHARGE_KIND_PAID,
@@ -9,7 +12,6 @@ import {
 } from '../constants/highlight-cost-record.constants';
 import type { HighlightCostRecordSkip } from '../enums/highlight-cost-record-skip.enum';
 import type {
-  HighlightCostCreditFacts,
   HighlightCostRecordClaim,
   HighlightCostRecordRow,
 } from '../types/highlight-cost-record.types';
@@ -29,8 +31,8 @@ export class HighlightCostRecordRepository {
    * the job could lose them. `SKIP LOCKED` plus the lease column: two replicas never hold the same row.
    */
   async claim(claim: HighlightCostRecordClaim): Promise<HighlightCostRecordRow[]> {
-    const finished = Prisma.join([...HIGHLIGHT_COST_FINISHED_STATUSES]);
-    const claimed = await this.prisma.$queryRaw<{ id: string }[]>`
+    const finished = param([...HIGHLIGHT_COST_FINISHED_STATUSES], { codecId: 'pg/text@1' });
+    const statement = this.prisma.raw.sql`
       WITH due AS (
         SELECT c.id FROM highlight_provider_costs c
         LEFT JOIN highlight_jobs j ON j.id = c.job_id
@@ -39,7 +41,7 @@ export class HighlightCostRecordRepository {
           AND c.created_at <= timezone('utc', now()) - make_interval(secs => ${claim.settleSeconds})
           AND (c.platform_record_claimed_until IS NULL
                OR c.platform_record_claimed_until <= timezone('utc', now()))
-          AND (j.status::text IN (${finished})
+          AND (j.status::text = ANY(${finished}::text[])
                OR (j.id IS NULL AND t.job_id IS NOT NULL)
                OR (j.status::text = ${HighlightJobStatus.PAUSED_CREDITS}
                    AND c.created_at < date_trunc('month', timezone('utc', now()))))
@@ -51,6 +53,7 @@ export class HighlightCostRecordRepository {
       SET platform_record_claimed_until = timezone('utc', now()) + make_interval(secs => ${claim.retrySeconds})
       FROM due WHERE c.id = due.id
       RETURNING c.id`;
+    const claimed = await this.prisma.query(statement.returnsRow({ id: 'pg/text@1' }).build());
     return claimed.length === 0 ? [] : this.facts(claimed.map((row) => row.id));
   }
 
@@ -61,54 +64,71 @@ export class HighlightCostRecordRepository {
    */
   coverByCredit(row: HighlightCostRecordRow): Promise<bigint> {
     const platform = `${HIGHLIGHT_PLATFORM_CHARGE_KEY_PREFIX}:%`;
-    const kinds = Prisma.join(
+    const kinds = param(
       Object.entries(HIGHLIGHT_COST_CHARGE_KIND_PAID)
         .filter(([, paid]) => paid)
         .map(([kind]) => kind),
+      { codecId: 'pg/text@1' },
     );
-    return this.prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`highlight-cost:${row.jobId}`}, 0))`;
-      const [facts] = await tx.$queryRaw<HighlightCostCreditFacts[]>`
+    return this.prisma.transaction(async (tx) => {
+      const jobLock = `highlight-cost:${row.jobId}`;
+      await tx.execute(
+        tx.raw.sql`SELECT pg_advisory_xact_lock(hashtextextended(${jobLock}, 0))`
+          .affectedCount()
+          .build(),
+      );
+      const [facts] = await tx.query(
+        tx.raw.sql`
         SELECT c.platform_credit_covered_micro_usd AS "kept",
                (SELECT COALESCE(sum(u.micro_usd), 0)::bigint FROM highlight_usage_charges u
                  WHERE u.job_id = c.job_id
-                   AND (u.kind::text IN (${kinds}) OR u.idempotency_key LIKE ${platform})) AS "paid",
+                   AND (u.kind::text = ANY(${kinds}::text[]) OR u.idempotency_key LIKE ${platform})) AS "paid",
                (SELECT COALESCE(sum(o.platform_credit_covered_micro_usd), 0)::bigint
                   FROM highlight_provider_costs o WHERE o.job_id = c.job_id) AS "used"
-        FROM highlight_provider_costs c WHERE c.id = ${row.id}`;
+        FROM highlight_provider_costs c WHERE c.id = ${row.id}`
+          .returnsRow({
+            kept: { codecId: 'pg/int8@1', nullable: true },
+            paid: 'pg/int8@1',
+            used: 'pg/int8@1',
+          })
+          .build(),
+      );
       if (facts === undefined) return 0n;
       if (facts.kept !== null) return facts.kept;
       const covered = highlightCostCovered(row.costMicroUsd ?? 0n, facts);
-      await tx.highlightProviderCost.update({
-        where: { id: row.id },
-        data: { platformCreditCoveredMicroUsd: covered },
-      });
+      requireRow(
+        await tx.orm.public.HighlightProviderCost.where({ id: row.id }).updateFirst({
+          platformCreditCoveredMicroUsd: covered,
+        }),
+        'HighlightProviderCost',
+      );
       return covered;
     });
   }
 
   async markRecorded(id: string): Promise<void> {
-    await this.prisma.$executeRaw`
+    await this.prisma.execute(
+      this.prisma.raw.sql`
       UPDATE highlight_provider_costs
       SET platform_record_due = false, platform_recorded_at = timezone('utc', now()),
           platform_record_claimed_until = NULL
-      WHERE id = ${id}`;
+      WHERE id = ${id}`
+        .affectedCount()
+        .build(),
+    );
   }
 
   /** Never sent, or refused for good: kept as it is, with the code, and not looked at again. */
   async markSkipped(id: string, skip: HighlightCostRecordSkip | string): Promise<void> {
-    await this.prisma.highlightProviderCost.updateMany({
-      where: { id },
-      data: {
-        platformRecordDue: false,
-        platformRecordSkip: skip,
-        platformRecordClaimedUntil: null,
-      },
+    await this.prisma.orm.public.HighlightProviderCost.where({ id }).updateAndCount({
+      platformRecordDue: false,
+      platformRecordSkip: skip,
+      platformRecordClaimedUntil: null,
     });
   }
 
-  private facts(ids: readonly string[]): Promise<HighlightCostRecordRow[]> {
-    return this.prisma.$queryRaw<HighlightCostRecordRow[]>`
+  private async facts(ids: readonly string[]): Promise<HighlightCostRecordRow[]> {
+    const statement = this.prisma.raw.sql`
       SELECT c.id,
              c.idempotency_key AS "idempotencyKey",
              c.job_id AS "jobId",
@@ -127,7 +147,33 @@ export class HighlightCostRecordRepository {
       FROM highlight_provider_costs c
       LEFT JOIN highlight_jobs j ON j.id = c.job_id
       LEFT JOIN highlight_tombstones t ON t.job_id = c.job_id
-      WHERE c.id IN (${Prisma.join([...ids])})
+      WHERE c.id = ANY(${param([...ids], { codecId: 'pg/text@1' })}::text[])
       ORDER BY c.created_at, c.id`;
+    const optionalText = { codecId: 'pg/text@1', nullable: true } as const;
+    const rows = await this.prisma.query(
+      statement
+        .returnsRow({
+          id: 'pg/text@1',
+          idempotencyKey: 'pg/text@1',
+          jobId: 'pg/text@1',
+          provider: 'pg/text@1',
+          model: optionalText,
+          costMicroUsd: { codecId: 'pg/int8@1', nullable: true },
+          succeeded: 'pg/bool@1',
+          estimated: 'pg/bool@1',
+          latencyMs: { codecId: 'pg/int4@1', nullable: true },
+          absorbedUserId: optionalText,
+          unusableReply: 'pg/bool@1',
+          createdAt: 'pg/timestamp-date@1',
+          userId: optionalText,
+          jobStatus: optionalText,
+          failureCode: optionalText,
+        })
+        .build(),
+    );
+    return rows.map((row) => ({
+      ...row,
+      jobStatus: row.jobStatus === null ? null : toEnumMember(HighlightJobStatus, row.jobStatus),
+    }));
   }
 }

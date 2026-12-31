@@ -105,7 +105,7 @@ Start and retry bodies go through `ZodValidationPipe(schema, ThreadGenerationErr
   the same job before any preflight or cap; another body is `409 THREAD_IDEMPOTENCY_KEY_REUSED`.
 - **Enqueue is compensating.** If the publication write fails after the job exists,
   `enqueueGeneration` cancels the job (budget released upstream) unless a publication owns it. The
-  write retries P2034/P2002 four times (`withSerializationRetry`), then 503, never 500.
+  write retries transaction conflicts and unique violations four times (`withSerializationRetry`), then 503, never 500.
 - **Cap:** `threads.maxActiveGenerationsPerOwner` (default 3, 1 to 6) queued or running, `429 THREAD_GENERATION_TOO_MANY_ACTIVE`. Keep it at or above thread-generation's owner running cap.
 - **Orphans:** `POST thread-publications-moderation/orphan-generations/repair` (moderators) cancels
   unowned QUEUED or RUNNING jobs; idempotent; never touches a job a publication or edit review owns.

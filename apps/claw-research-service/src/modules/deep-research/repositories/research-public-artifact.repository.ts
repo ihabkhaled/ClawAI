@@ -10,23 +10,23 @@ export class ResearchPublicArtifactRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async save(matchKey: string, sources: DeepReuseEntry[], collectedAt: Date): Promise<void> {
-    await this.prisma.researchPublicArtifact.upsert({
-      where: { matchKey },
+    await this.prisma.orm.public.ResearchPublicArtifact.upsert({
       create: { matchKey, sources, collectedAt },
       update: { sources, collectedAt },
+      conflictOn: ['matchKey'],
     });
   }
 
   async findFresh(matchKey: string, since: Date): Promise<ResearchPublicArtifact | null> {
-    return this.prisma.researchPublicArtifact.findFirst({
-      where: { matchKey, collectedAt: { gte: since } },
-    });
+    return this.prisma.orm.public.ResearchPublicArtifact.where({ matchKey })
+      .where((artifact) => artifact.collectedAt.gte(since))
+      .first();
   }
 
   async deleteOlderThan(before: Date): Promise<number> {
-    const result = await this.prisma.researchPublicArtifact.deleteMany({
-      where: { collectedAt: { lt: before } },
-    });
-    return result.count;
+    const result = await this.prisma.orm.public.ResearchPublicArtifact.where((artifact) =>
+      artifact.collectedAt.lt(before),
+    ).deleteAndCount();
+    return result;
   }
 }

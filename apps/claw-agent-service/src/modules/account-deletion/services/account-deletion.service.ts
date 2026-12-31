@@ -38,7 +38,7 @@ export class AccountDeletionService {
       () => this.repository.takeCommandIds(userId),
       async (ids) => {
         await this.cache.forgetCommandStreams(ids);
-        return { count: await this.repository.deleteCommands(userId, ids) };
+        return this.repository.deleteCommands(userId, ids);
       },
     );
     const devices = { devices: 0, refreshTokens: 0, routines: 0, routineSecrets: 0 };
@@ -51,7 +51,7 @@ export class AccountDeletionService {
         devices.refreshTokens += removed.refreshTokens;
         devices.routines += removed.routines;
         devices.routineSecrets += removed.routineSecrets;
-        return { count: removed.devices };
+        return removed.devices;
       },
     );
     const remaining = await this.repository.deleteRemaining(userId);
@@ -105,7 +105,7 @@ export class AccountDeletionService {
           if (departure.outcome !== 'absent') left += 1;
         }
         // A batch that removed nothing would be found again forever: stop it with the loop cap.
-        return { count: left };
+        return left;
       },
     );
     return counts;

@@ -1,3 +1,4 @@
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable, Logger } from '@nestjs/common';
 import { RabbitMQService, StructuredLogger } from '@claw/shared-rabbitmq';
 import { EventPattern, LogLevel } from '@claw/shared-types';
@@ -6,9 +7,9 @@ import { PrismaService } from '../../../infrastructure/database/prisma/prisma.se
 import {
   EntitlementGrantType,
   PlanAssignmentStatus,
-  type Prisma,
   type UserPlanAssignment,
 } from '../../../generated/prisma';
+import { type PrismaSession } from '../../../generated/prisma/client';
 import {
   ENTITLEMENT_GRANTING_PATTERNS,
   ENTITLEMENT_REVOKING_PATTERNS,
@@ -77,7 +78,7 @@ export class EntitlementApplierService {
     }
     const planId = input.planId;
     let unapplied = false;
-    const applied = await this.prisma.$transaction(async (tx) => {
+    const applied = await this.prisma.transaction(async (tx) => {
       const current = await this.lockCurrentAssignment(tx, input.userId);
       // Out-of-order delivery: an older event must never overwrite newer state.
       if (current && (await isOlderThanApplied(tx, current, input))) {
@@ -87,35 +88,36 @@ export class EntitlementApplierService {
       const planPriceVersionId = await this.priceVersionFor(tx, input, planId, current);
       const paidFields = await findPaidFields(tx, input, planPriceVersionId);
       if (current) {
-        await tx.userPlanAssignment.update({
-          where: { id: current.id },
-          data: { status: PlanAssignmentStatus.EXPIRED, endsAt: new Date(input.effectiveAtMs) },
-        });
+        requireRow(
+          await tx.orm.public.UserPlanAssignment.where({ id: current.id }).updateFirst({
+            status: PlanAssignmentStatus.EXPIRED,
+            endsAt: new Date(input.effectiveAtMs),
+          }),
+          'UserPlanAssignment',
+        );
       }
-      await tx.userPlanAssignment.create({
-        data: {
-          userId: input.userId,
-          planId,
-          planPriceVersionId,
-          ...paidFields,
-          status: PlanAssignmentStatus.ACTIVE,
-          // Provenance is what keeps a paid entitlement distinguishable from an
-          // admin grant forever.
-          grantType: EntitlementGrantType.PAID_SUBSCRIPTION,
-          entitlementValidUntil: new Date(input.entitlementValidUntilMs),
-          sourceSubscriptionId: input.subscriptionId,
-          sourceEventId: input.sourceEventId,
-          startsAt: new Date(input.effectiveAtMs),
-        },
+      await tx.orm.public.UserPlanAssignment.create({
+        userId: input.userId,
+        planId,
+        planPriceVersionId,
+        ...paidFields,
+        status: PlanAssignmentStatus.ACTIVE,
+        // Provenance is what keeps a paid entitlement distinguishable from an
+        // admin grant forever.
+        grantType: EntitlementGrantType.PAID_SUBSCRIPTION,
+        entitlementValidUntil: new Date(input.entitlementValidUntilMs),
+        sourceSubscriptionId: input.subscriptionId,
+        sourceEventId: input.sourceEventId,
+        startsAt: new Date(input.effectiveAtMs),
       });
       // Super-administrator exemption, deliberate: this write is system-driven,
       // not actor-driven. A legitimate billing event that cannot be applied
       // protects nobody — it poisons the consumer retry loop. See
       // rules/35-super-administrator-and-privilege-boundaries.md rule 8.
-      await tx.user.update({
-        where: { id: input.userId },
-        data: { activePlanId: planId },
-      });
+      requireRow(
+        await tx.orm.public.User.where({ id: input.userId }).updateFirst({ activePlanId: planId }),
+        'User',
+      );
       return true;
     });
     if (applied) {
@@ -129,17 +131,16 @@ export class EntitlementApplierService {
 
   /** Marks the inbox row of a paid event that lost to an assignment nobody paid for. */
   private async recordIfUnapplied(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     current: UserPlanAssignment,
     input: ApplyEntitlementInput,
   ): Promise<boolean> {
     if (!isUnappliedPayment(current, input)) {
       return false;
     }
-    await tx.entitlementInboxEvent.updateMany({
-      where: { eventId: input.sourceEventId },
-      data: { lastError: PAYMENT_NOT_APPLIED_ERROR },
-    });
+    await tx.orm.public.EntitlementInboxEvent.where({
+      eventId: input.sourceEventId,
+    }).updateAndCount({ lastError: PAYMENT_NOT_APPLIED_ERROR });
     return true;
   }
 
@@ -160,14 +161,17 @@ export class EntitlementApplierService {
    * activation and its reconciliation) then apply one after the other and leave one ACTIVE assignment.
    */
   private async lockCurrentAssignment(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     userId: string,
   ): Promise<UserPlanAssignment | null> {
-    await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId} FOR NO KEY UPDATE`;
-    return tx.userPlanAssignment.findFirst({
-      where: { userId, status: PlanAssignmentStatus.ACTIVE },
-      orderBy: { startsAt: 'desc' },
-    });
+    await tx.query(
+      tx.raw.sql`SELECT id FROM users WHERE id = ${userId} FOR NO KEY UPDATE`
+        .returnsRow({ id: 'pg/text@1' })
+        .build(),
+    );
+    return tx.orm.public.UserPlanAssignment.where({ userId, status: PlanAssignmentStatus.ACTIVE })
+      .orderBy((assignment) => assignment.startsAt.desc())
+      .first();
   }
 
   /**
@@ -176,16 +180,15 @@ export class EntitlementApplierService {
    * holds on the same plan, else takes the version on sale.
    */
   private async priceVersionFor(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     input: ApplyEntitlementInput,
     planId: string,
     current: UserPlanAssignment | null,
   ): Promise<string | null> {
     if (input.planPriceVersionId !== null) {
-      const named = await tx.planPriceVersion.findUnique({
-        where: { id: input.planPriceVersionId },
-        select: { planId: true },
-      });
+      const named = await tx.orm.public.PlanPriceVersion.where({ id: input.planPriceVersionId })
+        .select('planId')
+        .first();
       if (named?.planId === planId) {
         return input.planPriceVersionId;
       }
@@ -199,7 +202,7 @@ export class EntitlementApplierService {
   }
 
   private async revoke(input: ApplyEntitlementInput): Promise<boolean> {
-    const freePlan = await this.prisma.plan.findUnique({ where: { slug: FREE_PLAN_SLUG } });
+    const freePlan = await this.prisma.orm.public.Plan.where({ slug: FREE_PLAN_SLUG }).first();
     if (!freePlan) {
       this.logger.error('revoke: no free plan configured — cannot downgrade safely');
       return false;
@@ -211,7 +214,7 @@ export class EntitlementApplierService {
       startedAt,
       freePlan.trialDurationDays ?? PLAN_TRIAL_DEFAULT_DAYS,
     );
-    const applied = await this.prisma.$transaction(async (tx) => {
+    const applied = await this.prisma.transaction(async (tx) => {
       const current = await this.lockCurrentAssignment(tx, input.userId);
       if (input.onlyEndsOwnSubscription && !mayEndUnpaidPlan(current, input)) {
         return false;
@@ -238,53 +241,53 @@ export class EntitlementApplierService {
 
   /** Ends the current assignment and starts the free plan; a trial already used keeps its own end date. */
   private async moveToFree(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     input: ApplyEntitlementInput,
     freePlanId: string,
     current: UserPlanAssignment | null,
     newTrial: { startedAt: Date; expiresAt: Date },
   ): Promise<void> {
     if (current) {
-      await tx.userPlanAssignment.update({
-        where: { id: current.id },
-        data: { status: PlanAssignmentStatus.CANCELLED, endsAt: new Date(input.effectiveAtMs) },
-      });
+      requireRow(
+        await tx.orm.public.UserPlanAssignment.where({ id: current.id }).updateFirst({
+          status: PlanAssignmentStatus.CANCELLED,
+          endsAt: new Date(input.effectiveAtMs),
+        }),
+        'UserPlanAssignment',
+      );
     }
-    const redemption = await tx.planTrialRedemption.findUnique({
-      where: { userId: input.userId },
-      select: { expiresAt: true },
-    });
+    const redemption = await tx.orm.public.PlanTrialRedemption.where({ userId: input.userId })
+      .select('expiresAt')
+      .first();
     const entitlementValidUntil = redemption?.expiresAt ?? newTrial.expiresAt;
-    const assignment = await tx.userPlanAssignment.create({
-      data: {
-        userId: input.userId,
-        planId: freePlanId,
-        planPriceVersionId: await onSalePriceVersionId(tx, freePlanId),
-        status: PlanAssignmentStatus.ACTIVE,
-        grantType: EntitlementGrantType.FREE_DEFAULT,
-        grantReason: `${REVOKED_GRANT_REASON_PREFIX}${input.pattern}`,
-        sourceEventId: input.sourceEventId,
-        startsAt: new Date(input.effectiveAtMs),
-        entitlementValidUntil,
-      },
+    const assignment = await tx.orm.public.UserPlanAssignment.create({
+      userId: input.userId,
+      planId: freePlanId,
+      planPriceVersionId: await onSalePriceVersionId(tx, freePlanId),
+      status: PlanAssignmentStatus.ACTIVE,
+      grantType: EntitlementGrantType.FREE_DEFAULT,
+      grantReason: `${REVOKED_GRANT_REASON_PREFIX}${input.pattern}`,
+      sourceEventId: input.sourceEventId,
+      startsAt: new Date(input.effectiveAtMs),
+      entitlementValidUntil,
     });
     if (redemption === null) {
-      await tx.planTrialRedemption.create({
-        data: {
-          userId: input.userId,
-          planId: freePlanId,
-          assignmentId: assignment.id,
-          ...newTrial,
-        },
+      await tx.orm.public.PlanTrialRedemption.create({
+        userId: input.userId,
+        planId: freePlanId,
+        assignmentId: assignment.id,
+        ...newTrial,
       });
     }
     // Super-administrator exemption, deliberate: this write is system-driven,
     // not actor-driven. A legitimate billing event that cannot be applied
     // protects nobody — it poisons the consumer retry loop. See
     // rules/35-super-administrator-and-privilege-boundaries.md rule 8.
-    await tx.user.update({
-      where: { id: input.userId },
-      data: { activePlanId: freePlanId },
-    });
+    requireRow(
+      await tx.orm.public.User.where({ id: input.userId }).updateFirst({
+        activePlanId: freePlanId,
+      }),
+      'User',
+    );
   }
 }

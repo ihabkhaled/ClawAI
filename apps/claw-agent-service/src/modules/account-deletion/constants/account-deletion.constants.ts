@@ -1,4 +1,3 @@
-import type { Prisma } from '../../../generated/prisma';
 import type { OrganizationDeparture } from '../types/account-deletion.types';
 
 /** Rows handled per query. One huge account is purged in many short statements, never one long one. */
@@ -19,9 +18,3 @@ export const ORGANIZATION_DEPARTURE_ABSENT: OrganizationDeparture = {
   outcome: 'absent',
   policies: 0,
 };
-
-/** Longest-standing first; the id breaks a tie so every replica picks the same person. */
-export const ORGANIZATION_LONGEST_STANDING: Prisma.OrganizationMemberOrderByWithRelationInput[] = [
-  { createdAt: 'asc' },
-  { id: 'asc' },
-];

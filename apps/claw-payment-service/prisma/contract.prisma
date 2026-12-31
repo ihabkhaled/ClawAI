@@ -1,0 +1,753 @@
+// use prisma-8
+
+capabilities {
+  conn.interactiveTransactions
+  db.checkConstraint
+  db.defaultInInsert
+  db.distinctOn
+  db.forKeyShare
+  db.forNoKeyUpdate
+  db.forShare
+  db.forUpdate
+  db.fullJoin
+  db.indexNullsOrder
+  db.insertOnConflictSkip
+  db.insertOnConflictTarget
+  db.insertOnConflictWithoutTarget
+  db.jsonAgg
+  db.jsonAggWithoutTruncation
+  db.lateral
+  db.lockNowait
+  db.lockOf
+  db.lockSkipLocked
+  db.outerReferencesInDerivedTables
+  db.returning
+  db.rightJoin
+  db.scalarList
+}
+
+namespace public {
+  /// Local mirror of a gateway customer. One row per (user, gateway).
+  model BillingCustomer {
+    id                         String                       @id @onCreate(cuid(2))
+    /// Auth-service user id. Opaque string, no FK — cross-DB joins are banned.
+    userId                     String                       @map("user_id")
+    gateway                    String
+    /// AES-256-GCM ciphertext of the gateway's customer id.
+    encryptedGatewayCustomerId String?                      @map("encrypted_gateway_customer_id")
+    /// Which PAYMENT_TOKEN_ENCRYPTION_KEY version produced the ciphertext, so a
+    /// key rotation can decrypt old rows instead of orphaning them.
+    encryptionKeyVersion       Int                          @default(1) @map("encryption_key_version")
+    /// Only stored when the gateway requires it for receipts. Not an identity.
+    billingEmail               String?                      @map("billing_email")
+    status                     String                       @default("ACTIVE")
+    createdAt                  DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt                  DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    paymentMethods             PaymentMethod[]
+    subscriptions              Subscription[]
+
+    @@index([userId, gateway], map: "billing_customers_user_id_gateway_key", unique: true)
+    @@index([userId], map: "billing_customers_user_id_idx")
+    @@index([status], map: "billing_customers_status_idx")
+    @@map("billing_customers")
+  }
+
+  /// A user's subscription to a plan.
+  ///
+  /// Exactly one row per user may hold an entitlement-bearing status at a time —
+  /// enforced by `uniqueActiveKey`, a column the application sets to the userId
+  /// while the subscription is effective and to NULL once it is not. A partial
+  /// unique index on a nullable column is how "one active per user" becomes a
+  /// database guarantee rather than an application convention that races.
+  model Subscription {
+    id                             String                        @id @onCreate(cuid(2))
+    userId                         String                        @map("user_id")
+    billingCustomerId              String                        @map("billing_customer_id")
+    /// Auth-service plan + the EXACT immutable price version purchased. Retaining
+    /// the version is what stops a later price change from rewriting history.
+    planId                         String                        @map("plan_id")
+    planSlug                       String                        @map("plan_slug")
+    planPriceVersionId             String                        @map("plan_price_version_id")
+    gateway                        String
+    /// AES-256-GCM ciphertext of the gateway's subscription id.
+    encryptedGatewaySubscriptionId String?                       @map("encrypted_gateway_subscription_id")
+    encryptionKeyVersion           Int                           @default(1) @map("encryption_key_version")
+    /// Blind index over the gateway subscription id: lets a webhook look the row
+    /// up by provider id without the plaintext ever being stored or queryable.
+    gatewaySubscriptionLookupHash  String?                       @map("gateway_subscription_lookup_hash")
+    status                         String
+    billingInterval                String                        @map("billing_interval")
+    currency                       String
+    /// Integer minor units. Snapshot of what was actually agreed.
+    amountMinor                    Int                           @map("amount_minor")
+    currentPeriodStart             DateTime(storage: timestamp)  @map("current_period_start")
+    currentPeriodEnd               DateTime(storage: timestamp)  @map("current_period_end")
+    cancelAtPeriodEnd              Boolean                       @default(false) @map("cancel_at_period_end")
+    cancelledAt                    DateTime(storage: timestamp)? @map("cancelled_at")
+    pastDueAt                      DateTime(storage: timestamp)? @map("past_due_at")
+    gracePeriodEndsAt              DateTime(storage: timestamp)? @map("grace_period_ends_at")
+    /// The instant the user's paid entitlement lapses. Auth extends to exactly
+    /// this value and drops any event carrying an older one as SUPERSEDED.
+    entitlementValidUntil          DateTime(storage: timestamp)  @map("entitlement_valid_until")
+    /// Set when a downgrade is queued for period end.
+    scheduledPlanId                String?                       @map("scheduled_plan_id")
+    scheduledPlanSlug              String?                       @map("scheduled_plan_slug")
+    scheduledPlanPriceVersionId    String?                       @map("scheduled_plan_price_version_id")
+    scheduledAmountMinor           Int?                          @map("scheduled_amount_minor")
+    scheduledBillingInterval       String?                       @map("scheduled_billing_interval")
+    scheduledEffectiveAt           DateTime(storage: timestamp)? @map("scheduled_effective_at")
+    scheduledChangeReason          String?                       @map("scheduled_change_reason")
+    /// Optimistic concurrency. Two simultaneous upgrades cannot both commit:
+    /// the second sees a changed version and is rejected as a conflict.
+    version                        Int                           @default(0)
+    /// userId while entitlement-bearing, NULL otherwise. See the model comment.
+    uniqueActiveKey                String?                       @map("unique_active_key")
+    createdAt                      DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt                      DateTime(storage: timestamp)  @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    checkoutSessions               CheckoutSession[]
+    invoices                       Invoice[]
+    prorationQuotes                ProrationQuote[]
+    refunds                        Refund[]
+    transactions                   PaymentTransaction[]
+    billingCustomer                BillingCustomer               @relation(fields: [billingCustomerId], references: [id], onDelete: Restrict, onUpdate: Cascade, index: false)
+
+    @@index([uniqueActiveKey], map: "subscriptions_unique_active_key_key", unique: true)
+    @@index([gateway, gatewaySubscriptionLookupHash], map: "subscriptions_gateway_gateway_subscription_lookup_hash_key", unique: true)
+    @@index([userId], map: "subscriptions_user_id_idx")
+    @@index([status], map: "subscriptions_status_idx")
+    @@index([currentPeriodEnd], map: "subscriptions_current_period_end_idx")
+    @@index([gracePeriodEndsAt], map: "subscriptions_grace_period_ends_at_idx")
+    @@index([scheduledEffectiveAt], map: "subscriptions_scheduled_effective_at_idx")
+    @@map("subscriptions")
+  }
+
+  /// A server-priced checkout attempt. The ONLY object permitted to carry an
+  /// amount into a gateway, and immutable once created.
+  model CheckoutSession {
+    id                       String                          @id @onCreate(cuid(2))
+    userId                   String                          @map("user_id")
+    /// Frozen recipient for the invoice created from this checkout. This is not
+    /// used as identity; ownership always comes from the verified user id.
+    billingEmail             String?                         @map("billing_email")
+    purpose                  pg.enum(CheckoutSessionPurpose)
+    status                   String
+    gateway                  String
+    planId                   String?                         @map("plan_id")
+    planSlug                 String?                         @map("plan_slug")
+    planPriceVersionId       String?                         @map("plan_price_version_id")
+    billingInterval          String?                         @map("billing_interval")
+    /// Canonical USD price of the bound price version.
+    baseAmountMinor          Int?                            @map("base_amount_minor")
+    baseCurrency             String?                         @map("base_currency")
+    /// What the gateway is actually asked to charge (FX-converted for Paymob).
+    /// The provider's reported amount is revalidated against THIS value.
+    chargeAmountMinor        Int?                            @map("charge_amount_minor")
+    chargeCurrency           String?                         @map("charge_currency")
+    /// Frozen FX inputs, so a completed charge can be re-derived years later.
+    fxQuoteId                String?                         @map("fx_quote_id")
+    fxFinalRateScaled        BigInt?                         @map("fx_final_rate_scaled")
+    /// Caller-supplied idempotency key, scoped by (user, operation).
+    idempotencyKey           String                          @map("idempotency_key")
+    /// Random nonce echoed by the return page and checked against this row, so a
+    /// redirect cannot be replayed or forged for another session.
+    stateNonce               String                          @map("state_nonce")
+    /// Explicit consent recorded by ClawAI before a standalone card setup starts.
+    paymentMethodConsentedAt DateTime(storage: timestamp)?   @map("payment_method_consented_at")
+    providerOrderId          String?                         @map("provider_order_id")
+    hostedCheckoutUrl        String?                         @map("hosted_checkout_url")
+    subscriptionId           String?                         @map("subscription_id")
+    /// Consumed proration quote, for an upgrade.
+    prorationQuoteId         String?                         @map("proration_quote_id")
+    /// CREDIT_TOPUP only. The package bought and the EXACT immutable version it
+    /// was priced from — retaining the version is what stops a later reprice from
+    /// rewriting how much credit a completed purchase was owed.
+    creditPackageId          String?                         @map("credit_package_id")
+    creditPackageVersionId   String?                         @map("credit_package_version_id")
+    /// Integer micro-USD of credit this purchase buys. BigInt because a large
+    /// package exceeds INTEGER, and money is never a float.
+    creditMicroUsd           BigInt?                         @map("credit_micro_usd")
+    expiresAt                DateTime(storage: timestamp)    @map("expires_at")
+    verifiedAt               DateTime(storage: timestamp)?   @map("verified_at")
+    completedAt              DateTime(storage: timestamp)?   @map("completed_at")
+    /// Stable machine code only. Never a provider error body.
+    failureCode              String?                         @map("failure_code")
+    createdAt                DateTime(storage: timestamp)    @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt                DateTime(storage: timestamp)    @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    transactions             PaymentTransaction[]
+    subscription             Subscription?                   @relation(fields: [subscriptionId], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
+
+    @@index([userId, idempotencyKey], map: "checkout_sessions_user_id_idempotency_key_key", unique: true)
+    @@index([gateway, providerOrderId], map: "checkout_sessions_gateway_provider_order_id_key", unique: true)
+    @@index([userId], map: "checkout_sessions_user_id_idx")
+    @@index([status], map: "checkout_sessions_status_idx")
+    @@index([expiresAt], map: "checkout_sessions_expires_at_idx")
+    @@map("checkout_sessions")
+  }
+
+  /// A captured FX rate, bound to the checkout that used it.
+  model FxQuote {
+    id               String                       @id @onCreate(cuid(2))
+    baseCurrency     String                       @map("base_currency")
+    quoteCurrency    String                       @map("quote_currency")
+    /// Scaled integers (FX_RATE_SCALE). Never floats.
+    sourceRateScaled BigInt                       @map("source_rate_scaled")
+    safetyMarginBps  Int                          @map("safety_margin_bps")
+    finalRateScaled  BigInt                       @map("final_rate_scaled")
+    source           String
+    fetchedAt        DateTime(storage: timestamp) @map("fetched_at")
+    expiresAt        DateTime(storage: timestamp) @map("expires_at")
+    createdAt        DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+
+    @@index([baseCurrency, quoteCurrency, expiresAt], map: "fx_quotes_base_currency_quote_currency_expires_at_idx")
+    @@map("fx_quotes")
+  }
+
+  /// Administrative runtime configuration for one payment gateway.
+  ///
+  /// `encryptedCredentials` contains only AES-256-GCM envelopes. The encryption
+  /// root remains environment-owned and plaintext credentials never reach this
+  /// database. `options` is limited to provider-safe operational values such as
+  /// currency and callback URL.
+  model GatewayConfiguration {
+    id                   String                       @id @onCreate(cuid(2))
+    gateway              String
+    isEnabled            Boolean                      @default(false) @map("is_enabled")
+    mode                 String
+    encryptedCredentials Json(storage: jsonb)         @default(json`{}`) @map("encrypted_credentials")
+    options              Json(storage: jsonb)         @default(json`{}`)
+    encryptionKeyVersion Int                          @default(1) @map("encryption_key_version")
+    createdAt            DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt            DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+    @@index([gateway], map: "gateway_configurations_gateway_key", unique: true)
+    @@index([isEnabled], map: "gateway_configurations_is_enabled_idx")
+    @@map("gateway_configurations")
+  }
+
+  /// Maps an auth-service PlanPriceVersion to the immutable plan object created
+  /// at a gateway. A price change creates a NEW gateway plan; existing
+  /// subscriptions are never silently moved onto it.
+  model GatewayPlanMapping {
+    id                 String                       @id @onCreate(cuid(2))
+    gateway            String
+    planId             String                       @map("plan_id")
+    planSlug           String                       @map("plan_slug")
+    planPriceVersionId String                       @map("plan_price_version_id")
+    gatewayProductId   String                       @map("gateway_product_id")
+    gatewayPlanId      String                       @map("gateway_plan_id")
+    isActive           Boolean                      @default(true) @map("is_active")
+    createdAt          DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt          DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+    @@index([gateway, planPriceVersionId], map: "gateway_plan_mappings_gateway_plan_price_version_id_key", unique: true)
+    @@index([gateway, gatewayPlanId], map: "gateway_plan_mappings_gateway_gateway_plan_id_key", unique: true)
+    @@index([planId], map: "gateway_plan_mappings_plan_id_idx")
+    @@map("gateway_plan_mappings")
+  }
+
+  /// Replay protection for financial writes, scoped by (user, operation, key).
+  ///
+  /// Replaying a key with a DIFFERENT request body is an error, not a replay: it
+  /// means the caller reused a key across two distinct operations, and returning
+  /// the first response would be wrong. `requestHash` is what detects that.
+  model IdempotencyRecord {
+    id                 String                       @id @onCreate(cuid(2))
+    userId             String                       @map("user_id")
+    operation          String
+    key                String
+    requestHash        String                       @map("request_hash")
+    status             String
+    /// Replayable response, so a retry returns the original result verbatim.
+    responseJson       Json(storage: jsonb)?        @map("response_json")
+    responseStatusCode Int?                         @map("response_status_code")
+    createdAt          DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt          DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    expiresAt          DateTime(storage: timestamp) @map("expires_at")
+
+    @@index([userId, operation, key], map: "idempotency_records_user_id_operation_key_key", unique: true)
+    @@index([expiresAt], map: "idempotency_records_expires_at_idx")
+    @@map("idempotency_records")
+  }
+
+  /// Consumer-side inbox for events this service receives.
+  ///
+  /// Recorded BEFORE the event is applied and keyed on the envelope eventId, so
+  /// RabbitMQ's at-least-once delivery cannot double-apply.
+  model InboxEvent {
+    id          String                        @id @onCreate(cuid(2))
+    eventId     String                        @map("event_id")
+    pattern     String
+    producer    String
+    status      String
+    /// Sanitized machine code only.
+    errorCode   String?                       @map("error_code")
+    receivedAt  DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("received_at")
+    processedAt DateTime(storage: timestamp)? @map("processed_at")
+
+    @@index([eventId], map: "inbox_events_event_id_key", unique: true)
+    @@index([status], map: "inbox_events_status_idx")
+    @@index([receivedAt], map: "inbox_events_received_at_idx")
+    @@map("inbox_events")
+  }
+
+  /// Immutable billing document. Never rewritten; a correction is a new invoice.
+  model Invoice {
+    id                  String                        @id @onCreate(cuid(2))
+    /// Human-facing sequential reference.
+    number              String
+    userId              String                        @map("user_id")
+    subscriptionId      String?                       @map("subscription_id")
+    status              String
+    currency            String
+    subtotalMinor       Int                           @map("subtotal_minor")
+    discountMinor       Int                           @default(0) @map("discount_minor")
+    taxMinor            Int                           @default(0) @map("tax_minor")
+    totalMinor          Int                           @map("total_minor")
+    amountPaidMinor     Int                           @default(0) @map("amount_paid_minor")
+    amountRefundedMinor Int                           @default(0) @map("amount_refunded_minor")
+    periodStart         DateTime(storage: timestamp)? @map("period_start")
+    periodEnd           DateTime(storage: timestamp)? @map("period_end")
+    issuedAt            DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("issued_at")
+    paidAt              DateTime(storage: timestamp)? @map("paid_at")
+    createdAt           DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt           DateTime(storage: timestamp)  @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    delivery            InvoiceDelivery?
+    lines               InvoiceLine[]
+    refunds             Refund[]
+    subscription        Subscription?                 @relation(fields: [subscriptionId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+    @@index([number], map: "invoices_number_key", unique: true)
+    @@index([userId], map: "invoices_user_id_idx")
+    @@index([subscriptionId], map: "invoices_subscription_id_idx")
+    @@index([status], map: "invoices_status_idx")
+    @@index([issuedAt], map: "invoices_issued_at_idx")
+    @@map("invoices")
+  }
+
+  /// Durable, retryable delivery intent created in the same transaction as its
+  /// immutable invoice. One invoice can have at most one original delivery.
+  model InvoiceDelivery {
+    id             String                         @id @onCreate(cuid(2))
+    invoiceId      String                         @map("invoice_id")
+    recipientEmail String                         @map("recipient_email")
+    status         pg.enum(InvoiceDeliveryStatus) @default("PENDING")
+    attempts       Int                            @default(0)
+    availableAt    DateTime(storage: timestamp)   @default(now()) @onCreate(now()) @map("available_at")
+    deliveredAt    DateTime(storage: timestamp)?  @map("delivered_at")
+    /// Stable machine code only. Provider error bodies are never persisted.
+    lastErrorCode  String?                        @map("last_error_code")
+    createdAt      DateTime(storage: timestamp)   @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt      DateTime(storage: timestamp)   @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    invoice        Invoice                        @relation(fields: [invoiceId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+    @@index([invoiceId], map: "invoice_deliveries_invoice_id_key", unique: true)
+    @@index([status, availableAt], map: "invoice_deliveries_status_available_at_idx")
+    @@map("invoice_deliveries")
+  }
+
+  /// One line of an invoice. Lines always sum to the invoice total.
+  model InvoiceLine {
+    id          String                       @id @onCreate(cuid(2))
+    invoiceId   String                       @map("invoice_id")
+    kind        String
+    description String
+    quantity    Int                          @default(1)
+    /// Negative only for PRORATION_CREDIT / DISCOUNT / REFUND.
+    amountMinor Int                          @map("amount_minor")
+    sortOrder   Int                          @default(0) @map("sort_order")
+    createdAt   DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    invoice     Invoice                      @relation(fields: [invoiceId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([invoiceId], map: "invoice_lines_invoice_id_idx")
+    @@map("invoice_lines")
+  }
+
+  /// Transactional outbox.
+  ///
+  /// Written in the SAME database transaction as the state change it announces,
+  /// so an entitlement event can never be lost between "payment committed" and
+  /// "message published". A separate poller drains it.
+  model OutboxEvent {
+    id            String                        @id @onCreate(cuid(2))
+    /// EventPattern value, e.g. billing.subscription.activated.
+    pattern       String
+    /// Envelope eventId — the key the consumer's inbox de-duplicates on.
+    eventId       String                        @map("event_id")
+    aggregateType String                        @map("aggregate_type")
+    aggregateId   String                        @map("aggregate_id")
+    payloadJson   Json(storage: jsonb)          @map("payload_json")
+    status        String
+    attempts      Int                           @default(0)
+    /// Sanitized machine code only.
+    lastErrorCode String?                       @map("last_error_code")
+    availableAt   DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("available_at")
+    publishedAt   DateTime(storage: timestamp)? @map("published_at")
+    createdAt     DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt     DateTime(storage: timestamp)  @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+    @@index([eventId], map: "outbox_events_event_id_key", unique: true)
+    @@index([status, availableAt], map: "outbox_events_status_available_at_idx")
+    @@index([aggregateType, aggregateId], map: "outbox_events_aggregate_type_aggregate_id_idx")
+    @@map("outbox_events")
+  }
+
+  /// A vaulted payment method.
+  ///
+  /// Structurally incapable of holding card data: there is no PAN column, no CVV
+  /// column, and no expiry-with-number. Only the gateway's own token (encrypted)
+  /// plus the masked metadata a user needs to recognise their card.
+  model PaymentMethod {
+    id                   String                                @id @onCreate(cuid(2))
+    userId               String                                @map("user_id")
+    billingCustomerId    String                                @map("billing_customer_id")
+    gateway              String
+    /// AES-256-GCM ciphertext of the gateway's payment-method token. AAD binds
+    /// (userId, gateway, id) so a ciphertext lifted into another row fails to
+    /// decrypt instead of silently authorising a different user's charge.
+    encryptedToken       String                                @map("encrypted_token")
+    encryptionKeyVersion Int                                   @default(1) @map("encryption_key_version")
+    /// Keyed HMAC of the token. Lets us detect "this card is already saved"
+    /// without ever comparing plaintext.
+    tokenBlindIndex      String                                @map("token_blind_index")
+    /// Masked metadata ONLY. `last4` is the maximum PAN fragment permitted.
+    type                 String
+    brand                String(storage: varchar, length: 32)?
+    last4                String(storage: varchar, length: 4)?
+    expiryMonth          Int?                                  @map("expiry_month")
+    expiryYear           Int?                                  @map("expiry_year")
+    status               String
+    isDefault            Boolean                               @default(false) @map("is_default")
+    /// When the user explicitly agreed to store this method. Absent consent, a
+    /// method must not be vaulted.
+    consentedAt          DateTime(storage: timestamp)?         @map("consented_at")
+    createdAt            DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt            DateTime(storage: timestamp)          @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    deletedAt            DateTime(storage: timestamp)?         @map("deleted_at")
+    billingCustomer      BillingCustomer                       @relation(fields: [billingCustomerId], references: [id], onDelete: Restrict, onUpdate: Cascade, index: false)
+
+    @@index([userId, gateway, tokenBlindIndex], map: "payment_methods_user_id_gateway_token_blind_index_key", unique: true)
+    @@index([userId], map: "payment_methods_user_id_idx")
+    @@index([status], map: "payment_methods_status_idx")
+    @@map("payment_methods")
+  }
+
+  /// One money movement. Append-only.
+  model PaymentTransaction {
+    id                    String                        @id @onCreate(cuid(2))
+    userId                String                        @map("user_id")
+    subscriptionId        String?                       @map("subscription_id")
+    checkoutSessionId     String?                       @map("checkout_session_id")
+    gateway               String
+    type                  String
+    status                String
+    /// What ClawAI intended to charge, in the canonical plan currency.
+    amountMinor           Int                           @map("amount_minor")
+    currency              String
+    /// What the provider reported charging. Divergence from the above is a
+    /// reconciliation finding, never silently accepted.
+    providerAmountMinor   Int?                          @map("provider_amount_minor")
+    providerCurrency      String?                       @map("provider_currency")
+    providerTransactionId String?                       @map("provider_transaction_id")
+    providerOrderId       String?                       @map("provider_order_id")
+    idempotencyKey        String                        @map("idempotency_key")
+    /// Immutable snapshots so an invoice can be reproduced exactly.
+    priceSnapshotJson     Json(storage: jsonb)?         @map("price_snapshot_json")
+    fxSnapshotJson        Json(storage: jsonb)?         @map("fx_snapshot_json")
+    /// Stable machine code only. Never a provider error body.
+    failureCode           String?                       @map("failure_code")
+    capturedAt            DateTime(storage: timestamp)? @map("captured_at")
+    refundedAt            DateTime(storage: timestamp)? @map("refunded_at")
+    /// Set when the original charge this row reverses is known.
+    reversesTransactionId String?                       @map("reverses_transaction_id")
+    createdAt             DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt             DateTime(storage: timestamp)  @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    refunds               Refund[]
+    subscription          Subscription?                 @relation(fields: [subscriptionId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+    checkoutSession       CheckoutSession?              @relation(fields: [checkoutSessionId], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
+
+    /// A provider transaction may be recorded exactly once. This unique index is
+    /// what makes a duplicate capture or duplicate refund impossible under retry.
+    @@index([gateway, providerTransactionId], map: "payment_transactions_gateway_provider_transaction_id_key", unique: true)
+    @@index([userId, idempotencyKey], map: "payment_transactions_user_id_idempotency_key_key", unique: true)
+    @@index([subscriptionId], map: "payment_transactions_subscription_id_idx")
+    @@index([status], map: "payment_transactions_status_idx")
+    @@index([type], map: "payment_transactions_type_idx")
+    @@index([createdAt], map: "payment_transactions_created_at_idx")
+    @@map("payment_transactions")
+  }
+
+  /// A short-lived, server-computed price promise for a plan change. Expires so a
+  /// user cannot hold a stale favourable amount open across a price change.
+  model ProrationQuote {
+    id                         String                        @id @onCreate(cuid(2))
+    userId                     String                        @map("user_id")
+    subscriptionId             String                        @map("subscription_id")
+    currentPlanId              String                        @map("current_plan_id")
+    currentPlanSlug            String                        @map("current_plan_slug")
+    currentPlanPriceVersionId  String                        @map("current_plan_price_version_id")
+    currentAmountMinor         Int                           @map("current_amount_minor")
+    targetPlanId               String                        @map("target_plan_id")
+    targetPlanSlug             String                        @map("target_plan_slug")
+    targetPlanPriceVersionId   String                        @map("target_plan_price_version_id")
+    targetAmountMinor          Int                           @map("target_amount_minor")
+    targetBillingInterval      String                        @map("target_billing_interval")
+    currency                   String
+    effectiveAt                DateTime(storage: timestamp)  @map("effective_at")
+    /// Scaled integer (PRORATION_RATIO_SCALE). Never a float.
+    remainingRatioScaled       Int                           @map("remaining_ratio_scaled")
+    unusedCurrentCreditMinor   Int                           @map("unused_current_credit_minor")
+    targetRemainingChargeMinor Int                           @map("target_remaining_charge_minor")
+    amountDueMinor             Int                           @map("amount_due_minor")
+    /// True for a downgrade, which defers to period end rather than charging now.
+    isScheduledForPeriodEnd    Boolean                       @default(false) @map("is_scheduled_for_period_end")
+    scheduledEffectiveAt       DateTime(storage: timestamp)? @map("scheduled_effective_at")
+    status                     String
+    expiresAt                  DateTime(storage: timestamp)  @map("expires_at")
+    consumedAt                 DateTime(storage: timestamp)? @map("consumed_at")
+    createdAt                  DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt                  DateTime(storage: timestamp)  @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    subscription               Subscription                  @relation(fields: [subscriptionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+    @@index([userId], map: "proration_quotes_user_id_idx")
+    @@index([subscriptionId], map: "proration_quotes_subscription_id_idx")
+    @@index([status], map: "proration_quotes_status_idx")
+    @@index([expiresAt], map: "proration_quotes_expires_at_idx")
+    @@map("proration_quotes")
+  }
+
+  /// One durable execution of the billing reconciliation sweep. Counts make a
+  /// partial batch observable without retaining gateway response bodies.
+  model ReconciliationRun {
+    id               String                        @id @onCreate(cuid(2))
+    status           String
+    scannedCount     Int                           @default(0) @map("scanned_count")
+    repairedCount    Int                           @default(0) @map("repaired_count")
+    quarantinedCount Int                           @default(0) @map("quarantined_count")
+    unprocessedCount Int                           @default(0) @map("unprocessed_count")
+    startedAt        DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("started_at")
+    completedAt      DateTime(storage: timestamp)? @map("completed_at")
+    /// Sanitized machine code only. Never a gateway body or stack trace.
+    errorCode        String?                       @map("error_code")
+    createdAt        DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt        DateTime(storage: timestamp)  @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    divergences      ReconciliationDivergence[]
+
+    @@index([status], map: "reconciliation_runs_status_idx")
+    @@index([startedAt], map: "reconciliation_runs_started_at_idx")
+    @@map("reconciliation_runs")
+  }
+
+  /// A classified difference between local billing state and an authoritative
+  /// provider read. Stable status facts only: no payer data or provider payloads.
+  model ReconciliationDivergence {
+    id             String                        @id @onCreate(cuid(2))
+    runId          String                        @map("run_id")
+    entityType     String                        @map("entity_type")
+    entityId       String                        @map("entity_id")
+    gateway        String
+    classification String
+    localStatus    String                        @map("local_status")
+    providerStatus String?                       @map("provider_status")
+    resolution     String
+    repairedAt     DateTime(storage: timestamp)? @map("repaired_at")
+    createdAt      DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("created_at")
+    run            ReconciliationRun             @relation(fields: [runId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "reconciliation_divergences_run_id_entity_type_entity_id_classif")
+
+    @@index([runId, entityType, entityId, classification], map: "reconciliation_divergences_run_id_entity_type_entity_id_classif", unique: true)
+    @@index([entityType, entityId], map: "reconciliation_divergences_entity_type_entity_id_idx")
+    @@index([classification], map: "reconciliation_divergences_classification_idx")
+    @@index([resolution], map: "reconciliation_divergences_resolution_idx")
+    @@map("reconciliation_divergences")
+  }
+
+  /// One operator-requested or provider-reported refund.
+  ///
+  /// A PENDING row reserves its amount before the provider call. PostgreSQL locks
+  /// the captured transaction and rejects any reservation whose aggregate would
+  /// exceed the charge, so two replicas cannot over-refund under concurrency.
+  model Refund {
+    id                     String                                @id @onCreate(cuid(2))
+    paymentTransactionId   String                                @map("payment_transaction_id")
+    subscriptionId         String?                               @map("subscription_id")
+    invoiceId              String?                               @map("invoice_id")
+    userId                 String                                @map("user_id")
+    requestedByUserId      String                                @map("requested_by_user_id")
+    gateway                String
+    status                 pg.enum(RefundStatus)
+    amountMinor            Int                                   @map("amount_minor")
+    currency               String
+    providerAmountMinor    Int                                   @map("provider_amount_minor")
+    providerCurrency       String                                @map("provider_currency")
+    idempotencyKey         String                                @map("idempotency_key")
+    providerIdempotencyKey String                                @map("provider_idempotency_key")
+    providerRefundId       String?                               @map("provider_refund_id")
+    reason                 String(storage: varchar, length: 500)
+    failureCode            String?                               @map("failure_code")
+    automatic              Boolean                               @default(false)
+    attempts               Int                                   @default(0)
+    nextAttemptAt          DateTime(storage: timestamp)?         @map("next_attempt_at")
+    completedAt            DateTime(storage: timestamp)?         @map("completed_at")
+    createdAt              DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt              DateTime(storage: timestamp)          @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    resolution             RefundResolution?
+    paymentTransaction     PaymentTransaction                    @relation(fields: [paymentTransactionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+    subscription           Subscription?                         @relation(fields: [subscriptionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+    invoice                Invoice?                              @relation(fields: [invoiceId], references: [id], onDelete: Restrict, onUpdate: Cascade, index: false)
+
+    @@index([requestedByUserId, idempotencyKey], map: "refunds_requested_by_user_id_idempotency_key_key", unique: true)
+    @@index([gateway, providerRefundId], map: "refunds_gateway_provider_refund_id_key", unique: true)
+    @@index([paymentTransactionId], map: "refunds_payment_transaction_id_idx")
+    @@index([subscriptionId], map: "refunds_subscription_id_idx")
+    @@index([userId], map: "refunds_user_id_idx")
+    @@index([status], map: "refunds_status_idx")
+    @@index([automatic, status, nextAttemptAt], map: "refunds_automatic_status_next_attempt_at_idx")
+    @@index([createdAt], map: "refunds_created_at_idx")
+    @@map("refunds")
+  }
+
+  model RefundResolution {
+    id                String                                @id @onCreate(cuid(2))
+    refundId          String                                @map("refund_id")
+    resolvedByUserId  String                                @map("resolved_by_user_id")
+    outcome           String
+    providerReference String?                               @map("provider_reference")
+    note              String(storage: varchar, length: 500)
+    createdAt         DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @map("created_at")
+    refund            Refund                                @relation(fields: [refundId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+    @@index([refundId], map: "refund_resolutions_refund_id_key", unique: true)
+    @@map("refund_resolutions")
+  }
+
+  /// Run-once seeding history.
+  ///
+  /// A seeder is identified by (name, version). Once a row reaches COMPLETED it
+  /// never runs again, so restarting a container or scaling to N replicas cannot
+  /// re-apply data to production. The checksum records the seeder's content at
+  /// the time it ran: if the file is later edited WITHOUT bumping the version,
+  /// startup aborts loudly rather than silently applying different data.
+  ///
+  /// Concurrency is handled one level up — ReleaseBootstrapService takes a
+  /// PostgreSQL advisory lock before consulting this table, so exactly one
+  /// replica evaluates and applies while the others wait and observe the result.
+  model SeedExecution {
+    id          String                        @id @onCreate(cuid(2))
+    name        String
+    version     Int
+    checksum    String
+    status      String
+    startedAt   DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("started_at")
+    completedAt DateTime(storage: timestamp)? @map("completed_at")
+    /// Sanitized failure reason. Never a stack trace or a provider payload.
+    error       String?
+    createdAt   DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt   DateTime(storage: timestamp)  @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+    @@index([name, version], map: "seed_executions_name_version_key", unique: true)
+    @@index([name], map: "seed_executions_name_idx")
+    @@index([status], map: "seed_executions_status_idx")
+    @@map("seed_executions")
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // Admin-tunable settings registry (rule 76, ADR-295, ADR-297)
+  // ─────────────────────────────────────────────────────────────────────────────
+  //
+  // One row per key whose value an admin changed or that the boot seeder inserted (INSERT ... ON CONFLICT DO NOTHING,
+  // never an upsert). `value` is the canonical text of the number and is validated against the definition in code on
+  // every read; an out-of-range stored value is refused and reported, never clamped. `version` starts at 1 and is the
+  // compare-and-set token of every write. `defaultHash` is the hash of the default the row was seeded with, so a later
+  // change of the default shows up as drift. Reset deletes the row.
+  //
+  // The actor is an opaque auth-service user id with NO foreign key (this database never joins to auth's). Account
+  // erasure nulls it (account-deletion `anonymiseLedger`), the same end state as auth's ON DELETE SET NULL (ADR-293).
+  model TunableSetting {
+    id              String                                @id @onCreate(cuid(2))
+    key             String(storage: varchar, length: 128)
+    value           String
+    version         Int                                   @default(1)
+    defaultHash     String(storage: varchar, length: 64)? @map("default_hash")
+    updatedAt       DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    updatedByUserId String?                               @map("updated_by_user_id")
+
+    @@index([key], map: "tunable_settings_key_key", unique: true)
+    @@map("tunable_settings")
+  }
+
+  // Append-only: one row per admin change or reset, written in the same transaction as the change. Never updated or
+  // deleted by code, except that account erasure nulls `actor_user_id`.
+  model TunableSettingHistory {
+    id          String                                @id @onCreate(cuid(2))
+    key         String(storage: varchar, length: 128)
+    action      String(storage: varchar, length: 16)
+    oldValue    String?                               @map("old_value")
+    newValue    String?                               @map("new_value")
+    version     Int
+    reason      String(storage: varchar, length: 500)
+    actorUserId String?                               @map("actor_user_id")
+    createdAt   DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @map("created_at")
+
+    @@index([key, createdAt], map: "tunable_setting_history_key_created_at_idx")
+    @@index([actorUserId], map: "tunable_setting_history_actor_user_id_idx")
+    @@map("tunable_setting_history")
+  }
+
+  /// An inbound gateway webhook.
+  ///
+  /// The row is written BEFORE any business state changes, so a replay is caught
+  /// by the unique index rather than by re-running handlers and hoping they are
+  /// idempotent.
+  model WebhookEvent {
+    id                    String                        @id @onCreate(cuid(2))
+    gateway               String
+    /// The gateway's own event id.
+    providerEventId       String                        @map("provider_event_id")
+    eventType             String                        @map("event_type")
+    /// SHA-256 of the raw body. Proves duplicate delivery without retaining a
+    /// payload that may contain payer details.
+    payloadHash           String                        @map("payload_hash")
+    /// Result of constant-time signature/HMAC verification.
+    signatureValid        Boolean                       @map("signature_valid")
+    status                String
+    attempts              Int                           @default(0)
+    receivedAt            DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("received_at")
+    processedAt           DateTime(storage: timestamp)? @map("processed_at")
+    /// Sanitized machine code only.
+    errorCode             String?                       @map("error_code")
+    /// What the handler acted on, for reconciliation.
+    relatedSubscriptionId String?                       @map("related_subscription_id")
+    relatedTransactionId  String?                       @map("related_transaction_id")
+    createdAt             DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt             DateTime(storage: timestamp)  @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+    @@index([gateway, providerEventId], map: "webhook_events_gateway_provider_event_id_key", unique: true)
+    @@index([status], map: "webhook_events_status_idx")
+    @@index([receivedAt], map: "webhook_events_received_at_idx")
+    @@index([eventType], map: "webhook_events_event_type_idx")
+    @@map("webhook_events")
+  }
+
+  native_enum CheckoutSessionPurpose {
+    NEW_SUBSCRIPTION = "NEW_SUBSCRIPTION"
+    UPGRADE = "UPGRADE"
+    RENEWAL = "RENEWAL"
+    PAYMENT_METHOD_SETUP = "PAYMENT_METHOD_SETUP"
+    /// One-off purchase of PAYG connector credit. The third purpose CLASS, not
+    /// the fifth member: no plan fields (like PAYMENT_METHOD_SETUP) but a real
+    /// amount (like a subscription), so it needs its own branch of
+    /// `checkout_sessions_purpose_fields_check`. ADR-083 amends ADR-066.
+    CREDIT_TOPUP = "CREDIT_TOPUP"
+  }
+
+  native_enum RefundStatus {
+    PENDING = "PENDING"
+    SUCCEEDED = "SUCCEEDED"
+    FAILED = "FAILED"
+  }
+
+  native_enum InvoiceDeliveryStatus {
+    PENDING = "PENDING"
+    DELIVERED = "DELIVERED"
+    FAILED = "FAILED"
+  }
+}

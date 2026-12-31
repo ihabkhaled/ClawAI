@@ -11,6 +11,7 @@ import {
   storedRow,
 } from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { ResearchWorkflowKind } from '../../../../common/enums/research-workflow-kind.enum';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import { ResearchSourceRepository } from '../../repositories/research-source.repository';
 import { ResearchEvidenceStoreService } from '../research-evidence-store.service';
 import { ResearchSourceRetentionService } from '../research-source-retention.service';
@@ -106,7 +107,7 @@ describe('ResearchEvidenceStoreService', () => {
 describe('ResearchSourceRepository', () => {
   it('scopes thread reads by user AND thread, newest first', async () => {
     const findMany = vi.fn().mockResolvedValue([]);
-    const repo = new ResearchSourceRepository({ researchSource: { findMany } } as never);
+    const repo = new ResearchSourceRepository(prismaDouble({ researchSource: { findMany } }));
     const since = new Date(0);
 
     await repo.findRecentByThread('u1', 't1', since, 50);
@@ -121,9 +122,11 @@ describe('ResearchSourceRepository', () => {
   it('creates many and deletes by age, returning counts', async () => {
     const createMany = vi.fn().mockResolvedValue({ count: 3 });
     const deleteMany = vi.fn().mockResolvedValue({ count: 4 });
-    const repo = new ResearchSourceRepository({
-      researchSource: { createMany, deleteMany },
-    } as never);
+    const repo = new ResearchSourceRepository(
+      prismaDouble({
+        researchSource: { createMany, deleteMany },
+      }),
+    );
     const cutoff = new Date(1);
 
     await expect(repo.createMany([])).resolves.toBe(3);

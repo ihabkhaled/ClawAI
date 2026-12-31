@@ -109,8 +109,8 @@ function setup(rows: RunnerRow[] = [row()]) {
       ),
     create: vi
       .fn()
-      .mockImplementation((data: { session: { connect: { id: string } } }) =>
-        Promise.resolve({ id: 'job-1', sessionId: data.session.connect.id }),
+      .mockImplementation((data: { sessionId: string }) =>
+        Promise.resolve({ id: 'job-1', sessionId: data.sessionId }),
       ),
   };
   const manager = {
@@ -266,7 +266,7 @@ describe('RunnerService', () => {
       expect(job?.sessionId).toBe('runner-1');
       expect(commandRepo.create).toHaveBeenCalledWith(
         expect.objectContaining({
-          session: { connect: { id: 'runner-1' } },
+          sessionId: 'runner-1',
           userId: 'user-1',
           kind: 'PROMPT',
           command: 'Summarise open TODOs',

@@ -1,6 +1,7 @@
 import { LiveSessionState } from '../../../../generated/prisma';
 import { LiveCoverageRepository } from '../live-coverage.repository';
 import { LiveSessionRepository } from '../live-session.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 function prisma() {
   return {
@@ -14,7 +15,11 @@ function prisma() {
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
     liveProcessingRun: { findUnique: vi.fn() },
-    liveSessionCoverage: { findFirst: vi.fn(), update: vi.fn(), create: vi.fn() },
+    liveSessionCoverage: {
+      findFirst: vi.fn(),
+      update: vi.fn().mockResolvedValue({ id: 'c1' }),
+      create: vi.fn(),
+    },
   };
 }
 
@@ -41,7 +46,7 @@ describe('LiveSessionRepository', () => {
       };
       const db = { $transaction: vi.fn((work: (client: unknown) => unknown) => work(tx)) };
       await expect(
-        new LiveSessionRepository(db as never).createWithinLimit({ userId: 'u1' } as never, 2),
+        new LiveSessionRepository(prismaDouble(db)).createWithinLimit({ userId: 'u1' } as never, 2),
       ).resolves.toEqual(expected);
       expect(order).toEqual(expected === null ? ['lock', 'count'] : ['lock', 'count', 'create']);
       expect(JSON.stringify(tx.$executeRaw.mock.calls)).toContain('live:sessions:user:u1');
@@ -53,8 +58,8 @@ describe('LiveSessionRepository', () => {
 
   it('scopes owned reads by user', async () => {
     const db = prisma();
-    await new LiveSessionRepository(db as never).findOwned('s1', 'u1');
-    expect(db.liveViewerSession.findFirst).toHaveBeenCalledWith({
+    await new LiveSessionRepository(prismaDouble(db)).findOwned('s1', 'u1');
+    expect(db.liveViewerSession.findUnique).toHaveBeenCalledWith({
       where: { id: 's1', userId: 'u1' },
     });
   });
@@ -62,7 +67,7 @@ describe('LiveSessionRepository', () => {
   it('fences the heartbeat write on the expected state and increments pending atomically', async () => {
     const db = prisma();
     const at = new Date();
-    const applied = await new LiveSessionRepository(db as never).recordHeartbeat('s1', {
+    const applied = await new LiveSessionRepository(prismaDouble(db)).recordHeartbeat('s1', {
       expectedState: LiveSessionState.ACTIVE,
       state: LiveSessionState.ACTIVE,
       lastHeartbeatAt: at,
@@ -83,7 +88,7 @@ describe('LiveSessionRepository', () => {
 
   it('detaches once and finds stale open sessions with a run', async () => {
     const db = prisma();
-    const repository = new LiveSessionRepository(db as never);
+    const repository = new LiveSessionRepository(prismaDouble(db));
     await expect(repository.markDetached('s1', new Date())).resolves.toBe(true);
     const before = new Date();
     await repository.findStale(before, 100);
@@ -103,7 +108,7 @@ describe('LiveSessionRepository', () => {
 
   it('counts only open sessions toward the concurrency limit', async () => {
     const db = prisma();
-    await new LiveSessionRepository(db as never).countOpen('u1');
+    await new LiveSessionRepository(prismaDouble(db)).countOpen('u1');
     const where = db.liveViewerSession.count.mock.calls[0]?.[0].where;
     expect(where.state.in).not.toContain(LiveSessionState.DETACHED);
     expect(where.state.in).not.toContain(LiveSessionState.UNSUPPORTED);
@@ -113,7 +118,7 @@ describe('LiveSessionRepository', () => {
 describe('LiveCoverageRepository', () => {
   it('reads the latest interval of the session on the run and writes intervals', async () => {
     const db = prisma();
-    const repository = new LiveCoverageRepository(db as never);
+    const repository = new LiveCoverageRepository(prismaDouble(db));
     await repository.latest('s1', 'r1');
     expect(db.liveSessionCoverage.findFirst).toHaveBeenCalledWith(
       expect.objectContaining({ where: { sessionId: 's1', runId: 'r1' } }),

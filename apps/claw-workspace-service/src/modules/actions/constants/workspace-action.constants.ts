@@ -1,9 +1,4 @@
-export const CONNECTOR_SELECT = {
-  id: true,
-  name: true,
-  provider: true,
-  status: true,
-} as const;
+export const CONNECTOR_FIELDS = ['id', 'name', 'provider', 'status'] as const;
 
 /**
  * Per-user budget for saving or editing an action draft (a minute). An upload draft costs a virus scan through

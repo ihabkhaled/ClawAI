@@ -389,7 +389,7 @@ describe('which searches a job runs', () => {
         accessMethod: 'SITE_SEARCH',
         category,
         domains: [domain],
-      }) as ResearchPlatform;
+      }) as unknown as ResearchPlatform;
     const sites = sitePlatformsOf([
       platform('shop.example', 'COMMERCE'),
       platform('news.example', 'NEWS'),

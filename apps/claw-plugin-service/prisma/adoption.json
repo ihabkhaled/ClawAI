@@ -1,0 +1,15 @@
+{
+  "prisma7Migrations": [
+    "20261013180000_plugins_init",
+    "20261014090000_plugin_installs",
+    "20261014180000_mcp_servers_and_invoke",
+    "20261015110000_plugins_consent_card",
+    "20261015120000_plugins_admin_catalog",
+    "20261015130000_plugins_import",
+    "20261015200000_plugins_consent_idempotent",
+    "20261210120000_plugins_oauth_and_retention",
+    "20261223150000_platform_connections",
+    "20261223160000_run_ledger",
+    "20261223170000_plugin_tool_permission_granted_risk"
+  ]
+}

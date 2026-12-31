@@ -39,7 +39,7 @@ export class PasswordResetManager {
     );
 
     await this.resetRepository.create({
-      user: { connect: { id: user.id } },
+      userId: user.id,
       tokenHash,
       expiresAt,
     });

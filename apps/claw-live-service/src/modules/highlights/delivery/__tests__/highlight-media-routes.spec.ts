@@ -27,6 +27,7 @@ import {
 } from '../../jobs/__tests__/fixtures/highlight-fake-table.fixture';
 import { HIGHLIGHT_CLIP_STORE_ROOT } from '../constants/highlight-delivery.constants';
 import { HighlightDeliveryModule } from '../highlight-delivery.module';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const SECRET = 'unit-test-signing-value-0123456789-abcdef';
 const BODY = '0123456789';
@@ -77,7 +78,7 @@ class TestAuthGuard implements CanActivate {
 @Global()
 @Module({
   providers: [
-    { provide: PrismaService, useValue: prisma },
+    { provide: PrismaService, useValue: prismaDouble(prisma) },
     {
       provide: ENTITLEMENTS_ADAPTER,
       useValue: {

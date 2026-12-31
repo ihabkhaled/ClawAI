@@ -16,7 +16,6 @@
       "name": "claw-agent-service",
       "scripts": [
         "build",
-        "db:reset",
         "dev",
         "format",
         "format:check",
@@ -120,7 +119,6 @@
       "name": "claw-chat-service",
       "scripts": [
         "build",
-        "db:reset",
         "dev",
         "format",
         "format:check",
@@ -188,7 +186,6 @@
       "name": "claw-connector-service",
       "scripts": [
         "build",
-        "db:reset",
         "dev",
         "format",
         "format:check",
@@ -260,6 +257,7 @@
         "lint",
         "lint:fix",
         "lint:strict",
+        "migrate",
         "migrate:dev",
         "prisma:generate",
         "start",
@@ -394,6 +392,7 @@
         "lint",
         "lint:fix",
         "lint:strict",
+        "migrate",
         "migrate:dev",
         "prisma:generate",
         "start",
@@ -493,6 +492,8 @@
         "lint",
         "lint:fix",
         "lint:strict",
+        "migrate",
+        "migrate:dev",
         "prisma:generate",
         "seed:catalog",
         "start",
@@ -560,6 +561,8 @@
         "lint",
         "lint:fix",
         "lint:strict",
+        "migrate",
+        "migrate:dev",
         "prisma:generate",
         "seed:catalog",
         "start",
@@ -588,7 +591,6 @@
       "name": "claw-payment-service",
       "scripts": [
         "build",
-        "db:reset",
         "dev",
         "format",
         "format:check",
@@ -655,7 +657,6 @@
       "name": "claw-research-service",
       "scripts": [
         "build",
-        "db:reset",
         "dev",
         "format",
         "format:check",
@@ -691,7 +692,6 @@
       "name": "claw-routing-service",
       "scripts": [
         "build",
-        "db:reset",
         "dev",
         "format",
         "format:check",
@@ -855,7 +855,6 @@
       "name": "claw-workspace-service",
       "scripts": [
         "build",
-        "db:reset",
         "dev",
         "format",
         "format:check",

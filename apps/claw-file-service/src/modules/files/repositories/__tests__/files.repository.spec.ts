@@ -3,10 +3,28 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { FilesRepository } from '../files.repository';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { FileIngestionStatus } from '../../../../generated/prisma';
-import {
-  effectiveIngestionStatusWhere,
-  placeholderRowWhere,
-} from '../../utilities/effective-ingestion-filter.utility';
+import { FILE_METADATA_COLUMNS, FILE_ROW_COLUMNS } from '../../constants/file-columns.constants';
+import type { FileCondition } from '../../types/file-columns.types';
+import { effectiveIngestionStatusWhere } from '../../utilities/effective-ingestion-filter.utility';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
+
+const columns = (names: readonly string[]): Record<string, boolean> =>
+  Object.fromEntries(names.map((name) => [name, true]));
+
+/** What the test double records for a condition on its own. */
+async function whereFor(condition: FileCondition): Promise<object> {
+  let recorded = {};
+  const prisma = prismaDouble({
+    file: {
+      findMany: (args: { where: object }) => {
+        recorded = args.where;
+        return [];
+      },
+    },
+  });
+  await prisma.orm.public.File.where(condition).all();
+  return recorded;
+}
 
 describe('FilesRepository', () => {
   let repository: FilesRepository;
@@ -42,7 +60,7 @@ describe('FilesRepository', () => {
     // The account lock and tombstone read every write makes (ADR-266): nobody is deleted here.
     const inner = {
       ...prismaMock,
-      $executeRaw: vi.fn().mockResolvedValue(1),
+      $queryRaw: vi.fn().mockResolvedValue([]),
       deletedAccount: { count: vi.fn().mockResolvedValue(0) },
     };
     const client = {
@@ -50,7 +68,7 @@ describe('FilesRepository', () => {
       $transaction: async (task: (transaction: unknown) => unknown) => task(inner),
     };
     const module: TestingModule = await Test.createTestingModule({
-      providers: [FilesRepository, { provide: PrismaService, useValue: client }],
+      providers: [FilesRepository, { provide: PrismaService, useValue: prismaDouble(client) }],
     }).compile();
 
     repository = module.get<FilesRepository>(FilesRepository);
@@ -80,7 +98,10 @@ describe('FilesRepository', () => {
         content: 'YWJj',
       };
       await repository.create(data as never);
-      expect(prismaMock.file.create).toHaveBeenCalledWith({ data, omit: { content: true } });
+      expect(prismaMock.file.create).toHaveBeenCalledWith({
+        data,
+        select: columns(FILE_ROW_COLUMNS),
+      });
     });
 
     it('saveExtractionResult selects the id alone', async () => {
@@ -108,7 +129,7 @@ describe('FilesRepository', () => {
       });
       expect(prismaMock.file.create).toHaveBeenCalledWith({
         data: { userId: 'u1', parentFileId: 'p1', isExtracted: true, archivePath: 'dir/a.txt' },
-        omit: { content: true },
+        select: columns(FILE_ROW_COLUMNS),
       });
     });
 
@@ -144,7 +165,7 @@ describe('FilesRepository', () => {
     await repository.findById('f1', { metadataOnly: true });
     expect(prismaMock.file.findUnique).toHaveBeenCalledWith({
       where: { id: 'f1' },
-      omit: { content: true, extractedText: true },
+      select: columns(FILE_METADATA_COLUMNS),
     });
   });
 
@@ -152,7 +173,7 @@ describe('FilesRepository', () => {
     await repository.findRowById('f1');
     expect(prismaMock.file.findUnique).toHaveBeenCalledWith({
       where: { id: 'f1' },
-      omit: { content: true },
+      select: columns(FILE_ROW_COLUMNS),
     });
   });
 
@@ -170,7 +191,13 @@ describe('FilesRepository', () => {
       prismaMock.file.findMany.mockResolvedValue([{ id: 'f2' }]);
       await expect(repository.findPlaceholderIds(['f1', 'f2'])).resolves.toEqual(new Set(['f2']));
       expect(prismaMock.file.findMany).toHaveBeenCalledWith({
-        where: { AND: [{ id: { in: ['f1', 'f2'] } }, placeholderRowWhere()] },
+        where: {
+          id: { in: ['f1', 'f2'] },
+          OR: [
+            { mimeType: { startsWith: 'video/' }, extractedText: { startsWith: '[Video file: ' } },
+            { mimeType: { startsWith: 'audio/' }, extractedText: { startsWith: '[Audio file: ' } },
+          ],
+        },
         select: { id: true },
       });
     });
@@ -301,7 +328,9 @@ describe('FilesRepository', () => {
       expect(args.orderBy).toEqual({ createdAt: 'desc' });
       // The list never reads the stored bytes or the text: a 45 MB text upload is stored whole as
       // both, and one page of them took the service to 5 GB (stress test 2026-11-29).
-      expect(args.omit).toEqual({ content: true, extractedText: true });
+      expect(args.select).toEqual(columns(FILE_METADATA_COLUMNS));
+      expect(args.select).not.toHaveProperty('content');
+      expect(args.select).not.toHaveProperty('extractedText');
     });
 
     it('applies the ingestionStatus filter as the EFFECTIVE status, not the stored column', async () => {
@@ -315,9 +344,10 @@ describe('FilesRepository', () => {
       expect(argsCall).toBeDefined();
       const args = argsCall?.[0];
       expect(args.where.ingestionStatus).toBeUndefined();
-      expect(args.where.AND).toEqual([
-        effectiveIngestionStatusWhere(FileIngestionStatus.PROCESSING, now),
-      ]);
+      expect(args.where).toMatchObject(
+        await whereFor(effectiveIngestionStatusWhere(FileIngestionStatus.PROCESSING, now)),
+      );
+      expect(args.where.OR).toBeDefined();
       expect(args.where.userId).toBe('u1');
     });
 

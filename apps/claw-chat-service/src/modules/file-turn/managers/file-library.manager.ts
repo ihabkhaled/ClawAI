@@ -7,7 +7,6 @@ import {
   FileMissing,
 } from '@claw/shared-types';
 
-import type { Prisma } from '../../../generated/prisma';
 import { DELIVERED_FILE_IDS_METADATA_KEY } from '../../chat-messages/constants/link-file.constants';
 import { ChatMessagesRepository } from '../../chat-messages/repositories/chat-messages.repository';
 import type { LinkFileReply } from '../../chat-messages/types/link-file-turn.types';
@@ -39,6 +38,7 @@ import {
   questionReply,
 } from '../utilities/file-turn-reply.utility';
 import { deleteCardOf } from '../utilities/file-turn-state.utility';
+import type { InputJsonValue } from '../../../common/types/database-json.types';
 
 /**
  * The user's stored files: finding them, deleting them after a yes, and preparing one to be sent.
@@ -249,7 +249,7 @@ export class FileLibraryManager {
     const metadata = {
       ...(open.message.metadata as object),
       [FILE_DELETE_METADATA_KEY]: card,
-    } as unknown as Prisma.InputJsonValue;
+    } as unknown as InputJsonValue;
     if (held === null) {
       // Another click may hold the token: what it did is what the card says.
       const closed = await this.messages.closeFileDelete(id, metadata);

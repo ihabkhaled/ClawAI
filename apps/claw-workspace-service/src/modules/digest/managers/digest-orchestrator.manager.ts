@@ -1,3 +1,4 @@
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable, Logger } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 
@@ -81,9 +82,9 @@ export class DigestOrchestratorManager {
   }
 
   private async runForScope(scope: DigestScope): Promise<void> {
-    const candidates = await this.prisma.userDigestPreference.findMany({
-      where: scope === 'DAILY' ? { dailyEnabled: true } : { weeklyEnabled: true },
-    });
+    const candidates = await this.prisma.orm.public.UserDigestPreference.where(
+      scope === 'DAILY' ? { dailyEnabled: true } : { weeklyEnabled: true },
+    ).all();
     const now = new Date();
     let processed = 0;
     for (const pref of candidates) {
@@ -98,10 +99,12 @@ export class DigestOrchestratorManager {
       }
       try {
         await this.buildAndExtract(pref.userId, scope, now);
-        await this.prisma.userDigestPreference.update({
-          where: { userId: pref.userId },
-          data: scope === 'DAILY' ? { lastDailyAt: now } : { lastWeeklyAt: now },
-        });
+        requireRow(
+          await this.prisma.orm.public.UserDigestPreference.where({
+            userId: pref.userId,
+          }).updateFirst(scope === 'DAILY' ? { lastDailyAt: now } : { lastWeeklyAt: now }),
+          'UserDigestPreference',
+        );
         processed++;
       } catch (error) {
         this.logger.warn(

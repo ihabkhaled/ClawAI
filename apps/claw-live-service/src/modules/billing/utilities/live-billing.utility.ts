@@ -1,7 +1,4 @@
-import {
-  LIVE_BLOCK_KEY_PREFIX,
-  PRISMA_UNIQUE_VIOLATION,
-} from '../constants/live-billing.constants';
+import { LIVE_BLOCK_KEY_PREFIX } from '../constants/live-billing.constants';
 
 /** `live:<sessionId>:<blockIndex>` — the LiveUsageCharge key and the PAYG requestId. */
 export function liveBlockKey(sessionId: string, blockIndex: number): string {
@@ -32,14 +29,4 @@ export function withinSpendingCap(spent: bigint, cost: bigint, cap: bigint | nul
 export function spendingCapLeft(spent: bigint, cap: bigint | null): bigint | null {
   if (cap === null) return null;
   return cap > spent ? cap - spent : 0n;
-}
-
-/** Prisma's unique-constraint violation: the idempotency key was already written. */
-export function isUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'code' in error &&
-    (error as { code: unknown }).code === PRISMA_UNIQUE_VIOLATION
-  );
 }

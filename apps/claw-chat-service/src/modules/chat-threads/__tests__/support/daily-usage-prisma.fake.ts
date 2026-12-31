@@ -118,21 +118,17 @@ export function createDailyUsagePrismaFake(): DailyUsagePrismaFake {
   };
 
   const chatDailyUsage = {
-    findUnique: async ({ where }: { where: { userId_day_kind: UsageKey } }) => {
+    findUnique: async ({ where }: { where: UsageKey }) => {
       await tick();
-      const row = findUsage(where.userId_day_kind);
+      const row = findUsage(where);
       return row === undefined ? null : { ...row };
     },
-    upsert: async (args: {
-      where: { userId_day_kind: UsageKey };
-      create: UsageRow;
-      update: { used: number };
-    }) => {
+    upsert: async (args: { where: UsageKey; create: UsageRow; update: { used: number } }) => {
       await tick();
-      const row = findUsage(args.where.userId_day_kind);
+      const row = findUsage(args.where);
       if (row === undefined) usage.push({ ...args.create });
       else row.used = args.update.used;
-      return findUsage(args.where.userId_day_kind);
+      return findUsage(args.where);
     },
     updateMany: async (args: {
       where: UsageKey & { used: { gt: number } };

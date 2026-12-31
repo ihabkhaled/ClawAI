@@ -1,4 +1,4 @@
-import { Prisma } from '../../../generated/prisma';
+import { sqlFragment } from '../utilities/sql-fragment.utility';
 
 /** Hard ceiling on a requested range, in days. A wider window is rejected, never clamped. */
 export const ADMIN_USAGE_MAX_RANGE_DAYS = 90;
@@ -33,7 +33,7 @@ export const ADMIN_USAGE_OVERVIEW_DEFAULT_DAYS = 1;
  * figure when there is one, else the reservation estimate: one expression so
  * every query agrees on what "cost" means.
  */
-export const USAGE_SUMS_SQL = Prisma.sql`
+export const USAGE_SUMS_SQL = sqlFragment`
   COUNT(*)::int AS requests,
   COALESCE(SUM(raw_input_tokens + raw_cached_tokens + raw_cache_write_tokens), 0)::bigint AS input_tokens,
   COALESCE(SUM(raw_output_tokens + raw_reasoning_tokens), 0)::bigint AS output_tokens,
@@ -46,3 +46,20 @@ export const ADMIN_USAGE_UNKNOWN_WORKFLOW = 'UNKNOWN';
 
 export const MS_PER_HOUR = 3_600_000;
 export const MS_PER_DAY = 86_400_000;
+
+/** The columns of `USAGE_SUMS_SQL`, with the codec that decodes each one. */
+export const USAGE_SUMS_ROW = {
+  requests: 'pg/int4@1',
+  input_tokens: 'pg/int8@1',
+  output_tokens: 'pg/int8@1',
+  weighted_tokens: 'pg/int8@1',
+  cost_micro_usd: 'pg/text@1',
+  tool_calls: 'pg/int8@1',
+} as const;
+
+/** The credit-connector counters of a window or of one model line. */
+export const USAGE_CREDIT_ROW = {
+  credit_requests: 'pg/int4@1',
+  free_requests: 'pg/int4@1',
+  wallet_micro_usd: 'pg/text@1',
+} as const;

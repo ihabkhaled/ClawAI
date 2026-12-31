@@ -1,15 +1,14 @@
-import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
-  PrismaClient,
   ResearchJobBilling,
   ResearchJobOrigin,
   ResearchJobStatus,
 } from '../../../generated/prisma';
-import type { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
+import { createPrismaDatabase, type PrismaDatabase } from '../../../generated/prisma/client';
 import { listDeepJobsSchema } from '../dto/deep-job-list.dto';
 import { ResearchJobListRepository } from '../repositories/research-job-list.repository';
+import type { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 
 /**
  * The job list against a REAL PostgreSQL that has the research migrations applied (full text, trigrams, generated
@@ -32,7 +31,7 @@ const topics = [
 ];
 
 describe.skipIf(URL === undefined)('ResearchJobListRepository against PostgreSQL', () => {
-  let prisma: PrismaClient;
+  let prisma: PrismaDatabase;
   let repo: ResearchJobListRepository;
 
   const ask = (query: Record<string, unknown>, userId = ME) =>
@@ -41,9 +40,9 @@ describe.skipIf(URL === undefined)('ResearchJobListRepository against PostgreSQL
     (await ask({ limit: '100', ...query }, userId)).rows.map((row) => row.topic);
 
   beforeAll(async () => {
-    prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: URL ?? '' }) });
+    prisma = createPrismaDatabase(URL ?? '');
     repo = new ResearchJobListRepository(prisma as unknown as PrismaService);
-    await prisma.researchJob.deleteMany({ where: { userId: { in: [ME, OTHER] } } });
+    await prisma.orm.public.ResearchJob.where((job) => job.userId.in([ME, OTHER])).deleteAndCount();
     const base = {
       maxQueries: 10,
       maxPages: 10,
@@ -51,8 +50,8 @@ describe.skipIf(URL === undefined)('ResearchJobListRepository against PostgreSQL
       planState: {},
       expiresAt: new Date(Date.now() + 86_400_000),
     };
-    await prisma.researchJob.createMany({
-      data: topics.map((topic, index) => ({
+    await prisma.orm.public.ResearchJob.createAndCount(
+      topics.map((topic, index) => ({
         ...base,
         id: `it-${String(index)}`,
         runId: `it-run-${String(index)}`,
@@ -66,31 +65,32 @@ describe.skipIf(URL === undefined)('ResearchJobListRepository against PostgreSQL
         reportMarkdown: index === 6 ? '# report' : null,
         createdAt: new Date(Date.UTC(2026, 0, 1 + index)),
       })),
-    });
-    await prisma.researchJob.createMany({
-      data: [
-        {
-          ...base,
-          id: 'it-gone',
-          runId: 'it-run-gone',
-          userId: ME,
-          topic: 'deleted solar job',
-          deletedAt: new Date(),
-        },
-        {
-          ...base,
-          id: 'it-theirs',
-          runId: 'it-run-theirs',
-          userId: OTHER,
-          topic: 'solar energy of someone else',
-        },
-      ],
-    });
+    );
+    // Each row apart: they set different columns.
+    for (const data of [
+      {
+        ...base,
+        id: 'it-gone',
+        runId: 'it-run-gone',
+        userId: ME,
+        topic: 'deleted solar job',
+        deletedAt: new Date(),
+      },
+      {
+        ...base,
+        id: 'it-theirs',
+        runId: 'it-run-theirs',
+        userId: OTHER,
+        topic: 'solar energy of someone else',
+      },
+    ]) {
+      await prisma.orm.public.ResearchJob.create(data);
+    }
   });
 
   afterAll(async () => {
-    await prisma.researchJob.deleteMany({ where: { userId: { in: [ME, OTHER] } } });
-    await prisma.$disconnect();
+    await prisma.orm.public.ResearchJob.where((job) => job.userId.in([ME, OTHER])).deleteAndCount();
+    await prisma.close();
   });
 
   it('lists only the owner, never a deleted job, newest first, with the real total', async () => {

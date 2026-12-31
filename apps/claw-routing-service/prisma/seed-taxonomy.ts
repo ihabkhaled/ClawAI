@@ -1,7 +1,8 @@
 /* eslint-disable no-console */
-import { DomainTag, PrismaClient, PrivacyClass } from '../src/generated/prisma';
+import { DomainTag, PrivacyClass } from '../src/generated/prisma/index.ts';
+import { createSeedClient } from './seed-client.cjs';
 
-const prisma = new PrismaClient();
+const prisma = createSeedClient();
 
 type RoleSeed = {
   roleKey: string;
@@ -741,8 +742,8 @@ const ROLES: RoleSeed[] = [
 async function main(): Promise<void> {
   console.log(`Seeding ${ROLES.length} taxonomy roles...`);
   for (const role of ROLES) {
-    await prisma.taxonomyRole.upsert({
-      where: { roleKey: role.roleKey },
+    await prisma.orm.public.TaxonomyRole.upsert({
+      conflictOn: ['roleKey'],
       create: {
         roleKey: role.roleKey,
         displayName: role.displayName,
@@ -758,15 +759,15 @@ async function main(): Promise<void> {
       },
     });
   }
-  const count = await prisma.taxonomyRole.count();
+  const { count } = await prisma.orm.public.TaxonomyRole.aggregate((agg) => ({
+    count: agg.count(),
+  }));
   console.log(`Seed complete. Taxonomy contains ${count} roles.`);
 }
 
 main()
   .catch((err) => {
     console.error(err);
-    process.exit(1);
+    process.exitCode = 1;
   })
-  .finally(() => {
-    void prisma.$disconnect();
-  });
+  .finally(() => prisma.close());

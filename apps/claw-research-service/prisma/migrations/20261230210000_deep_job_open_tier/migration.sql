@@ -1,1 +1,0 @@
-ALTER TABLE "research_jobs" ADD COLUMN IF NOT EXISTS "open_tier" BOOLEAN NOT NULL DEFAULT false;

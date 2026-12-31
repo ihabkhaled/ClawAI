@@ -1,11 +1,15 @@
 import { Injectable } from '@nestjs/common';
 
-import { Prisma } from '../../../generated/prisma';
+import { type PrismaSession } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import {
+  OBS_ACTIVITY_ROW,
+  OBS_BILLING_ROW,
   OBS_DIMENSION_SQL,
   OBS_FILTER_OPTIONS_LIMIT,
   OBS_FROM_SQL,
+  OBS_GROUP_ROW,
+  OBS_HEALTH_ROW,
   OBS_NO_PLAN_KEY,
   OBS_PLAN_ID_SQL,
   OBS_PLAN_KEY_SQL,
@@ -14,17 +18,22 @@ import {
   OBS_SORT_SQL,
   OBS_STALE_RESERVED_SQL,
   OBS_STATEMENT_TIMEOUT_SQL,
+  OBS_SUMS_ROW,
   OBS_SUMS_SQL,
-  OBS_TRANSACTION_MAX_WAIT_MS,
   OBS_TRANSACTION_TIMEOUT_MS,
 } from '../constants/admin-observability.constants';
 import {
   CLIENT_SPLIT_COLUMNS_SQL,
   CLIENT_SPLIT_LIMIT,
+  CLIENT_SPLIT_ROW,
   LIKE_ESCAPE_PATTERN,
   ROW_BILLING_KIND_SQL,
   ROW_COST_SQL,
 } from '../constants/admin-usage-explorer.constants';
+import { EMPTY_SQL } from '../constants/sql-fragment.constants';
+import { type SqlFragment } from '../types/sql-fragment.types';
+import { andSql, sqlFragment } from '../utilities/sql-fragment.utility';
+import { sqlTextList, sqlTimestamp } from '../../../common/utilities/sql-param.utility';
 import { type UsageClientRow } from '../types/admin-usage-analytics.types';
 import { ObservabilityEntity, UsageBillingKind } from '../enums/usage-cost-kind.enum';
 import {
@@ -61,10 +70,13 @@ export class AdminObservabilityRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async totals(scope: ObservabilityScope): Promise<ObservabilitySumsRow | undefined> {
-    const rows = await this.withTimeout(
-      (tx) =>
-        tx.$queryRaw<ObservabilitySumsRow[]>`
-      SELECT ${OBS_SUMS_SQL} FROM ${OBS_FROM_SQL} WHERE ${this.where(scope)}`,
+    const rows = await this.withTimeout((tx) =>
+      tx.query(
+        tx.raw.sql`
+      SELECT ${OBS_SUMS_SQL} FROM ${OBS_FROM_SQL} WHERE ${this.where(scope)}`
+          .returnsRow(OBS_SUMS_ROW)
+          .build(),
+      ),
     );
     return rows[0];
   }
@@ -75,8 +87,9 @@ export class AdminObservabilityRepository {
       const dimension = OBS_DIMENSION_SQL[query.entity];
       const sortExpr = OBS_SORT_SQL[query.sort];
       const where = this.where(query.scope, this.entitySearch(query.entity, query.search));
-      const direction = query.descending ? Prisma.sql`DESC` : Prisma.sql`ASC`;
-      return tx.$queryRaw<ObservabilityGroupRow[]>`
+      const direction = query.descending ? sqlFragment`DESC` : sqlFragment`ASC`;
+      return tx.query(
+        tx.raw.sql`
         SELECT * FROM (
           SELECT ${dimension.key} AS group_key, ${dimension.extras}, ${OBS_SUMS_SQL},
             (${sortExpr})::text AS sort_val,
@@ -85,7 +98,10 @@ export class AdminObservabilityRepository {
           GROUP BY ${dimension.groupBy}
         ) t
         ORDER BY t.sort_val::numeric ${direction}, t.group_key ${direction}
-        LIMIT ${query.limit} OFFSET ${query.offset}`;
+        LIMIT ${query.limit} OFFSET ${query.offset}`
+          .returnsRow(OBS_GROUP_ROW)
+          .build(),
+      );
     });
   }
 
@@ -93,14 +109,17 @@ export class AdminObservabilityRepository {
   async countGroups(scope: ObservabilityScope, target: ObservabilityGroupTarget): Promise<number> {
     const dimension = OBS_DIMENSION_SQL[target.entity];
     const where = this.where(scope, this.entitySearch(target.entity, target.search));
-    const rows = await this.withTimeout(
-      (tx) =>
-        tx.$queryRaw<Array<{ total: number }>>`
+    const rows = await this.withTimeout((tx) =>
+      tx.query(
+        tx.raw.sql`
       SELECT COUNT(*)::int AS total FROM (
         SELECT 1 FROM ${OBS_FROM_SQL}
         WHERE ${where}
         GROUP BY ${dimension.groupBy}
-      ) g`,
+      ) g`
+          .returnsRow({ total: 'pg/int4@1' })
+          .build(),
+      ),
     );
     return rows[0]?.total ?? 0;
   }
@@ -112,14 +131,21 @@ export class AdminObservabilityRepository {
 
   /** Buckets are bounded by the range cap: at most 168 hourly or 90 daily rows. */
   async series(scope: ObservabilityScope, hourly: boolean): Promise<ObservabilityBucketRow[]> {
-    const trunc = hourly ? Prisma.sql`'hour'` : Prisma.sql`'day'`;
-    return this.withTimeout(
-      (tx) =>
-        tx.$queryRaw<ObservabilityBucketRow[]>`
+    const trunc = hourly ? sqlFragment`'hour'` : sqlFragment`'day'`;
+    return this.withTimeout((tx) =>
+      tx.query(
+        tx.raw.sql`
       SELECT date_trunc(${trunc}, w.created_at) AS bucket_start,
         COUNT(DISTINCT w.user_id)::int AS active_users, ${OBS_SUMS_SQL}
       FROM ${OBS_FROM_SQL} WHERE ${this.where(scope)}
-      GROUP BY 1 ORDER BY 1 ASC`,
+      GROUP BY 1 ORDER BY 1 ASC`
+          .returnsRow({
+            bucket_start: 'pg/timestamp-date@1',
+            active_users: 'pg/int4@1',
+            ...OBS_SUMS_ROW,
+          })
+          .build(),
+      ),
     );
   }
 
@@ -129,102 +155,131 @@ export class AdminObservabilityRepository {
    * NOT EXISTS probe per ledger row.
    */
   async people(scope: ObservabilityScope): Promise<ObservabilityPeopleRow | undefined> {
-    const rows = await this.withTimeout(
-      (tx) =>
-        tx.$queryRaw<ObservabilityPeopleRow[]>`
+    const rows = await this.withTimeout((tx) =>
+      tx.query(
+        tx.raw.sql`
       WITH active AS (
         SELECT w.user_id FROM ${OBS_FROM_SQL} WHERE ${this.where(scope)} GROUP BY w.user_id
       )
       SELECT COUNT(*)::int AS active_users,
-        COUNT(*) FILTER (WHERE fs.first_seen_at >= ${scope.from})::int AS first_time_users
+        COUNT(*) FILTER (WHERE fs.first_seen_at >= ${sqlTimestamp(scope.from)})::int AS first_time_users
       FROM active a
       JOIN (
         SELECT p.user_id, MIN(p.created_at) AS first_seen_at
         FROM weighted_usage_records p
         WHERE p.user_id IN (SELECT user_id FROM active)
         GROUP BY p.user_id
-      ) fs ON fs.user_id = a.user_id`,
+      ) fs ON fs.user_id = a.user_id`
+          .returnsRow({ active_users: 'pg/int4@1', first_time_users: 'pg/int4@1' })
+          .build(),
+      ),
     );
     return rows[0];
   }
 
   /** Accounts created in the window. Deliberately ignores every usage filter. */
   async newSignups(from: Date, to: Date): Promise<number> {
-    const rows = await this.withTimeout(
-      (tx) =>
-        tx.$queryRaw<Array<{ total: number }>>`
-      SELECT COUNT(*)::int AS total FROM users WHERE created_at >= ${from} AND created_at < ${to}`,
+    const rows = await this.withTimeout((tx) =>
+      tx.query(
+        tx.raw.sql`
+      SELECT COUNT(*)::int AS total FROM users WHERE created_at >= ${sqlTimestamp(from)} AND created_at < ${sqlTimestamp(to)}`
+          .returnsRow({ total: 'pg/int4@1' })
+          .build(),
+      ),
     );
     return rows[0]?.total ?? 0;
   }
 
   async signupsSeries(from: Date, to: Date, hourly: boolean): Promise<ObservabilitySignupRow[]> {
-    const trunc = hourly ? Prisma.sql`'hour'` : Prisma.sql`'day'`;
-    return this.withTimeout(
-      (tx) =>
-        tx.$queryRaw<ObservabilitySignupRow[]>`
+    const trunc = hourly ? sqlFragment`'hour'` : sqlFragment`'day'`;
+    return this.withTimeout((tx) =>
+      tx.query(
+        tx.raw.sql`
       SELECT date_trunc(${trunc}, created_at) AS bucket_start, COUNT(*)::int AS total
-      FROM users WHERE created_at >= ${from} AND created_at < ${to}
-      GROUP BY 1 ORDER BY 1 ASC`,
+      FROM users WHERE created_at >= ${sqlTimestamp(from)} AND created_at < ${sqlTimestamp(to)}
+      GROUP BY 1 ORDER BY 1 ASC`
+          .returnsRow({ bucket_start: 'pg/timestamp-date@1', total: 'pg/int4@1' })
+          .build(),
+      ),
     );
   }
 
   /** The filtered ledger per client, under the same shared filters as every page. */
   async byClient(scope: ObservabilityScope): Promise<UsageClientRow[]> {
-    return this.withTimeout(
-      (tx) =>
-        tx.$queryRaw<UsageClientRow[]>`
+    return this.withTimeout((tx) =>
+      tx.query(
+        tx.raw.sql`
       SELECT ${CLIENT_SPLIT_COLUMNS_SQL}
       FROM ${OBS_FROM_SQL} WHERE ${this.where(scope)}
-      GROUP BY w.client_kind ORDER BY COUNT(*) DESC LIMIT ${CLIENT_SPLIT_LIMIT}`,
+      GROUP BY w.client_kind ORDER BY COUNT(*) DESC LIMIT ${CLIENT_SPLIT_LIMIT}`
+          .returnsRow(CLIENT_SPLIT_ROW)
+          .build(),
+      ),
     );
   }
 
   /** Distinct providers, models, plans and workflows in the window, so each "View all N" has a number. */
   async counts(scope: ObservabilityScope): Promise<ObservabilityCountsRow | undefined> {
-    const rows = await this.withTimeout(
-      (tx) =>
-        tx.$queryRaw<ObservabilityCountsRow[]>`
+    const rows = await this.withTimeout((tx) =>
+      tx.query(
+        tx.raw.sql`
       SELECT COUNT(DISTINCT k.provider_key)::int AS providers,
         COUNT(DISTINCT k.provider_key || '/' || w.model)::int AS models,
         COUNT(DISTINCT ${OBS_PLAN_KEY_SQL})::int AS plans,
         COUNT(DISTINCT k.workflow_key)::int AS workflows
-      FROM ${OBS_FROM_SQL} WHERE ${this.where(scope)}`,
+      FROM ${OBS_FROM_SQL} WHERE ${this.where(scope)}`
+          .returnsRow({
+            providers: 'pg/int4@1',
+            models: 'pg/int4@1',
+            plans: 'pg/int4@1',
+            workflows: 'pg/int4@1',
+          })
+          .build(),
+      ),
     );
     return rows[0];
   }
 
   /** Created-at is stored as a UTC timestamp, so EXTRACT needs no zone conversion. */
   async hourOfDay(scope: ObservabilityScope): Promise<ObservabilityActivityRow[]> {
-    return this.withTimeout(
-      (tx) =>
-        tx.$queryRaw<ObservabilityActivityRow[]>`
+    return this.withTimeout((tx) =>
+      tx.query(
+        tx.raw.sql`
       SELECT EXTRACT(HOUR FROM w.created_at)::int AS bucket, COUNT(*)::int AS requests,
         COALESCE(SUM(${ROW_COST_SQL}), 0)::text AS cost_micro_usd
       FROM ${OBS_FROM_SQL} WHERE ${this.where(scope)}
-      GROUP BY 1 ORDER BY 1 ASC`,
+      GROUP BY 1 ORDER BY 1 ASC`
+          .returnsRow(OBS_ACTIVITY_ROW)
+          .build(),
+      ),
     );
   }
 
   async dayOfWeek(scope: ObservabilityScope): Promise<ObservabilityActivityRow[]> {
-    return this.withTimeout(
-      (tx) =>
-        tx.$queryRaw<ObservabilityActivityRow[]>`
+    return this.withTimeout((tx) =>
+      tx.query(
+        tx.raw.sql`
       SELECT EXTRACT(ISODOW FROM w.created_at)::int AS bucket, COUNT(*)::int AS requests,
         COALESCE(SUM(${ROW_COST_SQL}), 0)::text AS cost_micro_usd
       FROM ${OBS_FROM_SQL} WHERE ${this.where(scope)}
-      GROUP BY 1 ORDER BY 1 ASC`,
+      GROUP BY 1 ORDER BY 1 ASC`
+          .returnsRow(OBS_ACTIVITY_ROW)
+          .build(),
+      ),
     );
   }
 
   async billingSplit(scope: ObservabilityScope): Promise<ObservabilityBillingRow[]> {
-    return this.withTimeout(
-      (tx) =>
-        tx.$queryRaw<ObservabilityBillingRow[]>`
+    return this.withTimeout((tx) =>
+      tx.query(
+        tx.raw.sql`
       SELECT ${ROW_BILLING_KIND_SQL} AS billing, COUNT(*)::int AS requests,
         COALESCE(SUM(${ROW_COST_SQL}), 0)::text AS cost_micro_usd
       FROM ${OBS_FROM_SQL} WHERE ${this.where(scope)}
-      GROUP BY 1 ORDER BY 2 DESC`,
+      GROUP BY 1 ORDER BY 2 DESC`
+          .returnsRow(OBS_BILLING_ROW)
+          .build(),
+      ),
     );
   }
 
@@ -244,17 +299,17 @@ export class AdminObservabilityRepository {
     const keyFilter =
       dimension === null || keys === null
         ? null
-        : Prisma.sql`${dimension.key} = ANY(${keys}::text[])`;
+        : sqlFragment`${dimension.key} = ANY(${sqlTextList(keys)}::text[])`;
     const where = this.where(scope, keyFilter, true);
-    const groupSelect = dimension === null ? Prisma.sql`NULL::text` : dimension.key;
-    const groupBy = dimension === null ? Prisma.empty : Prisma.sql`GROUP BY ${dimension.groupBy}`;
+    const groupSelect = dimension === null ? sqlFragment`NULL::text` : dimension.key;
+    const groupBy = dimension === null ? EMPTY_SQL : sqlFragment`GROUP BY ${dimension.groupBy}`;
     const order =
       grouping === null
-        ? Prisma.empty
-        : Prisma.sql`ORDER BY COUNT(*) FILTER (WHERE w.state = 'RELEASED') DESC, 1 ASC LIMIT ${grouping.limit}`;
-    return this.withTimeout(
-      (tx) =>
-        tx.$queryRaw<ObservabilityHealthRow[]>`
+        ? EMPTY_SQL
+        : sqlFragment`ORDER BY COUNT(*) FILTER (WHERE w.state = 'RELEASED') DESC, 1 ASC LIMIT ${grouping.limit}`;
+    return this.withTimeout((tx) =>
+      tx.query(
+        tx.raw.sql`
         SELECT ${groupSelect} AS group_key,
           COUNT(*) FILTER (WHERE w.state = 'FINALIZED')::int AS finalized,
           COUNT(*) FILTER (WHERE w.state = 'RELEASED')::int AS released,
@@ -270,54 +325,67 @@ export class AdminObservabilityRepository {
         ) d
         WHERE ${where}
         ${groupBy}
-        ${order}`,
+        ${order}`
+          .returnsRow(OBS_HEALTH_ROW)
+          .build(),
+      ),
     );
   }
 
   async providerOptions(scope: ObservabilityScope): Promise<ExplorerOptionRow[]> {
-    return this.withTimeout(
-      (tx) =>
-        tx.$queryRaw<ExplorerOptionRow[]>`
+    return this.withTimeout((tx) =>
+      tx.query(
+        tx.raw.sql`
       SELECT k.provider_key AS value FROM ${OBS_FROM_SQL} WHERE ${this.where(scope)}
-      GROUP BY k.provider_key ORDER BY COUNT(*) DESC LIMIT ${OBS_FILTER_OPTIONS_LIMIT}`,
+      GROUP BY k.provider_key ORDER BY COUNT(*) DESC LIMIT ${OBS_FILTER_OPTIONS_LIMIT}`
+          .returnsRow({ value: 'pg/text@1' })
+          .build(),
+      ),
     );
   }
 
   async modelOptions(scope: ObservabilityScope): Promise<ExplorerOptionRow[]> {
-    return this.withTimeout(
-      (tx) =>
-        tx.$queryRaw<ExplorerOptionRow[]>`
+    return this.withTimeout((tx) =>
+      tx.query(
+        tx.raw.sql`
       SELECT w.model AS value FROM ${OBS_FROM_SQL} WHERE ${this.where(scope)}
-      GROUP BY w.model ORDER BY COUNT(*) DESC LIMIT ${OBS_FILTER_OPTIONS_LIMIT}`,
+      GROUP BY w.model ORDER BY COUNT(*) DESC LIMIT ${OBS_FILTER_OPTIONS_LIMIT}`
+          .returnsRow({ value: 'pg/text@1' })
+          .build(),
+      ),
     );
   }
 
   async workflowOptions(scope: ObservabilityScope): Promise<ExplorerOptionRow[]> {
-    return this.withTimeout(
-      (tx) =>
-        tx.$queryRaw<ExplorerOptionRow[]>`
+    return this.withTimeout((tx) =>
+      tx.query(
+        tx.raw.sql`
       SELECT k.workflow_key AS value FROM ${OBS_FROM_SQL} WHERE ${this.where(scope)}
-      GROUP BY k.workflow_key ORDER BY COUNT(*) DESC LIMIT ${OBS_FILTER_OPTIONS_LIMIT}`,
+      GROUP BY k.workflow_key ORDER BY COUNT(*) DESC LIMIT ${OBS_FILTER_OPTIONS_LIMIT}`
+          .returnsRow({ value: 'pg/text@1' })
+          .build(),
+      ),
     );
   }
 
   async planOptions(): Promise<ObservabilityPlanOptionRow[]> {
-    return this.prisma.plan.findMany({
-      select: { id: true, name: true },
-      orderBy: { displayOrder: 'asc' },
-      take: OBS_PLAN_OPTIONS_LIMIT,
-    });
+    return this.prisma.orm.public.Plan.select('id', 'name')
+      .orderBy((plan) => plan.displayOrder.asc())
+      .limit(OBS_PLAN_OPTIONS_LIMIT)
+      .all();
   }
 
-  private async withTimeout<T>(run: (tx: Prisma.TransactionClient) => Promise<T>): Promise<T> {
-    return this.prisma.$transaction(
+  private async withTimeout<T>(run: (tx: PrismaSession) => PromiseLike<T>): Promise<T> {
+    return this.prisma.transaction(
       async (tx) => {
-        await tx.$executeRaw(
-          Prisma.sql`SET LOCAL statement_timeout = ${OBS_STATEMENT_TIMEOUT_SQL}`,
+        await tx.execute(
+          tx.raw.sql`SET LOCAL statement_timeout = ${OBS_STATEMENT_TIMEOUT_SQL}`
+            .affectedCount()
+            .build(),
         );
         return run(tx);
       },
-      { timeout: OBS_TRANSACTION_TIMEOUT_MS, maxWait: OBS_TRANSACTION_MAX_WAIT_MS },
+      { timeout: OBS_TRANSACTION_TIMEOUT_MS },
     );
   }
 
@@ -325,67 +393,67 @@ export class AdminObservabilityRepository {
     return `%${search.replace(LIKE_ESCAPE_PATTERN, '\\$&')}%`;
   }
 
-  private entitySearch(entity: ObservabilityEntity, search: string | null): Prisma.Sql | null {
+  private entitySearch(entity: ObservabilityEntity, search: string | null): SqlFragment | null {
     if (search === null) {
       return null;
     }
     const pattern = this.likePattern(search);
     switch (entity) {
       case ObservabilityEntity.USER:
-        return Prisma.sql`(u.email ILIKE ${pattern} OR u.username ILIKE ${pattern} OR w.user_id = ${search})`;
+        return sqlFragment`(u.email ILIKE ${pattern} OR u.username ILIKE ${pattern} OR w.user_id = ${search})`;
       case ObservabilityEntity.PROVIDER:
-        return Prisma.sql`(w.provider ILIKE ${pattern} OR k.provider_key ILIKE ${pattern})`;
+        return sqlFragment`(w.provider ILIKE ${pattern} OR k.provider_key ILIKE ${pattern})`;
       case ObservabilityEntity.MODEL:
-        return Prisma.sql`(w.model ILIKE ${pattern} OR w.provider ILIKE ${pattern})`;
+        return sqlFragment`(w.model ILIKE ${pattern} OR w.provider ILIKE ${pattern})`;
       case ObservabilityEntity.PLAN:
-        return Prisma.sql`(pl.name ILIKE ${pattern} OR pl.slug ILIKE ${pattern})`;
+        return sqlFragment`(pl.name ILIKE ${pattern} OR pl.slug ILIKE ${pattern})`;
       case ObservabilityEntity.WORKFLOW:
-        return Prisma.sql`k.workflow_key ILIKE ${pattern}`;
+        return sqlFragment`k.workflow_key ILIKE ${pattern}`;
     }
   }
 
-  private billingClause(billing: UsageBillingKind): Prisma.Sql {
+  private billingClause(billing: UsageBillingKind): SqlFragment {
     switch (billing) {
       case UsageBillingKind.CREDIT:
-        return Prisma.sql`w.is_payg`;
+        return sqlFragment`w.is_payg`;
       case UsageBillingKind.ALLOWANCE:
-        return Prisma.sql`(NOT w.is_payg AND w.is_free_allowance)`;
+        return sqlFragment`(NOT w.is_payg AND w.is_free_allowance)`;
       case UsageBillingKind.UNMETERED:
-        return Prisma.sql`(NOT w.is_payg AND NOT w.is_free_allowance AND u.role::text = 'ADMIN')`;
+        return sqlFragment`(NOT w.is_payg AND NOT w.is_free_allowance AND u.role::text = 'ADMIN')`;
       case UsageBillingKind.PLAN:
-        return Prisma.sql`(NOT w.is_payg AND NOT w.is_free_allowance AND (u.role IS NULL OR u.role::text <> 'ADMIN'))`;
+        return sqlFragment`(NOT w.is_payg AND NOT w.is_free_allowance AND (u.role IS NULL OR u.role::text <> 'ADMIN'))`;
     }
   }
 
   /** `W`, or `W_all` (no state predicate) when `includeReleased` is set for the health queries. */
   private where(
     scope: ObservabilityScope,
-    extra: Prisma.Sql | null = null,
+    extra: SqlFragment | null = null,
     includeReleased = false,
-  ): Prisma.Sql {
-    const parts: Prisma.Sql[] = [
-      Prisma.sql`w.created_at >= ${scope.from} AND w.created_at < ${scope.to}`,
+  ): SqlFragment {
+    const parts: SqlFragment[] = [
+      sqlFragment`w.created_at >= ${sqlTimestamp(scope.from)} AND w.created_at < ${sqlTimestamp(scope.to)}`,
     ];
     if (!includeReleased) {
-      parts.push(Prisma.sql`w.state <> 'RELEASED'`);
+      parts.push(sqlFragment`w.state <> 'RELEASED'`);
     }
     if (scope.userId !== null) {
-      parts.push(Prisma.sql`w.user_id = ${scope.userId}`);
+      parts.push(sqlFragment`w.user_id = ${scope.userId}`);
     }
     if (scope.provider !== null) {
-      parts.push(Prisma.sql`k.provider_key = ${scope.provider}`);
+      parts.push(sqlFragment`k.provider_key = ${scope.provider}`);
     }
     if (scope.model !== null) {
-      parts.push(Prisma.sql`w.model = ${scope.model}`);
+      parts.push(sqlFragment`w.model = ${scope.model}`);
     }
     if (scope.workflow !== null) {
-      parts.push(Prisma.sql`k.workflow_key = ${scope.workflow}`);
+      parts.push(sqlFragment`k.workflow_key = ${scope.workflow}`);
     }
     if (scope.plan !== null) {
       parts.push(
         scope.plan === OBS_NO_PLAN_KEY
-          ? Prisma.sql`${OBS_PLAN_ID_SQL} IS NULL`
-          : Prisma.sql`${OBS_PLAN_ID_SQL} = ${scope.plan}`,
+          ? sqlFragment`${OBS_PLAN_ID_SQL} IS NULL`
+          : sqlFragment`${OBS_PLAN_ID_SQL} = ${scope.plan}`,
       );
     }
     if (scope.billing !== null) {
@@ -394,6 +462,6 @@ export class AdminObservabilityRepository {
     if (extra !== null) {
       parts.push(extra);
     }
-    return Prisma.join(parts, ' AND ');
+    return andSql(parts);
   }
 }

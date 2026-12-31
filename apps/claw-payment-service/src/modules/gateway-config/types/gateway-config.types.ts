@@ -1,5 +1,8 @@
 import type { BillingGateway } from '@claw/shared-types';
-import type { GatewayConfiguration, Prisma } from '../../../generated/prisma';
+import type {
+  GatewayConfiguration,
+  GatewayConfigurationCreateInput,
+} from '../../../generated/prisma';
 
 import type { GatewayCredentialField } from '../enums/gateway-credential-field.enum';
 import type { GatewayMode } from '../enums/gateway-mode.enum';
@@ -14,8 +17,8 @@ export type GatewayConfigurationOptions = {
 export type GatewayConfigurationWrite = {
   isEnabled: boolean;
   mode: GatewayMode;
-  encryptedCredentials: Prisma.InputJsonObject;
-  options: Prisma.InputJsonObject;
+  encryptedCredentials: GatewayConfigurationCreateInput['encryptedCredentials'];
+  options: GatewayConfigurationCreateInput['options'];
   encryptionKeyVersion: number;
 };
 

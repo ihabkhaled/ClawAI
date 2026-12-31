@@ -56,7 +56,7 @@ nothing else will catch it; that is exactly what rule 43 §4 exists to prevent.
 
 ## Add a language
 
-1. Add it to `UserLanguagePreference` in `prisma/schema.prisma` + migration.
+1. Add it to `UserLanguagePreference` in `prisma/contract.prisma` + migration.
 2. `npm run prisma:generate` in the service. Everything below now fails to
    compile until it is done — follow the errors:
    - a new `email/copy/<x>.copy.ts`, registered in `email/copy/index.ts`

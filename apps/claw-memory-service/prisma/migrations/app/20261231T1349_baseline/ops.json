@@ -1,0 +1,2698 @@
+[
+  {
+    "id": "schema.public",
+    "label": "Create schema \"public\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Create schema \"public\"",
+        "sql": "CREATE SCHEMA IF NOT EXISTS \"public\"",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "extension.vector",
+    "label": "Create extension \"vector\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "objectType": "dependency",
+        "name": "vector"
+      }
+    },
+    "precheck": [
+      {
+        "description": "verify extension \"vector\" is not installed",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_extension\" WHERE \"extname\" = $1) AS \"result\"",
+        "params": [
+          "vector"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "extension \"vector\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create extension \"vector\"",
+        "sql": "CREATE EXTENSION IF NOT EXISTS \"vector\""
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "confirm extension \"vector\" is installed",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_extension\" WHERE \"extname\" = $1) AS \"result\"",
+        "params": [
+          "vector"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "extension \"vector\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "createNativeEnumType.ContextPackItemType",
+    "label": "Create enum type \"ContextPackItemType\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "ContextPackItemType"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"ContextPackItemType\"",
+        "sql": "CREATE TYPE \"public\".\"ContextPackItemType\" AS ENUM ('TEXT', 'FILE', 'URL', 'MARKDOWN', 'SNIPPET', 'MEMORY_REF')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.ContextPackScope",
+    "label": "Create enum type \"ContextPackScope\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "ContextPackScope"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"ContextPackScope\"",
+        "sql": "CREATE TYPE \"public\".\"ContextPackScope\" AS ENUM ('USER', 'WORKSPACE', 'PROJECT', 'THREAD')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.ContextPackVisibility",
+    "label": "Create enum type \"ContextPackVisibility\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "ContextPackVisibility"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"ContextPackVisibility\"",
+        "sql": "CREATE TYPE \"public\".\"ContextPackVisibility\" AS ENUM ('PRIVATE', 'WORKSPACE', 'PUBLIC')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.MemoryAuditAction",
+    "label": "Create enum type \"MemoryAuditAction\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "MemoryAuditAction"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"MemoryAuditAction\"",
+        "sql": "CREATE TYPE \"public\".\"MemoryAuditAction\" AS ENUM ('CREATED', 'UPDATED', 'DELETED', 'USED', 'APPROVED', 'REJECTED', 'TOGGLED', 'PAUSED', 'RESUMED', 'REDACTED', 'IMPORTED', 'EXPORTED')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.MemoryRetention",
+    "label": "Create enum type \"MemoryRetention\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "MemoryRetention"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"MemoryRetention\"",
+        "sql": "CREATE TYPE \"public\".\"MemoryRetention\" AS ENUM ('PERMANENT', 'EXPIRING', 'AUTO_DECAY')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.MemoryScope",
+    "label": "Create enum type \"MemoryScope\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "MemoryScope"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"MemoryScope\"",
+        "sql": "CREATE TYPE \"public\".\"MemoryScope\" AS ENUM ('USER', 'THREAD', 'WORKSPACE', 'PROJECT')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.MemorySensitivity",
+    "label": "Create enum type \"MemorySensitivity\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "MemorySensitivity"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"MemorySensitivity\"",
+        "sql": "CREATE TYPE \"public\".\"MemorySensitivity\" AS ENUM ('NORMAL', 'SENSITIVE', 'REDACTED')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.MemorySource",
+    "label": "Create enum type \"MemorySource\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "MemorySource"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"MemorySource\"",
+        "sql": "CREATE TYPE \"public\".\"MemorySource\" AS ENUM ('USER_MANUAL', 'AI_EXTRACTED', 'AUTOMATION_LEARNING', 'IMPORTED')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.MemorySuggestionStatus",
+    "label": "Create enum type \"MemorySuggestionStatus\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "MemorySuggestionStatus"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"MemorySuggestionStatus\"",
+        "sql": "CREATE TYPE \"public\".\"MemorySuggestionStatus\" AS ENUM ('PENDING', 'APPROVED', 'REJECTED', 'AUTO_APPROVED', 'DISMISSED', 'EXPIRED')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.MemoryTextOrigin",
+    "label": "Create enum type \"MemoryTextOrigin\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "MemoryTextOrigin"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"MemoryTextOrigin\"",
+        "sql": "CREATE TYPE \"public\".\"MemoryTextOrigin\" AS ENUM ('OWN', 'OUTSIDE')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.MemoryType",
+    "label": "Create enum type \"MemoryType\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "MemoryType"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"MemoryType\"",
+        "sql": "CREATE TYPE \"public\".\"MemoryType\" AS ENUM ('SUMMARY', 'FACT', 'PREFERENCE', 'INSTRUCTION')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "table.context_pack_attachments",
+    "label": "Create table \"context_pack_attachments\"",
+    "summary": "Creates table \"context_pack_attachments\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "context_pack_attachments"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"context_pack_attachments\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"context_pack_attachments\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"context_pack_attachments\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"context_pack_attachments\"",
+        "sql": "CREATE TABLE \"public\".\"context_pack_attachments\" (\n  \"attached_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"attached_by\" text NOT NULL,\n  \"context_pack_id\" text NOT NULL,\n  \"id\" text NOT NULL,\n  \"is_active\" bool DEFAULT true NOT NULL,\n  \"scope\" \"ContextPackScope\" NOT NULL,\n  \"scope_ref\" text NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"context_pack_attachments\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"context_pack_attachments\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"context_pack_attachments\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.context_pack_items",
+    "label": "Create table \"context_pack_items\"",
+    "summary": "Creates table \"context_pack_items\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "context_pack_items"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"context_pack_items\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"context_pack_items\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"context_pack_items\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"context_pack_items\"",
+        "sql": "CREATE TABLE \"public\".\"context_pack_items\" (\n  \"compressed_summary\" text,\n  \"content\" text,\n  \"context_pack_id\" text NOT NULL,\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"embedded_at\" timestamp(3),\n  \"embedding\" vector(768),\n  \"file_id\" text,\n  \"id\" text NOT NULL,\n  \"is_enabled\" bool DEFAULT true NOT NULL,\n  \"item_type\" \"ContextPackItemType\" DEFAULT 'TEXT'::\"ContextPackItemType\" NOT NULL,\n  \"legacy_type\" text,\n  \"memory_ref_id\" text,\n  \"pinned\" bool DEFAULT false NOT NULL,\n  \"sort_order\" int4 DEFAULT 0 NOT NULL,\n  \"token_count_estimate\" int4 DEFAULT 0 NOT NULL,\n  \"updated_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"url\" text,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"context_pack_items\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"context_pack_items\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"context_pack_items\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.context_pack_templates",
+    "label": "Create table \"context_pack_templates\"",
+    "summary": "Creates table \"context_pack_templates\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "context_pack_templates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"context_pack_templates\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"context_pack_templates\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"context_pack_templates\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"context_pack_templates\"",
+        "sql": "CREATE TABLE \"public\".\"context_pack_templates\" (\n  \"category\" text NOT NULL,\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"description\" text,\n  \"id\" text NOT NULL,\n  \"is_system\" bool DEFAULT false NOT NULL,\n  \"name\" text NOT NULL,\n  \"payload_json\" jsonb NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"context_pack_templates\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"context_pack_templates\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"context_pack_templates\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.context_pack_usages",
+    "label": "Create table \"context_pack_usages\"",
+    "summary": "Creates table \"context_pack_usages\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "context_pack_usages"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"context_pack_usages\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"context_pack_usages\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"context_pack_usages\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"context_pack_usages\"",
+        "sql": "CREATE TABLE \"public\".\"context_pack_usages\" (\n  \"context_pack_id\" text NOT NULL,\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"id\" text NOT NULL,\n  \"item_ids_used\" text[] NOT NULL,\n  \"message_id\" text NOT NULL,\n  \"score\" float8,\n  \"thread_id\" text NOT NULL,\n  \"user_id\" text NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"context_pack_usages\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"context_pack_usages\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"context_pack_usages\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.context_pack_versions",
+    "label": "Create table \"context_pack_versions\"",
+    "summary": "Creates table \"context_pack_versions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "context_pack_versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"context_pack_versions\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"context_pack_versions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"context_pack_versions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"context_pack_versions\"",
+        "sql": "CREATE TABLE \"public\".\"context_pack_versions\" (\n  \"changed_by\" text NOT NULL,\n  \"context_pack_id\" text NOT NULL,\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"id\" text NOT NULL,\n  \"payload_json\" jsonb NOT NULL,\n  \"summary\" text,\n  \"version\" int4 NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"context_pack_versions\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"context_pack_versions\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"context_pack_versions\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.context_packs",
+    "label": "Create table \"context_packs\"",
+    "summary": "Creates table \"context_packs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "context_packs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"context_packs\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"context_packs\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"context_packs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"context_packs\"",
+        "sql": "CREATE TABLE \"public\".\"context_packs\" (\n  \"color\" text,\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"description\" text,\n  \"icon\" text,\n  \"id\" text NOT NULL,\n  \"is_enabled\" bool DEFAULT true NOT NULL,\n  \"last_used_at\" timestamp(3),\n  \"legacy_scope\" text,\n  \"name\" text NOT NULL,\n  \"owner_user_id\" text NOT NULL,\n  \"paused_until\" timestamp(3),\n  \"pinned\" bool DEFAULT false NOT NULL,\n  \"quality_score\" float8 DEFAULT 0.5 NOT NULL,\n  \"scope\" \"ContextPackScope\" DEFAULT 'USER'::\"ContextPackScope\" NOT NULL,\n  \"scope_ref\" text,\n  \"tags\" text[] DEFAULT '{}' NOT NULL,\n  \"template_id\" text,\n  \"updated_at\" timestamp(3) NOT NULL,\n  \"use_count\" int4 DEFAULT 0 NOT NULL,\n  \"user_id\" text NOT NULL,\n  \"version\" int4 DEFAULT 1 NOT NULL,\n  \"visibility\" \"ContextPackVisibility\" DEFAULT 'PRIVATE'::\"ContextPackVisibility\" NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"context_packs\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"context_packs\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"context_packs\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.memory_audit_logs",
+    "label": "Create table \"memory_audit_logs\"",
+    "summary": "Creates table \"memory_audit_logs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "memory_audit_logs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"memory_audit_logs\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"memory_audit_logs\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"memory_audit_logs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"memory_audit_logs\"",
+        "sql": "CREATE TABLE \"public\".\"memory_audit_logs\" (\n  \"action\" \"MemoryAuditAction\" NOT NULL,\n  \"actor\" text NOT NULL,\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"details\" jsonb,\n  \"id\" text NOT NULL,\n  \"memory_id\" text,\n  \"user_id\" text NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"memory_audit_logs\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"memory_audit_logs\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"memory_audit_logs\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.memory_preferences",
+    "label": "Create table \"memory_preferences\"",
+    "summary": "Creates table \"memory_preferences\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "memory_preferences"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"memory_preferences\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"memory_preferences\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"memory_preferences\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"memory_preferences\"",
+        "sql": "CREATE TABLE \"public\".\"memory_preferences\" (\n  \"auto_approve_threshold\" float8 DEFAULT 0.85 NOT NULL,\n  \"default_expires_in_days\" int4,\n  \"default_retention\" \"MemoryRetention\" DEFAULT 'PERMANENT'::\"MemoryRetention\" NOT NULL,\n  \"paused_all\" bool DEFAULT false NOT NULL,\n  \"redact_by_default\" bool DEFAULT true NOT NULL,\n  \"updated_at\" timestamp(3) NOT NULL,\n  \"user_id\" text NOT NULL,\n  PRIMARY KEY (\"user_id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"memory_preferences\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"memory_preferences\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"memory_preferences\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.memory_records",
+    "label": "Create table \"memory_records\"",
+    "summary": "Creates table \"memory_records\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "memory_records"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"memory_records\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"memory_records\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"memory_records\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"memory_records\"",
+        "sql": "CREATE TABLE \"public\".\"memory_records\" (\n  \"category\" text,\n  \"confidence\" float8 DEFAULT 1 NOT NULL,\n  \"content\" text NOT NULL,\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"embedded_at\" timestamp(3),\n  \"embedding\" vector(768),\n  \"expires_at\" timestamp(3),\n  \"id\" text NOT NULL,\n  \"is_enabled\" bool DEFAULT true NOT NULL,\n  \"last_used_at\" timestamp(3),\n  \"paused_until\" timestamp(3),\n  \"pinned\" bool DEFAULT false NOT NULL,\n  \"priority\" int4 DEFAULT 50 NOT NULL,\n  \"provenance_json\" jsonb,\n  \"quality_score\" float8 DEFAULT 0.5 NOT NULL,\n  \"retention_policy\" \"MemoryRetention\" DEFAULT 'PERMANENT'::\"MemoryRetention\" NOT NULL,\n  \"scope\" \"MemoryScope\" DEFAULT 'USER'::\"MemoryScope\" NOT NULL,\n  \"scope_ref\" text,\n  \"sensitivity\" \"MemorySensitivity\" DEFAULT 'NORMAL'::\"MemorySensitivity\" NOT NULL,\n  \"source\" \"MemorySource\" DEFAULT 'USER_MANUAL'::\"MemorySource\" NOT NULL,\n  \"source_message_id\" text,\n  \"source_thread_id\" text,\n  \"tags\" text[] DEFAULT '{}' NOT NULL,\n  \"text_origin\" \"MemoryTextOrigin\",\n  \"type\" \"MemoryType\" NOT NULL,\n  \"updated_at\" timestamp(3) NOT NULL,\n  \"use_count\" int4 DEFAULT 0 NOT NULL,\n  \"user_id\" text NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"memory_records\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"memory_records\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"memory_records\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.memory_suggestions",
+    "label": "Create table \"memory_suggestions\"",
+    "summary": "Creates table \"memory_suggestions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "memory_suggestions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"memory_suggestions\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"memory_suggestions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"memory_suggestions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"memory_suggestions\"",
+        "sql": "CREATE TABLE \"public\".\"memory_suggestions\" (\n  \"confidence\" float8 NOT NULL,\n  \"content\" text NOT NULL,\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"decided_at\" timestamp(3),\n  \"decided_by\" text,\n  \"id\" text NOT NULL,\n  \"reason\" text,\n  \"resulting_memory_id\" text,\n  \"sensitivity\" \"MemorySensitivity\" DEFAULT 'NORMAL'::\"MemorySensitivity\" NOT NULL,\n  \"source_message_id\" text,\n  \"source_thread_id\" text,\n  \"status\" \"MemorySuggestionStatus\" DEFAULT 'PENDING'::\"MemorySuggestionStatus\" NOT NULL,\n  \"text_origin\" \"MemoryTextOrigin\",\n  \"type\" \"MemoryType\" NOT NULL,\n  \"user_id\" text NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"memory_suggestions\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"memory_suggestions\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"memory_suggestions\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.memory_usages",
+    "label": "Create table \"memory_usages\"",
+    "summary": "Creates table \"memory_usages\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "memory_usages"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"memory_usages\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"memory_usages\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"memory_usages\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"memory_usages\"",
+        "sql": "CREATE TABLE \"public\".\"memory_usages\" (\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"id\" text NOT NULL,\n  \"memory_id\" text NOT NULL,\n  \"message_id\" text NOT NULL,\n  \"reason\" text,\n  \"score\" float8 NOT NULL,\n  \"thread_id\" text NOT NULL,\n  \"user_id\" text NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"memory_usages\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"memory_usages\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"memory_usages\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.workspace_object_embeddings",
+    "label": "Create table \"workspace_object_embeddings\"",
+    "summary": "Creates table \"workspace_object_embeddings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "workspace_object_embeddings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"workspace_object_embeddings\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"workspace_object_embeddings\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"workspace_object_embeddings\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"workspace_object_embeddings\"",
+        "sql": "CREATE TABLE \"public\".\"workspace_object_embeddings\" (\n  \"content_hash\" character varying(64) NOT NULL,\n  \"content_snippet\" character varying(2048) NOT NULL,\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"embedding\" vector(768) NOT NULL,\n  \"id\" text NOT NULL,\n  \"object_type\" character varying(64) NOT NULL,\n  \"provider\" character varying(64) NOT NULL,\n  \"updated_at\" timestamp(3) NOT NULL,\n  \"user_id\" character varying(128) NOT NULL,\n  \"workspace_object_id\" character varying(128) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"workspace_object_embeddings\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"workspace_object_embeddings\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"workspace_object_embeddings\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "index.context_pack_attachments.context_pack_attachments_pack_scope_ref_unique",
+    "label": "Create index \"context_pack_attachments_pack_scope_ref_unique\" on \"context_pack_attachments\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "context_pack_attachments_pack_scope_ref_unique",
+        "table": "context_pack_attachments"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"context_pack_attachments_pack_scope_ref_unique\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"context_pack_attachments_pack_scope_ref_unique\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"context_pack_attachments_pack_scope_ref_unique\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"context_pack_attachments_pack_scope_ref_unique\"",
+        "sql": "CREATE UNIQUE INDEX \"context_pack_attachments_pack_scope_ref_unique\" ON \"public\".\"context_pack_attachments\" (\"context_pack_id\", \"scope\", \"scope_ref\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"context_pack_attachments_pack_scope_ref_unique\" exists on \"context_pack_attachments\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"context_pack_attachments_pack_scope_ref_unique\"",
+          "i",
+          "I",
+          "\"public\".\"context_pack_attachments\"",
+          "btree",
+          "[\"context_pack_id\",\"scope\",\"scope_ref\"]",
+          "[0,0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.context_pack_attachments.context_pack_attachments_scope_scope_ref_idx",
+    "label": "Create index \"context_pack_attachments_scope_scope_ref_idx\" on \"context_pack_attachments\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "context_pack_attachments_scope_scope_ref_idx",
+        "table": "context_pack_attachments"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"context_pack_attachments_scope_scope_ref_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"context_pack_attachments_scope_scope_ref_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"context_pack_attachments_scope_scope_ref_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"context_pack_attachments_scope_scope_ref_idx\"",
+        "sql": "CREATE INDEX \"context_pack_attachments_scope_scope_ref_idx\" ON \"public\".\"context_pack_attachments\" (\"scope\", \"scope_ref\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"context_pack_attachments_scope_scope_ref_idx\" exists on \"context_pack_attachments\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"context_pack_attachments_scope_scope_ref_idx\"",
+          "i",
+          "I",
+          "\"public\".\"context_pack_attachments\"",
+          "btree",
+          "[\"scope\",\"scope_ref\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.context_pack_items.context_pack_items_context_pack_id_idx",
+    "label": "Create index \"context_pack_items_context_pack_id_idx\" on \"context_pack_items\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "context_pack_items_context_pack_id_idx",
+        "table": "context_pack_items"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"context_pack_items_context_pack_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"context_pack_items_context_pack_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"context_pack_items_context_pack_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"context_pack_items_context_pack_id_idx\"",
+        "sql": "CREATE INDEX \"context_pack_items_context_pack_id_idx\" ON \"public\".\"context_pack_items\" (\"context_pack_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"context_pack_items_context_pack_id_idx\" exists on \"context_pack_items\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"context_pack_items_context_pack_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"context_pack_items\"",
+          "btree",
+          "[\"context_pack_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.context_pack_items.context_pack_items_is_enabled_idx",
+    "label": "Create index \"context_pack_items_is_enabled_idx\" on \"context_pack_items\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "context_pack_items_is_enabled_idx",
+        "table": "context_pack_items"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"context_pack_items_is_enabled_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"context_pack_items_is_enabled_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"context_pack_items_is_enabled_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"context_pack_items_is_enabled_idx\"",
+        "sql": "CREATE INDEX \"context_pack_items_is_enabled_idx\" ON \"public\".\"context_pack_items\" (\"is_enabled\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"context_pack_items_is_enabled_idx\" exists on \"context_pack_items\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"context_pack_items_is_enabled_idx\"",
+          "i",
+          "I",
+          "\"public\".\"context_pack_items\"",
+          "btree",
+          "[\"is_enabled\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.context_pack_items.context_pack_items_sort_order_idx",
+    "label": "Create index \"context_pack_items_sort_order_idx\" on \"context_pack_items\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "context_pack_items_sort_order_idx",
+        "table": "context_pack_items"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"context_pack_items_sort_order_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"context_pack_items_sort_order_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"context_pack_items_sort_order_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"context_pack_items_sort_order_idx\"",
+        "sql": "CREATE INDEX \"context_pack_items_sort_order_idx\" ON \"public\".\"context_pack_items\" (\"sort_order\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"context_pack_items_sort_order_idx\" exists on \"context_pack_items\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"context_pack_items_sort_order_idx\"",
+          "i",
+          "I",
+          "\"public\".\"context_pack_items\"",
+          "btree",
+          "[\"sort_order\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.context_pack_templates.context_pack_templates_category_idx",
+    "label": "Create index \"context_pack_templates_category_idx\" on \"context_pack_templates\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "context_pack_templates_category_idx",
+        "table": "context_pack_templates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"context_pack_templates_category_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"context_pack_templates_category_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"context_pack_templates_category_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"context_pack_templates_category_idx\"",
+        "sql": "CREATE INDEX \"context_pack_templates_category_idx\" ON \"public\".\"context_pack_templates\" (\"category\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"context_pack_templates_category_idx\" exists on \"context_pack_templates\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"context_pack_templates_category_idx\"",
+          "i",
+          "I",
+          "\"public\".\"context_pack_templates\"",
+          "btree",
+          "[\"category\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.context_pack_templates.context_pack_templates_isSystem_idx",
+    "label": "Create index \"context_pack_templates_isSystem_idx\" on \"context_pack_templates\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "context_pack_templates_isSystem_idx",
+        "table": "context_pack_templates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"context_pack_templates_isSystem_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"context_pack_templates_isSystem_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"context_pack_templates_isSystem_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"context_pack_templates_isSystem_idx\"",
+        "sql": "CREATE INDEX \"context_pack_templates_isSystem_idx\" ON \"public\".\"context_pack_templates\" (\"is_system\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"context_pack_templates_isSystem_idx\" exists on \"context_pack_templates\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"context_pack_templates_isSystem_idx\"",
+          "i",
+          "I",
+          "\"public\".\"context_pack_templates\"",
+          "btree",
+          "[\"is_system\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.context_pack_usages.context_pack_usages_packId_createdAt_idx",
+    "label": "Create index \"context_pack_usages_packId_createdAt_idx\" on \"context_pack_usages\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "context_pack_usages_packId_createdAt_idx",
+        "table": "context_pack_usages"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"context_pack_usages_packId_createdAt_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"context_pack_usages_packId_createdAt_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"context_pack_usages_packId_createdAt_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"context_pack_usages_packId_createdAt_idx\"",
+        "sql": "CREATE INDEX \"context_pack_usages_packId_createdAt_idx\" ON \"public\".\"context_pack_usages\" (\"context_pack_id\", \"created_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"context_pack_usages_packId_createdAt_idx\" exists on \"context_pack_usages\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"context_pack_usages_packId_createdAt_idx\"",
+          "i",
+          "I",
+          "\"public\".\"context_pack_usages\"",
+          "btree",
+          "[\"context_pack_id\",\"created_at\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.context_pack_usages.context_pack_usages_thread_id_idx",
+    "label": "Create index \"context_pack_usages_thread_id_idx\" on \"context_pack_usages\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "context_pack_usages_thread_id_idx",
+        "table": "context_pack_usages"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"context_pack_usages_thread_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"context_pack_usages_thread_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"context_pack_usages_thread_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"context_pack_usages_thread_id_idx\"",
+        "sql": "CREATE INDEX \"context_pack_usages_thread_id_idx\" ON \"public\".\"context_pack_usages\" (\"thread_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"context_pack_usages_thread_id_idx\" exists on \"context_pack_usages\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"context_pack_usages_thread_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"context_pack_usages\"",
+          "btree",
+          "[\"thread_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.context_pack_versions.context_pack_versions_packId_createdAt_idx",
+    "label": "Create index \"context_pack_versions_packId_createdAt_idx\" on \"context_pack_versions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "context_pack_versions_packId_createdAt_idx",
+        "table": "context_pack_versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"context_pack_versions_packId_createdAt_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"context_pack_versions_packId_createdAt_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"context_pack_versions_packId_createdAt_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"context_pack_versions_packId_createdAt_idx\"",
+        "sql": "CREATE INDEX \"context_pack_versions_packId_createdAt_idx\" ON \"public\".\"context_pack_versions\" (\"context_pack_id\", \"created_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"context_pack_versions_packId_createdAt_idx\" exists on \"context_pack_versions\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"context_pack_versions_packId_createdAt_idx\"",
+          "i",
+          "I",
+          "\"public\".\"context_pack_versions\"",
+          "btree",
+          "[\"context_pack_id\",\"created_at\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.context_pack_versions.context_pack_versions_packId_version_unique",
+    "label": "Create index \"context_pack_versions_packId_version_unique\" on \"context_pack_versions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "context_pack_versions_packId_version_unique",
+        "table": "context_pack_versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"context_pack_versions_packId_version_unique\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"context_pack_versions_packId_version_unique\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"context_pack_versions_packId_version_unique\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"context_pack_versions_packId_version_unique\"",
+        "sql": "CREATE UNIQUE INDEX \"context_pack_versions_packId_version_unique\" ON \"public\".\"context_pack_versions\" (\"context_pack_id\", \"version\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"context_pack_versions_packId_version_unique\" exists on \"context_pack_versions\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"context_pack_versions_packId_version_unique\"",
+          "i",
+          "I",
+          "\"public\".\"context_pack_versions\"",
+          "btree",
+          "[\"context_pack_id\",\"version\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.context_packs.context_packs_scope_scope_ref_idx",
+    "label": "Create index \"context_packs_scope_scope_ref_idx\" on \"context_packs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "context_packs_scope_scope_ref_idx",
+        "table": "context_packs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"context_packs_scope_scope_ref_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"context_packs_scope_scope_ref_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"context_packs_scope_scope_ref_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"context_packs_scope_scope_ref_idx\"",
+        "sql": "CREATE INDEX \"context_packs_scope_scope_ref_idx\" ON \"public\".\"context_packs\" (\"scope\", \"scope_ref\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"context_packs_scope_scope_ref_idx\" exists on \"context_packs\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"context_packs_scope_scope_ref_idx\"",
+          "i",
+          "I",
+          "\"public\".\"context_packs\"",
+          "btree",
+          "[\"scope\",\"scope_ref\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.context_packs.context_packs_user_id_idx",
+    "label": "Create index \"context_packs_user_id_idx\" on \"context_packs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "context_packs_user_id_idx",
+        "table": "context_packs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"context_packs_user_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"context_packs_user_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"context_packs_user_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"context_packs_user_id_idx\"",
+        "sql": "CREATE INDEX \"context_packs_user_id_idx\" ON \"public\".\"context_packs\" (\"user_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"context_packs_user_id_idx\" exists on \"context_packs\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"context_packs_user_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"context_packs\"",
+          "btree",
+          "[\"user_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.context_packs.context_packs_visibility_idx",
+    "label": "Create index \"context_packs_visibility_idx\" on \"context_packs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "context_packs_visibility_idx",
+        "table": "context_packs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"context_packs_visibility_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"context_packs_visibility_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"context_packs_visibility_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"context_packs_visibility_idx\"",
+        "sql": "CREATE INDEX \"context_packs_visibility_idx\" ON \"public\".\"context_packs\" (\"visibility\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"context_packs_visibility_idx\" exists on \"context_packs\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"context_packs_visibility_idx\"",
+          "i",
+          "I",
+          "\"public\".\"context_packs\"",
+          "btree",
+          "[\"visibility\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.memory_audit_logs.memory_audit_logs_memory_id_idx",
+    "label": "Create index \"memory_audit_logs_memory_id_idx\" on \"memory_audit_logs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "memory_audit_logs_memory_id_idx",
+        "table": "memory_audit_logs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"memory_audit_logs_memory_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"memory_audit_logs_memory_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"memory_audit_logs_memory_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"memory_audit_logs_memory_id_idx\"",
+        "sql": "CREATE INDEX \"memory_audit_logs_memory_id_idx\" ON \"public\".\"memory_audit_logs\" (\"memory_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"memory_audit_logs_memory_id_idx\" exists on \"memory_audit_logs\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"memory_audit_logs_memory_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"memory_audit_logs\"",
+          "btree",
+          "[\"memory_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.memory_audit_logs.memory_audit_logs_userId_createdAt_idx",
+    "label": "Create index \"memory_audit_logs_userId_createdAt_idx\" on \"memory_audit_logs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "memory_audit_logs_userId_createdAt_idx",
+        "table": "memory_audit_logs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"memory_audit_logs_userId_createdAt_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"memory_audit_logs_userId_createdAt_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"memory_audit_logs_userId_createdAt_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"memory_audit_logs_userId_createdAt_idx\"",
+        "sql": "CREATE INDEX \"memory_audit_logs_userId_createdAt_idx\" ON \"public\".\"memory_audit_logs\" (\"user_id\", \"created_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"memory_audit_logs_userId_createdAt_idx\" exists on \"memory_audit_logs\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"memory_audit_logs_userId_createdAt_idx\"",
+          "i",
+          "I",
+          "\"public\".\"memory_audit_logs\"",
+          "btree",
+          "[\"user_id\",\"created_at\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.memory_records.memory_records_expires_at_idx",
+    "label": "Create index \"memory_records_expires_at_idx\" on \"memory_records\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "memory_records_expires_at_idx",
+        "table": "memory_records"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"memory_records_expires_at_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"memory_records_expires_at_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"memory_records_expires_at_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"memory_records_expires_at_idx\"",
+        "sql": "CREATE INDEX \"memory_records_expires_at_idx\" ON \"public\".\"memory_records\" (\"expires_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"memory_records_expires_at_idx\" exists on \"memory_records\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"memory_records_expires_at_idx\"",
+          "i",
+          "I",
+          "\"public\".\"memory_records\"",
+          "btree",
+          "[\"expires_at\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.memory_records.memory_records_is_enabled_idx",
+    "label": "Create index \"memory_records_is_enabled_idx\" on \"memory_records\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "memory_records_is_enabled_idx",
+        "table": "memory_records"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"memory_records_is_enabled_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"memory_records_is_enabled_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"memory_records_is_enabled_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"memory_records_is_enabled_idx\"",
+        "sql": "CREATE INDEX \"memory_records_is_enabled_idx\" ON \"public\".\"memory_records\" (\"is_enabled\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"memory_records_is_enabled_idx\" exists on \"memory_records\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"memory_records_is_enabled_idx\"",
+          "i",
+          "I",
+          "\"public\".\"memory_records\"",
+          "btree",
+          "[\"is_enabled\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.memory_records.memory_records_scope_scope_ref_idx",
+    "label": "Create index \"memory_records_scope_scope_ref_idx\" on \"memory_records\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "memory_records_scope_scope_ref_idx",
+        "table": "memory_records"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"memory_records_scope_scope_ref_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"memory_records_scope_scope_ref_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"memory_records_scope_scope_ref_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"memory_records_scope_scope_ref_idx\"",
+        "sql": "CREATE INDEX \"memory_records_scope_scope_ref_idx\" ON \"public\".\"memory_records\" (\"scope\", \"scope_ref\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"memory_records_scope_scope_ref_idx\" exists on \"memory_records\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"memory_records_scope_scope_ref_idx\"",
+          "i",
+          "I",
+          "\"public\".\"memory_records\"",
+          "btree",
+          "[\"scope\",\"scope_ref\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.memory_records.memory_records_type_idx",
+    "label": "Create index \"memory_records_type_idx\" on \"memory_records\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "memory_records_type_idx",
+        "table": "memory_records"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"memory_records_type_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"memory_records_type_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"memory_records_type_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"memory_records_type_idx\"",
+        "sql": "CREATE INDEX \"memory_records_type_idx\" ON \"public\".\"memory_records\" (\"type\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"memory_records_type_idx\" exists on \"memory_records\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"memory_records_type_idx\"",
+          "i",
+          "I",
+          "\"public\".\"memory_records\"",
+          "btree",
+          "[\"type\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.memory_records.memory_records_userId_scope_isEnabled_updatedAt_idx",
+    "label": "Create index \"memory_records_userId_scope_isEnabled_updatedAt_idx\" on \"memory_records\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "memory_records_userId_scope_isEnabled_updatedAt_idx",
+        "table": "memory_records"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"memory_records_userId_scope_isEnabled_updatedAt_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"memory_records_userId_scope_isEnabled_updatedAt_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"memory_records_userId_scope_isEnabled_updatedAt_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"memory_records_userId_scope_isEnabled_updatedAt_idx\"",
+        "sql": "CREATE INDEX \"memory_records_userId_scope_isEnabled_updatedAt_idx\" ON \"public\".\"memory_records\" (\"user_id\", \"scope\", \"is_enabled\", \"updated_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"memory_records_userId_scope_isEnabled_updatedAt_idx\" exists on \"memory_records\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"memory_records_userId_scope_isEnabled_updatedAt_idx\"",
+          "i",
+          "I",
+          "\"public\".\"memory_records\"",
+          "btree",
+          "[\"user_id\",\"scope\",\"is_enabled\",\"updated_at\"]",
+          "[0,0,0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.memory_records.memory_records_user_id_idx",
+    "label": "Create index \"memory_records_user_id_idx\" on \"memory_records\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "memory_records_user_id_idx",
+        "table": "memory_records"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"memory_records_user_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"memory_records_user_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"memory_records_user_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"memory_records_user_id_idx\"",
+        "sql": "CREATE INDEX \"memory_records_user_id_idx\" ON \"public\".\"memory_records\" (\"user_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"memory_records_user_id_idx\" exists on \"memory_records\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"memory_records_user_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"memory_records\"",
+          "btree",
+          "[\"user_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.memory_suggestions.memory_suggestions_created_at_idx",
+    "label": "Create index \"memory_suggestions_created_at_idx\" on \"memory_suggestions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "memory_suggestions_created_at_idx",
+        "table": "memory_suggestions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"memory_suggestions_created_at_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"memory_suggestions_created_at_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"memory_suggestions_created_at_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"memory_suggestions_created_at_idx\"",
+        "sql": "CREATE INDEX \"memory_suggestions_created_at_idx\" ON \"public\".\"memory_suggestions\" (\"created_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"memory_suggestions_created_at_idx\" exists on \"memory_suggestions\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"memory_suggestions_created_at_idx\"",
+          "i",
+          "I",
+          "\"public\".\"memory_suggestions\"",
+          "btree",
+          "[\"created_at\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.memory_suggestions.memory_suggestions_userId_status_idx",
+    "label": "Create index \"memory_suggestions_userId_status_idx\" on \"memory_suggestions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "memory_suggestions_userId_status_idx",
+        "table": "memory_suggestions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"memory_suggestions_userId_status_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"memory_suggestions_userId_status_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"memory_suggestions_userId_status_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"memory_suggestions_userId_status_idx\"",
+        "sql": "CREATE INDEX \"memory_suggestions_userId_status_idx\" ON \"public\".\"memory_suggestions\" (\"user_id\", \"status\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"memory_suggestions_userId_status_idx\" exists on \"memory_suggestions\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"memory_suggestions_userId_status_idx\"",
+          "i",
+          "I",
+          "\"public\".\"memory_suggestions\"",
+          "btree",
+          "[\"user_id\",\"status\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.memory_usages.memory_usages_memory_id_idx",
+    "label": "Create index \"memory_usages_memory_id_idx\" on \"memory_usages\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "memory_usages_memory_id_idx",
+        "table": "memory_usages"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"memory_usages_memory_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"memory_usages_memory_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"memory_usages_memory_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"memory_usages_memory_id_idx\"",
+        "sql": "CREATE INDEX \"memory_usages_memory_id_idx\" ON \"public\".\"memory_usages\" (\"memory_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"memory_usages_memory_id_idx\" exists on \"memory_usages\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"memory_usages_memory_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"memory_usages\"",
+          "btree",
+          "[\"memory_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.memory_usages.memory_usages_message_id_idx",
+    "label": "Create index \"memory_usages_message_id_idx\" on \"memory_usages\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "memory_usages_message_id_idx",
+        "table": "memory_usages"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"memory_usages_message_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"memory_usages_message_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"memory_usages_message_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"memory_usages_message_id_idx\"",
+        "sql": "CREATE INDEX \"memory_usages_message_id_idx\" ON \"public\".\"memory_usages\" (\"message_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"memory_usages_message_id_idx\" exists on \"memory_usages\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"memory_usages_message_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"memory_usages\"",
+          "btree",
+          "[\"message_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.memory_usages.memory_usages_thread_id_idx",
+    "label": "Create index \"memory_usages_thread_id_idx\" on \"memory_usages\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "memory_usages_thread_id_idx",
+        "table": "memory_usages"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"memory_usages_thread_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"memory_usages_thread_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"memory_usages_thread_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"memory_usages_thread_id_idx\"",
+        "sql": "CREATE INDEX \"memory_usages_thread_id_idx\" ON \"public\".\"memory_usages\" (\"thread_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"memory_usages_thread_id_idx\" exists on \"memory_usages\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"memory_usages_thread_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"memory_usages\"",
+          "btree",
+          "[\"thread_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.memory_usages.memory_usages_userId_createdAt_idx",
+    "label": "Create index \"memory_usages_userId_createdAt_idx\" on \"memory_usages\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "memory_usages_userId_createdAt_idx",
+        "table": "memory_usages"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"memory_usages_userId_createdAt_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"memory_usages_userId_createdAt_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"memory_usages_userId_createdAt_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"memory_usages_userId_createdAt_idx\"",
+        "sql": "CREATE INDEX \"memory_usages_userId_createdAt_idx\" ON \"public\".\"memory_usages\" (\"user_id\", \"created_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"memory_usages_userId_createdAt_idx\" exists on \"memory_usages\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"memory_usages_userId_createdAt_idx\"",
+          "i",
+          "I",
+          "\"public\".\"memory_usages\"",
+          "btree",
+          "[\"user_id\",\"created_at\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.workspace_object_embeddings.workspace_object_embeddings_object_hash_key",
+    "label": "Create index \"workspace_object_embeddings_object_hash_key\" on \"workspace_object_embeddings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "workspace_object_embeddings_object_hash_key",
+        "table": "workspace_object_embeddings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"workspace_object_embeddings_object_hash_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"workspace_object_embeddings_object_hash_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"workspace_object_embeddings_object_hash_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"workspace_object_embeddings_object_hash_key\"",
+        "sql": "CREATE UNIQUE INDEX \"workspace_object_embeddings_object_hash_key\" ON \"public\".\"workspace_object_embeddings\" (\"workspace_object_id\", \"content_hash\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"workspace_object_embeddings_object_hash_key\" exists on \"workspace_object_embeddings\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"workspace_object_embeddings_object_hash_key\"",
+          "i",
+          "I",
+          "\"public\".\"workspace_object_embeddings\"",
+          "btree",
+          "[\"workspace_object_id\",\"content_hash\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.workspace_object_embeddings.workspace_object_embeddings_provider_idx",
+    "label": "Create index \"workspace_object_embeddings_provider_idx\" on \"workspace_object_embeddings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "workspace_object_embeddings_provider_idx",
+        "table": "workspace_object_embeddings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"workspace_object_embeddings_provider_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"workspace_object_embeddings_provider_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"workspace_object_embeddings_provider_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"workspace_object_embeddings_provider_idx\"",
+        "sql": "CREATE INDEX \"workspace_object_embeddings_provider_idx\" ON \"public\".\"workspace_object_embeddings\" (\"provider\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"workspace_object_embeddings_provider_idx\" exists on \"workspace_object_embeddings\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"workspace_object_embeddings_provider_idx\"",
+          "i",
+          "I",
+          "\"public\".\"workspace_object_embeddings\"",
+          "btree",
+          "[\"provider\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.workspace_object_embeddings.workspace_object_embeddings_user_id_idx",
+    "label": "Create index \"workspace_object_embeddings_user_id_idx\" on \"workspace_object_embeddings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "workspace_object_embeddings_user_id_idx",
+        "table": "workspace_object_embeddings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"workspace_object_embeddings_user_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"workspace_object_embeddings_user_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"workspace_object_embeddings_user_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"workspace_object_embeddings_user_id_idx\"",
+        "sql": "CREATE INDEX \"workspace_object_embeddings_user_id_idx\" ON \"public\".\"workspace_object_embeddings\" (\"user_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"workspace_object_embeddings_user_id_idx\" exists on \"workspace_object_embeddings\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"workspace_object_embeddings_user_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"workspace_object_embeddings\"",
+          "btree",
+          "[\"user_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.context_pack_attachments.context_pack_attachments_contextPackId_fkey",
+    "label": "Add foreign key \"context_pack_attachments_contextPackId_fkey\" on \"context_pack_attachments\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "context_pack_attachments_contextPackId_fkey",
+        "table": "context_pack_attachments"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"context_pack_attachments_contextPackId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "context_pack_attachments_contextPackId_fkey",
+          "public",
+          "\"public\".\"context_pack_attachments\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"context_pack_attachments_contextPackId_fkey\" on \"context_pack_attachments\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"context_pack_attachments_contextPackId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"context_pack_attachments\"\nADD CONSTRAINT \"context_pack_attachments_contextPackId_fkey\"\nFOREIGN KEY (\"context_pack_id\")\nREFERENCES \"public\".\"context_packs\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"context_pack_attachments_contextPackId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "context_pack_attachments_contextPackId_fkey",
+          "public",
+          "\"public\".\"context_pack_attachments\"",
+          "f",
+          "[\"context_pack_id\"]",
+          "\"public\".\"context_packs\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.context_pack_items.context_pack_items_context_pack_id_fkey",
+    "label": "Add foreign key \"context_pack_items_context_pack_id_fkey\" on \"context_pack_items\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "context_pack_items_context_pack_id_fkey",
+        "table": "context_pack_items"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"context_pack_items_context_pack_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "context_pack_items_context_pack_id_fkey",
+          "public",
+          "\"public\".\"context_pack_items\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"context_pack_items_context_pack_id_fkey\" on \"context_pack_items\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"context_pack_items_context_pack_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"context_pack_items\"\nADD CONSTRAINT \"context_pack_items_context_pack_id_fkey\"\nFOREIGN KEY (\"context_pack_id\")\nREFERENCES \"public\".\"context_packs\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"context_pack_items_context_pack_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "context_pack_items_context_pack_id_fkey",
+          "public",
+          "\"public\".\"context_pack_items\"",
+          "f",
+          "[\"context_pack_id\"]",
+          "\"public\".\"context_packs\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.context_pack_usages.context_pack_usages_contextPackId_fkey",
+    "label": "Add foreign key \"context_pack_usages_contextPackId_fkey\" on \"context_pack_usages\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "context_pack_usages_contextPackId_fkey",
+        "table": "context_pack_usages"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"context_pack_usages_contextPackId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "context_pack_usages_contextPackId_fkey",
+          "public",
+          "\"public\".\"context_pack_usages\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"context_pack_usages_contextPackId_fkey\" on \"context_pack_usages\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"context_pack_usages_contextPackId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"context_pack_usages\"\nADD CONSTRAINT \"context_pack_usages_contextPackId_fkey\"\nFOREIGN KEY (\"context_pack_id\")\nREFERENCES \"public\".\"context_packs\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"context_pack_usages_contextPackId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "context_pack_usages_contextPackId_fkey",
+          "public",
+          "\"public\".\"context_pack_usages\"",
+          "f",
+          "[\"context_pack_id\"]",
+          "\"public\".\"context_packs\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.context_pack_versions.context_pack_versions_contextPackId_fkey",
+    "label": "Add foreign key \"context_pack_versions_contextPackId_fkey\" on \"context_pack_versions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "context_pack_versions_contextPackId_fkey",
+        "table": "context_pack_versions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"context_pack_versions_contextPackId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "context_pack_versions_contextPackId_fkey",
+          "public",
+          "\"public\".\"context_pack_versions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"context_pack_versions_contextPackId_fkey\" on \"context_pack_versions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"context_pack_versions_contextPackId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"context_pack_versions\"\nADD CONSTRAINT \"context_pack_versions_contextPackId_fkey\"\nFOREIGN KEY (\"context_pack_id\")\nREFERENCES \"public\".\"context_packs\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"context_pack_versions_contextPackId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "context_pack_versions_contextPackId_fkey",
+          "public",
+          "\"public\".\"context_pack_versions\"",
+          "f",
+          "[\"context_pack_id\"]",
+          "\"public\".\"context_packs\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "workspace_object_embeddings_vec_idx",
+    "label": "Create index \"workspace_object_embeddings_vec_idx\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [
+      {
+        "description": "not there yet",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'workspace_object_embeddings_vec_idx')"
+      }
+    ],
+    "execute": [
+      {
+        "description": "create it",
+        "sql": "CREATE INDEX workspace_object_embeddings_vec_idx ON workspace_object_embeddings USING ivfflat (embedding vector_cosine_ops) WITH (lists='100')"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "now there",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'workspace_object_embeddings_vec_idx')"
+      }
+    ]
+  },
+  {
+    "id": "context_pack_items_embedding_ivfflat",
+    "label": "Create index \"context_pack_items_embedding_ivfflat\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [
+      {
+        "description": "not there yet",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'context_pack_items_embedding_ivfflat')"
+      }
+    ],
+    "execute": [
+      {
+        "description": "create it",
+        "sql": "CREATE INDEX context_pack_items_embedding_ivfflat ON context_pack_items USING ivfflat (embedding vector_cosine_ops) WITH (lists='100')"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "now there",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'context_pack_items_embedding_ivfflat')"
+      }
+    ]
+  },
+  {
+    "id": "memory_records_embedding_ivfflat",
+    "label": "Create index \"memory_records_embedding_ivfflat\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [
+      {
+        "description": "not there yet",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'memory_records_embedding_ivfflat')"
+      }
+    ],
+    "execute": [
+      {
+        "description": "create it",
+        "sql": "CREATE INDEX memory_records_embedding_ivfflat ON memory_records USING ivfflat (embedding vector_cosine_ops) WITH (lists='100')"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "now there",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'memory_records_embedding_ivfflat')"
+      }
+    ]
+  }
+]

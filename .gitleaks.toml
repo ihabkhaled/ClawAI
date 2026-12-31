@@ -65,5 +65,5 @@ paths = [
   '''^\.env\.example$''',
   '''^apps/claw-frontend/src/constants/tour\.constants\.ts$''',
   '''^apps/claw-routing-service/src/modules/router-models/constants/model-cost-seed\.constants\.ts$''',
-  '''^apps/claw-workspace-service/prisma/schema\.prisma$''',
+  '''^apps/claw-workspace-service/prisma/contract\.prisma$''',
 ]

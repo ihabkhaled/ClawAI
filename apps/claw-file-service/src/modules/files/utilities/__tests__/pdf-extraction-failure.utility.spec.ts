@@ -31,7 +31,7 @@ describe('describePdfExtractionFailure', () => {
 
   it('never passes a database error through', () => {
     const database = new Error('Database error. Code: `22021`. invalid byte sequence');
-    database.name = 'PrismaClientUnknownRequestError';
+    database.name = 'SqlQueryError';
 
     expect(describePdfExtractionFailure(database)).toBe(
       'PDF_TEXT_NOT_STORED: The text of this PDF could not be saved.',
@@ -60,7 +60,7 @@ describe('describePdfExtractionFailure', () => {
 describe('describeProcessingFailure', () => {
   it('leaves every file type but a PDF with its own message, database words included', () => {
     const database = new Error('Invalid `prisma.fileChunk.createMany()` invocation');
-    database.name = 'PrismaClientKnownRequestError';
+    database.name = 'SqlQueryError';
 
     expect(describeProcessingFailure(database, false)).toBe(database.message);
     expect(describeProcessingFailure('boom', false)).toBe('Unknown processing error');

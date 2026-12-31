@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
+import { toInputJson } from '../../../common/utilities/prisma-json.utility';
 import { SearchProviderAuditEvent } from '../../../common/enums/search-provider-audit-event.enum';
 import { SearchProviderStatus } from '../../../common/enums/search-provider-status.enum';
 import { EntityNotFoundException } from '../../../common/errors/entity-not-found.exception';
@@ -21,7 +22,11 @@ import type {
   ProviderUsage,
   VendorKeyResult,
 } from '../types/search-provider-admin.types';
-import type { Prisma, SearchProvider } from '../../../generated/prisma';
+import type {
+  SearchProvider,
+  SearchProviderCreateInput,
+  SearchProviderUpdateInput,
+} from '../../../generated/prisma';
 
 const DEFAULT_ON_NAMES: ReadonlySet<string> = new Set(
   SEARCH_PROVIDER_ROW_SEEDS.filter((row) => row.defaultOn).map((row) => row.name),
@@ -49,7 +54,7 @@ export class SearchProviderLifecycleService {
     }
     const publicConfig = await this.duplicateConfig(source, dto.engineId);
     const hasKey = source.encryptedSecret !== null;
-    const data: Prisma.SearchProviderCreateInput = {
+    const data: SearchProviderCreateInput = {
       kind: source.kind,
       name: dto.name,
       description: source.description,
@@ -60,7 +65,7 @@ export class SearchProviderLifecycleService {
       enabled: false,
       status: hasKey ? SearchProviderStatus.ACTIVE : SearchProviderStatus.DISABLED,
       priority: source.priority,
-      publicConfig: publicConfig as Prisma.InputJsonValue,
+      publicConfig: toInputJson(publicConfig),
       allowlistDomains: source.allowlistDomains,
       blocklistDomains: source.blocklistDomains,
       timeoutMs: source.timeoutMs,
@@ -68,7 +73,7 @@ export class SearchProviderLifecycleService {
       vendor: source.vendor,
       deepResearchOnly: source.deepResearchOnly,
       costMicroUsdPerCall: source.costMicroUsdPerCall,
-      ...(source.templateId === null ? {} : { template: { connect: { id: source.templateId } } }),
+      ...(source.templateId === null ? {} : { templateId: source.templateId }),
     };
     try {
       const created = await this.providers.create(data);
@@ -102,7 +107,7 @@ export class SearchProviderLifecycleService {
     const encrypted = encryptString(JSON.stringify({ apiKey: dto.apiKey }));
     let enabled = 0;
     const changes = own.map((row) => {
-      const data: Prisma.SearchProviderUpdateInput = {
+      const data: SearchProviderUpdateInput = {
         encryptedSecret: encrypted,
         secretVersion: row.secretVersion + 1,
         validationError: null,

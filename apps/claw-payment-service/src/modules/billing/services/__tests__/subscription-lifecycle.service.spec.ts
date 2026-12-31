@@ -2,7 +2,6 @@ import { type Mock, vi } from 'vitest';
 import { type CachedSettingsReader } from '@claw/shared-settings';
 import { EventPattern, PaymentTransactionType, SubscriptionStatus } from '@claw/shared-types';
 
-import type { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import type { OutboxRepository } from '../../../outbox/repositories/outbox.repository';
 import {
   createLoadedSettingsReader,
@@ -11,6 +10,7 @@ import {
 } from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import type { BillingRecordService } from '../billing-record.service';
 import { SubscriptionLifecycleService } from '../subscription-lifecycle.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('SubscriptionLifecycleService grace expiry', () => {
   let updateMany: Mock;
@@ -27,7 +27,7 @@ describe('SubscriptionLifecycleService grace expiry', () => {
     };
     outbox = { enqueue: vi.fn() };
     service = new SubscriptionLifecycleService(
-      prisma as unknown as PrismaService,
+      prismaDouble(prisma),
       outbox as unknown as OutboxRepository,
       {} as BillingRecordService,
       await createLoadedSettingsReader(),
@@ -53,7 +53,8 @@ describe('SubscriptionLifecycleService grace expiry', () => {
         id: 'subscription-1',
         status: SubscriptionStatus.PAST_DUE,
         version: 3,
-        gracePeriodEndsAt: { equals: deadline, lte: deadline },
+        gracePeriodEndsAt: deadline,
+        AND: [{ gracePeriodEndsAt: { lte: deadline } }],
       },
       data: {
         status: SubscriptionStatus.EXPIRED,
@@ -102,7 +103,8 @@ describe('SubscriptionLifecycleService grace expiry', () => {
         id: 'subscription-1',
         version: 4,
         uniqueActiveKey: 'user-1',
-        entitlementValidUntil: { equals: deadline, lte: deadline },
+        entitlementValidUntil: deadline,
+        AND: [{ entitlementValidUntil: { lte: deadline } }],
       },
       data: {
         status: SubscriptionStatus.EXPIRED,
@@ -127,7 +129,7 @@ describe('SubscriptionLifecycleService markPastDue grace window', () => {
       ),
     };
     return new SubscriptionLifecycleService(
-      prisma as unknown as PrismaService,
+      prismaDouble(prisma),
       outbox as unknown as OutboxRepository,
       {} as BillingRecordService,
       settings,
@@ -273,7 +275,7 @@ describe('SubscriptionLifecycleService paid plan change activation', () => {
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     };
     const checkoutSession = {
-      update: vi.fn(),
+      update: vi.fn().mockResolvedValue({ id: 'session-1' }),
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     };
     const prorationQuote = {
@@ -307,8 +309,11 @@ describe('SubscriptionLifecycleService paid plan change activation', () => {
         invoiceNumber: 'CLAW-00000001',
       }),
     };
+    const db = prismaDouble(prisma);
+    // A write must get the transaction's own client, never the service's.
+    const inTransaction = (): unknown => expect.toSatisfy((session: unknown) => session !== db);
     const service = new SubscriptionLifecycleService(
-      prisma as unknown as PrismaService,
+      db,
       outbox as unknown as OutboxRepository,
       records as unknown as BillingRecordService,
       await createLoadedSettingsReader(),
@@ -368,7 +373,7 @@ describe('SubscriptionLifecycleService paid plan change activation', () => {
       }),
     });
     expect(records.recordCharge).toHaveBeenCalledWith(
-      tx,
+      inTransaction(),
       expect.objectContaining({
         subscriptionId: 'subscription-1',
         type: PaymentTransactionType.PRORATION_CHARGE,
@@ -378,7 +383,7 @@ describe('SubscriptionLifecycleService paid plan change activation', () => {
       }),
     );
     expect(outbox.enqueue).toHaveBeenCalledWith(
-      tx,
+      inTransaction(),
       expect.objectContaining({ pattern: EventPattern.BILLING_SUBSCRIPTION_UPGRADED }),
     );
   });

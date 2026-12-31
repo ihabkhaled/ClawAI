@@ -1,5 +1,6 @@
 import { ACCOUNT_DELETION_BATCH_SIZE } from '../../constants/account-deletion.constants';
 import { AccountDeletionRepository } from '../account-deletion.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 type Table = { findMany: ReturnType<typeof vi.fn>; deleteMany: ReturnType<typeof vi.fn> };
 
@@ -35,7 +36,7 @@ function build(seed: Partial<Record<string, string[]>> = {}) {
     ...tables,
     memoryPreference: { deleteMany: vi.fn().mockResolvedValue({ count: 1 }) },
   };
-  return { tables, prisma, repository: new AccountDeletionRepository(prisma as never) };
+  return { tables, prisma, repository: new AccountDeletionRepository(prismaDouble(prisma)) };
 }
 
 describe('Memory AccountDeletionRepository', () => {

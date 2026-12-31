@@ -173,7 +173,7 @@ describe('CreditJobRefundService', () => {
     const landOnce = async (params: { refunds: readonly CreditHoldRefund[] }): Promise<void> => {
       const taken = new Set(rows.map((entry) => entry.sourceEventId));
       if (params.refunds.some((refund) => taken.has(refund.sourceEventId))) {
-        throw Object.assign(new Error('unique'), { code: 'P2002' });
+        throw Object.assign(new Error('unique'), { sqlState: '23505' });
       }
       for (const { reservationId, sourceEventId, split } of params.refunds) {
         rows.push({

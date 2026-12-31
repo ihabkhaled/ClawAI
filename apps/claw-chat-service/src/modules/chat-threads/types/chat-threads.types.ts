@@ -10,7 +10,7 @@ export interface CreateThreadData {
   maxTokens?: number;
   preferredProvider?: string;
   preferredModel?: string;
-  contextPackIds?: string[];
+  contextPackIds?: readonly string[];
   origin?: ThreadOrigin;
   /** ADR-087 — "use relevant previous chats". Omitted means false. */
   useCrossThreadContext?: boolean;

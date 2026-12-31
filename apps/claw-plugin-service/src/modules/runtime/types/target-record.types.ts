@@ -1,4 +1,3 @@
-import type { Prisma } from '../../../generated/prisma';
 import type { AuthKind } from '../../../common/enums/auth-kind.enum';
 import type { CatalogStatus } from '../../../common/enums/catalog-status.enum';
 import type { InstallStatus } from '../../../common/enums/install-status.enum';
@@ -6,11 +5,6 @@ import type { RiskLevel } from '../../../common/enums/risk-level.enum';
 import type { RuntimeKind } from '../../../common/enums/runtime-kind.enum';
 import type { ServerState } from '../../../common/enums/server-status.enum';
 import type { PermissionRule } from '../../platform-connections/types/platform-connections.types';
-import type { INSTALL_TARGET_SELECT } from '../constants/target-query.constants';
-
-export type InstallTargetRow = Prisma.PluginInstallGetPayload<{
-  select: typeof INSTALL_TARGET_SELECT;
-}>;
 
 /** An install of a catalog plugin, as the invoke path reads it. */
 export type InstallTargetRecord = {

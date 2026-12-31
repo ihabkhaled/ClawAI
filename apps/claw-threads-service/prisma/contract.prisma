@@ -1,0 +1,462 @@
+// use prisma-8
+
+capabilities {
+  conn.interactiveTransactions
+  db.checkConstraint
+  db.defaultInInsert
+  db.distinctOn
+  db.forKeyShare
+  db.forNoKeyUpdate
+  db.forShare
+  db.forUpdate
+  db.fullJoin
+  db.indexNullsOrder
+  db.insertOnConflictSkip
+  db.insertOnConflictTarget
+  db.insertOnConflictWithoutTarget
+  db.jsonAgg
+  db.jsonAggWithoutTruncation
+  db.lateral
+  db.lockNowait
+  db.lockOf
+  db.lockSkipLocked
+  db.outerReferencesInDerivedTables
+  db.returning
+  db.rightJoin
+  db.scalarList
+}
+
+namespace public {
+  extension pg_trgm {}
+  extension unaccent {}
+
+  /// Distinct title words per locale behind the Board's "did you mean". Rebuilt by BoardMaintenanceService;
+  /// the trigram GIN index on `word` lives in the migration only (Prisma cannot express it).
+  model ThreadBoardWord {
+    lang String
+    word String
+    freq Int    @default(1)
+
+    @@id([lang, word])
+    @@map("thread_board_words")
+  }
+
+  /// Hashed tombstone prevents late queued work from recreating deleted account data.
+  model ThreadDeletedAccount {
+    accountHash String                       @id @map("account_hash")
+    eventId     String                       @map("event_id")
+    deletedAt   DateTime(storage: timestamp) @map("deleted_at")
+    createdAt   DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+
+    @@index([eventId], map: "thread_deleted_accounts_event_id_key", unique: true)
+    @@map("thread_deleted_accounts")
+  }
+
+  model ThreadPublication {
+    id                         String                                @id @onCreate(cuid(2))
+    ownerId                    String?                               @map("owner_id")
+    slug                       String
+    status                     pg.enum(PublicationStatus)            @default("DRAFT")
+    generationJobId            String?                               @map("generation_job_id")
+    contentLocale              String                                @default("en") @map("content_locale")
+    publicationType            String                                @default("article") @map("publication_type")
+    sourceSnapshot             Json(storage: jsonb)?                 @map("source_snapshot")
+    sourceHash                 String?                               @map("source_hash")
+    /// Hash of the owner's start idempotency key; with `ownerId` it makes a repeated start return this row (ADR-176).
+    startKeyHash               String?                               @map("start_key_hash")
+    /// Hash of the start request body (without keys), so a reused key with another body is a 409.
+    startRequestHash           String?                               @map("start_request_hash")
+    publishedAt                DateTime(storage: timestamp)?         @map("published_at")
+    /// Last known state of the generation job (ADR-205). Lets the owner list filter and count in SQL.
+    generationState            pg.enum(PublicationGenerationState)?  @default("GENERATING") @map("generation_state")
+    /// Stable machine code of the failure (never provider text); set with FAILED or CANCELLED.
+    generationFailureCode      String(storage: varchar, length: 64)? @map("generation_failure_code")
+    generationFailureStep      String(storage: varchar, length: 64)? @map("generation_failure_step")
+    generationFailureRetryable Boolean?                              @map("generation_failure_retryable")
+    generationStateCheckedAt   DateTime(storage: timestamp)?         @map("generation_state_checked_at")
+    /// Human views (crawlers and repeats inside the dedupe window are not counted).
+    viewCount                  Int                                   @default(0) @map("view_count")
+    /// Distinct signed-in readers. A count only: who they are is never exposed.
+    readerCount                Int                                   @default(0) @map("reader_count")
+    /// Values the owner consented to publish, as hashes with their kind and time (never the values).
+    safetyConsents             Json(storage: jsonb)                  @default(json`[]`) @map("safety_consents")
+    createdAt                  DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt                  DateTime(storage: timestamp)          @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    changeRequests             ThreadPublicationChangeRequest[]
+    comments                   ThreadPublicationComment[]
+    formatPasses               ThreadFormatPass[]
+    reactions                  ThreadPublicationReaction[]
+    readers                    ThreadPublicationReader[]
+    reports                    ThreadPublicationReport[]
+    revisions                  ThreadPublicationRevision[]
+    searchDoc                  ThreadPublicationSearchDoc?
+    translations               ThreadPublicationTranslation[]
+    views                      ThreadPublicationView[]
+
+    @@index([ownerId, startKeyHash], map: "thread_publications_owner_id_start_key_hash_key", unique: true)
+    @@index([slug], map: "thread_publications_slug_key", unique: true)
+    @@index([generationJobId], map: "thread_publications_generation_job_id_key", unique: true)
+    @@index([ownerId, createdAt], map: "thread_publications_owner_id_created_at_idx")
+    @@index([status, publishedAt], map: "thread_publications_status_published_at_idx")
+    @@map("thread_publications")
+  }
+
+  /// One owner-asked "Improve formatting with AI" pass over a Thread's article (ADR-189). The row is
+  /// the per-Thread daily limit, the idempotency record and the stored preview, so a replayed key
+  /// returns the same text without a second model call.
+  model ThreadFormatPass {
+    id             String                       @id @onCreate(cuid(2))
+    publicationId  String                       @map("publication_id")
+    ownerId        String                       @map("owner_id")
+    revisionId     String                       @map("revision_id")
+    idempotencyKey String                       @map("idempotency_key")
+    /// PENDING while the model runs, then FORMATTED, SKIPPED (kept as it was) or FAILED.
+    status         String
+    /// The SKIPPED/FAILED machine code (FORMAT_*), never model text.
+    code           String?
+    resultMarkdown String?                      @map("result_markdown")
+    createdAt      DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    publication    ThreadPublication            @relation(fields: [publicationId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "thread_format_passes_publication_id_created_at_idx")
+
+    @@index([ownerId, idempotencyKey], map: "thread_format_passes_owner_id_idempotency_key_key", unique: true)
+    @@index([publicationId, createdAt], map: "thread_format_passes_publication_id_created_at_idx")
+    @@map("thread_format_passes")
+  }
+
+  model ThreadPublicationChangeRequest {
+    id                 String                                  @id @onCreate(cuid(2))
+    publicationId      String                                  @map("publication_id")
+    requesterId        String?                                 @map("requester_id")
+    suggestion         String(storage: varchar, length: 5000)
+    status             pg.enum(PublicationChangeRequestStatus) @default("PENDING")
+    ownerResponse      String(storage: varchar, length: 2000)? @map("owner_response")
+    acceptedRevisionId String?                                 @map("accepted_revision_id")
+    createdAt          DateTime(storage: timestamp)            @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt          DateTime(storage: timestamp)            @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    publication        ThreadPublication                       @relation(fields: [publicationId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "thread_publication_change_requests_publication_id_status_create")
+
+    @@index([publicationId, status, createdAt], map: "thread_publication_change_requests_publication_id_status_create")
+    @@index([requesterId, createdAt], map: "thread_publication_change_requests_requester_id_created_at_idx")
+    @@index([publicationId, requesterId, status], map: "thread_publication_change_requests_publication_id_requester_id_")
+    @@map("thread_publication_change_requests")
+  }
+
+  model ThreadPublicationComment {
+    id            String                                 @id @onCreate(cuid(2))
+    publicationId String                                 @map("publication_id")
+    authorId      String?                                @map("author_id")
+    /// The comment this one answers (null for a top-level comment).
+    parentId      String?                                @map("parent_id")
+    /// The top-level comment of the conversation, derived on the server (null for a top-level comment).
+    rootId        String?                                @map("root_id")
+    /// Author of the comment replied to, kept so "replying to @name" survives a parent edit; null once deleted.
+    replyToUserId String?                                @map("reply_to_user_id")
+    content       String(storage: varchar, length: 5000)
+    status        pg.enum(PublicationCommentStatus)      @default("VISIBLE")
+    createdAt     DateTime(storage: timestamp)           @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt     DateTime(storage: timestamp)           @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    mentions      ThreadPublicationCommentMention[]
+    reactions     ThreadPublicationCommentReaction[]
+    reports       ThreadPublicationReport[]
+    publication   ThreadPublication                      @relation(fields: [publicationId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "thread_publication_comments_publication_id_status_created_at_id")
+    parent        ThreadPublicationComment?              @relation(name: "ThreadPublicationComment_parent", fields: [parentId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+    root          ThreadPublicationComment?              @relation(name: "ThreadPublicationComment_root", fields: [rootId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "thread_publication_comments_root_id_status_created_at_id_idx")
+    children      ThreadPublicationComment[]             @relation(name: "ThreadPublicationComment_parent")
+    replies       ThreadPublicationComment[]             @relation(name: "ThreadPublicationComment_root")
+
+    @@index([publicationId, status, createdAt], map: "thread_publication_comments_publication_id_status_created_at_id")
+    @@index([publicationId, rootId, createdAt], map: "thread_publication_comments_publication_id_root_id_created_at_i")
+    @@index([rootId, status, createdAt, id], map: "thread_publication_comments_root_id_status_created_at_id_idx")
+    @@index([parentId], map: "thread_publication_comments_parent_id_idx")
+    @@index([authorId, createdAt], map: "thread_publication_comments_author_id_created_at_idx")
+    @@map("thread_publication_comments")
+  }
+
+  /// A resolved @mention: only an existing, active account other than the author. The username is a
+  /// snapshot for linking; the row is deleted with the mentioned account.
+  model ThreadPublicationCommentMention {
+    commentId String                       @map("comment_id")
+    userId    String                       @map("user_id")
+    username  String
+    createdAt DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    comment   ThreadPublicationComment     @relation(fields: [commentId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: false)
+
+    @@id([commentId, userId])
+    @@index([userId], map: "thread_publication_comment_mentions_user_id_idx")
+    @@map("thread_publication_comment_mentions")
+  }
+
+  /// One like or dislike of one comment by one signed-in user (ADR-179). Deleted with the account.
+  model ThreadPublicationCommentReaction {
+    id        String                            @id @onCreate(cuid(2))
+    commentId String                            @map("comment_id")
+    userId    String                            @map("user_id")
+    value     pg.enum(PublicationReactionValue)
+    createdAt DateTime(storage: timestamp)      @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt DateTime(storage: timestamp)      @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    comment   ThreadPublicationComment          @relation(fields: [commentId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "thread_publication_comment_reactions_comment_id_user_id_key")
+
+    @@index([commentId, userId], map: "thread_publication_comment_reactions_comment_id_user_id_key", unique: true)
+    @@index([commentId, value], map: "thread_publication_comment_reactions_comment_id_value_idx")
+    @@index([userId], map: "thread_publication_comment_reactions_user_id_idx")
+    @@map("thread_publication_comment_reactions")
+  }
+
+  model ThreadPublicationReaction {
+    id            String                            @id @onCreate(cuid(2))
+    publicationId String                            @map("publication_id")
+    userId        String                            @map("user_id")
+    value         pg.enum(PublicationReactionValue)
+    createdAt     DateTime(storage: timestamp)      @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt     DateTime(storage: timestamp)      @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    publication   ThreadPublication                 @relation(fields: [publicationId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "thread_publication_reactions_publication_id_user_id_key")
+
+    @@index([publicationId, userId], map: "thread_publication_reactions_publication_id_user_id_key", unique: true)
+    @@index([publicationId, value], map: "thread_publication_reactions_publication_id_value_idx")
+    @@map("thread_publication_reactions")
+  }
+
+  /// A distinct signed-in reader of one publication, by keyed hash only (deleted with the account).
+  model ThreadPublicationReader {
+    publicationId String                       @map("publication_id")
+    readerHash    String                       @map("reader_hash")
+    firstSeenAt   DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("first_seen_at")
+    publication   ThreadPublication            @relation(fields: [publicationId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: false)
+
+    @@id([publicationId, readerHash])
+    @@index([readerHash], map: "thread_publication_readers_reader_hash_idx")
+    @@map("thread_publication_readers")
+  }
+
+  model ThreadPublicationReport {
+    id            String                                  @id @onCreate(cuid(2))
+    publicationId String                                  @map("publication_id")
+    commentId     String?                                 @map("comment_id")
+    reporterId    String?                                 @map("reporter_id")
+    reason        pg.enum(PublicationReportReason)
+    details       String(storage: varchar, length: 1000)?
+    status        pg.enum(PublicationReportStatus)        @default("OPEN")
+    moderatedBy   String?                                 @map("moderated_by")
+    moderatedAt   DateTime(storage: timestamp)?           @map("moderated_at")
+    createdAt     DateTime(storage: timestamp)            @default(now()) @onCreate(now()) @map("created_at")
+    publication   ThreadPublication                       @relation(fields: [publicationId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "thread_publication_reports_publication_id_created_at_idx")
+    comment       ThreadPublicationComment?               @relation(fields: [commentId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: false)
+
+    @@index([status, createdAt], map: "thread_publication_reports_status_created_at_idx")
+    @@index([publicationId, createdAt], map: "thread_publication_reports_publication_id_created_at_idx")
+    @@map("thread_publication_reports")
+  }
+
+  model ThreadPublicationRevision {
+    id                 String                           @id @onCreate(cuid(2))
+    publicationId      String                           @map("publication_id")
+    revision           Int
+    title              String
+    content            Json(storage: jsonb)
+    contentHash        String                           @map("content_hash")
+    reviewStatus       pg.enum(RevisionReviewStatus)    @default("PENDING") @map("review_status")
+    judgeScore         Int?                             @map("judge_score")
+    criticScore        Int?                             @map("critic_score")
+    validatedAt        DateTime(storage: timestamp)?    @map("validated_at")
+    ownerApprovedAt    DateTime(storage: timestamp)?    @map("owner_approved_at")
+    editIdempotencyKey String?                          @map("edit_idempotency_key")
+    editRequestHash    String?                          @map("edit_request_hash")
+    revalidationJobId  String?                          @map("revalidation_job_id")
+    safetyStatus       pg.enum(PublicationSafetyStatus) @default("REVIEW_REQUIRED") @map("safety_status")
+    safetyReasons      Json(storage: jsonb)             @default(json`[]`) @map("safety_reasons")
+    indexEligible      Boolean                          @default(false) @map("index_eligible")
+    createdAt          DateTime(storage: timestamp)     @default(now()) @onCreate(now()) @map("created_at")
+    publication        ThreadPublication                @relation(fields: [publicationId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "thread_publication_revisions_publication_id_revision_key")
+
+    @@index([publicationId, revision], map: "thread_publication_revisions_publication_id_revision_key", unique: true)
+    @@index([editIdempotencyKey], map: "thread_publication_revisions_edit_idempotency_key_key", unique: true)
+    @@index([publicationId, reviewStatus], map: "thread_publication_revisions_publication_id_review_status_idx")
+    @@map("thread_publication_revisions")
+  }
+
+  /// Read model for the Board (search + listing). Rows exist only for publications that pass the public
+  /// visibility predicate; owned and kept in step by BoardIndexService. The tsvector column and the GIN
+  /// indexes (tsv, title_norm trigram) and the text_pattern_ops prefix index live in migrations only, Prisma
+  /// cannot express them. `trendingScore` is recomputed by BoardMaintenanceService, never by a request.
+  model ThreadPublicationSearchDoc {
+    publicationId   String                 @id @map("publication_id")
+    slug            String
+    contentLocale   String                 @map("content_locale")
+    publicationType String                 @map("publication_type")
+    title           String
+    excerpt         String
+    titleNorm       String                 @map("title_norm")
+    bodyNorm        String                 @map("body_norm")
+    readingMinutes  Int                    @default(1) @map("reading_minutes")
+    sourceCount     Int                    @default(0) @map("source_count")
+    likeCount       Int                    @default(0) @map("like_count")
+    dislikeCount    Int                    @default(0) @map("dislike_count")
+    commentCount    Int                    @default(0) @map("comment_count")
+    viewCount       Int                    @default(0) @map("view_count")
+    publishedAt     DateTime(precision: 6) @map("published_at")
+    trendingScore   Float                  @default(0) @map("trending_score")
+    docVersion      Int                    @default(0) @map("doc_version")
+    updatedAt       DateTime(precision: 6) @default(now()) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    publication     ThreadPublication      @relation(fields: [publicationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+    tsv Raw(sql`tsvector`)?
+
+    @@index([contentLocale, sort(publishedAt, Desc), sort(slug, Desc)], map: "board_docs_locale_published_idx")
+    @@index([publicationType, sort(publishedAt, Desc)], map: "board_docs_type_published_idx")
+    @@index([sort(publishedAt, Desc), sort(slug, Desc)], map: "board_docs_published_idx")
+    @@index([sort(commentCount, Desc), sort(publishedAt, Desc), sort(slug, Desc)], map: "board_docs_discussed_idx")
+    @@index([sort(likeCount, Desc), sort(publishedAt, Desc), sort(slug, Desc)], map: "board_docs_liked_idx")
+    @@index([sort(trendingScore, Desc), sort(publishedAt, Desc), sort(slug, Desc)], map: "board_docs_trending_idx")
+    @@map("thread_publication_search_docs")
+  }
+
+  /// A machine translation of the served revision into one language. It is a copy, rebuilt by the
+  /// worker whenever the served revision moves on; readers see it only while `sourceRevision` is current.
+  model ThreadPublicationTranslation {
+    id             String                                 @id @onCreate(cuid(2))
+    publicationId  String                                 @map("publication_id")
+    locale         String(storage: varchar, length: 8)
+    sourceRevision Int                                    @map("source_revision")
+    status         pg.enum(TranslationStatus)             @default("PENDING")
+    title          String?
+    markdown       String?
+    model          String(storage: varchar, length: 120)?
+    attempts       Int                                    @default(0)
+    failureCode    String(storage: varchar, length: 64)?  @map("failure_code")
+    startedAt      DateTime(storage: timestamp)?          @map("started_at")
+    translatedAt   DateTime(storage: timestamp)?          @map("translated_at")
+    createdAt      DateTime(storage: timestamp)           @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt      DateTime(storage: timestamp)           @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    publication    ThreadPublication                      @relation(fields: [publicationId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "thread_publication_translations_publication_id_locale_key")
+
+    @@index([publicationId, locale], map: "thread_publication_translations_publication_id_locale_key", unique: true)
+    @@index([status, updatedAt], map: "thread_publication_translations_status_updated_at_idx")
+    @@index([locale, status], map: "thread_publication_translations_locale_status_idx")
+    @@map("thread_publication_translations")
+  }
+
+  /// One counted view. `viewerHash` is a keyed hash of the visitor, kept only to dedupe repeats
+  /// inside a short window; rows are purged after 30 days and the counters stay.
+  model ThreadPublicationView {
+    id            String                       @id @onCreate(cuid(2))
+    publicationId String                       @map("publication_id")
+    viewerHash    String                       @map("viewer_hash")
+    createdAt     DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    publication   ThreadPublication            @relation(fields: [publicationId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "thread_publication_views_publication_id_viewer_hash_created_at_")
+
+    @@index([publicationId, viewerHash, createdAt], map: "thread_publication_views_publication_id_viewer_hash_created_at_")
+    @@index([createdAt], map: "thread_publication_views_created_at_idx")
+    @@map("thread_publication_views")
+  }
+
+  // ─────────────────────────────────────────────────────────────────────────────
+  // Admin-tunable settings registry (rule 76, ADR-295, ADR-300)
+  // ─────────────────────────────────────────────────────────────────────────────
+  //
+  // One row per key whose value an admin changed or that the boot seeder inserted (INSERT ... ON CONFLICT DO NOTHING,
+  // never an upsert). `value` is the canonical text of the number and is validated against the definition in code on
+  // every read; an out-of-range stored value is refused and reported, never clamped. `version` starts at 1 and is the
+  // compare-and-set token of every write. `defaultHash` is the hash of the default the row was seeded with, so a later
+  // change of the default shows up as drift. Reset deletes the row.
+  //
+  // The actor is an opaque auth-service user id with NO foreign key (this database never joins to auth's). Account
+  // erasure nulls it (account-deletion `anonymiseSettingsActor`), the same end state as auth's ON DELETE SET NULL (ADR-293).
+  model TunableSetting {
+    id              String                                @id @onCreate(cuid(2))
+    key             String(storage: varchar, length: 128)
+    value           String
+    version         Int                                   @default(1)
+    defaultHash     String(storage: varchar, length: 64)? @map("default_hash")
+    updatedAt       DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    updatedByUserId String?                               @map("updated_by_user_id")
+
+    @@index([key], map: "tunable_settings_key_key", unique: true)
+    @@map("tunable_settings")
+  }
+
+  // Append-only: one row per admin change or reset, written in the same transaction as the change. Never updated or
+  // deleted by code, except that account erasure nulls `actor_user_id`.
+  model TunableSettingHistory {
+    id          String                                @id @onCreate(cuid(2))
+    key         String(storage: varchar, length: 128)
+    action      String(storage: varchar, length: 16)
+    oldValue    String?                               @map("old_value")
+    newValue    String?                               @map("new_value")
+    version     Int
+    reason      String(storage: varchar, length: 500)
+    actorUserId String?                               @map("actor_user_id")
+    createdAt   DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @map("created_at")
+
+    @@index([key, createdAt], map: "tunable_setting_history_key_created_at_idx")
+    @@index([actorUserId], map: "tunable_setting_history_actor_user_id_idx")
+    @@map("tunable_setting_history")
+  }
+
+  native_enum PublicationStatus {
+    DRAFT = "DRAFT"
+    READY_FOR_REVIEW = "READY_FOR_REVIEW"
+    PUBLISHED = "PUBLISHED"
+    UNPUBLISHED = "UNPUBLISHED"
+    REVOKED = "REVOKED"
+  }
+
+  /// The job behind a DRAFT publication, as last read from the generation service (ADR-205).
+  /// NULL on the row means "not read yet"; it is read lazily and healed on the next owner list.
+  native_enum PublicationGenerationState {
+    GENERATING = "GENERATING"
+    FAILED = "FAILED"
+    CANCELLED = "CANCELLED"
+    DONE = "DONE"
+  }
+
+  /// One machine translation of a published Thread into one language (ADR-217).
+  native_enum TranslationStatus {
+    PENDING = "PENDING"
+    RUNNING = "RUNNING"
+    READY = "READY"
+    FAILED = "FAILED"
+  }
+
+  native_enum RevisionReviewStatus {
+    PENDING = "PENDING"
+    READY_FOR_REVIEW = "READY_FOR_REVIEW"
+    OWNER_APPROVED = "OWNER_APPROVED"
+    STALE = "STALE"
+  }
+
+  native_enum PublicationSafetyStatus {
+    APPROVED = "APPROVED"
+    REVIEW_REQUIRED = "REVIEW_REQUIRED"
+  }
+
+  native_enum PublicationCommentStatus {
+    VISIBLE = "VISIBLE"
+    HIDDEN = "HIDDEN"
+    DELETED = "DELETED"
+  }
+
+  native_enum PublicationReactionValue {
+    LIKE = "LIKE"
+    DISLIKE = "DISLIKE"
+  }
+
+  native_enum PublicationChangeRequestStatus {
+    PENDING = "PENDING"
+    ACCEPTED = "ACCEPTED"
+    REJECTED = "REJECTED"
+    APPLIED = "APPLIED"
+  }
+
+  native_enum PublicationReportReason {
+    SPAM = "SPAM"
+    ABUSE = "ABUSE"
+    PRIVATE_INFORMATION = "PRIVATE_INFORMATION"
+    UNSAFE_CONTENT = "UNSAFE_CONTENT"
+    OTHER = "OTHER"
+  }
+
+  native_enum PublicationReportStatus {
+    OPEN = "OPEN"
+    RESOLVED = "RESOLVED"
+    DISMISSED = "DISMISSED"
+  }
+}

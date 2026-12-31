@@ -61,9 +61,9 @@ the profile list and `claw.sh up`.
 
 1. **Wrap the library** (rule 13) in `src/common/utilities/<name>.utility.ts`.
    A CommonJS package is imported by its default export (rule 13 §6).
-2. **Add the enum value** to `FetchStrategyKind` in `prisma/schema.prisma`,
-   plus a migration (`ALTER TYPE "FetchStrategyKind" ADD VALUE …`), then
-   `npx prisma generate`.
+2. **Add the enum value** to `FetchStrategyKind` in `prisma/contract.prisma`,
+   then `npm run migrate:dev -- --name add_<name>_strategy` (it also emits the
+   client).
 3. **Implement `FetchStrategyAdapter`**: `readonly kind`, `fetchPage(request)`,
    optional `supports(url)`. Rules every adapter follows:
    - HTTP it does itself goes through `followRedirectsSafely` with a client

@@ -1,3 +1,4 @@
+import type { Mock } from 'vitest';
 import { IncidentAuditAction } from '../../incidents/enums/incident-audit-action.enum';
 import { IncidentConfigKey } from '../../incidents/enums/incident-config-key.enum';
 import { IncidentErrorCode } from '../../incidents/enums/incident-error-code.enum';
@@ -10,6 +11,14 @@ import { createLoadedSettingsReader } from '../../tunable-settings/__tests__/sup
 import { IncidentQuarantineRepository } from '../repositories/incident-quarantine.repository';
 import { IncidentAdminService } from '../services/incident-admin.service';
 import { IncidentQuarantineService } from '../services/incident-quarantine.service';
+import type { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
+
+/** True when `session` is the transaction's client: only that one reaches `marker`. */
+async function reachesMarker(session: unknown, marker: Mock): Promise<boolean> {
+  await (session as PrismaService).orm.public.TunableSetting.all();
+  return marker.mock.calls.length === 1;
+}
 
 const AT = new Date('2026-12-23T10:00:00.000Z');
 const EVENT_ID = '00000000-0000-4000-8000-000000000001';
@@ -115,6 +124,7 @@ const quarantined = {
 };
 
 function buildQuarantine(found: typeof quarantined | null, updated = 1) {
+  const inTransaction = vi.fn().mockResolvedValue([]);
   const prisma = {
     incidentEvent: {
       findFirst: vi.fn().mockResolvedValue(found),
@@ -122,7 +132,8 @@ function buildQuarantine(found: typeof quarantined | null, updated = 1) {
       updateMany: vi.fn().mockResolvedValue({ count: updated }),
     },
     $transaction: vi.fn(
-      async (work: (transaction: unknown) => Promise<unknown>): Promise<unknown> => work(prisma),
+      async (work: (transaction: unknown) => Promise<unknown>): Promise<unknown> =>
+        work({ ...prisma, tunableSetting: { findMany: inTransaction } }),
     ),
   };
   const audit = { record: vi.fn().mockResolvedValue(undefined) };
@@ -137,17 +148,18 @@ function buildQuarantine(found: typeof quarantined | null, updated = 1) {
     }),
   };
   const service = new IncidentQuarantineService(
-    new IncidentQuarantineRepository(prisma as never),
+    new IncidentQuarantineRepository(prismaDouble(prisma)),
     audit,
     sanitizer,
     queue,
   );
-  return { prisma, audit, queue, sanitizer, service };
+  return { prisma, inTransaction, audit, queue, sanitizer, service };
 }
 
 describe('IncidentQuarantineService', () => {
   it('releases an event only after the sanitizer passed it again, with the reason on record', async () => {
-    const { service, audit, queue, sanitizer, prisma } = buildQuarantine(quarantined);
+    const { service, audit, queue, sanitizer, prisma, inTransaction } =
+      buildQuarantine(quarantined);
     await expect(service.release('admin-1', EVENT_ID, 'checked by hand')).resolves.toEqual({
       eventId: EVENT_ID,
       trustStatus: IncidentTrustStatus.VALIDATED,
@@ -173,8 +185,9 @@ describe('IncidentQuarantineService', () => {
         after: IncidentTrustStatus.VALIDATED,
         reason: 'checked by hand',
       },
-      prisma,
+      expect.anything(),
     );
+    expect(await reachesMarker(audit.record.mock.calls[0]?.[1], inTransaction)).toBe(true);
     expect(queue.announceStored).toHaveBeenCalledWith([EVENT_ID]);
   });
 

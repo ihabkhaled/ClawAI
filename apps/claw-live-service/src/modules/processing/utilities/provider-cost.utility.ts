@@ -2,8 +2,7 @@ import type { FencedTx, ProviderCostInput } from '../types/processing.types';
 
 /** Records one provider call once (idempotencyKey unique; a replay is a no-op, rule 28). */
 export async function recordProviderCost(tx: FencedTx, input: ProviderCostInput): Promise<void> {
-  await tx.liveProviderCost.upsert({
-    where: { idempotencyKey: input.idempotencyKey },
+  await tx.orm.public.LiveProviderCost.upsert({
     create: {
       idempotencyKey: input.idempotencyKey,
       runId: input.runId,
@@ -17,5 +16,6 @@ export async function recordProviderCost(tx: FencedTx, input: ProviderCostInput)
       estimated: input.estimated ?? false,
     },
     update: {},
+    conflictOn: ['idempotencyKey'],
   });
 }

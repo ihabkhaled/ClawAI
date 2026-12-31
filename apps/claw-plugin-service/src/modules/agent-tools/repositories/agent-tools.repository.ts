@@ -1,3 +1,4 @@
+import { withRelation } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 
 import { InstallStatus } from '../../../common/enums/install-status.enum';
@@ -12,49 +13,49 @@ export class AgentToolsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async findInstalls(userId: string, limit: number): Promise<AgentInstallRecord[]> {
-    const rows = await this.prisma.pluginInstall.findMany({
-      where: { userId },
-      select: {
-        id: true,
-        status: true,
-        plugin: { select: { slug: true, status: true, globallyEnabled: true } },
-        version: {
-          select: { manifest: true, tools: { select: { name: true, disabledByAdmin: true } } },
-        },
-        credential: { select: { kind: true } },
-        permissions: { select: { toolName: true, risk: true, permission: true } },
-        installTools: {
-          select: {
-            name: true,
-            localName: true,
-            title: true,
-            description: true,
-            inputSchema: true,
-            riskLevel: true,
-          },
-        },
-      },
-      orderBy: [{ installedAt: 'desc' }, { id: 'asc' }],
-      take: limit,
-    });
-    return rows.map((row) => ({
-      installId: row.id,
-      enabled: row.status === InstallStatus.ENABLED,
-      slug: row.plugin.slug,
-      catalogStatus: row.plugin.status,
-      globallyEnabled: row.plugin.globallyEnabled,
-      manifest: row.version.manifest,
-      disabledTools: row.version.tools.filter((tool) => tool.disabledByAdmin).map((t) => t.name),
-      hasCredential: row.credential !== null,
-      permissions: row.permissions.map((rule) => ({
-        toolName: rule.toolName,
-        risk: rule.risk === null ? null : RiskLevel[rule.risk],
-        permission: ToolPermission[rule.permission],
-      })),
-      installTools: row.installTools.map((tool) => ({
-        ...tool,
-        riskLevel: RiskLevel[tool.riskLevel],
-      })),
-    }));
+    const rows = await this.prisma.orm.public.PluginInstall.where({ userId })
+      .select('id', 'status')
+      .include('plugin', (plugin) => plugin.select('slug', 'status', 'globallyEnabled'))
+      .include('version', (version) =>
+        version
+          .select('manifest')
+          .include('tools', (tools) => tools.select('name', 'disabledByAdmin')),
+      )
+      .include('credential', (credential) => credential.select('kind'))
+      .include('permissions', (permissions) => permissions.select('toolName', 'risk', 'permission'))
+      .include('installTools', (installTools) =>
+        installTools.select(
+          'name',
+          'localName',
+          'title',
+          'description',
+          'inputSchema',
+          'riskLevel',
+        ),
+      )
+      .orderBy([(install) => install.installedAt.desc(), (install) => install.id.asc()])
+      .limit(limit)
+      .all();
+    return rows
+      .map((install) => withRelation(withRelation(install, 'plugin'), 'version'))
+      .map((row) => ({
+        installId: row.id,
+        enabled: row.status === InstallStatus.ENABLED,
+        slug: row.plugin.slug,
+        catalogStatus: row.plugin.status,
+        globallyEnabled: row.plugin.globallyEnabled,
+        manifest: row.version.manifest,
+        disabledTools: row.version.tools.filter((tool) => tool.disabledByAdmin).map((t) => t.name),
+        hasCredential: row.credential !== null,
+        permissions: row.permissions.map((rule) => ({
+          toolName: rule.toolName,
+          risk: rule.risk === null ? null : RiskLevel[rule.risk],
+          permission: ToolPermission[rule.permission],
+        })),
+        installTools: row.installTools.map((tool) => ({
+          ...tool,
+          riskLevel: RiskLevel[tool.riskLevel],
+        })),
+      }));
   }
 }

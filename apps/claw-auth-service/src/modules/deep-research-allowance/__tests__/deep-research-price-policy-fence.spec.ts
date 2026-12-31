@@ -13,7 +13,7 @@ import {
   UserRole,
 } from '@claw/shared-types';
 
-import { Prisma } from '../../../generated/prisma';
+import contract from '../../../generated/prisma/contract.json' with { type: 'json' };
 import {
   DEEP_RESEARCH_CUTOVER_SETTING_KEY as CUTOVER,
   DEEP_RESEARCH_IMPLEMENTED_PRICE_POLICIES,
@@ -337,7 +337,14 @@ describe('after the cutover', () => {
 
 describe('the table', () => {
   it('empties every term column on a new attempt', () => {
-    const model = Object.keys(Prisma.DeepResearchAdmissionScalarFieldEnum);
+    // The declaration order of the model's columns; the emitted contract.json sorts them.
+    const schema = readFileSync('prisma/contract.prisma', 'utf8');
+    const block = /^ *model DeepResearchAdmission \{(.*?)^ *\}/msu.exec(schema)?.[1] ?? '';
+    const columns = contract.domain.namespaces.public.models.DeepResearchAdmission.fields;
+    const model = [...block.matchAll(/^\s+(\w+)\s/gmu)]
+      .map((match) => match[1] ?? '')
+      .filter((name) => Object.hasOwn(columns, name));
+    expect(model).toHaveLength(Object.keys(columns).length);
     const first = model.indexOf('pricePolicyVersion');
     expect(first).toBeGreaterThan(0);
     // The term columns are the ones after the version: the list and the table cannot drift apart.

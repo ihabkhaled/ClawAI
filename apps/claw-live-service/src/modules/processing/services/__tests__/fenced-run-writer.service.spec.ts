@@ -1,19 +1,22 @@
 import { LiveRunStatus } from '../../../../generated/prisma';
 import { LeaseLostError } from '../../errors/processing.errors';
 import { FencedRunWriter } from '../fenced-run-writer.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('FencedRunWriter', () => {
   const tx = {
     liveProcessingRun: { updateMany: vi.fn(), findUnique: vi.fn(), update: vi.fn() },
     liveRunTombstone: { findUnique: vi.fn() },
   };
-  const prisma = { $transaction: vi.fn((fn: (client: typeof tx) => Promise<unknown>) => fn(tx)) };
-  const writer = new FencedRunWriter(prisma as never);
+  const prisma = { ...tx, $transaction: vi.fn((fn: () => Promise<unknown>) => fn()) };
+  const db = prismaDouble(prisma);
+  const writer = new FencedRunWriter(db);
   const lease = { runId: 'run-1', generation: 7 };
 
   beforeEach(() => {
     vi.clearAllMocks();
     tx.liveProcessingRun.updateMany.mockResolvedValue({ count: 1 });
+    tx.liveProcessingRun.update.mockResolvedValue({ id: 'run-1' });
     tx.liveRunTombstone.findUnique.mockResolvedValue(null);
   });
 
@@ -34,7 +37,7 @@ describe('FencedRunWriter', () => {
       },
     });
     expect(call.data.leaseExpiresAt.getTime()).toBeGreaterThan(Date.now() + 14_000);
-    expect(write).toHaveBeenCalledWith(tx);
+    expect(write).toHaveBeenCalledWith(db);
   });
 
   it('throws LeaseLostError and writes nothing when 0 rows match (stale generation / stopped)', async () => {

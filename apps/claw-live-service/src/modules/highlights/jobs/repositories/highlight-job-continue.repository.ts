@@ -1,3 +1,4 @@
+import { and } from '@prisma/orm-postgres/orm-client';
 import { Injectable } from '@nestjs/common';
 import { HighlightErrorCode, HighlightSourceKind } from '@claw/shared-types';
 
@@ -5,12 +6,13 @@ import {
   HighlightJobStatus,
   HighlightStageStatus,
   HighlightWorkUnitStatus,
-  Prisma,
 } from '../../../../generated/prisma';
+import { type PrismaSession } from '../../../../generated/prisma/client';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { HIGHLIGHT_NOT_CONTINUABLE_FAILURE_CODES } from '../constants/highlight-continue.constants';
 import { HIGHLIGHT_ADMISSION_LOCK_PREFIX } from '../constants/highlight-job.constants';
 import type {
+  HighlightContinuableFilter,
   HighlightContinueRequest,
   HighlightContinueStageRun,
 } from '../types/highlight-continue.types';
@@ -38,7 +40,7 @@ export class HighlightJobContinueRepository {
   /** Null when the job was reopened, else the reason it was not (nothing was changed). */
   async reopen(request: HighlightContinueRequest): Promise<HighlightErrorCode | null> {
     try {
-      return await this.prisma.$transaction((tx) => this.reopenLocked(tx, request));
+      return await this.prisma.transaction((tx) => this.reopenLocked(tx, request));
     } catch (error: unknown) {
       return error instanceof HighlightContinueRaced
         ? HighlightErrorCode.HIGHLIGHT_INVALID_STATE
@@ -50,53 +52,56 @@ export class HighlightJobContinueRepository {
    * The same rows as `reopen` without the admission checks. False when the job is no longer FAILED
    * with a free lease (somebody else changed it), in which case nothing was written.
    */
-  async reopenRows(tx: Prisma.TransactionClient, userId: string, jobId: string): Promise<boolean> {
-    const runs = await tx.highlightStageRun.findMany({ where: { jobId } });
-    const reopened = await tx.highlightJob.updateMany({
-      where: this.continuable(userId, jobId),
-      data: {
-        status: HighlightJobStatus.QUEUED,
-        failureCode: null,
-        failureReasons: Prisma.DbNull,
-        currentStage: null,
-        // A fresh run budget: a job that timed out must not time out again at once.
-        startedAt: null,
-        finishedAt: null,
-        sourceExpiresAt: null,
-        clipsExpireAt: null,
-        finishedEventPendingAt: null,
-        resumeAt: null,
-        pauseReason: null,
-        // The poison counter starts again.
-        staleClaims: 0,
-      },
+  async reopenRows(tx: PrismaSession, userId: string, jobId: string): Promise<boolean> {
+    const runs = await tx.orm.public.HighlightStageRun.where({ jobId }).all();
+    const reopened = await tx.orm.public.HighlightJob.where(
+      this.continuable(userId, jobId),
+    ).updateAndCount({
+      status: HighlightJobStatus.QUEUED,
+      failureCode: null,
+      failureReasons: null,
+      currentStage: null,
+      // A fresh run budget: a job that timed out must not time out again at once.
+      startedAt: null,
+      finishedAt: null,
+      sourceExpiresAt: null,
+      clipsExpireAt: null,
+      finishedEventPendingAt: null,
+      resumeAt: null,
+      pauseReason: null,
+      // The poison counter starts again.
+      staleClaims: 0,
     });
-    if (reopened.count !== 1) return false;
+    if (reopened !== 1) return false;
     const failed = highlightStageRunsToReopen(runs);
     await this.reopenStages(tx, jobId, failed);
     // The one rewind to a producer may be used once per run of the job; this is a new run.
-    await tx.highlightStageRun.updateMany({
-      where: { jobId, errorCode: HighlightErrorCode.HIGHLIGHT_ASSET_MISSING },
-      data: { errorCode: null },
-    });
+    await tx.orm.public.HighlightStageRun.where({
+      jobId,
+      errorCode: HighlightErrorCode.HIGHLIGHT_ASSET_MISSING,
+    }).updateAndCount({ errorCode: null });
     return true;
   }
 
   private async reopenLocked(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     request: HighlightContinueRequest,
   ): Promise<HighlightErrorCode | null> {
     const { userId, jobId } = request;
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${HIGHLIGHT_ADMISSION_LOCK_PREFIX}${userId}`}, 0))`;
-    const job = await tx.highlightJob.findFirst({
-      where: this.continuable(userId, jobId),
-      select: { sourceKind: true, sourceUploadId: true, failureCode: true, createdAt: true },
-    });
+    await tx.execute(
+      tx.raw
+        .sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${HIGHLIGHT_ADMISSION_LOCK_PREFIX}${userId}`}, 0))`
+        .affectedCount()
+        .build(),
+    );
+    const job = await tx.orm.public.HighlightJob.where(this.continuable(userId, jobId))
+      .select('sourceKind', 'sourceUploadId', 'failureCode', 'createdAt')
+      .first();
     if (job === null) return HighlightErrorCode.HIGHLIGHT_INVALID_STATE;
     // A retry through the wizard may have taken the kept file already.
     const lostUpload =
       String(job.sourceKind) === String(HighlightSourceKind.UPLOAD) && job.sourceUploadId === null;
-    const runs = await tx.highlightStageRun.findMany({ where: { jobId } });
+    const runs = await tx.orm.public.HighlightStageRun.where({ jobId }).all();
     if (lostUpload || this.wouldFailAgain(job.failureCode) || !highlightHasOpenStage(runs))
       return HighlightErrorCode.HIGHLIGHT_INVALID_STATE;
     // The same plan limits as a new job: running jobs, the day (a continue counts as a job), the
@@ -110,7 +115,7 @@ export class HighlightJobContinueRepository {
     if (!(await this.reopenRows(tx, userId, jobId))) {
       return Promise.reject(new HighlightContinueRaced());
     }
-    await tx.highlightJobContinue.create({ data: { userId, jobId } });
+    await tx.orm.public.HighlightJobContinue.create({ userId, jobId });
     return null;
   }
 
@@ -127,52 +132,61 @@ export class HighlightJobContinueRepository {
    * continued job must be refunded as well.
    */
   private async closeUnsentRefund(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     jobId: string,
   ): Promise<HighlightErrorCode | null> {
-    const removed = await tx.highlightJobRefund.deleteMany({
-      where: { jobId, attempts: 0, completedAt: null },
-    });
-    if (removed.count > 0) return null;
-    const remaining = await tx.highlightJobRefund.count({ where: { jobId } });
+    const removed = await tx.orm.public.HighlightJobRefund.where({
+      jobId,
+      attempts: 0,
+      completedAt: null,
+    }).deleteAndCount();
+    if (removed > 0) return null;
+    const remaining = (
+      await tx.orm.public.HighlightJobRefund.where({ jobId }).aggregate((agg) => ({
+        total: agg.count(),
+      }))
+    ).total;
     return remaining === 0 ? null : HighlightErrorCode.HIGHLIGHT_INVALID_STATE;
   }
 
   /** Failed stage runs go back to PENDING and so do their failed (and waiting) units. */
   private async reopenStages(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     jobId: string,
     failed: readonly HighlightContinueStageRun[],
   ): Promise<void> {
     if (failed.length === 0) return;
     const stages = failed.map((run) => run.stage);
-    await tx.highlightStageRun.updateMany({
-      where: { id: { in: failed.map((run) => run.id) } },
-      data: { status: HighlightStageStatus.PENDING, errorCode: null, finishedAt: null },
-    });
-    await tx.highlightWorkUnit.updateMany({
-      where: {
-        jobId,
-        stage: { in: stages },
-        status: { in: [HighlightWorkUnitStatus.FAILED, HighlightWorkUnitStatus.PENDING] },
-      },
-      data: {
+    await tx.orm.public.HighlightStageRun.where((run) =>
+      run.id.in(failed.map((item) => item.id)),
+    ).updateAndCount({ status: HighlightStageStatus.PENDING, errorCode: null, finishedAt: null });
+    await tx.orm.public.HighlightWorkUnit.where({ jobId })
+      .where((unit) =>
+        and(
+          unit.stage.in(stages),
+          unit.status.in([HighlightWorkUnitStatus.FAILED, HighlightWorkUnitStatus.PENDING]),
+        ),
+      )
+      .updateAndCount({
         status: HighlightWorkUnitStatus.PENDING,
         attempts: 0,
         nextAttemptAt: null,
         errorCode: null,
-      },
-    });
-    for (const stage of stages) {
-      const unitsDone = await tx.highlightWorkUnit.count({
-        where: { jobId, stage, status: HighlightWorkUnitStatus.DONE },
       });
-      await tx.highlightStageRun.updateMany({ where: { jobId, stage }, data: { unitsDone } });
+    for (const stage of stages) {
+      const unitsDone = (
+        await tx.orm.public.HighlightWorkUnit.where({
+          jobId,
+          stage,
+          status: HighlightWorkUnitStatus.DONE,
+        }).aggregate((agg) => ({ total: agg.count() }))
+      ).total;
+      await tx.orm.public.HighlightStageRun.where({ jobId, stage }).updateAndCount({ unitsDone });
     }
   }
 
   /** A failed job nobody holds, whose results are still there and which is not being deleted. */
-  private continuable(userId: string, jobId: string): Prisma.HighlightJobWhereInput {
+  private continuable(userId: string, jobId: string): HighlightContinuableFilter {
     return {
       id: jobId,
       userId,

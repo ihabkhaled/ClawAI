@@ -14,9 +14,9 @@ export class LivePolicyService {
 
   async active(): Promise<ActiveLivePolicy> {
     if (this.cached && this.cached.expiresAt > Date.now()) return this.cached.value;
-    const row = await this.prisma.livePolicyVersion.findUnique({
-      where: { activeKey: LIVE_POLICY_ACTIVE_KEY },
-    });
+    const row = await this.prisma.orm.public.LivePolicyVersion.where({
+      activeKey: LIVE_POLICY_ACTIVE_KEY,
+    }).first();
     if (!row) throw new ServiceUnavailableException('LIVE_POLICY_MISSING');
     const parsed = livePolicySchema.safeParse(row.config);
     if (!parsed.success) throw new ServiceUnavailableException('LIVE_POLICY_INVALID');

@@ -114,7 +114,7 @@ Controllers never contain try/catch or throw statements. Repositories never thro
 
 1. **Connector encryption** -- API keys encrypted with AES-256-GCM. The `ENCRYPTION_KEY` env var is 64 hex chars. Changing it invalidates all stored connector configs. See `connector-service/src/common/utilities/`.
 2. **JWT secrets** -- `JWT_SECRET` signs all tokens. Changing it invalidates all sessions. Refresh token rotation is implemented.
-3. **Database migrations** -- Prisma migrations in each service. Always run `npx prisma migrate dev --name <name>`. Never edit existing migration files. Each service has its own `prisma/` directory.
+3. **Database migrations** -- Prisma 8 migrations in each service. Plan with `npm run migrate:dev -- --name <name>`. Never edit an applied migration. Each service has its own `prisma/` directory.
 4. **RabbitMQ event contracts** -- Event payloads are shared via `packages/shared-types`. Changing a payload shape requires updating all consumers.
 5. **Context assembly token budget** -- `ChatExecutionManager` truncates context to fit token limits. Bugs here cause silent data loss or provider API errors.
 6. **Ollama model role assignments** -- The router model (`gemma3:4b` default) powers AUTO routing. If misconfigured, all AUTO routing breaks.
@@ -152,8 +152,8 @@ Controllers never contain try/catch or throw statements. Repositories never thro
 
 ### Add a New Database Table
 
-1. **Schema**: `apps/claw-<service>/prisma/schema.prisma`
-2. **Migration**: `npx prisma migrate dev --name add-<table-name>` (run inside the service directory)
+1. **Schema**: `apps/claw-<service>/prisma/contract.prisma`
+2. **Migration**: `npm run migrate:dev -- --name add_<table_name>` (run inside the service directory)
 3. **Repository**: New or updated repository file
 4. **Types**: Update shared types if exposed to other services
 
@@ -184,8 +184,8 @@ Controllers never contain try/catch or throw statements. Repositories never thro
 - **Every new function needs a test.** No exceptions.
 - **Test files are exempt** from the no-`any` rule and inline restrictions.
 - **Pre-commit hook runs all tests** -- they must pass before commit.
-- **<!-- count:specFiles -->5934<!-- /count --> test files** across the monorepo (`.ai/manifests/tests.json`).
-- **<!-- count:specFiles -->5934<!-- /count --> test files** across the monorepo (`.ai/manifests/tests.json`).
+- **<!-- count:specFiles -->5940<!-- /count --> test files** across the monorepo (`.ai/manifests/tests.json`).
+- **<!-- count:specFiles -->5940<!-- /count --> test files** across the monorepo (`.ai/manifests/tests.json`).
 
 ---
 

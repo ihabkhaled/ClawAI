@@ -1,7 +1,6 @@
 import { type Mock, vi } from 'vitest';
 import { ChatMessagesRepository } from '../chat-messages.repository';
-
-import type { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 function build(pivot: { createdAt: Date } | null): {
   repository: ChatMessagesRepository;
@@ -14,7 +13,7 @@ function build(pivot: { createdAt: Date } | null): {
   const transactionRun = vi.fn(async (run: (tx: unknown) => Promise<unknown>): Promise<unknown> =>
     run({ chatMessage: { findFirst, deleteMany } }),
   );
-  const prisma = { $transaction: transactionRun } as unknown as PrismaService;
+  const prisma = prismaDouble({ $transaction: transactionRun });
   return { repository: new ChatMessagesRepository(prisma), findFirst, deleteMany, transactionRun };
 }
 

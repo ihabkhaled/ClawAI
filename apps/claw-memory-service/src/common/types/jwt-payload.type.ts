@@ -1,4 +1,4 @@
-import { type UserRole } from "../enums";
+import { type UserRole } from '../enums';
 
 export interface JwtPayload {
   sub: string;

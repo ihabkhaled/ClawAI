@@ -93,8 +93,8 @@ export const makeJob = (overrides: Partial<ResearchJob> = {}): ResearchJob => {
 
 /** The repository's rules in memory: lease fencing, one claim at a time, increments. */
 export class FakeJobStore {
-  readonly jobs = new Map<string, ResearchJob>();
-  readonly sources = new Map<string, ResearchJobSource[]>();
+  readonly jobs: Map<string, ResearchJob> = new Map();
+  readonly sources: Map<string, ResearchJobSource[]> = new Map();
   readonly finals: DeepJobFinal[] = [];
   /** Throws on the next checkpoint with results, to stand in for a dying process. */
   failNextResultCheckpoint = false;

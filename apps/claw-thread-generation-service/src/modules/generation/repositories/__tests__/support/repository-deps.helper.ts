@@ -48,3 +48,24 @@ export function repositoryDeps(
 ): [CachedSettingsReader, ThreadGenerationMetricsService] {
   return [reader, metrics];
 }
+
+type Read = (args: { where: object }) => unknown;
+
+/**
+ * The double sends every read that filters on the id to `findUnique`. The specs keep two readers: a
+ * filter with further conditions (owner, status) is `findFirst`, a bare unique key is `findUnique`.
+ */
+export function splitJobReads<Delegates extends object>(delegates: Delegates): Delegates {
+  return new Proxy(delegates, {
+    get: (target, name) => {
+      const value: unknown = Reflect.get(target, name);
+      if (name !== 'threadGenerationJob') return value;
+      const job = value as { findFirst: Read; findUnique: Read };
+      return {
+        ...job,
+        findUnique: (args: { where: object }) =>
+          Object.keys(args.where).length > 1 ? job.findFirst(args) : job.findUnique(args),
+      };
+    },
+  });
+}

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 export const recordActivitySchema = z.object({
-  deviceId: z.string().cuid(),
+  deviceId: z.string().cuid2(),
   kind: z.string().min(1).max(60),
   summary: z.string().min(1).max(2000),
   occurredAt: z.coerce.date(),

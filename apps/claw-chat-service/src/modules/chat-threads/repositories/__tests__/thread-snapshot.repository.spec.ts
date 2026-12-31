@@ -1,7 +1,7 @@
-import { Prisma } from '../../../../generated/prisma';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 
 import { ChatThreadsRepository } from '../chat-threads.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('ChatThreadsRepository.findOwnedSnapshotThread', () => {
   afterEach(() => vi.restoreAllMocks());
@@ -19,13 +19,13 @@ describe('ChatThreadsRepository.findOwnedSnapshotThread', () => {
       $transaction: vi.fn(
         async (callback: (tx: typeof transaction) => unknown, options: unknown) => {
           expect(options).toEqual({
-            isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+            isolationLevel: 'Serializable',
           });
           return callback(transaction);
         },
       ),
     };
-    const repository = new ChatThreadsRepository(prisma as never);
+    const repository = new ChatThreadsRepository(prismaDouble(prisma));
 
     await repository.findOwnedSnapshotThread('owner-1', 'thread-1', 2001);
 
@@ -51,7 +51,7 @@ describe('ChatThreadsRepository.findOwnedSnapshotThread', () => {
         callback(transaction),
       ),
     };
-    const repository = new ChatThreadsRepository(prisma as never);
+    const repository = new ChatThreadsRepository(prismaDouble(prisma));
 
     await expect(
       repository.findOwnedSnapshotThread('owner-2', 'thread-1', 2001),

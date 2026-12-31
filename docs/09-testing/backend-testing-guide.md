@@ -99,73 +99,59 @@ describe('ChatThreadsService', () => {
 
 ## 3. Mocking Prisma
 
-### Mock Factory
+### The Prisma double
 
-Create a mock that mirrors the Prisma client structure:
+Repositories query `PrismaService` through the Prisma 8 client. A unit test uses `createPrismaDouble` from
+`@claw/shared-utilities/prisma-testing`, wrapped per service in
+`src/infrastructure/database/prisma/__tests__/support/prisma-double.helper.ts`:
 
 ```typescript
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
+
 function createMockPrisma() {
   return {
     chatThread: {
       create: vi.fn(),
       findUnique: vi.fn(),
-      findFirst: vi.fn(),
       findMany: vi.fn(),
       update: vi.fn(),
-      delete: vi.fn(),
       count: vi.fn(),
     },
-    chatMessage: {
-      create: vi.fn(),
-      findMany: vi.fn(),
-      findUnique: vi.fn(),
-      update: vi.fn(),
-      delete: vi.fn(),
-      count: vi.fn(),
-    },
-    // Add other models as needed
-    $transaction: vi.fn((fn) => fn(createMockPrisma())),
+    // $transaction, $queryRaw, $executeRaw when the spec needs them
   };
 }
 ```
 
+The double checks every query against the service's real contract. An unknown field, an `undefined` filter or a write
+without a filter fails the test. Each query calls the matching handler with a plain object (`where`, `orderBy`, `take`,
+`skip`, `select`, `include`), so assertions read those. It runs no SQL: check SQL in `*.pg.spec.ts` or
+`*.postgres.spec.ts` against a real database.
+
 ### Using in NestJS Testing Module
 
 ```typescript
+const handlers = createMockPrisma();
 const module = await Test.createTestingModule({
-  providers: [
-    ChatThreadsService,
-    {
-      provide: PrismaService,
-      useValue: createMockPrisma(),
-    },
-    {
-      provide: RabbitMQService,
-      useValue: createMockRabbitMQ(),
-    },
-  ],
+  providers: [ChatThreadsRepository, { provide: PrismaService, useValue: prismaDouble(handlers) }],
 }).compile();
-
-service = module.get(ChatThreadsService);
 ```
 
 ### Mock Return Values
 
 ```typescript
 // Return a single entity
-mockPrisma.chatThread.findUnique.mockResolvedValue(mockThread);
+handlers.chatThread.findUnique.mockResolvedValue(mockThread);
 
 // Return null (not found)
-mockPrisma.chatThread.findUnique.mockResolvedValue(null);
+handlers.chatThread.findUnique.mockResolvedValue(null);
 
 // Return a list
-mockPrisma.chatThread.findMany.mockResolvedValue([mockThread1, mockThread2]);
+handlers.chatThread.findMany.mockResolvedValue([mockThread1, mockThread2]);
 
-// Throw an error
-mockPrisma.chatThread.create.mockRejectedValue(new Error('Unique constraint violation'));
-
-// Transaction
-mockPrisma.$transaction.mockImplementation(async (fn) => fn(mockPrisma));
+// A unique violation
+handlers.chatThread.create.mockRejectedValue(
+  Object.assign(new Error('duplicate key'), { sqlState: '23505' }),
+);
 ```
 
 ---

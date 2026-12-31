@@ -10,12 +10,11 @@ export class MemoryPreferenceRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async findByUserId(userId: string): Promise<MemoryPreference | null> {
-    return this.prisma.memoryPreference.findUnique({ where: { userId } });
+    return this.prisma.orm.public.MemoryPreference.where({ userId }).first();
   }
 
   async upsert(userId: string, patch: MemoryPreferencePatch): Promise<MemoryPreference> {
-    return this.prisma.memoryPreference.upsert({
-      where: { userId },
+    return this.prisma.orm.public.MemoryPreference.upsert({
       create: {
         userId,
         pausedAll: patch.pausedAll ?? false,
@@ -37,6 +36,7 @@ export class MemoryPreferenceRepository {
           : {}),
         ...(patch.redactByDefault !== undefined ? { redactByDefault: patch.redactByDefault } : {}),
       },
+      conflictOn: ['userId'],
     });
   }
 }

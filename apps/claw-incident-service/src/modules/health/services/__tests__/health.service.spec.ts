@@ -1,16 +1,16 @@
 import { HealthCheckStatus } from '@claw/shared-types';
 
 import { HealthService } from '../health.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 function create(database: 'up' | 'down', redis: 'up' | 'down'): HealthService {
   const answer = (state: 'up' | 'down'): unknown =>
     state === 'up'
       ? vi.fn().mockResolvedValue(undefined)
       : vi.fn().mockRejectedValue(new Error('unavailable'));
-  return new HealthService(
-    { $queryRaw: answer(database) } as never,
-    { ping: answer(redis) } as never,
-  );
+  return new HealthService(prismaDouble({ $queryRaw: answer(database) }), {
+    ping: answer(redis),
+  } as never);
 }
 
 describe('HealthService', () => {

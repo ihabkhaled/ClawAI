@@ -1,4 +1,6 @@
-import { PrismaClient } from '../src/generated/prisma';
+import { and, or } from '@prisma/orm-postgres/orm-client';
+
+import { createPrismaDatabase } from '../src/generated/prisma/client';
 
 import { CATALOG_ENTRIES } from '../src/modules/ollama/constants/catalog-entries.constants';
 import {
@@ -11,7 +13,8 @@ import {
 } from '../src/modules/ollama/utilities/catalog-reference.utility';
 import { prepareCatalogSeedEntry } from '../src/modules/ollama/utilities/catalog-seed-entry.utility';
 
-const prisma = new PrismaClient();
+const database = createPrismaDatabase(process.env['OLLAMA_DATABASE_URL'] ?? '');
+const { ModelCatalogEntry } = database.orm.public;
 
 type ModelCategory =
   | 'CODING'
@@ -23,18 +26,16 @@ type ModelCategory =
   | 'GENERAL';
 
 async function seedCatalog(): Promise<void> {
-  await prisma.modelCatalogEntry.deleteMany({
-    where: {
-      runtime: 'OLLAMA',
-      OR: [...DEPRECATED_DEFAULT_LOCAL_MODEL_KEYS].map((key) => {
-        const [name, tag] = key.split(':');
-        if (tag) {
-          return { name, tag };
-        }
-        return { name: key };
-      }),
-    },
-  });
+  await ModelCatalogEntry.where({ runtime: 'OLLAMA' })
+    .where((entry) =>
+      or(
+        ...[...DEPRECATED_DEFAULT_LOCAL_MODEL_KEYS].map((key) => {
+          const [name = key, tag] = key.split(':');
+          return tag ? and(entry.name.eq(name), entry.tag.eq(tag)) : entry.name.eq(key);
+        }),
+      ),
+    )
+    .deleteAndCount();
 
   for (const entry of CATALOG_ENTRIES) {
     const preparedEntry = prepareCatalogSeedEntry(entry);
@@ -49,14 +50,8 @@ async function seedCatalog(): Promise<void> {
       }
     }
 
-    await prisma.modelCatalogEntry.upsert({
-      where: {
-        name_tag_runtime: {
-          name: preparedEntry.name,
-          tag: preparedEntry.tag,
-          runtime,
-        },
-      },
+    await ModelCatalogEntry.upsert({
+      conflictOn: ['name', 'tag', 'runtime'],
       update: {
         displayName: preparedEntry.displayName,
         category: preparedEntry.category as ModelCategory,
@@ -87,7 +82,7 @@ async function seedCatalog(): Promise<void> {
     });
   }
 
-  const count = await prisma.modelCatalogEntry.count();
+  const { count } = await ModelCatalogEntry.aggregate((agg) => ({ count: agg.count() }));
   process.stdout.write(`Seeded ${String(count)} model catalog entries\n`);
 }
 
@@ -97,5 +92,5 @@ seedCatalog()
     process.exit(1);
   })
   .finally(() => {
-    void prisma.$disconnect();
+    void database.close();
   });

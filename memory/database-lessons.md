@@ -77,6 +77,25 @@ batch (e.g. file retention deletes in batches of 100). Test with over-limit inpu
 
 ---
 
+### Traps of Prisma 8 (2026-12-31)
+
+**What happened.** Moving every service from Prisma 7 to 8 surfaced failures that no type check shows.
+
+**The durable lesson.** The migration history and the image are now part of what must be right.
+
+**How to apply.**
+
+- `prisma/migrations/app/refs/db.json` stays at the last migration, or the next plan starts from an old schema and forks the history.
+- `db migrate` needs the emitted `src/generated/prisma/contract.json` in the image.
+- The database role needs `CREATE` on the database: Prisma keeps its records in a `prisma` schema.
+- A nested create of zero rows throws: skip the relation when the list is empty.
+- Prettier ignores `apps/*/prisma/migrations/` on purpose: each package is hashed and reformatting breaks the check.
+
+**Related.** [runbook](../docs/11-runbooks/runbook-prisma-8-migration.md);
+[rules/10](../rules/10-repositories-and-persistence.md).
+
+---
+
 ### An additive enum value still blocks a rollback (2026-12-22)
 
 **What happened.** New values were added to database enums for daily file counts and new file formats. The migration only adds, so it
@@ -90,7 +109,8 @@ longer compatible.
 deployer does by itself and maybe at night, then lands on code that reads every row. In that first release, look for code that lists or
 accepts the whole enum (`Object.values`, `z.nativeEnum`): it must not offer the value yet. For going back further, write
 `scripts/rollback/<migration>.sql`; the deployer only names it, a person runs it, and `tools/__tests__/rollback-sql.test.mjs` asks for it
-for every new value. `scripts/qa/rollback-sql-proof.mjs` rehearses both ways with the real clients. The auth one is explained in [auth-database-schema](../docs/06-data/auth-database-schema.md).
+for every new value. The files that exist today are only for a database still on Prisma 7
+([runbook](../docs/11-runbooks/runbook-prisma-8-migration.md)). The auth one is explained in [auth-database-schema](../docs/06-data/auth-database-schema.md).
 
 **Related.** [ADR-319](../docs/13-adr/adr-319-files-made-without-ai-cost-no-tokens-and-have-a-daily-count.md);
 [deployment-lessons](deployment-lessons.md).

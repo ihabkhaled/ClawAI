@@ -4,8 +4,8 @@ import { join } from 'node:path';
 
 import { HighlightErrorCode, HighlightStage } from '@claw/shared-types';
 
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import { HighlightAssetKind } from '../../../../generated/prisma';
-import type { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { HighlightMediaRepository } from '../repositories/highlight-media.repository';
 import { createMediaWorld, TX } from './support/highlight-media-world';
 
@@ -77,14 +77,14 @@ describe('disk reservations', () => {
   it('takes the advisory lock before the work, inside one transaction', async () => {
     const order: string[] = [];
     const tx = {
-      $executeRaw: vi.fn((query: { sql: string; values: unknown[] }) => {
-        order.push(`${query.sql} ${String(query.values[0])}`);
+      $executeRaw: vi.fn((strings: readonly string[], ...values: unknown[]) => {
+        order.push(`${strings.join('?')} ${String(values[0])}`);
         return Promise.resolve(1);
       }),
     };
-    const prisma = {
+    const prisma = prismaDouble({
       $transaction: vi.fn((work: (client: unknown) => unknown) => Promise.resolve(work(tx))),
-    } as unknown as PrismaService;
+    });
     await new HighlightMediaRepository(prisma).withDiskLock(() => {
       order.push('work');
       return Promise.resolve();

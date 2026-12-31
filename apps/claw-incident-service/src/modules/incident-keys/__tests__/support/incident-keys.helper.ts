@@ -54,7 +54,7 @@ export class FakeKeyTable {
       this.rows.filter((row) => FakeKeyTable.matches(row, query.where)).length,
     create: async (query: { data: Partial<IncidentKeyRow> }): Promise<IncidentKeyRow> => {
       if (this.rows.some((row) => row.publicKey === query.data.publicKey)) {
-        throw Object.assign(new Error('unique'), { code: 'P2002' });
+        throw Object.assign(new Error('unique'), { sqlState: '23505' });
       }
       this.nextId += 1;
       const row = keyRow({
@@ -69,6 +69,7 @@ export class FakeKeyTable {
       this.rows = this.rows.map((row) =>
         row.id === query.where.id ? { ...row, ...query.data } : row,
       );
+      return this.rows.find((row) => row.id === query.where.id) ?? null;
     },
     updateMany: async (query: {
       where: {

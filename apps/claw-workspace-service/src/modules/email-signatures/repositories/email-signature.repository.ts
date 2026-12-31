@@ -1,55 +1,59 @@
+import { not } from '@prisma/orm-postgres/orm-client';
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
-import type { Prisma, UserEmailSignature } from '../../../generated/prisma';
+import type {
+  UserEmailSignature,
+  UserEmailSignatureCreateInput,
+  UserEmailSignatureUpdateInput,
+} from '../../../generated/prisma';
 
 @Injectable()
 export class EmailSignatureRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async listForUser(userId: string): Promise<UserEmailSignature[]> {
-    return this.prisma.userEmailSignature.findMany({
-      where: { userId },
-      orderBy: [{ isDefault: 'desc' }, { name: 'asc' }],
-    });
+    const rows = await this.prisma.orm.public.UserEmailSignature.where({ userId })
+      .orderBy((signature) => signature.name.asc())
+      .all();
+    // Defaults first, names in order within each: a boolean column cannot be ordered by in the query.
+    return rows.sort((a, b) => Number(b.isDefault) - Number(a.isDefault));
   }
 
   async findById(id: string): Promise<UserEmailSignature | null> {
-    return this.prisma.userEmailSignature.findUnique({ where: { id } });
+    return this.prisma.orm.public.UserEmailSignature.where({ id }).first();
   }
 
   async findDefaultForUser(userId: string): Promise<UserEmailSignature | null> {
-    return this.prisma.userEmailSignature.findFirst({
-      where: { userId, isDefault: true },
-    });
+    return this.prisma.orm.public.UserEmailSignature.where({ userId, isDefault: true }).first();
   }
 
   async findByName(userId: string, name: string): Promise<UserEmailSignature | null> {
-    return this.prisma.userEmailSignature.findUnique({
-      where: { userId_name: { userId, name } },
-    });
+    return this.prisma.orm.public.UserEmailSignature.where({ userId, name }).first();
   }
 
-  async create(data: Prisma.UserEmailSignatureUncheckedCreateInput): Promise<UserEmailSignature> {
-    return this.prisma.userEmailSignature.create({ data });
+  async create(data: UserEmailSignatureCreateInput): Promise<UserEmailSignature> {
+    return this.prisma.orm.public.UserEmailSignature.create(data);
   }
 
-  async update(
-    id: string,
-    data: Prisma.UserEmailSignatureUpdateInput,
-  ): Promise<UserEmailSignature> {
-    return this.prisma.userEmailSignature.update({ where: { id }, data });
+  async update(id: string, data: UserEmailSignatureUpdateInput): Promise<UserEmailSignature> {
+    return this.prisma.orm.public.UserEmailSignature.where({ id })
+      .updateFirst(data)
+      .then((row) => requireRow(row, 'UserEmailSignature'));
   }
 
   async deleteById(id: string): Promise<void> {
-    await this.prisma.userEmailSignature.delete({ where: { id } });
+    requireRow(
+      await this.prisma.orm.public.UserEmailSignature.where({ id }).deleteFirst(),
+      'UserEmailSignature',
+    );
   }
 
   // Used by setDefault: flip every other row off for this user.
   async clearDefaultsForUser(userId: string, excludeId: string): Promise<void> {
-    await this.prisma.userEmailSignature.updateMany({
-      where: { userId, isDefault: true, NOT: { id: excludeId } },
-      data: { isDefault: false },
-    });
+    await this.prisma.orm.public.UserEmailSignature.where({ userId, isDefault: true })
+      .where((signature) => not(signature.id.eq(excludeId)))
+      .updateAndCount({ isDefault: false });
   }
 }

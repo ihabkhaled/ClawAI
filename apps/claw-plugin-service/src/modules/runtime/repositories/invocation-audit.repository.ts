@@ -1,3 +1,4 @@
+import { and } from '@prisma/orm-postgres/orm-client';
 import { Injectable } from '@nestjs/common';
 
 import { InvocationState } from '../../../common/enums/invocation-status.enum';
@@ -11,29 +12,26 @@ export class InvocationAuditRepository {
 
   /** Writes the row unless (userId, callId) already has one, so a replayed call cannot double up. */
   async insert(row: InvocationRow): Promise<boolean> {
-    const result = await this.prisma.pluginInvocation.createMany({
-      data: [row],
-      skipDuplicates: true,
+    const result = await this.prisma.orm.public.PluginInvocation.createAndCount([row], {
+      onConflict: 'skip',
     });
-    return result.count > 0;
+    return result > 0;
   }
 
   async existsForCall(userId: string, callId: string): Promise<boolean> {
-    const row = await this.prisma.pluginInvocation.findFirst({
-      where: { userId, callId },
-      select: { id: true },
-    });
+    const row = await this.prisma.orm.public.PluginInvocation.where({ userId, callId })
+      .select('id')
+      .first();
     return row !== null;
   }
 
   /** Calls that actually reached the runtime since `since` (a refusal for rate does not count against itself). */
   countSince(userId: string, since: Date): Promise<number> {
-    return this.prisma.pluginInvocation.count({
-      where: {
-        userId,
-        createdAt: { gte: since },
-        status: { not: InvocationState.RATE_LIMITED },
-      },
-    });
+    return this.prisma.orm.public.PluginInvocation.where({ userId })
+      .where((invocation) =>
+        and(invocation.createdAt.gte(since), invocation.status.neq(InvocationState.RATE_LIMITED)),
+      )
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 }

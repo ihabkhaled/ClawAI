@@ -2,6 +2,7 @@ import { SubscriptionStatus } from '@claw/shared-types';
 
 import { LIVE_SUBSCRIPTION_STATUSES } from '../../constants/account-deletion.constants';
 import { AccountDeletionRepository } from '../account-deletion.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 function purgeable(ids: string[][]) {
   const findMany = vi.fn();
@@ -47,7 +48,7 @@ function build(options?: { tx?: ReturnType<typeof buildTx>; purge?: Record<strin
     subscription: { findMany: vi.fn().mockResolvedValue([{ id: 'sub-1' }]) },
     $transaction: vi.fn(async (work: (client: typeof tx) => Promise<unknown>) => work(tx)),
   };
-  return { prisma, tx, repository: new AccountDeletionRepository(prisma as never) };
+  return { prisma, tx, repository: new AccountDeletionRepository(prismaDouble(prisma)) };
 }
 
 describe('Payment AccountDeletionRepository', () => {
@@ -98,7 +99,10 @@ describe('Payment AccountDeletionRepository', () => {
       const counts = await repository.deleteNonLedgerData('user-1');
 
       expect(prisma.outboxEvent.findMany).toHaveBeenCalledWith({
-        where: { payloadJson: { path: ['userId'], equals: 'user-1' } },
+        where: {
+          raw: "(? -> 'userId') = to_jsonb(?::text)",
+          values: ['<payloadJson>', 'user-1'],
+        },
         select: { id: true },
         take: 500,
       });

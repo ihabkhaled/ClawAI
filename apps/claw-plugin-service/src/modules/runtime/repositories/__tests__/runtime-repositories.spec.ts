@@ -13,6 +13,7 @@ import { InvocationAuditManager } from '../../managers/invocation-audit.manager'
 import { InvocationAuditRepository } from '../invocation-audit.repository';
 import { InvokeTargetsRepository } from '../invoke-targets.repository';
 import { builtinTarget, CALL_ID, USER } from '../../__tests__/runtime-fixtures';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const NOW = new Date('2026-10-14T08:00:00.000Z');
 
@@ -40,7 +41,7 @@ describe('InvokeTargetsRepository', () => {
   it('reads an install only for its owner and maps the enums, disabled tools and consents', async () => {
     const prisma = { pluginInstall: { findFirst: vi.fn().mockResolvedValue(installRow) } };
 
-    const record = await new InvokeTargetsRepository(prisma as never).findInstall(
+    const record = await new InvokeTargetsRepository(prismaDouble(prisma)).findInstall(
       USER,
       'install-1',
     );
@@ -65,7 +66,7 @@ describe('InvokeTargetsRepository', () => {
     const prisma = { pluginInstall: { findFirst: vi.fn().mockResolvedValue(null) } };
 
     expect(
-      await new InvokeTargetsRepository(prisma as never).findInstall('intruder', 'install-1'),
+      await new InvokeTargetsRepository(prismaDouble(prisma)).findInstall('intruder', 'install-1'),
     ).toBeNull();
   });
 
@@ -96,7 +97,7 @@ describe('InvokeTargetsRepository', () => {
       },
     };
 
-    const record = await new InvokeTargetsRepository(prisma as never).findServer(
+    const record = await new InvokeTargetsRepository(prismaDouble(prisma)).findServer(
       USER,
       'srv-1',
       'create_issue',
@@ -135,10 +136,11 @@ describe('InvokeTargetsRepository', () => {
     const foreign = { mcpServer: { findFirst: vi.fn().mockResolvedValue(null) } };
 
     expect(
-      (await new InvokeTargetsRepository(withoutTool as never).findServer(USER, 's', 'a'))?.tool,
+      (await new InvokeTargetsRepository(prismaDouble(withoutTool)).findServer(USER, 's', 'a'))
+        ?.tool,
     ).toBeNull();
     expect(
-      await new InvokeTargetsRepository(foreign as never).findServer('intruder', 's', 'a'),
+      await new InvokeTargetsRepository(prismaDouble(foreign)).findServer('intruder', 's', 'a'),
     ).toBeNull();
   });
 });
@@ -146,7 +148,7 @@ describe('InvokeTargetsRepository', () => {
 describe('InvocationAuditRepository', () => {
   it('inserts a row once per (user, call id) and says whether it did', async () => {
     const prisma = { pluginInvocation: { createMany: vi.fn().mockResolvedValue({ count: 1 }) } };
-    const repository = new InvocationAuditRepository(prisma as never);
+    const repository = new InvocationAuditRepository(prismaDouble(prisma));
     const row = { userId: USER, callId: CALL_ID } as never;
 
     expect(await repository.insert(row)).toBe(true);
@@ -162,9 +164,9 @@ describe('InvocationAuditRepository', () => {
   it('checks a call id for one user only', async () => {
     const prisma = { pluginInvocation: { findFirst: vi.fn().mockResolvedValue({ id: 'x' }) } };
 
-    expect(await new InvocationAuditRepository(prisma as never).existsForCall(USER, CALL_ID)).toBe(
-      true,
-    );
+    expect(
+      await new InvocationAuditRepository(prismaDouble(prisma)).existsForCall(USER, CALL_ID),
+    ).toBe(true);
     expect(prisma.pluginInvocation.findFirst.mock.calls[0]?.[0]).toMatchObject({
       where: { userId: USER, callId: CALL_ID },
     });
@@ -173,7 +175,7 @@ describe('InvocationAuditRepository', () => {
   it('counts calls since a time without counting the refusals for rate', async () => {
     const prisma = { pluginInvocation: { count: vi.fn().mockResolvedValue(4) } };
 
-    expect(await new InvocationAuditRepository(prisma as never).countSince(USER, NOW)).toBe(4);
+    expect(await new InvocationAuditRepository(prismaDouble(prisma)).countSince(USER, NOW)).toBe(4);
     expect(prisma.pluginInvocation.count).toHaveBeenCalledWith({
       where: {
         userId: USER,

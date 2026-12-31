@@ -89,19 +89,14 @@ export class SourcesService {
       capability: resolution.capability,
       platform: resolution.platform,
     };
-    return this.prisma.liveStream.upsert({
-      where: {
-        sourceIdentity_accessScope: {
-          sourceIdentity: resolution.sourceIdentity,
-          accessScope: resolution.accessScope,
-        },
-      },
+    return this.prisma.orm.public.LiveStream.upsert({
       create: {
         ...fields,
         sourceIdentity: resolution.sourceIdentity,
         accessScope: resolution.accessScope,
       },
       update: fields,
+      conflictOn: ['sourceIdentity', 'accessScope'],
     });
   }
 

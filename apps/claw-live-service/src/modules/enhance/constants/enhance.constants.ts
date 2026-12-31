@@ -24,4 +24,3 @@ export const MICRO_PER_MILLION = 1_000_000;
 export const PASS_THROUGH_STATUSES: ReadonlySet<number> = new Set([402, 403, 422, 429]);
 export const LINK_OR_MARKUP = /https?:\/\/|<\/?[a-z][^>]*>|\]\(/gi;
 /** Prisma error code for a unique-constraint violation (a concurrent call with the same request id). */
-export const UNIQUE_VIOLATION = 'P2002';

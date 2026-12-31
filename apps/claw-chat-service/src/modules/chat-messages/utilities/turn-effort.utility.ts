@@ -3,7 +3,6 @@ import { AsyncLocalStorage } from 'node:async_hooks';
 import { ClawEffortProfile, EffortResolutionKind, TokenLedgerContext } from '@claw/shared-types';
 import { resolveEffort } from '@claw/shared-utilities';
 
-import type { Prisma } from '../../../generated/prisma';
 import {
   DEFAULT_TURN_EFFORT,
   EFFORT_FIELD_PATTERN,
@@ -21,6 +20,7 @@ import {
 import type { CreateMessageData } from '../types/chat-messages.types';
 import type { ExecutionOptions } from '../types/execution-options.types';
 import type { EffortTarget, SentEffort, TurnEffortScope } from '../types/turn-effort.types';
+import type { InputJsonValue } from '../../../common/types/database-json.types';
 
 /**
  * The effort the user picked for this turn. A request gets it from `EffortInterceptor`; routed work, which carries no
@@ -253,5 +253,5 @@ export function withTurnEffortMetadata(data: CreateMessageData): CreateMessageDa
   const added = data.role === 'USER' ? { effortProfile: scope.effort } : noticeFor(scope, key);
   if (added === undefined) return data;
   const base = typeof data.metadata === 'object' ? (data.metadata as object | null) : null;
-  return { ...data, metadata: { ...base, ...added } as Prisma.InputJsonValue };
+  return { ...data, metadata: { ...base, ...added } as InputJsonValue };
 }

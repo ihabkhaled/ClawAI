@@ -86,3 +86,12 @@ export const REGISTRY_UPDATE_FIELDS: ReadonlyArray<string> = Object.freeze([
 /// named here rather than repeated as literals across the seed path.
 export const SEED_STATUS_RUNNING = 'RUNNING';
 export const SEED_STATUS_COMPLETED = 'COMPLETED';
+
+/** The registry's Decimal columns: callers hand plain numbers, the repository converts them. */
+export const REGISTRY_DECIMAL_FIELDS = [
+  'inputCostPer1M',
+  'outputCostPer1M',
+  'hallucinationRisk',
+  'parameterCountBillions',
+  'activeParameterCountBillions',
+] as const;

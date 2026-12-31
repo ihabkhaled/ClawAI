@@ -60,12 +60,12 @@ export class HlsProxyService {
   }
 
   private async authorizedStream(streamId: string, userId: string): Promise<LiveStream> {
-    const session = await this.prisma.liveViewerSession.findFirst({
-      where: { streamId, userId, state: { not: LiveSessionState.DETACHED } },
-      select: { id: true },
-    });
+    const session = await this.prisma.orm.public.LiveViewerSession.where({ streamId, userId })
+      .where((viewer) => viewer.state.neq(LiveSessionState.DETACHED))
+      .select('id')
+      .first();
     const stream = session
-      ? await this.prisma.liveStream.findUnique({ where: { id: streamId } })
+      ? await this.prisma.orm.public.LiveStream.where({ id: streamId }).first()
       : null;
     if (
       !stream ||

@@ -4,9 +4,10 @@ import { BillingGateway } from '@claw/shared-types';
 import { AppConfig } from '../../../app/config/app.config';
 import type { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { HealthService } from '../health.service';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 function buildPrisma(queryImpl: () => Promise<unknown>): PrismaService {
-  return { $queryRaw: vi.fn(queryImpl) } as unknown as PrismaService;
+  return prismaDouble({ $queryRaw: vi.fn(queryImpl) });
 }
 
 describe('HealthService', () => {

@@ -2,6 +2,7 @@ import { type Mock, vi } from 'vitest';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { ConnectorModelsRepository } from '../connector-models.repository';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const buildModel = (
   key: string,
@@ -43,7 +44,6 @@ describe('ConnectorModelsRepository', () => {
       updateMany: Mock;
       count: Mock;
     };
-    $transaction: Mock;
   };
 
   beforeEach(async () => {
@@ -55,13 +55,13 @@ describe('ConnectorModelsRepository', () => {
         updateMany: vi.fn().mockResolvedValue({ count: 0 }),
         count: vi.fn().mockResolvedValue(3),
       },
-      $transaction: vi
-        .fn()
-        .mockImplementation((ops: unknown[]) => Promise.resolve(ops.map(() => ({})))),
     };
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [ConnectorModelsRepository, { provide: PrismaService, useValue: prismaMock }],
+      providers: [
+        ConnectorModelsRepository,
+        { provide: PrismaService, useValue: prismaDouble(prismaMock) },
+      ],
     }).compile();
 
     repository = module.get<ConnectorModelsRepository>(ConnectorModelsRepository);
@@ -74,7 +74,7 @@ describe('ConnectorModelsRepository', () => {
         buildModel('gpt-3.5') as never,
       ]);
       expect(result).toBe(2);
-      expect(prismaMock.$transaction).toHaveBeenCalled();
+      expect(prismaMock.connectorModel.upsert).toHaveBeenCalledTimes(2);
     });
   });
 
@@ -104,9 +104,7 @@ describe('ConnectorModelsRepository', () => {
 
   describe('replaceMany', () => {
     it('marks models missing from the sync as REMOVED instead of deleting them', async () => {
-      prismaMock.$transaction = vi
-        .fn()
-        .mockResolvedValue([{ count: 5 }, { id: 'm1' }, { id: 'm2' }]);
+      prismaMock.connectorModel.updateMany.mockResolvedValueOnce({ count: 5 });
       const result = await repository.replaceMany('c1', 'OPENAI' as never, [
         buildModel('gpt-4') as never,
         buildModel('gpt-3.5') as never,
@@ -129,8 +127,6 @@ describe('ConnectorModelsRepository', () => {
         { id: 'veo2', modelKey: 'models/gemini-3.1-flash-image', lifecycle: 'REMOVED' },
         { id: 'chat1', modelKey: 'gpt-3.5-old', lifecycle: 'ACTIVE' },
       ]);
-      prismaMock.$transaction = vi.fn().mockResolvedValue([{ count: 1 }]);
-
       await repository.replaceMany('c1', 'GEMINI' as never, [
         buildModel('gemini-2.5-pro') as never,
       ]);
@@ -151,7 +147,6 @@ describe('ConnectorModelsRepository', () => {
     });
 
     it('deduplicates models by modelKey', async () => {
-      prismaMock.$transaction = vi.fn().mockResolvedValue([{ count: 0 }, { id: 'm1' }]);
       const result = await repository.replaceMany('c1', 'OPENAI' as never, [
         buildModel('gpt-4') as never,
         buildModel('gpt-4') as never,
@@ -161,7 +156,7 @@ describe('ConnectorModelsRepository', () => {
     });
 
     it('still marks removals when the provider returns no models', async () => {
-      prismaMock.$transaction = vi.fn().mockResolvedValue([{ count: 7 }]);
+      prismaMock.connectorModel.updateMany.mockResolvedValueOnce({ count: 7 });
       const result = await repository.replaceMany('c1', 'OPENAI' as never, []);
       expect(result).toEqual({ upserted: 0, deleted: 7 });
       expect(prismaMock.connectorModel.updateMany).toHaveBeenCalledWith({
@@ -183,7 +178,6 @@ describe('ConnectorModelsRepository', () => {
     });
 
     it('records lastSeenAt on both the update and create branches of the upsert', async () => {
-      prismaMock.$transaction = vi.fn().mockResolvedValue([{ count: 0 }, { id: 'm1' }]);
       await repository.replaceMany('c1', 'OPENAI' as never, [buildModel('gpt-4') as never]);
       const upsertArgsCall = prismaMock.connectorModel.upsert.mock.calls[0];
       expect(upsertArgsCall).toBeDefined();
@@ -199,7 +193,6 @@ describe('ConnectorModelsRepository', () => {
   });
 
   it('replaceMany overwrites capability flags on already-existing rows (update branch)', async () => {
-    prismaMock.$transaction = vi.fn().mockResolvedValue([{ count: 0 }, { id: 'm1' }]);
     const model = buildModel('gemini-audio');
     model.capabilities.supportsAudio = true;
     await repository.replaceMany('c1', 'GEMINI' as never, [model as never]);
@@ -211,7 +204,6 @@ describe('ConnectorModelsRepository', () => {
   });
 
   it('replaceMany writes supportsVideoInput on the create branch', async () => {
-    prismaMock.$transaction = vi.fn().mockResolvedValue([{ count: 0 }, { id: 'm1' }]);
     const model = buildModel('models/gemini-2.5-flash');
     model.capabilities.supportsVideoInput = true;
     await repository.replaceMany('c1', 'GEMINI' as never, [model as never]);
@@ -224,7 +216,6 @@ describe('ConnectorModelsRepository', () => {
   // A resync must be able to turn the flag OFF too — a heuristic narrowed
   // after release has to reach rows that were created under the old rule.
   it('replaceMany overwrites supportsVideoInput on resync (update branch), both directions', async () => {
-    prismaMock.$transaction = vi.fn().mockResolvedValue([{ count: 0 }, { id: 'm1' }]);
     const on = buildModel('models/gemini-2.5-pro');
     on.capabilities.supportsVideoInput = true;
     const off = buildModel('models/gemini-2.5-flash-image');
@@ -253,7 +244,6 @@ describe('ConnectorModelsRepository', () => {
   // max_output_tokens and NEVER touches the learned column, so a lower value
   // learned from a refusal survives every resync (the snapshot takes the min).
   it('replaceMany writes the synced output ceiling and never touches the learned one', async () => {
-    prismaMock.$transaction = vi.fn().mockResolvedValue([{ count: 0 }, { id: 'm1' }]);
     const model = {
       ...buildModel('models/gemini-2.5-flash'),
       capabilities: { ...buildModel('x').capabilities, maxOutputTokens: 65_536 },

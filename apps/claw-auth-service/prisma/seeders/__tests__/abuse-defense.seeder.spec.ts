@@ -26,6 +26,7 @@ import {
   DEFAULT_WINDOW_MINUTES,
 } from '../../../src/modules/abuse-defense/constants/abuse-defense.constants';
 
+import { prismaDouble } from '../../../src/infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 const seeder = require('../abuse-defense.seeder.cjs');
 
 describe('abuse-defense seeder', () => {
@@ -46,11 +47,10 @@ describe('abuse-defense seeder', () => {
 
   it('creates only rows that are missing, so an edited value survives every restart', async () => {
     const createMany = vi.fn().mockResolvedValue({ count: 10 });
-    const executeRawUnsafe = vi.fn().mockResolvedValue(0);
-    const result = await seeder.run({
-      systemSetting: { createMany },
-      $executeRawUnsafe: executeRawUnsafe,
-    });
+    const executeRaw = vi.fn().mockResolvedValue(0);
+    const result = await seeder.run(
+      prismaDouble({ systemSetting: { createMany }, $executeRaw: executeRaw }),
+    );
     expect(createMany).toHaveBeenCalledWith({
       data: expect.arrayContaining([{ key: 'security.abuse.autoSuspendEnabled', value: 'true' }]),
       skipDuplicates: true,
@@ -60,40 +60,47 @@ describe('abuse-defense seeder', () => {
   });
 
   it('backfills device marks for accounts banned for life only, idempotently', async () => {
-    const executeRawUnsafe = vi.fn().mockResolvedValueOnce(4).mockResolvedValueOnce(2);
-    const result = await seeder.run({
-      systemSetting: { createMany: vi.fn().mockResolvedValue({ count: 0 }) },
-      $executeRawUnsafe: executeRawUnsafe,
-    });
+    const executeRaw = vi.fn().mockResolvedValueOnce(4).mockResolvedValueOnce(2);
+    const result = await seeder.run(
+      prismaDouble({
+        systemSetting: { createMany: vi.fn().mockResolvedValue({ count: 0 }) },
+        $executeRaw: executeRaw,
+      }),
+    );
     expect(result).toEqual({ settings: 0, fingerprintMarks: 4, deviceIdMarks: 2 });
-    for (const [sql] of executeRawUnsafe.mock.calls as Array<[string]>) {
+    const statements = executeRaw.mock.calls.map(([strings]) => String(strings[0]));
+    for (const sql of statements) {
       expect(sql).toContain('"banned_at" IS NOT NULL AND u."banned_until" IS NULL');
       expect(sql).toContain(
         'ON CONFLICT ("hash_kind", "hash_value", "source_user_id", "reason_code") DO NOTHING',
       );
       expect(sql).toContain("'BACKFILL_LIFETIME_BAN'");
     }
-    expect(executeRawUnsafe.mock.calls[0]?.[0]).toContain("'FINGERPRINT'");
-    expect(executeRawUnsafe.mock.calls[1]?.[0]).toContain("'DEVICE_ID'");
+    expect(statements[0]).toContain("'FINGERPRINT'");
+    expect(statements[1]).toContain("'DEVICE_ID'");
   });
 
   // Postgres refuses an ON CONFLICT list that no unique index matches, even over zero rows, and that
   // stopped every later seeder (and the first administrator) on a fresh install.
   it('names exactly the columns of the unique key the table has', async () => {
-    const schema = readFileSync(join(__dirname, '../../schema.prisma'), 'utf8');
-    const model = schema.slice(schema.indexOf('model BannedDeviceMark {'));
-    const fields = /@@unique\(\[([^\]]+)\]/u.exec(model)?.[1]?.split(',') ?? [];
+    const contract = readFileSync(join(__dirname, '../../contract.prisma'), 'utf8');
+    const model = contract.slice(contract.indexOf('model BannedDeviceMark {'));
+    const fields = /@@index\(\[([^\]]+)\][^)]*unique: true/u.exec(model)?.[1]?.split(',') ?? [];
     const columns = fields.map((field) =>
       field.trim().replace(/[A-Z]/gu, (letter) => `_${letter.toLowerCase()}`),
     );
-    const executeRawUnsafe = vi.fn().mockResolvedValue(0);
-    await seeder.run({
-      systemSetting: { createMany: vi.fn().mockResolvedValue({ count: 0 }) },
-      $executeRawUnsafe: executeRawUnsafe,
-    });
+    const executeRaw = vi.fn().mockResolvedValue(0);
+    await seeder.run(
+      prismaDouble({
+        systemSetting: { createMany: vi.fn().mockResolvedValue({ count: 0 }) },
+        $executeRaw: executeRaw,
+      }),
+    );
     const target = columns.map((column) => `"${column}"`).join(', ');
     expect(columns).not.toHaveLength(0);
-    expect(executeRawUnsafe.mock.calls[0]?.[0]).toContain(`ON CONFLICT (${target}) DO NOTHING`);
+    expect(String(executeRaw.mock.calls[0]?.[0]?.[0])).toContain(
+      `ON CONFLICT (${target}) DO NOTHING`,
+    );
   });
 
   it('is versioned and carries a payload for the run-once checksum', () => {

@@ -12,12 +12,12 @@ export const HIGHLIGHT_GONE_RENDITION_STATUSES: readonly HighlightRenditionStatu
   HighlightRenditionStatus.CANCELLED,
 ];
 
-export const HIGHLIGHT_RENDER_CLIP_SELECT = {
-  id: true,
-  jobId: true,
-  rank: true,
-  startMs: true,
-  endMs: true,
-  status: true,
-  captions: true,
-} as const;
+export const HIGHLIGHT_RENDER_CLIP_FIELDS = [
+  'id',
+  'jobId',
+  'rank',
+  'startMs',
+  'endMs',
+  'status',
+  'captions',
+] as const;

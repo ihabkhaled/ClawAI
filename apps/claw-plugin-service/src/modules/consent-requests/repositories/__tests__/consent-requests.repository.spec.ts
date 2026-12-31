@@ -11,6 +11,7 @@ import {
   requestRow,
 } from '../../__tests__/consent-card-fixtures';
 import { ConsentRequestsRepository } from '../consent-requests.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 function dbRow(overrides: Record<string, unknown> = {}) {
   return { ...requestRow(), riskLevel: 'WRITE', status: 'PENDING', choice: null, ...overrides };
@@ -23,18 +24,27 @@ function build() {
     pluginToolConsent: { upsert: vi.fn().mockResolvedValue({}) },
     mcpServerTool: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
   };
+  const findByKey = vi.fn().mockResolvedValue(null);
+  const createMany = vi.fn().mockResolvedValue({ count: 1 });
+  // Both keys are unique: the open key reads `findByKey`, the (user, call id) read `findFirst`, which finds
+  // the row once something was inserted.
+  const findFirst = vi.fn().mockResolvedValue(null);
+  const findUnique = vi.fn(async (args: { where: object }) => {
+    if ('pendingKey' in args.where) return findByKey(args);
+    return createMany.mock.calls.length > 0 ? dbRow() : findFirst(args);
+  });
   const prisma = {
     pluginConsentRequest: {
-      findFirst: vi.fn().mockResolvedValue(null),
-      createMany: vi.fn().mockResolvedValue({ count: 1 }),
-      findUnique: vi.fn().mockResolvedValue(null),
-      findUniqueOrThrow: vi.fn().mockResolvedValue(dbRow()),
+      findFirst,
+      createMany,
+      findUnique,
+      findByKey,
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       findMany: vi.fn().mockResolvedValue([]),
     },
     $transaction: vi.fn(async (work: (client: typeof tx) => Promise<unknown>) => work(tx)),
   };
-  return { prisma, tx, repository: new ConsentRequestsRepository(prisma as never) };
+  return { prisma, tx, repository: new ConsentRequestsRepository(prismaDouble(prisma)) };
 }
 
 const INPUT = {
@@ -222,7 +232,7 @@ describe('ConsentRequestsRepository (binding and atomicity)', () => {
 
   it('open: the same question under a NEW call id gets the already-open card, not a duplicate', async () => {
     const { prisma, repository } = build();
-    prisma.pluginConsentRequest.findUnique.mockResolvedValue(dbRow({ pendingKey: 'k' }));
+    prisma.pluginConsentRequest.findByKey.mockResolvedValue(dbRow({ pendingKey: 'k' }));
     const row = await repository.open({ ...INPUT, callId: 'call-other' }, NOW);
     expect(row.id).toBe(REQUEST_ID);
     expect(row.callId).toBe(CALL);
@@ -231,7 +241,7 @@ describe('ConsentRequestsRepository (binding and atomicity)', () => {
 
   it('open: a lapsed open card is closed, freeing its key, and a fresh one is created', async () => {
     const { prisma, repository } = build();
-    prisma.pluginConsentRequest.findUnique.mockResolvedValue(
+    prisma.pluginConsentRequest.findByKey.mockResolvedValue(
       dbRow({ pendingKey: 'k', expiresAt: new Date(NOW.getTime() - 1000) }),
     );
     await repository.open({ ...INPUT, callId: 'call-other' }, NOW);

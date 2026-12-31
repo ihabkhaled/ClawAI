@@ -16,21 +16,19 @@ const LIMITS = [
   { slug: 'unlimited', maxInput: 200_000, maxOutput: 64_000, maxCostMicroUsd: 5_000_000 },
 ];
 
-async function fillNull(prisma, slug, column, value) {
-  const result = await prisma.plan.updateMany({
-    where: { slug, [column]: null },
-    data: { [column]: value },
-  });
-  return result.count;
+async function fillNull(db, slug, column, value) {
+  return db.orm.public.Plan.where({ slug })
+    .where((plan) => plan[column].isNull())
+    .updateAndCount({ [column]: value });
 }
 
-async function run(prisma, limits) {
+async function run(db, limits) {
   const applied = [];
   for (const { slug, maxInput, maxOutput, maxCostMicroUsd } of limits) {
     const written =
-      (await fillNull(prisma, slug, 'maxInputTokensPerCall', maxInput)) +
-      (await fillNull(prisma, slug, 'maxOutputTokensPerCall', maxOutput)) +
-      (await fillNull(prisma, slug, 'maxCostPerCallMicroUsd', BigInt(maxCostMicroUsd)));
+      (await fillNull(db, slug, 'maxInputTokensPerCall', maxInput)) +
+      (await fillNull(db, slug, 'maxOutputTokensPerCall', maxOutput)) +
+      (await fillNull(db, slug, 'maxCostPerCallMicroUsd', BigInt(maxCostMicroUsd)));
     if (written > 0) {
       applied.push(`${slug}(${String(written)})`);
     }

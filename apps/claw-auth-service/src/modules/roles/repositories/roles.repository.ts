@@ -1,3 +1,4 @@
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 import { type Permission } from '@claw/shared-types';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
@@ -16,39 +17,47 @@ export class RolesRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async findAll(): Promise<Array<Role & { permissions: { permission: string }[] }>> {
-    return this.prisma.role.findMany({
-      include: { permissions: { select: { permission: true } } },
-      orderBy: { createdAt: 'asc' },
-    });
+    return this.prisma.orm.public.Role.include('permissions', (permissions) =>
+      permissions.select('permission'),
+    )
+      .orderBy((role) => role.createdAt.asc())
+      .all();
   }
 
   async findById(id: string): Promise<(Role & { permissions: { permission: string }[] }) | null> {
-    return this.prisma.role.findUnique({
-      where: { id },
-      include: { permissions: { select: { permission: true } } },
-    });
+    return this.prisma.orm.public.Role.where({ id })
+      .include('permissions', (permissions) => permissions.select('permission'))
+      .first();
   }
 
   async findBySlug(
     slug: string,
   ): Promise<(Role & { permissions: { permission: string }[] }) | null> {
-    return this.prisma.role.findUnique({
-      where: { slug },
-      include: { permissions: { select: { permission: true } } },
-    });
+    return this.prisma.orm.public.Role.where({ slug })
+      .include('permissions', (permissions) => permissions.select('permission'))
+      .first();
   }
 
   async create(data: CreateRoleData): Promise<Role & { permissions: { permission: string }[] }> {
-    return this.prisma.role.create({
-      data: {
+    return this.prisma.transaction(async (tx) => {
+      const role = await tx.orm.public.Role.create({
         slug: data.slug,
         name: data.name,
         description: data.description,
         isAssignable: data.isAssignable,
         isSystem: false,
-        permissions: { create: data.permissions.map((permission) => ({ permission })) },
-      },
-      include: { permissions: { select: { permission: true } } },
+      });
+      if (data.permissions.length > 0) {
+        await tx.orm.public.RolePermission.createAndCount(
+          data.permissions.map((permission) => ({ roleId: role.id, permission })),
+        );
+      }
+      return requireRow(
+        await tx.orm.public.Role.where({ id: role.id })
+          .include('permissions', (permissions) => permissions.select('permission'))
+          .first(),
+        'Role',
+      );
     });
   }
 
@@ -56,15 +65,14 @@ export class RolesRepository {
     id: string,
     data: UpdateRoleData,
   ): Promise<Role & { permissions: { permission: string }[] }> {
-    return this.prisma.role.update({
-      where: { id },
-      data: {
+    return this.prisma.orm.public.Role.where({ id })
+      .include('permissions', (permissions) => permissions.select('permission'))
+      .updateFirst({
         ...(data.name !== undefined ? { name: data.name } : {}),
         ...(data.description !== undefined ? { description: data.description } : {}),
         ...(data.isAssignable !== undefined ? { isAssignable: data.isAssignable } : {}),
-      },
-      include: { permissions: { select: { permission: true } } },
-    });
+      })
+      .then((row) => requireRow(row, 'Role'));
   }
 
   /**
@@ -73,11 +81,17 @@ export class RolesRepository {
    * by the foreign key. Returns how many users still hold the role (0 means it was deleted).
    */
   async deleteUnlessAssigned(id: string): Promise<number> {
-    return this.prisma.$transaction(async (tx) => {
-      await tx.$queryRaw`SELECT "id" FROM "roles" WHERE "id" = ${id} FOR UPDATE`;
-      const userCount = await tx.user.count({ where: { roleId: id } });
+    return this.prisma.transaction(async (tx) => {
+      await tx.query(
+        tx.raw.sql`SELECT "id" FROM "roles" WHERE "id" = ${id} FOR UPDATE`
+          .returnsRow({ id: 'pg/text@1' })
+          .build(),
+      );
+      const userCount = (
+        await tx.orm.public.User.where({ roleId: id }).aggregate((agg) => ({ total: agg.count() }))
+      ).total;
       if (userCount === 0) {
-        await tx.role.delete({ where: { id } });
+        requireRow(await tx.orm.public.Role.where({ id }).deleteFirst(), 'Role');
       }
       return userCount;
     });
@@ -94,41 +108,44 @@ export class RolesRepository {
     permissions: Permission[],
     authorize: (facts: RolePermissionWriteFacts) => Promise<void>,
   ): Promise<ReplacedRolePermissions | null> {
-    return this.prisma.$transaction(async (tx) => {
+    return this.prisma.transaction(async (tx) => {
       await lockRoleRows(tx, [id]);
-      const current = await tx.role.findUnique({
-        where: { id },
-        include: { permissions: { select: { permission: true } } },
-      });
+      const current = await tx.orm.public.Role.where({ id })
+        .include('permissions', (grants) => grants.select('permission'))
+        .first();
       if (!current) {
         return null;
       }
       const before = current.permissions.map((grant) => grant.permission);
-      const userCount = await tx.user.count({ where: { roleId: id } });
+      const userCount = (
+        await tx.orm.public.User.where({ roleId: id }).aggregate((agg) => ({ total: agg.count() }))
+      ).total;
       await authorize({ isSystem: current.isSystem, before, userCount });
-      await tx.rolePermission.deleteMany({ where: { roleId: id } });
-      await tx.rolePermission.createMany({
-        data: permissions.map((permission) => ({ roleId: id, permission })),
-        skipDuplicates: true,
-      });
+      await tx.orm.public.RolePermission.where({ roleId: id }).deleteAndCount();
+      await tx.orm.public.RolePermission.createAndCount(
+        permissions.map((permission) => ({ roleId: id, permission })),
+        { onConflict: 'skip' },
+      );
       if (current.isSystem) {
         const offered = [...new Set([...current.offeredPermissions, ...before, ...permissions])];
-        await tx.role.update({ where: { id }, data: { offeredPermissions: offered } });
+        requireRow(
+          await tx.orm.public.Role.where({ id }).updateFirst({ offeredPermissions: offered }),
+          'Role',
+        );
       }
-      const role = await tx.role.findUniqueOrThrow({
-        where: { id },
-        include: { permissions: { select: { permission: true } } },
-      });
+      const role = requireRow(
+        await tx.orm.public.Role.where({ id })
+          .include('permissions', (grants) => grants.select('permission'))
+          .first(),
+        'Role',
+      );
       return { role, before, userCount };
     });
   }
 
   /** The two role columns of one account, read fresh for a permission decision. */
   async findUserRoleFacts(userId: string): Promise<UserRoleFacts | null> {
-    return this.prisma.user.findUnique({
-      where: { id: userId },
-      select: { role: true, roleId: true },
-    });
+    return this.prisma.orm.public.User.where({ id: userId }).select('role', 'roleId').first();
   }
 
   /**
@@ -139,10 +156,9 @@ export class RolesRepository {
    * database, so this stays inside the ownership boundary.
    */
   async isSuperAdminActor(actorId: string): Promise<boolean> {
-    const actor = await this.prisma.user.findUnique({
-      where: { id: actorId },
-      select: { isSuperAdmin: true },
-    });
+    const actor = await this.prisma.orm.public.User.where({ id: actorId })
+      .select('isSuperAdmin')
+      .first();
     return actor?.isSuperAdmin === true;
   }
 }

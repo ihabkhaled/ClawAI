@@ -1,7 +1,7 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { BusinessException, EntityNotFoundException } from '../../../common/errors';
 import { ContextSaveStatus } from '../../../common/enums';
-import { type ChatMessage, type Prisma } from '../../../generated/prisma';
+import { type ChatMessage } from '../../../generated/prisma';
 import { ChatThreadsRepository } from '../../chat-threads/repositories/chat-threads.repository';
 import { ContextSaveClient } from '../clients/context-save.client';
 import { CONTEXT_SAVE_FAILURE_ERRORS } from '../constants/save-intent.constants';
@@ -12,6 +12,7 @@ import type { SaveFailureReason } from '../types/save-to-context.types';
 import type { ContextSaveRecord } from '../types/context-save.types';
 import { contextPackDeepLink } from '../utilities/context-save-links.utility';
 import { contextSaveOf, isSavingAbandoned } from '../utilities/context-save-record.utility';
+import type { InputJsonValue } from '../../../common/types/database-json.types';
 
 /**
  * The user's answer on the "which pack?" card (ADR-134): add the waiting text
@@ -73,7 +74,7 @@ export class ContextSaveChoiceService {
           status: ContextSaveStatus.SAVING,
           savingSince: new Date().toISOString(),
         },
-      } as Prisma.InputJsonValue,
+      } as InputJsonValue,
       abandoned ? record.savingSince : undefined,
     );
     if (!claimed) throw this.notPending();
@@ -117,7 +118,7 @@ export class ContextSaveChoiceService {
     await this.messages.updateMetadata(messageId, {
       ...metadata,
       contextSave: next,
-    } as Prisma.InputJsonValue);
+    } as InputJsonValue);
     return result.ok ? { next } : { next, failure: result.reason };
   }
 
@@ -131,7 +132,7 @@ export class ContextSaveChoiceService {
       await this.messages.updateMetadata(messageId, {
         ...metadata,
         contextSave: waiting,
-      } as Prisma.InputJsonValue);
+      } as InputJsonValue);
       this.logger.warn(`choose: message=${messageId} threw after the claim — released`);
     } catch (error: unknown) {
       this.logger.error(

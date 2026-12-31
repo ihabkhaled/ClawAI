@@ -10,6 +10,7 @@ import {
 import { PreflightValidatorManager } from '../managers/preflight-validator.manager';
 import { type CatalogEntry } from '../../catalog/types/catalog.types';
 import { type HardwareSnapshot } from '../types/hardware.types';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('PreflightValidatorManager', () => {
   const fakePrisma = {
@@ -18,7 +19,7 @@ describe('PreflightValidatorManager', () => {
   const fakeEvents = {
     preflightOverridden: vi.fn(),
   };
-  const validator = new PreflightValidatorManager(fakePrisma as any, fakeEvents as any);
+  const validator = new PreflightValidatorManager(prismaDouble(fakePrisma), fakeEvents as any);
 
   const baseModel: CatalogEntry = {
     id: 'model-1',

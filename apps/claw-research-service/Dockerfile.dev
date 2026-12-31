@@ -12,6 +12,7 @@ WORKDIR /app
 # Copy entire monorepo structure for workspace resolution
 COPY package.json ./package.json
 COPY tools/typescript/ ./tools/typescript/
+COPY tools/prisma/ ./tools/prisma/
 COPY .npmrc ./.npmrc
 COPY packages/ ./packages/
 COPY apps/claw-research-service/ ./apps/claw-research-service/
@@ -33,7 +34,7 @@ RUN cd packages/shared-auth && npm run build
 RUN cd packages/shared-entitlements && npm run build
 
 WORKDIR /app/apps/claw-research-service
-RUN npx prisma generate
+RUN npm run prisma:generate
 RUN chmod +x docker-entrypoint.dev.sh
 
 # HeadlessFetchAdapter's Chromium, driven by Patchright (ADR-094, ADR-121).

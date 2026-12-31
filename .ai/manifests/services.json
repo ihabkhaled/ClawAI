@@ -347,7 +347,7 @@
         "VideoProject",
         "VideoShot"
       ],
-      "testFiles": 135,
+      "testFiles": 136,
       "testRunner": "vitest"
     },
     {
@@ -522,7 +522,7 @@
         "MemoryUsage",
         "WorkspaceObjectEmbedding"
       ],
-      "testFiles": 44,
+      "testFiles": 45,
       "testRunner": "vitest"
     },
     {
@@ -704,7 +704,7 @@
         "TunableSetting",
         "TunableSettingHistory"
       ],
-      "testFiles": 415,
+      "testFiles": 416,
       "testRunner": "vitest"
     },
     {

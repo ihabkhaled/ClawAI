@@ -2,6 +2,7 @@ import { vi } from 'vitest';
 
 import { type PrismaService } from '../../database/prisma/prisma.service';
 import { createPaygFinalizeStore } from '../payg-finalize.store';
+import { prismaDouble } from '../../database/prisma/__tests__/support/prisma-double.helper';
 
 const HOLD = {
   metered: true,
@@ -40,7 +41,7 @@ function fakePrisma(): { prisma: PrismaService; rows: Map<string, Row> } {
       Promise.resolve([...rows.values()].slice(0, args.take)),
     ),
   };
-  return { prisma: { paygPendingFinalize: delegate } as unknown as PrismaService, rows };
+  return { prisma: prismaDouble({ paygPendingFinalize: delegate }), rows };
 }
 
 const ENTRY = {

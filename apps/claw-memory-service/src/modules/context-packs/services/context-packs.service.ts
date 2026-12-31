@@ -1,11 +1,8 @@
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { resolvePlanLimit } from '@claw/shared-entitlements';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
-import {
-  type ContextPack,
-  type ContextPackItem,
-  ContextPackItemType,
-} from '../../../generated/prisma';
+import { type ContextPack, ContextPackItemType } from '../../../generated/prisma';
+import type { ContextPackItem } from '../../../infrastructure/database/prisma/visible-columns.types';
 import { BusinessException, EntityNotFoundException } from '../../../common/errors';
 import { type PaginatedResult } from '../../../common/types';
 import { ContextPackEmbeddingManager } from '../managers/context-pack-embedding.manager';

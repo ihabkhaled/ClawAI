@@ -1,4 +1,4 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import { ProrationQuoteStatus } from '@claw/shared-types';
 
 import { AppConfig } from '../../../app/config/app.config';

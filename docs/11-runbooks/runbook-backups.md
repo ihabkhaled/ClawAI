@@ -162,7 +162,7 @@ Deploying the commit that is already live takes none.
 from its first second). After: a restore point that matches the new schema.
 
 **Before and now.** Until 2026-12-15 the `pre-release` run was taken only for a release that changed a Prisma
-`migration.sql`. Until 2026-12-24 a release that rebuilt no service took neither. A first deployment names its first
+migration file. Until 2026-12-24 a release that rebuilt no service took neither. A first deployment names its first
 run `v0.0.0`.
 
 **After a failed `post-release` run** (the GitHub run is green with a warning "Post-release backup failed"), run it by

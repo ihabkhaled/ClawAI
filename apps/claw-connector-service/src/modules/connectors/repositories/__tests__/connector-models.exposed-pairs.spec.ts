@@ -1,15 +1,13 @@
 import { vi } from 'vitest';
 
-import type { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import { ConnectorModelsRepository } from '../connector-models.repository';
 
 // A whole catalog is asked at once (Highlight Studio's judge list, a plan with many models). One
 // condition per pair made PostgreSQL slower than the callers wait, so the list did not load.
 describe('findExposedPairs', () => {
   const findMany = vi.fn();
-  const repository = new ConnectorModelsRepository({
-    connectorModel: { findMany },
-  } as unknown as PrismaService);
+  const repository = new ConnectorModelsRepository(prismaDouble({ connectorModel: { findMany } }));
 
   beforeEach(() => {
     findMany.mockReset().mockResolvedValue([]);

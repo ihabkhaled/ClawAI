@@ -1,4 +1,5 @@
-import type { Prisma, WorkspaceProvider } from '../../../generated/prisma';
+import type { InputJsonValue } from '../../../common/types/database-json.types';
+import type { WorkspaceProvider } from '../../../generated/prisma';
 
 export type CreateWebhookDeliveryInput = {
   connectorId: string | null;
@@ -7,7 +8,7 @@ export type CreateWebhookDeliveryInput = {
   eventType: string | null;
   signatureValid: boolean;
   signature: string | null;
-  rawPayload: Prisma.InputJsonValue;
+  rawPayload: InputJsonValue;
   errorMessage: string | null;
   ipAddress: string | null;
   bodyBytes: number;

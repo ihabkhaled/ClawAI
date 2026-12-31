@@ -37,23 +37,23 @@ export const REVIEW_FAILURE_CODES: ReadonlySet<string> = new Set([
 /** Review steps read back to check the evidence gaps an owner accepts on a retry (ADR-194). */
 export const REVIEW_VERDICT_STEPS_MAX = 6;
 
-export const STEP_ROW_SELECT = {
-  seq: true,
-  at: true,
-  stage: true,
-  round: true,
-  outcome: true,
-  roleKind: true,
-  roleId: true,
-  provider: true,
-  model: true,
-  code: true,
-  httpStatus: true,
-  durationMs: true,
-  inputTokens: true,
-  outputTokens: true,
-  excerpt: true,
-} as const;
+export const STEP_ROW_COLUMNS = [
+  'seq',
+  'at',
+  'stage',
+  'round',
+  'outcome',
+  'roleKind',
+  'roleId',
+  'provider',
+  'model',
+  'code',
+  'httpStatus',
+  'durationMs',
+  'inputTokens',
+  'outputTokens',
+  'excerpt',
+] as const;
 
 /** Owner-facing code and honest status for a provider outage. */
 export const STEP_UPSTREAM_UNAVAILABLE_CODE = 'PROVIDER_UNAVAILABLE';

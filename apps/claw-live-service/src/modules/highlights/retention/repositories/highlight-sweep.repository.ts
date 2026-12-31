@@ -1,12 +1,14 @@
+import { and, or } from '@prisma/orm-postgres/orm-client';
 import { Injectable } from '@nestjs/common';
 
-import { HighlightJobStatus, type Prisma } from '../../../../generated/prisma';
+import { HighlightJobStatus } from '../../../../generated/prisma';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import {
   HIGHLIGHT_CLIP_ASSET_KINDS,
   HIGHLIGHT_TERMINAL_JOB_STATUSES,
   HIGHLIGHT_WORK_ASSET_KINDS,
 } from '../../jobs/constants/highlight-job.constants';
+import type { HighlightJobCondition } from '../../contracts/types/highlight-result-retention.types';
 import type {
   HighlightDirectoryFacts,
   HighlightDueAsset,
@@ -22,121 +24,116 @@ export class HighlightSweepRepository {
    * Files marked due on their own: those of a clip its owner deleted. The files of an expired job
    * belong to the result wipe.
    */
-  findDueClipAssets(
+  async findDueClipAssets(
     cutoffs: HighlightRetentionCutoffs,
     take: number,
   ): Promise<HighlightDueAsset[]> {
-    return this.prisma.highlightAsset.findMany({
-      where: {
-        kind: { in: [...HIGHLIGHT_CLIP_ASSET_KINDS] },
-        deletedAt: null,
-        expiresAt: { lte: cutoffs.now },
-      },
-      select: { id: true, jobId: true, relativePath: true },
-      orderBy: { createdAt: 'asc' },
-      take,
-    });
+    return this.prisma.orm.public.HighlightAsset.where({ deletedAt: null })
+      .where((asset) =>
+        and(asset.kind.in([...HIGHLIGHT_CLIP_ASSET_KINDS]), asset.expiresAt.lte(cutoffs.now)),
+      )
+      .select('id', 'jobId', 'relativePath')
+      .orderBy((asset) => asset.createdAt.asc())
+      .limit(take)
+      .all();
   }
 
   /** Source, audio and frame files of ended jobs whose source retention is over. */
-  findDueWorkAssets(
+  async findDueWorkAssets(
     cutoffs: HighlightRetentionCutoffs,
     take: number,
   ): Promise<HighlightDueAsset[]> {
-    return this.prisma.highlightAsset.findMany({
-      where: {
-        kind: { in: [...HIGHLIGHT_WORK_ASSET_KINDS] },
-        deletedAt: null,
-        job: this.sourceDue(cutoffs),
-      },
-      select: { id: true, jobId: true, relativePath: true },
-      orderBy: { createdAt: 'asc' },
-      take,
-    });
+    const sourceDue = this.sourceDue(cutoffs);
+    return this.prisma.orm.public.HighlightAsset.where({ deletedAt: null })
+      .where((asset) =>
+        and(asset.kind.in([...HIGHLIGHT_WORK_ASSET_KINDS]), asset.job.some(sourceDue)),
+      )
+      .select('id', 'jobId', 'relativePath')
+      .orderBy((asset) => asset.createdAt.asc())
+      .limit(take)
+      .all();
   }
 
   async markAssetsDeleted(ids: readonly string[], at: Date): Promise<void> {
-    await this.prisma.highlightAsset.updateMany({
-      where: { id: { in: [...ids] } },
-      data: { deletedAt: at },
-    });
+    await this.prisma.orm.public.HighlightAsset.where((asset) =>
+      asset.id.in([...ids]),
+    ).updateAndCount({ deletedAt: at });
   }
 
   async findJobsPastRetention(endedBefore: Date, take: number): Promise<string[]> {
-    const rows = await this.prisma.highlightJob.findMany({
-      where: this.retiredJobs(endedBefore),
-      select: { id: true },
-      take,
-    });
+    const rows = await this.prisma.orm.public.HighlightJob.where(this.retiredJobs(endedBefore))
+      .select('id')
+      .limit(take)
+      .all();
     return rows.map((row) => row.id);
   }
 
-  retiredJobs(endedBefore: Date): Prisma.HighlightJobWhereInput {
-    return {
-      status: { in: [...HIGHLIGHT_TERMINAL_JOB_STATUSES] },
-      finishedAt: { lte: endedBefore },
-    };
+  retiredJobs(endedBefore: Date): HighlightJobCondition {
+    return (job) =>
+      and(job.status.in([...HIGHLIGHT_TERMINAL_JOB_STATUSES]), job.finishedAt.lte(endedBefore));
   }
 
   /** A deletion asked for long ago that nobody holds any more. */
-  stuckDeletes(requestedBefore: Date, now: Date): Prisma.HighlightJobWhereInput {
-    return {
-      status: HighlightJobStatus.DELETING,
-      deleteRequestedAt: { lte: requestedBefore },
-      OR: [{ leaseExpiresAt: null }, { leaseExpiresAt: { lt: now } }],
-    };
+  stuckDeletes(requestedBefore: Date, now: Date): HighlightJobCondition {
+    return (job) =>
+      and(
+        job.status.eq(HighlightJobStatus.DELETING),
+        job.deleteRequestedAt.lte(requestedBefore),
+        or(job.leaseExpiresAt.isNull(), job.leaseExpiresAt.lt(now)),
+      );
   }
 
   async findStuckDeletes(requestedBefore: Date, now: Date, take: number): Promise<string[]> {
-    const rows = await this.prisma.highlightJob.findMany({
-      where: this.stuckDeletes(requestedBefore, now),
-      select: { id: true },
-      take,
-    });
+    const rows = await this.prisma.orm.public.HighlightJob.where(
+      this.stuckDeletes(requestedBefore, now),
+    )
+      .select('id')
+      .limit(take)
+      .all();
     return rows.map((row) => row.id);
   }
 
   async deleteOauthStates(expiredBefore: Date): Promise<number> {
-    const result = await this.prisma.highlightOauthState.deleteMany({
-      where: { expiresAt: { lt: expiredBefore } },
-    });
-    return result.count;
+    const result = await this.prisma.orm.public.HighlightOauthState.where((state) =>
+      state.expiresAt.lt(expiredBefore),
+    ).deleteAndCount();
+    return result;
   }
 
   /** Days are `YYYY-MM-DD`, so text order is date order. */
   async deleteUserQuotaDays(beforeDay: string): Promise<number> {
-    const result = await this.prisma.highlightYoutubeUserQuotaDay.deleteMany({
-      where: { day: { lt: beforeDay } },
-    });
-    return result.count;
+    const result = await this.prisma.orm.public.HighlightYoutubeUserQuotaDay.where((day) =>
+      day.day.lt(beforeDay),
+    ).deleteAndCount();
+    return result;
   }
 
   /** Continues only count on their own UTC day (the daily job limit). */
   async deleteJobContinues(createdBefore: Date): Promise<number> {
-    const result = await this.prisma.highlightJobContinue.deleteMany({
-      where: { createdAt: { lt: createdBefore } },
-    });
-    return result.count;
+    const result = await this.prisma.orm.public.HighlightJobContinue.where((continued) =>
+      continued.createdAt.lt(createdBefore),
+    ).deleteAndCount();
+    return result;
   }
 
   async directoryFacts(
     ids: readonly string[],
     cutoffs: HighlightRetentionCutoffs,
   ): Promise<HighlightDirectoryFacts> {
-    const named = { id: { in: [...ids] } };
+    const sourceDue = this.sourceDue(cutoffs);
     const [tombstones, expired, active] = await Promise.all([
-      this.prisma.highlightTombstone.findMany({
-        where: { jobId: { in: [...ids] } },
-        select: { jobId: true },
-      }),
-      this.prisma.highlightJob.findMany({
-        where: { AND: [named, this.sourceDue(cutoffs)] },
-        select: { id: true },
-      }),
-      this.prisma.highlightJob.findMany({
-        where: { ...named, status: { notIn: [...HIGHLIGHT_TERMINAL_JOB_STATUSES] } },
-        select: { id: true, generation: true },
-      }),
+      this.prisma.orm.public.HighlightTombstone.where((tombstone) => tombstone.jobId.in([...ids]))
+        .select('jobId')
+        .all(),
+      this.prisma.orm.public.HighlightJob.where((job) => job.id.in([...ids]))
+        .where(sourceDue)
+        .select('id')
+        .all(),
+      this.prisma.orm.public.HighlightJob.where((job) =>
+        and(job.id.in([...ids]), job.status.notIn([...HIGHLIGHT_TERMINAL_JOB_STATUSES])),
+      )
+        .select('id', 'generation')
+        .all(),
     ]);
     return {
       tombstonedIds: tombstones.map((row) => row.jobId),
@@ -145,14 +142,17 @@ export class HighlightSweepRepository {
     };
   }
 
-  private sourceDue(cutoffs: HighlightRetentionCutoffs): Prisma.HighlightJobWhereInput {
-    const fallback: Prisma.HighlightJobWhereInput[] =
-      cutoffs.sourceEndedBefore === null
-        ? []
-        : [{ sourceExpiresAt: null, finishedAt: { lte: cutoffs.sourceEndedBefore } }];
-    return {
-      status: { in: [...HIGHLIGHT_TERMINAL_JOB_STATUSES] },
-      OR: [{ sourceExpiresAt: { lte: cutoffs.now } }, ...fallback],
-    };
+  private sourceDue(cutoffs: HighlightRetentionCutoffs): HighlightJobCondition {
+    const { now, sourceEndedBefore } = cutoffs;
+    return (job) =>
+      and(
+        job.status.in([...HIGHLIGHT_TERMINAL_JOB_STATUSES]),
+        or(
+          job.sourceExpiresAt.lte(now),
+          ...(sourceEndedBefore === null
+            ? []
+            : [and(job.sourceExpiresAt.isNull(), job.finishedAt.lte(sourceEndedBefore))]),
+        ),
+      );
   }
 }

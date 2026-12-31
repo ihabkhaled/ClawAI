@@ -1,11 +1,14 @@
 import { Injectable } from '@nestjs/common';
 import { HighlightErrorCode } from '@claw/shared-types';
 
-import { HighlightPublicationStatus, type Prisma } from '../../../../generated/prisma';
+import { HighlightPublicationStatus } from '../../../../generated/prisma';
 import { HighlightError } from '../../contracts/errors/highlight.error';
 import { HIGHLIGHT_STOP_PASSES } from '../constants/highlight-youtube-upload.constants';
 import { HighlightPublicationRepository } from '../repositories/highlight-publication.repository';
-import type { HighlightStoppableRow } from '../types/highlight-publication.types';
+import type {
+  HighlightPublicationStopScope,
+  HighlightStoppableRow,
+} from '../types/highlight-publication.types';
 import {
   highlightEndedPatch,
   isHighlightFinalDispatched,
@@ -24,7 +27,7 @@ export class HighlightPublicationStopService {
     private readonly events: HighlightPublicationEventService,
   ) {}
 
-  async stop(scope: Prisma.HighlightPublicationWhereInput): Promise<void> {
+  async stop(scope: HighlightPublicationStopScope): Promise<void> {
     for (let pass = 0; pass < HIGHLIGHT_STOP_PASSES; pass += 1) {
       const pending = await this.publications.listPending(scope);
       if (pending.length === 0) return;
@@ -45,7 +48,7 @@ export class HighlightPublicationStopService {
       : highlightEndedPatch(HighlightPublicationStatus.CANCELLED, null, new Date());
     const stopped = await this.publications.patchUnchanged(row, {
       ...patch,
-      generation: { increment: 1 },
+      generation: row.generation + 1,
     });
     if (stopped) await this.events.announce(row.id);
   }

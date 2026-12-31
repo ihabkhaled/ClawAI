@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 
+import { prismaDouble } from '../../../src/infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 const seeder = require('../plan-team-description.seeder.cjs');
 const planCatalog = require('../plan-catalog.seeder.cjs');
 
@@ -26,7 +27,7 @@ function teamDefinition(): PlanDefinition {
 describe('plan-team-description seeder', () => {
   it('replaces only the old description, keyed on the old text', async () => {
     const updateMany = vi.fn().mockResolvedValue({ count: 1 });
-    const result = await seeder.run({ plan: { updateMany } });
+    const result = await seeder.run(prismaDouble({ plan: { updateMany } }));
 
     expect(result).toEqual({ updated: 1 });
     expect(updateMany).toHaveBeenCalledTimes(1);
@@ -38,7 +39,7 @@ describe('plan-team-description seeder', () => {
 
   it('writes the description column and nothing else', async () => {
     const updateMany = vi.fn().mockResolvedValue({ count: 0 });
-    await seeder.run({ plan: { updateMany } });
+    await seeder.run(prismaDouble({ plan: { updateMany } }));
 
     const [{ data }] = updateMany.mock.calls[0] as [{ data: Record<string, unknown> }];
     expect(Object.keys(data)).toEqual(['description']);
@@ -46,7 +47,9 @@ describe('plan-team-description seeder', () => {
 
   it('is a no-op when the text was already changed', async () => {
     const updateMany = vi.fn().mockResolvedValue({ count: 0 });
-    await expect(seeder.run({ plan: { updateMany } })).resolves.toEqual({ updated: 0 });
+    await expect(seeder.run(prismaDouble({ plan: { updateMany } }))).resolves.toEqual({
+      updated: 0,
+    });
   });
 
   it('uses the catalog text, which promises no pooling or shared billing', () => {

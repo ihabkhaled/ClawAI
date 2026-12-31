@@ -1,3 +1,5 @@
+import { and } from '@prisma/orm-postgres/orm-client';
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 
 import { HighlightRenditionStatus } from '../../../../generated/prisma';
@@ -12,17 +14,11 @@ import type {
 /** FINALIZE's writes. Every method takes the engine's fenced transaction. */
 @Injectable()
 export class HighlightFinalizeRepository {
-  listClips(tx: FencedTx, jobId: string): Promise<HighlightFinalizeClip[]> {
-    return tx.highlightClip.findMany({
-      where: { jobId },
-      select: {
-        id: true,
-        rank: true,
-        status: true,
-        errorCode: true,
-        renditions: { select: { status: true } },
-      },
-    });
+  async listClips(tx: FencedTx, jobId: string): Promise<HighlightFinalizeClip[]> {
+    return tx.orm.public.HighlightClip.where({ jobId })
+      .select('id', 'rank', 'status', 'errorCode')
+      .include('renditions', (renditions) => renditions.select('status'))
+      .all();
   }
 
   async applyStatuses(
@@ -30,31 +26,40 @@ export class HighlightFinalizeRepository {
     changes: readonly HighlightFinalizeStatusChange[],
   ): Promise<void> {
     for (const { id, status, errorCode } of changes) {
-      await tx.highlightClip.update({ where: { id }, data: { status, errorCode } });
+      requireRow(
+        await tx.orm.public.HighlightClip.where({ id }).updateFirst({ status, errorCode }),
+        'HighlightClip',
+      );
     }
   }
 
   /** Nothing renders after FINALIZE: a rendition still waiting has failed. */
   async failUnfinishedRenditions(tx: FencedTx, jobId: string, errorCode: string): Promise<void> {
-    await tx.highlightRendition.updateMany({
-      where: {
-        clip: { jobId },
-        status: { in: [HighlightRenditionStatus.PENDING, HighlightRenditionStatus.RENDERING] },
-      },
-      data: { status: HighlightRenditionStatus.FAILED, errorCode },
-    });
+    await tx.orm.public.HighlightRendition.where((rendition) =>
+      and(
+        rendition.clip.some({ jobId }),
+        rendition.status.in([HighlightRenditionStatus.PENDING, HighlightRenditionStatus.RENDERING]),
+      ),
+    ).updateAndCount({ status: HighlightRenditionStatus.FAILED, errorCode });
   }
 
   /** (jobId, rank) is unique, so the moved clips are parked on unused numbers first. */
   async applyRanks(tx: FencedTx, changes: readonly HighlightFinalizeRankChange[]): Promise<void> {
     for (const [index, change] of changes.entries()) {
-      await tx.highlightClip.update({
-        where: { id: change.id },
-        data: { rank: -(HIGHLIGHT_RANK_PARKING_OFFSET + index) },
-      });
+      requireRow(
+        await tx.orm.public.HighlightClip.where({ id: change.id }).updateFirst({
+          rank: -(HIGHLIGHT_RANK_PARKING_OFFSET + index),
+        }),
+        'HighlightClip',
+      );
     }
     for (const change of changes) {
-      await tx.highlightClip.update({ where: { id: change.id }, data: { rank: change.rank } });
+      requireRow(
+        await tx.orm.public.HighlightClip.where({ id: change.id }).updateFirst({
+          rank: change.rank,
+        }),
+        'HighlightClip',
+      );
     }
   }
 }

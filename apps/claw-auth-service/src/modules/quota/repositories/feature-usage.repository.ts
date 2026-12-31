@@ -1,3 +1,5 @@
+import { and, or } from '@prisma/orm-postgres/orm-client';
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import {
@@ -24,8 +26,8 @@ import {
   FeatureUsageState,
   type PlanFeatureKey,
   type PlanFeatureWindow,
-  Prisma,
 } from '../../../generated/prisma';
+import { type PrismaModels } from '../../../generated/prisma/client';
 
 @Injectable()
 export class FeatureUsageRepository {
@@ -41,15 +43,7 @@ export class FeatureUsageRepository {
     periodKey: string;
     requestId: string;
   }): Promise<FeatureUsageRecord> {
-    return this.prisma.featureUsageRecord.upsert({
-      where: {
-        userId_feature_requestId: {
-          userId: params.userId,
-          feature: params.feature,
-          requestId: params.requestId,
-        },
-      },
-      update: {},
+    return this.prisma.orm.public.FeatureUsageRecord.upsert({
       create: {
         userId: params.userId,
         planId: params.planId,
@@ -59,6 +53,8 @@ export class FeatureUsageRepository {
         requestId: params.requestId,
         state: FeatureUsageState.RESERVED,
       },
+      update: {},
+      conflictOn: ['userId', 'feature', 'requestId'],
     });
   }
 
@@ -97,19 +93,18 @@ export class FeatureUsageRepository {
     | (Extract<FeatureCapsReservation, { held: true }> & HeldFeature)
     | Extract<FeatureCapsReservation, { held: false }>
   > {
-    return this.prisma.$transaction(async (tx) => {
-      await tx.$executeRaw(
-        Prisma.sql`SELECT pg_advisory_xact_lock(hashtext(${params.userId}::text || ${params.feature}::text))`,
+    return this.prisma.transaction(async (tx) => {
+      await tx.execute(
+        tx.raw
+          .sql`SELECT pg_advisory_xact_lock(hashtext(${params.userId}::text || ${params.feature}::text))`
+          .affectedCount()
+          .build(),
       );
-      const existing = await tx.featureUsageRecord.findUnique({
-        where: {
-          userId_feature_requestId: {
-            userId: params.userId,
-            feature: params.feature,
-            requestId: params.requestId,
-          },
-        },
-      });
+      const existing = await tx.orm.public.FeatureUsageRecord.where({
+        userId: params.userId,
+        feature: params.feature,
+        requestId: params.requestId,
+      }).first();
       if (existing && existing.state !== FeatureUsageState.RELEASED) {
         const abandoned =
           existing.state === FeatureUsageState.RESERVED &&
@@ -118,29 +113,28 @@ export class FeatureUsageRepository {
         if (params.lease === undefined || !abandoned) {
           return { held: true, record: existing, existing: existing.state };
         }
-        const record = await tx.featureUsageRecord.update({
-          where: { id: existing.id },
-          data: { ...this.leaseColumns(params.lease), reservedAt: new Date() },
-        });
+        const record = requireRow(
+          await tx.orm.public.FeatureUsageRecord.where({ id: existing.id }).updateFirst({
+            ...this.leaseColumns(params.lease),
+            reservedAt: new Date(),
+          }),
+          'FeatureUsageRecord',
+        );
         return { held: true, record, existing: null, takenOver: true };
       }
       for (const cap of caps) {
-        const used = await tx.featureUsageRecord.count({
-          where: {
-            userId: params.userId,
-            feature: params.feature,
-            ...cap.where,
-            state: { in: [FeatureUsageState.RESERVED, FeatureUsageState.CONSUMED] },
-          },
+        const used = await this.countHeld(tx.orm.public.FeatureUsageRecord, {
+          userId: params.userId,
+          feature: params.feature,
+          ...cap.where,
         });
         if (used >= cap.limit) {
           return { held: false, used, cap };
         }
       }
       if (existing) {
-        const revived = await tx.featureUsageRecord.update({
-          where: { id: existing.id },
-          data: {
+        const revived = requireRow(
+          await tx.orm.public.FeatureUsageRecord.where({ id: existing.id }).updateFirst({
             state: FeatureUsageState.RESERVED,
             planId: params.planId,
             window: params.window,
@@ -150,21 +144,20 @@ export class FeatureUsageRepository {
             releaseReason: null,
             ...CLEARED_TRY_END,
             ...this.leaseColumns(params.lease),
-          },
-        });
+          }),
+          'FeatureUsageRecord',
+        );
         return { held: true, record: revived, existing: null };
       }
-      const created = await tx.featureUsageRecord.create({
-        data: {
-          userId: params.userId,
-          planId: params.planId,
-          feature: params.feature,
-          window: params.window,
-          periodKey: params.periodKey,
-          requestId: params.requestId,
-          state: FeatureUsageState.RESERVED,
-          ...this.leaseColumns(params.lease),
-        },
+      const created = await tx.orm.public.FeatureUsageRecord.create({
+        userId: params.userId,
+        planId: params.planId,
+        feature: params.feature,
+        window: params.window,
+        periodKey: params.periodKey,
+        requestId: params.requestId,
+        state: FeatureUsageState.RESERVED,
+        ...this.leaseColumns(params.lease),
       });
       return { held: true, record: created, existing: null };
     });
@@ -179,10 +172,11 @@ export class FeatureUsageRepository {
 
   /** False once the hold was settled or another run took it over. */
   async renewLease(id: string, lease: HoldLease): Promise<boolean> {
-    const { count } = await this.prisma.featureUsageRecord.updateMany({
-      where: { id, state: FeatureUsageState.RESERVED, leaseOwner: lease.owner },
-      data: { leaseExpiresAt: lease.expiresAt },
-    });
+    const count = await this.prisma.orm.public.FeatureUsageRecord.where({
+      id,
+      state: FeatureUsageState.RESERVED,
+      leaseOwner: lease.owner,
+    }).updateAndCount({ leaseExpiresAt: lease.expiresAt });
     return count > 0;
   }
 
@@ -190,9 +184,21 @@ export class FeatureUsageRepository {
   async countWhere(
     where: { userId: string; feature: PlanFeatureKey } & FeatureCap['where'],
   ): Promise<number> {
-    return this.prisma.featureUsageRecord.count({
-      where: { ...where, state: { in: [FeatureUsageState.RESERVED, FeatureUsageState.CONSUMED] } },
-    });
+    return this.countHeld(this.prisma.orm.public.FeatureUsageRecord, where);
+  }
+
+  /** Reserved or delivered runs of one user and feature, in the window the filter names. */
+  private async countHeld(
+    records: PrismaModels['FeatureUsageRecord'],
+    { planId, ...filter }: { userId: string; feature: PlanFeatureKey } & FeatureCap['where'],
+  ): Promise<number> {
+    const matching = records.where(filter);
+    const scoped =
+      planId === undefined ? matching : matching.where((record) => record.planId.isNotNull());
+    const { total } = await scoped
+      .where((record) => record.state.in([FeatureUsageState.RESERVED, FeatureUsageState.CONSUMED]))
+      .aggregate((agg) => ({ total: agg.count() }));
+    return total;
   }
 
   // Counts what the user has actually spent: reservations in flight plus runs
@@ -202,47 +208,43 @@ export class FeatureUsageRepository {
     feature: PlanFeatureKey;
     periodKey: string;
   }): Promise<number> {
-    return this.prisma.featureUsageRecord.count({
-      where: {
-        userId: params.userId,
-        feature: params.feature,
-        periodKey: params.periodKey,
-        state: { in: [FeatureUsageState.RESERVED, FeatureUsageState.CONSUMED] },
-      },
-    });
+    return this.prisma.orm.public.FeatureUsageRecord.where({
+      userId: params.userId,
+      feature: params.feature,
+      periodKey: params.periodKey,
+    })
+      .where((record) => record.state.in([FeatureUsageState.RESERVED, FeatureUsageState.CONSUMED]))
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 
   /** False when the run was no longer held, so nothing was counted. */
   async consume(id: string, { leaseOwner }: HoldSettlement = {}): Promise<boolean> {
-    const { count } = await this.prisma.featureUsageRecord.updateMany({
-      where: {
-        id,
-        state: FeatureUsageState.RESERVED,
-        ...(leaseOwner === undefined ? {} : { leaseOwner }),
-      },
-      data: { state: FeatureUsageState.CONSUMED, consumedAt: new Date() },
-    });
+    const count = await this.prisma.orm.public.FeatureUsageRecord.where({
+      id,
+      state: FeatureUsageState.RESERVED,
+    })
+      .with((query) => (leaseOwner === undefined ? query : query.where({ leaseOwner })))
+      .updateAndCount({ state: FeatureUsageState.CONSUMED, consumedAt: new Date() });
     return count > 0;
   }
 
   /** False when the run was no longer held, so nothing was given back. No `reason`: the run failed. */
   async release(id: string, { reason, code, leaseOwner }: HoldSettlement = {}): Promise<boolean> {
     const releaseCode = code ?? reason ?? null;
-    const { count } = await this.prisma.featureUsageRecord.updateMany({
-      where: {
-        id,
-        state: FeatureUsageState.RESERVED,
-        ...(leaseOwner === undefined ? {} : { leaseOwner }),
-      },
-      data: {
+    const count = await this.prisma.orm.public.FeatureUsageRecord.where({
+      id,
+      state: FeatureUsageState.RESERVED,
+    })
+      .with((query) => (leaseOwner === undefined ? query : query.where({ leaseOwner })))
+      .updateAndCount({
         state: FeatureUsageState.RELEASED,
         releasedAt: new Date(),
         releaseReason: releaseReasonOf(reason),
         releaseCode,
         // Our fault: the model tokens of this try are owed back (ADR-319). Settled by FileTryRefundService.
         tryRefundState: fileTryEndVerdict(releaseCode) ? FileTryRefundState.PENDING : null,
-      },
-    });
+      });
     return count > 0;
   }
 
@@ -252,36 +254,37 @@ export class FeatureUsageRepository {
     feature: PlanFeatureKey;
     reservedBefore: Date;
   }): Promise<number> {
-    const result = await this.prisma.featureUsageRecord.updateMany({
-      where: {
-        userId: params.userId,
-        feature: params.feature,
-        state: FeatureUsageState.RESERVED,
-        reservedAt: { lt: params.reservedBefore },
-        OR: [{ leaseExpiresAt: null }, { leaseExpiresAt: { lt: new Date() } }],
-      },
-      data: {
+    const result = await this.prisma.orm.public.FeatureUsageRecord.where({
+      userId: params.userId,
+      feature: params.feature,
+      state: FeatureUsageState.RESERVED,
+    })
+      .where((record) =>
+        and(
+          record.reservedAt.lt(params.reservedBefore),
+          or(record.leaseExpiresAt.isNull(), record.leaseExpiresAt.lt(new Date())),
+        ),
+      )
+      .updateAndCount({
         state: FeatureUsageState.RELEASED,
         releasedAt: new Date(),
         releaseCode: ABANDONED_CODE,
         tryRefundState: FileTryRefundState.PENDING,
-      },
-    });
-    return result.count;
+      });
+    return result;
   }
 
   /** Every file slot of one chat turn, whatever its state. Operations of other turns never match. */
   async findTurnHolds(userId: string, turn: FileTryTurn): Promise<FeatureUsageRecord[]> {
-    const rows = await this.prisma.featureUsageRecord.findMany({
-      where: {
-        userId,
-        feature: { in: [...FILE_ALLOWANCE_FEATURES] },
-        requestId: {
-          startsWith: `file:${turn.userMessageId}:`,
-          endsWith: `:${String(turn.regenerateCounter)}`,
-        },
-      },
-    });
+    const rows = await this.prisma.orm.public.FeatureUsageRecord.where({ userId })
+      .where((record) =>
+        and(
+          record.feature.in([...FILE_ALLOWANCE_FEATURES]),
+          record.requestId.like(`${`file:${turn.userMessageId}:`}%`),
+          record.requestId.like(`%${`:${String(turn.regenerateCounter)}`}`),
+        ),
+      )
+      .all();
     return rows.filter((row) => {
       const parsed = parseFileHoldKey(row.requestId);
       return (
@@ -297,18 +300,18 @@ export class FeatureUsageRepository {
     state: FileTryRefundState,
     at: Date = new Date(),
   ): Promise<void> {
-    await this.prisma.featureUsageRecord.updateMany({
-      where: { id: { in: [...ids] } },
-      data: { tryRefundState: state, tryRefundAt: at },
-    });
+    await this.prisma.orm.public.FeatureUsageRecord.where((record) =>
+      record.id.in([...ids]),
+    ).updateAndCount({ tryRefundState: state, tryRefundAt: at });
   }
 
   /** One more attempt at the refund of these slots, for the sweeper's limit. */
   async countTryRefundAttempt(ids: readonly string[]): Promise<void> {
-    await this.prisma.featureUsageRecord.updateMany({
-      where: { id: { in: [...ids] } },
-      data: { tryRefundAttempts: { increment: 1 } },
-    });
+    await this.prisma.orm.public.FeatureUsageRecord.where((record) =>
+      record.id.in([...ids]),
+    ).updateAndCount((record, { fns }) => ({
+      tryRefundAttempts: fns.add(record.tryRefundAttempts, 1),
+    }));
   }
 
   /**
@@ -324,33 +327,39 @@ export class FeatureUsageRepository {
   }): Promise<TryRefundPlace> {
     const ids = [...params.ids];
     const states = [FileTryRefundState.PENDING, FileTryRefundState.DONE];
-    return this.prisma.$transaction(async (tx) => {
-      await tx.$executeRaw(
-        Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${`file-try-refund:${params.userId}`}, 0))`,
+    return this.prisma.transaction(async (tx) => {
+      await tx.execute(
+        tx.raw
+          .sql`SELECT pg_advisory_xact_lock(hashtextextended(${`file-try-refund:${params.userId}`}, 0))`
+          .affectedCount()
+          .build(),
       );
-      const own = await tx.featureUsageRecord.count({
-        where: { id: { in: ids }, tryRefundState: { in: states }, tryRefundAt: { not: null } },
-      });
+      const own = (
+        await tx.orm.public.FeatureUsageRecord.where((record) =>
+          and(record.id.in(ids), record.tryRefundState.in(states), record.tryRefundAt.isNotNull()),
+        ).aggregate((agg) => ({ total: agg.count() }))
+      ).total;
       if (own > 0) return 'known';
-      const rows = await tx.featureUsageRecord.findMany({
-        where: {
-          userId: params.userId,
-          feature: { in: [...FILE_ALLOWANCE_FEATURES] },
-          tryRefundState: { in: states },
-          tryRefundAt: { gte: params.since },
-        },
-        select: { requestId: true },
-        take: TURN_COUNT_ROW_LIMIT,
-      });
+      const rows = await tx.orm.public.FeatureUsageRecord.where({ userId: params.userId })
+        .where((record) =>
+          and(
+            record.feature.in([...FILE_ALLOWANCE_FEATURES]),
+            record.tryRefundState.in(states),
+            record.tryRefundAt.gte(params.since),
+          ),
+        )
+        .select('requestId')
+        .limit(TURN_COUNT_ROW_LIMIT)
+        .all();
       const turns = new Set<string>();
       for (const { requestId } of rows) {
         const turn = parseFileHoldKey(requestId);
         if (turn !== null) turns.add(`${turn.userMessageId}:${String(turn.regenerateCounter)}`);
       }
       if (turns.size >= params.limit) return 'over';
-      await tx.featureUsageRecord.updateMany({
-        where: { id: { in: ids } },
-        data: { tryRefundState: FileTryRefundState.PENDING, tryRefundAt: new Date() },
+      await tx.orm.public.FeatureUsageRecord.where((record) => record.id.in(ids)).updateAndCount({
+        tryRefundState: FileTryRefundState.PENDING,
+        tryRefundAt: new Date(),
       });
       return 'claimed';
     });
@@ -362,18 +371,21 @@ export class FeatureUsageRepository {
     maxAttempts: number;
     limit: number;
   }): Promise<FeatureUsageRecord[]> {
-    return this.prisma.featureUsageRecord.findMany({
-      where: {
-        feature: { in: [...FILE_ALLOWANCE_FEATURES] },
-        state: FeatureUsageState.RELEASED,
-        tryRefundState: FileTryRefundState.PENDING,
-        releasedAt: { lt: params.releasedBefore },
-        tryRefundAttempts: { lt: params.maxAttempts },
-        requestId: { startsWith: 'file:' },
-      },
-      orderBy: { releasedAt: 'asc' },
-      take: params.limit,
-    });
+    return this.prisma.orm.public.FeatureUsageRecord.where({
+      state: FeatureUsageState.RELEASED,
+      tryRefundState: FileTryRefundState.PENDING,
+    })
+      .where((record) =>
+        and(
+          record.feature.in([...FILE_ALLOWANCE_FEATURES]),
+          record.releasedAt.lt(params.releasedBefore),
+          record.tryRefundAttempts.lt(params.maxAttempts),
+          record.requestId.like('file:%'),
+        ),
+      )
+      .orderBy((record) => record.releasedAt.asc())
+      .limit(params.limit)
+      .all();
   }
 
   /**
@@ -385,15 +397,16 @@ export class FeatureUsageRepository {
     features: readonly PlanFeatureKey[];
     since: Date;
   }): Promise<number> {
-    return this.prisma.featureUsageRecord.count({
-      where: {
-        userId: params.userId,
-        feature: { in: [...params.features] },
-        state: FeatureUsageState.RELEASED,
-        releaseReason: null,
-        releasedAt: { gte: params.since },
-      },
-    });
+    return this.prisma.orm.public.FeatureUsageRecord.where({
+      userId: params.userId,
+      state: FeatureUsageState.RELEASED,
+      releaseReason: null,
+    })
+      .where((record) =>
+        and(record.feature.in([...params.features]), record.releasedAt.gte(params.since)),
+      )
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 
   /** The run reserved under one request id, if any. */
@@ -402,18 +415,14 @@ export class FeatureUsageRepository {
     feature: PlanFeatureKey;
     requestId: string;
   }): Promise<FeatureUsageRecord | null> {
-    return this.prisma.featureUsageRecord.findUnique({
-      where: {
-        userId_feature_requestId: {
-          userId: params.userId,
-          feature: params.feature,
-          requestId: params.requestId,
-        },
-      },
-    });
+    return this.prisma.orm.public.FeatureUsageRecord.where({
+      userId: params.userId,
+      feature: params.feature,
+      requestId: params.requestId,
+    }).first();
   }
 
   async findById(id: string): Promise<FeatureUsageRecord | null> {
-    return this.prisma.featureUsageRecord.findUnique({ where: { id } });
+    return this.prisma.orm.public.FeatureUsageRecord.where({ id }).first();
   }
 }

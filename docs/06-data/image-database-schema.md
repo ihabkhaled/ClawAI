@@ -10,7 +10,7 @@ PostgreSQL database for the image service (port 5448). Stores image generation r
 Database: claw_images
 Port: 5448 (host) / 5432 (container)
 URL: postgresql://claw:claw_secret@pg-images:5432/claw_images?schema=public
-Prisma schema: apps/claw-image-service/prisma/schema.prisma
+Prisma contract: apps/claw-image-service/prisma/contract.prisma
 ```
 
 ---

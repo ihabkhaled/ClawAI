@@ -17,27 +17,25 @@ export class HighlightPickReplacementRepository {
 
   /** The job's owner, plan, pinned policy and picks; null when the job is gone. */
   async jobFacts(jobId: string): Promise<HighlightFallbackJobFacts | null> {
-    const job = await this.prisma.highlightJob.findUnique({
-      where: { id: jobId },
-      select: {
-        userId: true,
-        planSlug: true,
-        policyVersion: true,
-        models: {
-          orderBy: { position: 'asc' },
-          select: { position: true, provider: true, model: true, supportsVision: true },
-        },
-      },
-    });
+    const job = await this.prisma.orm.public.HighlightJob.where({ id: jobId })
+      .select('userId', 'planSlug', 'policyVersion')
+      .include('models', (models) =>
+        models
+          .select('position', 'provider', 'model', 'supportsVision')
+          .orderBy((model) => model.position.asc()),
+      )
+      .first();
     return job === null ? null : { jobId, ...job, picks: job.models };
   }
 
   /** Every replacement of the job, oldest sequence first. */
   async listForJob(jobId: string): Promise<HighlightPickReplacementRecord[]> {
-    const rows = await this.prisma.highlightPickReplacement.findMany({
-      where: { jobId },
-      orderBy: [{ position: 'asc' }, { sequence: 'asc' }],
-    });
+    const rows = await this.prisma.orm.public.HighlightPickReplacement.where({ jobId })
+      .orderBy([
+        (replacement) => replacement.position.asc(),
+        (replacement) => replacement.sequence.asc(),
+      ])
+      .all();
     return rows.map((row) => ({
       position: row.position,
       sequence: row.sequence,
@@ -56,10 +54,9 @@ export class HighlightPickReplacementRepository {
    * job already uses that model: the first writer stands, and the caller reads what stands.
    */
   async create(input: HighlightNewPickReplacement): Promise<boolean> {
-    const created = await this.prisma.highlightPickReplacement.createMany({
-      data: [input],
-      skipDuplicates: true,
+    const created = await this.prisma.orm.public.HighlightPickReplacement.createAndCount([input], {
+      onConflict: 'skip',
     });
-    return created.count === 1;
+    return created === 1;
   }
 }

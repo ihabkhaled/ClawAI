@@ -3,7 +3,6 @@ import { ModuleRef } from '@nestjs/core';
 import { PaygSurface, TokenLedgerContext } from '@claw/shared-types';
 
 import { RuntimeRunStoppedException } from '../../../common/errors';
-import type { Prisma } from '../../../generated/prisma';
 import { RUNTIME_V2_FILE_NOTES_KEY } from '../constants/runtime-v2-outside-reading.constants';
 import { ChatMessagesRepository } from '../repositories/chat-messages.repository';
 import { RuntimeV2RunStopService } from '../services/runtime-v2-run-stop.service';
@@ -13,6 +12,7 @@ import type { RuntimeV2BoundInput } from '../types/runtime-v2-store.types';
 import { localOnlyTurnOf, runInLocalOnlyScope } from '../utilities/local-only-turn.utility';
 import { withPlanInputRoom } from '../utilities/plan-input-room.utility';
 import { LongInputReaderManager } from './long-input-reader.manager';
+import type { JsonObject } from '../../../common/types/database-json.types';
 
 /**
  * Text from outside that an agent run reads before its first model turn: the platform link gate of a pasted link, and
@@ -119,7 +119,7 @@ export class RuntimeV2OutsideReadingManager {
       await this.messages.updateMetadata(messageId, {
         ...metadata,
         [RUNTIME_V2_FILE_NOTES_KEY]: notes,
-      } as Prisma.InputJsonObject);
+      } as JsonObject);
       return true;
     } catch (error: unknown) {
       this.logger.warn(`keep: ${error instanceof Error ? error.message : 'error'}`);

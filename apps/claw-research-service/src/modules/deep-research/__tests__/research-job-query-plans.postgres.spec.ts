@@ -2,10 +2,10 @@
 // methods, takes the SQL they sent and asks PostgreSQL for its plan: none may read `research_jobs` row by row.
 // Runs only when DEEP_QUERY_PLAN_PG_URL names a THROWAWAY database with the research migrations applied and no job
 // in it (never dev or prod data). Add DEEP_QUERY_PLAN_PRINT=1 to print every plan.
-import { PrismaPg } from '@prisma/adapter-pg';
+import { Client } from 'pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { PrismaClient } from '../../../generated/prisma';
+import { createPrismaDatabase } from '../../../generated/prisma/client';
 import type { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { ResearchJobEvidenceRepository } from '../repositories/research-job-evidence.repository';
 import { ResearchJobGaugesRepository } from '../repositories/research-job-gauges.repository';
@@ -69,12 +69,25 @@ const nodesOf = (node: PlanNode): PlanNode[] => [node, ...(node.Plans ?? []).fla
 const listQuery = (over: Partial<ListDeepJobsDto> = {}): ListDeepJobsDto =>
   ({ page: 1, limit: 20, ...over }) as ListDeepJobsDto;
 
+type Statement = { query: string; params: readonly unknown[] };
+
 /** A client that reports every statement it sends. */
-const openClient = () =>
-  new PrismaClient({
-    adapter: new PrismaPg({ connectionString: URL ?? '' }),
-    log: [{ emit: 'event', level: 'query' }],
+const openClient = (report: (statement: Statement) => void) =>
+  createPrismaDatabase(URL ?? '', {
+    middleware: [
+      {
+        name: 'record-statements',
+        familyId: 'sql',
+        beforeEncode: async (plan) => {
+          report({ query: plan.sql, params: [...plan.params] });
+        },
+      },
+    ],
   });
+
+/** `timestamp` columns hold UTC; the `pg` driver would otherwise write a Date in local time. */
+const driverValue = (value: unknown): unknown =>
+  value instanceof Date ? value.toISOString().replace('Z', '') : value;
 
 describe.skipIf(URL === undefined)('Deep research job query plans on 10,000 jobs', () => {
   let prisma: ReturnType<typeof openClient>;
@@ -83,29 +96,34 @@ describe.skipIf(URL === undefined)('Deep research job query plans on 10,000 jobs
   let writing: ResearchJobEvidenceRepository;
   let gauges: ResearchJobGaugesRepository;
   let pauses: ResearchJobPauseRepository;
-  let sent: { query: string; params: string }[] = [];
+  let sent: Statement[] = [];
+  const explainer = new Client({ connectionString: URL });
 
   beforeAll(async () => {
-    prisma = openClient();
-    prisma.$on('query', (event) => {
-      sent.push({ query: event.query, params: event.params });
+    prisma = openClient((statement) => {
+      sent.push(statement);
     });
+    await explainer.connect();
     const client = prisma as unknown as PrismaService;
     jobs = new ResearchJobRepository(client);
     list = new ResearchJobListRepository(client);
     writing = new ResearchJobEvidenceRepository(client);
     gauges = new ResearchJobGaugesRepository(client);
     pauses = new ResearchJobPauseRepository(client);
-    if ((await prisma.researchJob.count()) !== 0) {
+    const jobsBefore = await prisma.orm.public.ResearchJob.aggregate((agg) => ({
+      total: agg.count(),
+    }));
+    if (jobsBefore.total !== 0) {
       throw new Error('DEEP_QUERY_PLAN_PG_URL must be a throwaway database with no job in it');
     }
-    await prisma.$executeRawUnsafe(SEED);
-    await prisma.$executeRawUnsafe('VACUUM ANALYZE "research_jobs"');
+    await explainer.query(SEED);
+    await explainer.query('VACUUM ANALYZE "research_jobs"');
   }, 120_000);
 
   afterAll(async () => {
-    await prisma.$executeRawUnsafe(`DELETE FROM "research_jobs" WHERE "requestKey" LIKE 'k%'`);
-    await prisma.$disconnect();
+    await explainer.query(`DELETE FROM "research_jobs" WHERE "requestKey" LIKE 'k%'`);
+    await explainer.end();
+    await prisma.close();
   });
 
   /** Runs `call`, then asks for the plan of every statement it sent that touches the job table. */
@@ -120,9 +138,9 @@ describe.skipIf(URL === undefined)('Deep research job query plans on 10,000 jobs
     for (const { query, params } of statements) {
       // ANALYZE runs the statement, so only a read gets it.
       const options = /^\s*SELECT/u.test(query) ? 'ANALYZE, FORMAT JSON' : 'FORMAT JSON';
-      const rows = await prisma.$queryRawUnsafe<{ 'QUERY PLAN': [{ Plan: PlanNode }] }[]>(
+      const { rows } = await explainer.query<{ 'QUERY PLAN': [{ Plan: PlanNode }] }>(
         `EXPLAIN (${options}) ${query}`,
-        ...(JSON.parse(params) as unknown[]),
+        params.map(driverValue),
       );
       const plan = rows[0]?.['QUERY PLAN'][0].Plan;
       const nodes = plan === undefined ? [] : nodesOf(plan);

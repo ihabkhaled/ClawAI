@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 import { GatewayConfigRepository } from '../gateway-config.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('GatewayConfigRepository', () => {
   it('casts the advisory lock result to a Prisma-supported scalar', async () => {
@@ -17,7 +18,7 @@ describe('GatewayConfigRepository', () => {
         callback(transaction),
       ),
     };
-    const repository = new GatewayConfigRepository(prisma as never);
+    const repository = new GatewayConfigRepository(prismaDouble(prisma));
 
     await repository.importEnvironmentOnce({
       name: 'gateway-config-environment-bootstrap',
@@ -26,7 +27,10 @@ describe('GatewayConfigRepository', () => {
       configurations: [],
     });
 
-    const lockQuery = transaction.$queryRaw.mock.calls[0]?.[0];
-    expect(lockQuery?.text).toContain('pg_advisory_xact_lock($1)::text');
+    const [strings, lockId] = transaction.$queryRaw.mock.calls[0] ?? [];
+    expect((strings as string[] | undefined)?.join('$1')).toContain(
+      'pg_advisory_xact_lock($1)::text',
+    );
+    expect(lockId).toEqual(expect.any(Number));
   });
 });

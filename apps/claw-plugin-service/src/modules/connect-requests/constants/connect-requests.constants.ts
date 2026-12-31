@@ -19,16 +19,15 @@ export const CONNECT_PENDING_KEY_PREFIX = 'connect';
 export const CONNECT_LOCALE = 'en';
 
 // invariant(wire): the columns read from a catalog entry; a fixed projection, never a tunable.
-export const CONNECT_ENTRY_SELECT = {
-  id: true,
-  slug: true,
-  category: true,
-  iconKey: true,
-  translations: true,
-  allowedPlanSlugs: true,
-  currentVersionId: true,
-  versions: { select: { id: true, manifest: true } },
-} as const;
+export const CONNECT_ENTRY_COLUMNS = [
+  'id',
+  'slug',
+  'category',
+  'iconKey',
+  'translations',
+  'allowedPlanSlugs',
+  'currentVersionId',
+] as const;
 
 // invariant(wire): the admin settings this module reads.
 export const CONNECT_SETTING_KEYS: readonly PluginSettingKey[] = [

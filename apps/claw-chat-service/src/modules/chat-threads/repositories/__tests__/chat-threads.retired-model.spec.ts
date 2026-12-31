@@ -1,8 +1,7 @@
 import { afterEach, describe, expect, it, vi } from 'vitest';
-
-import type { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { SortOrder } from '../../../../common/enums';
 import { ChatThreadsRepository } from '../chat-threads.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const stored = {
   id: 't1',
@@ -12,9 +11,11 @@ const stored = {
   criticModel: null,
 };
 
-const repository = new ChatThreadsRepository({
-  chatThread: { findUnique: async () => stored, findMany: async () => [stored] },
-} as unknown as PrismaService);
+const repository = new ChatThreadsRepository(
+  prismaDouble({
+    chatThread: { findUnique: async () => stored, findMany: async () => [stored] },
+  }),
+);
 
 describe('ChatThreadsRepository and retired models', () => {
   afterEach(() => vi.useRealTimers());

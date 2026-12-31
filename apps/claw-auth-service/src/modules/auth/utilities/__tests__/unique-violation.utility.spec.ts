@@ -4,15 +4,16 @@ import { isUniqueViolationOn } from '../unique-violation.utility';
 
 describe('isUniqueViolationOn', () => {
   it.each([
-    [{ code: 'P2002', meta: { target: ['email'] } }, true],
-    [{ code: 'P2002', meta: { target: 'users_email_key' } }, true],
-    [{ code: 'P2002', meta: { target: ['username'] } }, false],
-    // An unreadable target is not claimed: "address taken" must be proven.
-    [{ code: 'P2002' }, false],
-    [{ code: 'P2025', meta: { target: ['email'] } }, false],
+    [{ sqlState: '23505', constraint: 'users_email_key' }, true],
+    // A commit failure wraps the database's own error.
+    [{ cause: { sqlState: '23505', constraint: 'users_email_key' } }, true],
+    [{ sqlState: '23505', constraint: 'users_username_key' }, false],
+    // An unreadable constraint is not claimed: "address taken" must be proven.
+    [{ sqlState: '23505' }, false],
+    [{ sqlState: '23503', constraint: 'users_email_key' }, false],
     [new Error('boom'), false],
     [null, false],
-    ['P2002', false],
+    ['23505', false],
   ])('%j on email -> %s', (error, expected) => {
     expect(isUniqueViolationOn(error, 'email')).toBe(expected);
   });

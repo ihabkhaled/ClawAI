@@ -1,0 +1,1019 @@
+// use prisma-8
+
+capabilities {
+  conn.interactiveTransactions
+  db.checkConstraint
+  db.defaultInInsert
+  db.distinctOn
+  db.forKeyShare
+  db.forNoKeyUpdate
+  db.forShare
+  db.forUpdate
+  db.fullJoin
+  db.indexNullsOrder
+  db.insertOnConflictSkip
+  db.insertOnConflictTarget
+  db.insertOnConflictWithoutTarget
+  db.jsonAgg
+  db.jsonAggWithoutTruncation
+  db.lateral
+  db.lockNowait
+  db.lockOf
+  db.lockSkipLocked
+  db.outerReferencesInDerivedTables
+  db.returning
+  db.rightJoin
+  db.scalarList
+}
+
+namespace public {
+  model AiActionPolicy {
+    id              String                                 @id @onCreate(cuid(2))
+    name            String
+    kind            pg.enum(AiActionPolicyKind)
+    description     String?
+    providerRegex   String                                 @default(".*") @map("provider_regex")
+    actionKindRegex String                                 @default(".*") @map("action_kind_regex")
+    riskMaxLabel    pg.enum(AiActionRiskLabel)             @default("LOW") @map("risk_max_label")
+    riskMaxScore    Int                                    @default(30) @map("risk_max_score")
+    priority        Int                                    @default(0)
+    requireReason   Boolean                                @default(false) @map("require_reason")
+    isActive        Boolean                                @default(true) @map("is_active")
+    isSystemDefault Boolean                                @default(false) @map("is_system_default")
+    createdBy       String(storage: varchar, length: 128)? @map("created_by")
+    createdAt       DateTime(storage: timestamp)           @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt       DateTime(storage: timestamp)           @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    queueEntries    AiActionApprovalQueue[]
+
+    @@index([name], map: "ai_action_policies_name_key", unique: true)
+    @@index([isActive, priority], map: "ai_action_policies_is_active_priority_idx")
+    @@index([kind], map: "ai_action_policies_kind_idx")
+    @@map("ai_action_policies")
+  }
+
+  model AiActionApprovalQueue {
+    id                String                                  @id @onCreate(cuid(2))
+    userId            String(storage: varchar, length: 128)   @map("user_id")
+    connectorId       String?                                 @map("connector_id")
+    actionKind        String(storage: varchar, length: 64)    @map("action_kind")
+    provider          pg.enum(WorkspaceProvider)?
+    status            pg.enum(AiActionQueueStatus)            @default("PENDING_APPROVAL")
+    draftPayload      Json(storage: jsonb)                    @map("draft_payload")
+    editedPayload     Json(storage: jsonb)?                   @map("edited_payload")
+    riskLabel         pg.enum(AiActionRiskLabel)              @default("LOW") @map("risk_label")
+    riskScore         Int                                     @default(0) @map("risk_score")
+    riskReasons       Json(storage: jsonb)                    @default(json`[]`) @map("risk_reasons")
+    matchedPolicyId   String?                                 @map("matched_policy_id")
+    matchedPolicyName String(storage: varchar, length: 256)?  @map("matched_policy_name")
+    generatedBy       Json(storage: jsonb)?                   @map("generated_by")
+    sourceObjectId    String?                                 @map("source_object_id")
+    rejectionReason   String(storage: varchar, length: 1000)? @map("rejection_reason")
+    errorMessage      String(storage: varchar, length: 2000)? @map("error_message")
+    workspaceActionId String?                                 @map("workspace_action_id")
+    expiresAt         DateTime(storage: timestamp)?           @map("expires_at")
+    statusChangedAt   DateTime(storage: timestamp)            @default(now()) @onCreate(now()) @map("status_changed_at")
+    createdAt         DateTime(storage: timestamp)            @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt         DateTime(storage: timestamp)            @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    matchedPolicy     AiActionPolicy?                         @relation(fields: [matchedPolicyId], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
+
+    @@index([workspaceActionId], map: "ai_action_approval_queue_workspace_action_id_key", unique: true)
+    @@index([userId, status], map: "ai_action_approval_queue_user_id_status_idx")
+    @@index([status, expiresAt], map: "ai_action_approval_queue_status_expires_at_idx")
+    @@index([connectorId], map: "ai_action_approval_queue_connector_id_idx")
+    @@index([createdAt], map: "ai_action_approval_queue_created_at_idx")
+    @@map("ai_action_approval_queue")
+  }
+
+  model AutoSuggestRun {
+    id                 String                                  @id @onCreate(cuid(2))
+    jobType            String(storage: varchar, length: 64)    @map("job_type")
+    status             pg.enum(AutoSuggestRunStatus)
+    startedAt          DateTime(storage: timestamp)            @default(now()) @onCreate(now()) @map("started_at")
+    completedAt        DateTime(storage: timestamp)?           @map("completed_at")
+    candidateCount     Int                                     @default(0) @map("candidate_count")
+    suggestionsCreated Int                                     @default(0) @map("suggestions_created")
+    durationMs         Int?                                    @map("duration_ms")
+    errorMessage       String(storage: varchar, length: 2000)? @map("error_message")
+
+    @@index([jobType, startedAt], map: "auto_suggest_runs_job_type_started_at_idx")
+    @@index([status, startedAt], map: "auto_suggest_runs_status_started_at_idx")
+    @@map("auto_suggest_runs")
+  }
+
+  model DigestSnapshot {
+    id                      String                                @id @onCreate(cuid(2))
+    userId                  String(storage: varchar, length: 128) @map("user_id")
+    scope                   pg.enum(DigestScope)
+    snapshotDate            Date                                  @map("snapshot_date")
+    sections                Json(storage: jsonb)                  @default(json`{}`)
+    actionItemSuggestionIds Json(storage: jsonb)                  @default(json`[]`) @map("action_item_suggestion_ids")
+    generatedAt             DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @map("generated_at")
+    modelUsed               String(storage: varchar, length: 128) @map("model_used")
+    durationMs              Int                                   @default(0) @map("duration_ms")
+    errorMessage            String?                               @map("error_message")
+
+    @@index([userId, scope, snapshotDate], map: "digest_snapshots_user_scope_date_key", unique: true)
+    @@index([userId, scope], map: "digest_snapshots_user_scope_idx")
+    @@map("digest_snapshots")
+  }
+
+  /// One row per "send me this file" request of the chat, so a reload shows what happened and a second
+  /// confirm never sends the file again. Holds no address, file name or content.
+  model FileDeliveryReceipt {
+    id            String                                @id @onCreate(cuid(2))
+    userId        String(storage: varchar, length: 128) @map("user_id")
+    /// The chat message that asked.
+    requestId     String(storage: varchar, length: 64)  @map("request_id")
+    state         pg.enum(FileDeliveryState)            @default("SENDING")
+    channel       String(storage: varchar, length: 16)
+    connectorName String?                               @map("connector_name")
+    url           String?
+    createdAt     DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt     DateTime(storage: timestamp)          @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+    @@index([userId, requestId], map: "file_delivery_receipts_user_id_request_id_key", unique: true)
+    @@map("file_delivery_receipts")
+  }
+
+  model ImplPromptHandoff {
+    id                      String                                 @id @onCreate(cuid(2))
+    sourceQueueId           String(storage: varchar, length: 128)  @map("source_queue_id")
+    userId                  String(storage: varchar, length: 128)  @map("user_id")
+    mode                    pg.enum(ImplPromptHandoffMode)
+    targetThreadId          String(storage: varchar, length: 128)? @map("target_thread_id")
+    targetTerminalCommandId String(storage: varchar, length: 128)? @map("target_terminal_command_id")
+    status                  pg.enum(ImplPromptHandoffStatus)       @default("PENDING")
+    errorMessage            String?                                @map("error_message")
+    briefSnippet            String(storage: varchar, length: 1024) @map("brief_snippet")
+    createdAt               DateTime(storage: timestamp)           @default(now()) @onCreate(now()) @map("created_at")
+    deliveredAt             DateTime(storage: timestamp)?          @map("delivered_at")
+
+    @@index([userId], map: "impl_prompt_handoffs_user_id_idx")
+    @@index([sourceQueueId], map: "impl_prompt_handoffs_source_queue_id_idx")
+    @@index([status], map: "impl_prompt_handoffs_status_idx")
+    @@map("impl_prompt_handoffs")
+  }
+
+  model SuggestionDeduplication {
+    id             String                                @id @onCreate(cuid(2))
+    userId         String(storage: varchar, length: 128) @map("user_id")
+    sourceObjectId String                                @map("source_object_id")
+    actionKind     String(storage: varchar, length: 64)  @map("action_kind")
+    jobType        String(storage: varchar, length: 64)? @map("job_type")
+    suggestedAt    DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @map("suggested_at")
+    expiresAt      DateTime(storage: timestamp)          @map("expires_at")
+
+    @@index([userId, sourceObjectId, actionKind], map: "suggestion_deduplication_user_id_source_object_id_action_ki_key", unique: true)
+    @@index([expiresAt], map: "suggestion_deduplication_expires_at_idx")
+    @@map("suggestion_deduplication")
+  }
+
+  model SuggestionTriggerRule {
+    id                   String                                 @id @onCreate(cuid(2))
+    name                 String
+    description          String?
+    eventType            String(storage: varchar, length: 64)   @map("event_type")
+    providerRegex        String                                 @default(".*") @map("provider_regex")
+    contentRegex         String                                 @default(".*") @map("content_regex")
+    actionKindToSuggest  String(storage: varchar, length: 64)   @map("action_kind_to_suggest")
+    isActive             Boolean                                @default(true) @map("is_active")
+    isSystemDefault      Boolean                                @default(false) @map("is_system_default")
+    priority             Int                                    @default(0)
+    // Stream 13.3 v1.1 — per-rule cap on the number of times THIS rule may
+    // enqueue suggestions per hour. null = unbounded (rely on the global
+    // per-eventType limiter). Read by SuggestionFactoryRateLimiterManager
+    // in addition to the env-driven global cap.
+    perRuleBudgetPerHour Int?                                   @map("per_rule_budget_per_hour")
+    createdBy            String(storage: varchar, length: 128)? @map("created_by")
+    createdAt            DateTime(storage: timestamp)           @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt            DateTime(storage: timestamp)           @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+    @@index([name], map: "suggestion_trigger_rules_name_key", unique: true)
+    @@index([isActive, priority], map: "suggestion_trigger_rules_is_active_priority_idx")
+    @@index([eventType], map: "suggestion_trigger_rules_event_type_idx")
+    @@map("suggestion_trigger_rules")
+  }
+
+  model SyncCadenceDefault {
+    provider            pg.enum(WorkspaceProvider)   @id
+    intervalSeconds     Int                          @map("interval_seconds")
+    backfillWindowDays  Int                          @default(30) @map("backfill_window_days")
+    priority            Int                          @default(50)
+    supportsDeltaSync   Boolean                      @default(false) @map("supports_delta_sync")
+    supportsWebhookSync Boolean                      @default(false) @map("supports_webhook_sync")
+    nativeCursorKind    String?                      @map("native_cursor_kind")
+    notes               String?
+    updatedAt           DateTime(precision: 6) @default(now()) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+    @@map("workspace_sync_cadence_defaults")
+  }
+
+  /// Admin-tunable settings of this service (rule 76, ADR-295, ADR-300). The boot seeder inserts the
+  /// registry defaults with ON CONFLICT DO NOTHING; an admin's value is never overwritten. The actor is
+  /// an opaque auth-service user id with no foreign key.
+  model TunableSetting {
+    id              String                                @id @onCreate(cuid(2))
+    key             String(storage: varchar, length: 128)
+    value           String
+    version         Int                                   @default(1)
+    defaultHash     String(storage: varchar, length: 64)? @map("default_hash")
+    updatedAt       DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    updatedByUserId String?                               @map("updated_by_user_id")
+
+    @@index([key], map: "tunable_settings_key_key", unique: true)
+    @@map("tunable_settings")
+  }
+
+  /// Append-only: one row per admin change or reset, written in the change's own transaction.
+  model TunableSettingHistory {
+    id          String                                @id @onCreate(cuid(2))
+    key         String(storage: varchar, length: 128)
+    action      String(storage: varchar, length: 16)
+    oldValue    String?                               @map("old_value")
+    newValue    String?                               @map("new_value")
+    version     Int
+    reason      String(storage: varchar, length: 500)
+    actorUserId String?                               @map("actor_user_id")
+    createdAt   DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @map("created_at")
+
+    @@index([key, createdAt], map: "tunable_setting_history_key_created_at_idx")
+    @@index([actorUserId], map: "tunable_setting_history_actor_user_id_idx")
+    @@map("tunable_setting_history")
+  }
+
+  model UserAutomationPreference {
+    id                        String                                @id @onCreate(cuid(2))
+    userId                    String(storage: varchar, length: 128) @map("user_id")
+    actionKind                String(storage: varchar, length: 64)  @map("action_kind")
+    isEnabled                 Boolean                               @default(true) @map("is_enabled")
+    autoApproveBelowRiskScore Int?                                  @map("auto_approve_below_risk_score")
+    perDayBudget              Int?                                  @map("per_day_budget")
+    providers                 Json(storage: jsonb)                  @default(json`[]`)
+    createdAt                 DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt                 DateTime(storage: timestamp)          @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+    @@index([userId, actionKind], map: "user_automation_preferences_user_id_action_kind_key", unique: true)
+    @@index([userId], map: "user_automation_preferences_user_id_idx")
+    @@map("user_automation_preferences")
+  }
+
+  model UserDigestPreference {
+    id              String                                @id @onCreate(cuid(2))
+    userId          String(storage: varchar, length: 128) @map("user_id")
+    dailyEnabled    Boolean                               @default(true) @map("daily_enabled")
+    weeklyEnabled   Boolean                               @default(true) @map("weekly_enabled")
+    dailyHourLocal  Int(storage: int2)                    @default(8) @map("daily_hour_local")
+    weeklyDayOfWeek Int(storage: int2)                    @default(5) @map("weekly_day_of_week")
+    weeklyHourLocal Int(storage: int2)                    @default(8) @map("weekly_hour_local")
+    timezone        String(storage: varchar, length: 64)  @default("UTC")
+    providers       Json(storage: jsonb)                  @default(json`[]`)
+    lastDailyAt     DateTime(storage: timestamp)?         @map("last_daily_at")
+    lastWeeklyAt    DateTime(storage: timestamp)?         @map("last_weekly_at")
+    createdAt       DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt       DateTime(storage: timestamp)          @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+    @@index([userId], map: "user_digest_preferences_user_id_key", unique: true)
+    @@map("user_digest_preferences")
+  }
+
+  // v3 round 5 (2026-05-12) — Prompt 06 polish: per-user Gmail signature
+  // library. Callers reference a row by id when composing a send/draft;
+  // the Gmail adapter appends the body with the RFC 3676 separator. One
+  // row per user can be flagged isDefault — picked up automatically when
+  // the caller doesn't supply a signature id.
+  model UserEmailSignature {
+    id        String                                @id @onCreate(cuid(2))
+    userId    String(storage: varchar, length: 128) @map("user_id")
+    name      String(storage: varchar, length: 120)
+    body      String
+    isDefault Boolean                               @default(false) @map("is_default")
+    createdAt DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt DateTime(storage: timestamp)          @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+    @@index([userId, name], map: "user_email_signatures_user_id_name_key", unique: true)
+    @@index([userId], map: "user_email_signatures_user_id_idx")
+    @@map("user_email_signatures")
+  }
+
+  // v3 round 9 (2026-05-14) — Prompt 06 polish: per-user email template
+  // library. Unlike a signature (body-only, appended), a template carries
+  // both a subject and a body and is the *starting point* of an
+  // AI-drafted or hand-written email. {{placeholder}} tokens in the body
+  // are resolved by the caller (or left for the AI action to fill).
+  model UserEmailTemplate {
+    id        String                                @id @onCreate(cuid(2))
+    userId    String(storage: varchar, length: 128) @map("user_id")
+    name      String(storage: varchar, length: 120)
+    subject   String(storage: varchar, length: 500)
+    body      String
+    isDefault Boolean                               @default(false) @map("is_default")
+    createdAt DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt DateTime(storage: timestamp)          @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+    @@index([userId, name], map: "user_email_templates_user_id_name_key", unique: true)
+    @@index([userId], map: "user_email_templates_user_id_idx")
+    @@map("user_email_templates")
+  }
+
+  model WebhookDelivery {
+    id                 String                                  @id @onCreate(cuid(2))
+    connectorId        String?                                 @map("connector_id")
+    provider           pg.enum(WorkspaceProvider)
+    externalDeliveryId String(storage: varchar, length: 256)?  @map("external_delivery_id")
+    eventType          String(storage: varchar, length: 128)?  @map("event_type")
+    signatureValid     Boolean                                 @default(false) @map("signature_valid")
+    signature          String(storage: varchar, length: 512)?
+    rawPayload         Json(storage: jsonb)                    @map("raw_payload")
+    processedAt        DateTime(storage: timestamp)?           @map("processed_at")
+    // Post-pack hardening — durable signal for the gap Phase 15's chaos
+    // tests found: publish() always swallows a RabbitMQ failure (by design,
+    // so the webhook HTTP response never depends on RabbitMQ), but nothing
+    // previously recorded that swallow anywhere queryable. Set on a failed
+    // publish (receive() accept/reject paths, replay()); cleared back to
+    // null on the next publish that succeeds for this row.
+    publishFailedAt    DateTime(storage: timestamp)?           @map("publish_failed_at")
+    errorMessage       String(storage: varchar, length: 2000)? @map("error_message")
+    ipAddress          String(storage: varchar, length: 64)?   @map("ip_address")
+    bodyBytes          Int                                     @default(0) @map("body_bytes")
+    createdAt          DateTime(storage: timestamp)            @default(now()) @onCreate(now()) @map("created_at")
+
+    @@index([provider, externalDeliveryId], map: "webhook_deliveries_provider_external_delivery_id_key", unique: true)
+    @@index([provider, createdAt], map: "webhook_deliveries_provider_created_at_idx")
+    @@index([signatureValid, createdAt], map: "webhook_deliveries_signature_valid_created_at_idx")
+    @@index([connectorId], map: "webhook_deliveries_connector_id_idx")
+    @@index([publishFailedAt], map: "webhook_deliveries_publish_failed_at_idx")
+    @@map("webhook_deliveries")
+  }
+
+  model WorkspaceProviderDefinition {
+    id               String                                     @id @onCreate(cuid(2))
+    provider         pg.enum(WorkspaceProvider)
+    displayName      String                                     @map("display_name")
+    description      String?
+    authModes        pg.enum(WorkspaceProviderAuthMode)[]     @default([]) @map("auth_modes")
+    defaultAuthMode  pg.enum(WorkspaceProviderAuthMode)         @map("default_auth_mode")
+    configSchema     Json(storage: jsonb)                       @map("config_schema")
+    capabilities     Json(storage: jsonb)                       @default(json`{}`)
+    supportedObjects pg.enum(WorkspaceObjectType)[]           @default([]) @map("supported_objects")
+    supportedActions pg.enum(WorkspaceActionType)[]           @default([]) @map("supported_actions")
+    iconUrl          String?                                    @map("icon_url")
+    docsUrl          String?                                    @map("docs_url")
+    adapterKey       String                                     @map("adapter_key")
+    status           pg.enum(WorkspaceProviderDefinitionStatus) @default("ACTIVE")
+    version          Int                                        @default(1)
+    createdAt        DateTime(storage: timestamp)               @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt        DateTime(storage: timestamp)               @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    appConfigs       WorkspaceProviderAppConfig[]
+
+    @@index([provider], map: "workspace_provider_definitions_provider_key", unique: true)
+    @@index([status], map: "workspace_provider_definitions_status_idx")
+    @@map("workspace_provider_definitions")
+  }
+
+  model WorkspaceProviderAppConfig {
+    id              String                                    @id @onCreate(cuid(2))
+    provider        pg.enum(WorkspaceProvider)
+    definitionId    String                                    @map("definition_id")
+    name            String
+    description     String?
+    authMode        pg.enum(WorkspaceProviderAuthMode)        @map("auth_mode")
+    publicConfig    Json(storage: jsonb)                      @default(json`{}`) @map("public_config")
+    encryptedSecret String?                                   @map("encrypted_secret")
+    secretVersion   Int                                       @default(0) @map("secret_version")
+    scopes          String[]                                @default([])
+    status          pg.enum(WorkspaceProviderAppConfigStatus) @default("DRAFT")
+    lastValidatedAt DateTime(storage: timestamp)?             @map("last_validated_at")
+    validationError String?                                   @map("validation_error")
+    createdBy       String                                    @map("created_by")
+    createdAt       DateTime(storage: timestamp)              @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt       DateTime(storage: timestamp)              @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    connectors      WorkspaceConnector[]
+    definition      WorkspaceProviderDefinition               @relation(fields: [definitionId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([provider, name], map: "workspace_provider_app_configs_provider_name_key", unique: true)
+    @@index([status], map: "workspace_provider_app_configs_status_idx")
+    @@index([definitionId], map: "workspace_provider_app_configs_definition_id_idx")
+    @@map("workspace_provider_app_configs")
+  }
+
+  model WorkspaceConnector {
+    id                  String                              @id @onCreate(cuid(2))
+    userId              String                              @map("user_id")
+    name                String
+    provider            pg.enum(WorkspaceProvider)
+    providerAppConfigId String?                             @map("provider_app_config_id")
+    authMode            pg.enum(WorkspaceProviderAuthMode)? @map("auth_mode")
+    status              pg.enum(WorkspaceConnectorStatus)   @default("PENDING_AUTH")
+    statusReason        String?                             @map("status_reason")
+    permissionLevel     pg.enum(WorkspacePermissionLevel)   @default("READ") @map("permission_level")
+    encryptedTokens     String?                             @map("encrypted_tokens")
+    tokenVersion        Int                                 @default(0) @map("token_version")
+    scopes              String[]                          @default([])
+    expiresAt           DateTime(storage: timestamp)?       @map("expires_at")
+    lastSyncAt          DateTime(storage: timestamp)?       @map("last_sync_at")
+    lastAuthAt          DateTime(storage: timestamp)?       @map("last_auth_at")
+    deltaToken          String?                             @map("delta_token")
+    isEnabled           Boolean                             @default(true) @map("is_enabled")
+    webhookId           String?                             @map("webhook_id")
+    metadata            Json(storage: jsonb)?
+    createdAt           DateTime(storage: timestamp)        @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt           DateTime(storage: timestamp)        @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    // Stream 01 Phase 5 — scheduled sync cadence + state
+    syncIntervalSeconds Int?                                @map("sync_interval_seconds")
+    backfillWindowDays  Int?                                @map("backfill_window_days")
+    pausedAt            DateTime(precision: 6)?       @map("paused_at")
+    pauseReason         String?                             @map("pause_reason")
+    rateLimitState      Json(storage: jsonb)?               @map("rate_limit_state")
+    circuitState        Json(storage: jsonb)?               @map("circuit_state")
+    lastTickAt          DateTime(precision: 6)?       @map("last_tick_at")
+    lastRunKey          String?                             @map("last_run_key")
+    objectCount         Int                                 @default(0) @map("object_count")
+    actions             WorkspaceAction[]
+    healthEvents        WorkspaceHealthEvent[]
+    objects             WorkspaceObject[]
+    syncRuns            WorkspaceSyncRun[]
+    appConfig           WorkspaceProviderAppConfig?         @relation(fields: [providerAppConfigId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+    @@index([userId], map: "workspace_connectors_user_id_idx")
+    @@index([provider], map: "workspace_connectors_provider_idx")
+    @@index([status], map: "workspace_connectors_status_idx")
+    @@index([isEnabled], map: "workspace_connectors_is_enabled_idx")
+    @@index([providerAppConfigId], map: "workspace_connectors_provider_app_config_id_idx")
+    @@map("workspace_connectors")
+  }
+
+  model WorkspaceAction {
+    id              String                                  @id @onCreate(cuid(2))
+    userId          String(storage: varchar, length: 128)   @map("user_id")
+    connectorId     String                                  @map("connector_id")
+    actionType      pg.enum(WorkspaceActionType)            @map("action_type")
+    status          pg.enum(WorkspaceActionStatus)          @default("PENDING_APPROVAL")
+    payload         Json(storage: jsonb)
+    result          Json(storage: jsonb)?
+    idempotencyKey  String(storage: varchar, length: 128)?  @map("idempotency_key")
+    retryCount      Int                                     @default(0) @map("retry_count")
+    requestedAt     DateTime(storage: timestamp)            @default(now()) @onCreate(now()) @map("requested_at")
+    reviewedAt      DateTime(storage: timestamp)?           @map("reviewed_at")
+    executedAt      DateTime(storage: timestamp)?           @map("executed_at")
+    expiresAt       DateTime(storage: timestamp)?           @map("expires_at")
+    reviewedBy      String(storage: varchar, length: 128)?  @map("reviewed_by")
+    rejectionReason String(storage: varchar, length: 1000)? @map("rejection_reason")
+    errorMessage    String(storage: varchar, length: 2000)? @map("error_message")
+    // Stream 02 Phase 5 — v3 approval center
+    generatedBy     Json(storage: jsonb)?                   @map("generated_by")
+    draftHistory    Json(storage: jsonb)                    @default(json`[]`) @map("draft_history")
+    sourceObjectId  String?                                 @map("source_object_id")
+    sourceFetchedAt DateTime(precision: 6)?           @map("source_fetched_at")
+    bulkGroupId     String?                                 @map("bulk_group_id")
+    connector       WorkspaceConnector                      @relation(fields: [connectorId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([userId, idempotencyKey], map: "workspace_actions_user_id_idempotency_key_key", unique: true)
+    @@index([userId], map: "workspace_actions_user_id_idx")
+    @@index([connectorId], map: "workspace_actions_connector_id_idx")
+    @@index([status], map: "workspace_actions_status_idx")
+    @@index([requestedAt], map: "workspace_actions_requested_at_idx")
+    @@index([bulkGroupId], map: "workspace_actions_bulk_group_idx", where: sql`(bulk_group_id IS NOT NULL)`)
+    @@map("workspace_actions")
+  }
+
+  model WorkspaceChain {
+    id          String                                @id @onCreate(cuid(2))
+    userId      String(storage: varchar, length: 128) @map("user_id")
+    name        String(storage: varchar, length: 160)
+    description String?
+    // The chain DSL: { steps: [{ id, connectorId, actionType, payload }] }.
+    // Validated by a Zod schema at the controller layer.
+    dsl         Json(storage: jsonb)
+    isEnabled   Boolean                               @default(true) @map("is_enabled")
+    version     Int                                   @default(1)
+    createdAt   DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt   DateTime(storage: timestamp)          @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    runs        WorkspaceChainRun[]
+
+    @@index([userId, name], map: "workspace_chains_user_id_name_key", unique: true)
+    @@index([userId], map: "workspace_chains_user_id_idx")
+    @@map("workspace_chains")
+  }
+
+  model WorkspaceChainRun {
+    id          String                                @id @onCreate(cuid(2))
+    chainId     String                                @map("chain_id")
+    userId      String(storage: varchar, length: 128) @map("user_id")
+    status      pg.enum(WorkspaceChainRunStatus)      @default("PENDING")
+    // Snapshot of the chain DSL at run time so edits to the chain don't
+    // retroactively change a historical run.
+    dslSnapshot Json(storage: jsonb)                  @map("dsl_snapshot")
+    error       String?
+    // Phase 06 — true once this run has gone through ChainExecutorManager
+    // .resume() at least once, so a completed run can be told apart from one
+    // that needed a human to manually repair and re-trigger it (the
+    // "Manually repaired" state the pack's run-inspector list asks for).
+    wasResumed  Boolean                               @default(false) @map("was_resumed")
+    startedAt   DateTime(storage: timestamp)?         @map("started_at")
+    finishedAt  DateTime(storage: timestamp)?         @map("finished_at")
+    createdAt   DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt   DateTime(storage: timestamp)          @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    steps       WorkspaceChainRunStep[]
+    chain       WorkspaceChain                        @relation(fields: [chainId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([chainId], map: "workspace_chain_runs_chain_id_idx")
+    @@index([userId], map: "workspace_chain_runs_user_id_idx")
+    @@map("workspace_chain_runs")
+  }
+
+  model WorkspaceChainRunStep {
+    id              String                                 @id @onCreate(cuid(2))
+    runId           String                                 @map("run_id")
+    // The step id from the DSL — placeholders reference this.
+    stepId          String(storage: varchar, length: 120)  @map("step_id")
+    stepIndex       Int                                    @map("step_index")
+    connectorId     String                                 @map("connector_id")
+    actionType      String(storage: varchar, length: 64)   @map("action_type")
+    status          pg.enum(WorkspaceChainStepStatus)      @default("PENDING")
+    // Resolved payload (placeholders substituted) actually sent to the
+    // adapter, plus the adapter's WriteActionResult output.
+    resolvedPayload Json(storage: jsonb)?                  @map("resolved_payload")
+    output          Json(storage: jsonb)?
+    error           String?
+    // Phase 06 — classifies `error` so a human deciding whether to resume
+    // (or the run-inspector UI, once one exists) can tell a worth-retrying
+    // failure (TRANSIENT, RATE_LIMIT) from one that won't fix itself on
+    // retry (AUTH needs reconnecting, VALIDATION/PERMISSION need the chain
+    // definition or grant fixed, PERMANENT never will).
+    errorClass      pg.enum(WorkspaceChainStepErrorClass)? @map("error_class")
+    startedAt       DateTime(storage: timestamp)?          @map("started_at")
+    finishedAt      DateTime(storage: timestamp)?          @map("finished_at")
+    createdAt       DateTime(storage: timestamp)           @default(now()) @onCreate(now()) @map("created_at")
+    run             WorkspaceChainRun                      @relation(fields: [runId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([runId], map: "workspace_chain_run_steps_run_id_idx")
+    @@map("workspace_chain_run_steps")
+  }
+
+  // Phase 07 (scoped slice) — a catalog of pre-built, parameterized chain
+  // DSLs a user can instantiate into a real WorkspaceChain, resolving each
+  // step's provider placeholder (e.g. "$PROVIDER:JIRA" in dslTemplate) to
+  // one of their own connected accounts for that provider. Once
+  // instantiated, a template-derived chain is a completely normal
+  // WorkspaceChain — it runs through the exact same executor, and gets
+  // the exact same Phase 05/06 crash-recovery, resume, and error-taxonomy
+  // behavior as a hand-written one, for free.
+  //
+  // Deliberately does NOT include the pack's full recipe vocabulary
+  // (AI classify/summarize/extract steps, automatic WorkspaceEvent
+  // triggers) — the chain DSL has no AI-step or trigger-binding concept
+  // yet (Phase 05 was scoped down to the existing sequential executor, not
+  // the full DAG engine those need). Templates here are the purely
+  // mechanical, immediately-real sub-slices of the pack's named recipes:
+  // multi-provider write-action sequences a user runs on demand.
+  model WorkspaceChainTemplate {
+    id                String                                @id @onCreate(cuid(2))
+    key               String(storage: varchar, length: 80)
+    name              String(storage: varchar, length: 160)
+    description       String
+    category          String(storage: varchar, length: 60)
+    requiredProviders pg.enum(WorkspaceProvider)[]        @default([]) @map("required_providers")
+    // Same shape as WorkspaceChain.dsl, except each step's connectorId is a
+    // "$PROVIDER:<WorkspaceProvider>" placeholder token instead of a real
+    // connector id — resolved at instantiation time.
+    dslTemplate       Json(storage: jsonb)                  @map("dsl_template")
+    version           Int                                   @default(1)
+    createdAt         DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt         DateTime(storage: timestamp)          @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+    @@index([key], map: "workspace_chain_templates_key_key", unique: true)
+    @@map("workspace_chain_templates")
+  }
+
+  model WorkspaceConnectorGrant {
+    id          String                                 @id @onCreate(cuid(2))
+    connectorId String                                 @map("connector_id")
+    userId      String(storage: varchar, length: 128)  @map("user_id")
+    grantedBy   String(storage: varchar, length: 128)  @map("granted_by")
+    accessLevel pg.enum(WorkspaceConnectorAccessLevel) @default("AI_ACTIONS") @map("access_level")
+    createdAt   DateTime(storage: timestamp)           @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt   DateTime(storage: timestamp)           @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+    @@index([connectorId, userId], map: "workspace_connector_grants_connector_id_user_id_key", unique: true)
+    @@index([userId], map: "workspace_connector_grants_user_id_idx")
+    @@index([connectorId], map: "workspace_connector_grants_connector_id_idx")
+    @@map("workspace_connector_grants")
+  }
+
+  // Post-pack hardening — ConnectorAccessService.revoke() previously
+  // hard-deleted the WorkspaceConnectorGrant row with no durable trail,
+  // only an ephemeral log line (a documented gap since Phase 14). A
+  // snapshot of the grant's full lifecycle (who granted it, when, at what
+  // level, who revoked it, when) is written here immediately before the
+  // delete, so revocation is forensically/compliance auditable after the
+  // fact — this table is append-only; nothing here is ever updated or
+  // deleted by application code.
+  model WorkspaceConnectorGrantAuditLog {
+    id            String                                 @id @onCreate(cuid(2))
+    connectorId   String                                 @map("connector_id")
+    granteeUserId String(storage: varchar, length: 128)  @map("grantee_user_id")
+    accessLevel   pg.enum(WorkspaceConnectorAccessLevel) @map("access_level")
+    grantedBy     String(storage: varchar, length: 128)  @map("granted_by")
+    grantedAt     DateTime(storage: timestamp)           @map("granted_at")
+    revokedBy     String(storage: varchar, length: 128)  @map("revoked_by")
+    revokedAt     DateTime(storage: timestamp)           @default(now()) @onCreate(now()) @map("revoked_at")
+
+    @@index([connectorId], map: "workspace_connector_grant_audit_logs_connector_id_idx")
+    @@index([granteeUserId], map: "workspace_connector_grant_audit_logs_grantee_user_id_idx")
+    @@map("workspace_connector_grant_audit_logs")
+  }
+
+  model WorkspaceEvent {
+    id                 String                                  @id @onCreate(cuid(2))
+    schemaVersion      Int                                     @default(1) @map("schema_version")
+    connectorId        String?                                 @map("connector_id")
+    provider           pg.enum(WorkspaceProvider)
+    eventType          String(storage: varchar, length: 64)    @map("event_type")
+    resourceType       pg.enum(WorkspaceObjectType)?           @map("resource_type")
+    resourceExternalId String(storage: varchar, length: 256)?  @map("resource_external_id")
+    occurredAt         DateTime(storage: timestamp)?           @map("occurred_at")
+    receivedAt         DateTime(storage: timestamp)            @default(now()) @onCreate(now()) @map("received_at")
+    correlationId      String                                  @map("correlation_id")
+    idempotencyKey     String(storage: varchar, length: 320)   @map("idempotency_key")
+    payload            Json(storage: jsonb)
+    payloadHash        String(storage: varchar, length: 64)    @map("payload_hash")
+    sourceDeliveryId   String?                                 @map("source_delivery_id")
+    processingStatus   pg.enum(WorkspaceEventProcessingStatus) @default("PENDING") @map("processing_status")
+    processingError    String(storage: varchar, length: 2000)? @map("processing_error")
+    createdAt          DateTime(storage: timestamp)            @default(now()) @onCreate(now()) @map("created_at")
+
+    @@index([provider, idempotencyKey], map: "workspace_events_provider_idempotency_key_key", unique: true)
+    @@index([provider, eventType, receivedAt], map: "workspace_events_provider_event_type_received_at_idx")
+    @@index([connectorId], map: "workspace_events_connector_id_idx")
+    @@index([processingStatus], map: "workspace_events_processing_status_idx")
+    @@index([sourceDeliveryId], map: "workspace_events_source_delivery_id_idx")
+    @@map("workspace_events")
+  }
+
+  model WorkspaceHealthEvent {
+    id           String                            @id @onCreate(cuid(2))
+    connectorId  String                            @map("connector_id")
+    status       pg.enum(WorkspaceConnectorStatus)
+    latencyMs    Int?                              @map("latency_ms")
+    errorMessage String?                           @map("error_message")
+    checkedAt    DateTime(storage: timestamp)      @default(now()) @onCreate(now()) @map("checked_at")
+    connector    WorkspaceConnector                @relation(fields: [connectorId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([connectorId], map: "workspace_health_events_connector_id_idx")
+    @@index([checkedAt], map: "workspace_health_events_checked_at_idx")
+    @@map("workspace_health_events")
+  }
+
+  model WorkspaceObject {
+    id                String                        @id @onCreate(cuid(2))
+    connectorId       String                        @map("connector_id")
+    userId            String                        @map("user_id")
+    externalId        String                        @map("external_id")
+    type              pg.enum(WorkspaceObjectType)
+    title             String
+    content           String?
+    url               String?
+    authorId          String?                       @map("author_id")
+    provider          pg.enum(WorkspaceProvider)
+    metadata          Json(storage: jsonb)          @default(json`{}`)
+    externalCreatedAt DateTime(storage: timestamp)? @map("external_created_at")
+    externalUpdatedAt DateTime(storage: timestamp)? @map("external_updated_at")
+    createdAt         DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt         DateTime(storage: timestamp)  @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    connector         WorkspaceConnector            @relation(fields: [connectorId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+    sourceLinks       WorkspaceObjectLink[]         @relation(name: "WorkspaceObjectLink_sourceObject")
+    targetLinks       WorkspaceObjectLink[]         @relation(name: "WorkspaceObjectLink_targetObject")
+
+    @@index([connectorId, externalId], map: "workspace_objects_connector_id_external_id_key", unique: true)
+    @@index([userId], map: "workspace_objects_user_id_idx")
+    @@index([connectorId], map: "workspace_objects_connector_id_idx")
+    @@index([type], map: "workspace_objects_type_idx")
+    @@map("workspace_objects")
+  }
+
+  model WorkspaceObjectLink {
+    id             String                       @id @onCreate(cuid(2))
+    sourceObjectId String                       @map("source_object_id")
+    targetObjectId String?                      @map("target_object_id")
+    externalRef    String?                      @map("external_ref")
+    linkType       String                       @map("link_type")
+    confidence     Float                        @default(1)
+    createdAt      DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    sourceObject   WorkspaceObject              @relation(name: "WorkspaceObjectLink_sourceObject", fields: [sourceObjectId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+    targetObject   WorkspaceObject?             @relation(name: "WorkspaceObjectLink_targetObject", fields: [targetObjectId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+    @@index([sourceObjectId], map: "workspace_object_links_source_object_id_idx")
+    @@index([targetObjectId], map: "workspace_object_links_target_object_id_idx")
+    @@map("workspace_object_links")
+  }
+
+  model WorkspaceSyncRun {
+    id            String                        @id @onCreate(cuid(2))
+    connectorId   String                        @map("connector_id")
+    status        pg.enum(WorkspaceSyncStatus)
+    objectType    pg.enum(WorkspaceObjectType)  @map("object_type")
+    isDelta       Boolean                       @default(false) @map("is_delta")
+    objectsFound  Int                           @default(0) @map("objects_found")
+    objectsSynced Int                           @default(0) @map("objects_synced")
+    objectsFailed Int                           @default(0) @map("objects_failed")
+    deltaTokenIn  String?                       @map("delta_token_in")
+    deltaTokenOut String?                       @map("delta_token_out")
+    startedAt     DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("started_at")
+    completedAt   DateTime(storage: timestamp)? @map("completed_at")
+    errorMessage  String?                       @map("error_message")
+    // Stream 01 Phase 5 — run observability
+    durationMs    Int?                          @map("duration_ms")
+    retryCount    Int                           @default(0) @map("retry_count")
+    cursorBefore  String?                       @map("cursor_before")
+    cursorAfter   String?                       @map("cursor_after")
+    errorCode     String?                       @map("error_code")
+    isDryRun      Boolean                       @default(false) @map("is_dry_run")
+    triggeredBy   String                        @default("manual") @map("triggered_by")
+    runKey        String?                       @map("run_key")
+    connector     WorkspaceConnector            @relation(fields: [connectorId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([connectorId, runKey], map: "workspace_sync_runs_connector_run_key_key", where: sql`(run_key IS NOT NULL)`, unique: true)
+    @@index([connectorId], map: "workspace_sync_runs_connector_id_idx")
+    @@index([status], map: "workspace_sync_runs_status_idx")
+    @@index([startedAt], map: "workspace_sync_runs_started_at_idx")
+    @@index([connectorId, sort(startedAt, Desc)], map: "workspace_sync_runs_connector_started_idx")
+    @@map("workspace_sync_runs")
+  }
+
+  native_enum WorkspaceProvider {
+    GITHUB = "GITHUB"
+    GITLAB = "GITLAB"
+    BITBUCKET = "BITBUCKET"
+    SLACK = "SLACK"
+    JIRA = "JIRA"
+    CONFLUENCE = "CONFLUENCE"
+    FIGMA = "FIGMA"
+    CLICKUP = "CLICKUP"
+    GOOGLE_DRIVE = "GOOGLE_DRIVE"
+    GMAIL = "GMAIL"
+    MICROSOFT_SHAREPOINT = "MICROSOFT_SHAREPOINT"
+    MICROSOFT_ONEDRIVE = "MICROSOFT_ONEDRIVE"
+    GOOGLE_CALENDAR = "GOOGLE_CALENDAR"
+    OUTLOOK_CALENDAR = "OUTLOOK_CALENDAR"
+  }
+
+  native_enum WorkspaceProviderAuthMode {
+    OAUTH2 = "OAUTH2"
+    PAT = "PAT"
+    BASIC = "BASIC"
+    SERVICE_ACCOUNT = "SERVICE_ACCOUNT"
+    NONE = "NONE"
+  }
+
+  native_enum WorkspaceProviderDefinitionStatus {
+    ACTIVE = "ACTIVE"
+    BETA = "BETA"
+    DEPRECATED = "DEPRECATED"
+    DISABLED = "DISABLED"
+  }
+
+  native_enum WorkspaceProviderAppConfigStatus {
+    DRAFT = "DRAFT"
+    READY = "READY"
+    DISABLED = "DISABLED"
+    INVALID = "INVALID"
+  }
+
+  native_enum WorkspaceConnectorStatus {
+    CONNECTED = "CONNECTED"
+    DEGRADED = "DEGRADED"
+    DISCONNECTED = "DISCONNECTED"
+    PENDING_AUTH = "PENDING_AUTH"
+    UNKNOWN = "UNKNOWN"
+    PAUSED = "PAUSED"
+  }
+
+  native_enum WorkspaceSyncStatus {
+    RUNNING = "RUNNING"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
+    PARTIAL = "PARTIAL"
+  }
+
+  native_enum WorkspaceObjectType {
+    REPOSITORY = "REPOSITORY"
+    ISSUE = "ISSUE"
+    PULL_REQUEST = "PULL_REQUEST"
+    MESSAGE = "MESSAGE"
+    CHANNEL = "CHANNEL"
+    DOCUMENT = "DOCUMENT"
+    FILE = "FILE"
+    TICKET = "TICKET"
+    COMMENT = "COMMENT"
+    USER = "USER"
+    PROJECT = "PROJECT"
+    EMAIL = "EMAIL"
+    MEETING_NOTE = "MEETING_NOTE"
+    SPREADSHEET = "SPREADSHEET"
+    MEETING = "MEETING"
+  }
+
+  native_enum WorkspacePermissionLevel {
+    READ = "READ"
+    WRITE = "WRITE"
+    ADMIN = "ADMIN"
+  }
+
+  native_enum WorkspaceActionType {
+    CREATE_ISSUE = "CREATE_ISSUE"
+    CREATE_ISSUE_COMMENT = "CREATE_ISSUE_COMMENT"
+    CREATE_PR_DESCRIPTION = "CREATE_PR_DESCRIPTION"
+    CREATE_TICKET = "CREATE_TICKET"
+    ADD_TICKET_COMMENT = "ADD_TICKET_COMMENT"
+    SEND_SLACK_MESSAGE = "SEND_SLACK_MESSAGE"
+    SEND_EMAIL = "SEND_EMAIL"
+    REPLY_EMAIL = "REPLY_EMAIL"
+    UPDATE_JIRA_ISSUE = "UPDATE_JIRA_ISSUE"
+    COMMENT_JIRA = "COMMENT_JIRA"
+    COMMENT_PR = "COMMENT_PR"
+    APPROVE_PR = "APPROVE_PR"
+    ADD_PR_SUGGESTION = "ADD_PR_SUGGESTION"
+    SEND_SLACK = "SEND_SLACK"
+    REPLY_SLACK = "REPLY_SLACK"
+    EDIT_CONFLUENCE = "EDIT_CONFLUENCE"
+    CREATE_CONFLUENCE = "CREATE_CONFLUENCE"
+    UPLOAD_DRIVE = "UPLOAD_DRIVE"
+    MOVE_DRIVE = "MOVE_DRIVE"
+    CREATE_USER_STORY_FROM_FIGMA = "CREATE_USER_STORY_FROM_FIGMA"
+    CREATE_JIRA_FROM_FIGMA = "CREATE_JIRA_FROM_FIGMA"
+    POST_FIGMA_COMMENT = "POST_FIGMA_COMMENT"
+    // Stream 20 — GitLab/Bitbucket write actions
+    CREATE_MR_COMMENT = "CREATE_MR_COMMENT"
+    APPROVE_MR = "APPROVE_MR"
+    CREATE_GITLAB_ISSUE = "CREATE_GITLAB_ISSUE"
+    COMMENT_GITLAB_ISSUE = "COMMENT_GITLAB_ISSUE"
+    UPDATE_MR_DESCRIPTION = "UPDATE_MR_DESCRIPTION"
+    CREATE_PR_COMMENT_BB = "CREATE_PR_COMMENT_BB"
+    APPROVE_PR_BB = "APPROVE_PR_BB"
+    CREATE_BITBUCKET_ISSUE = "CREATE_BITBUCKET_ISSUE"
+    // Stream 21 — OneDrive/SharePoint/ClickUp write actions
+    UPLOAD_ONEDRIVE = "UPLOAD_ONEDRIVE"
+    MOVE_ONEDRIVE = "MOVE_ONEDRIVE"
+    UPLOAD_SHAREPOINT = "UPLOAD_SHAREPOINT"
+    CREATE_SHAREPOINT_LIST_ITEM = "CREATE_SHAREPOINT_LIST_ITEM"
+    UPDATE_SHAREPOINT_LIST_ITEM = "UPDATE_SHAREPOINT_LIST_ITEM"
+    CREATE_CLICKUP_TASK = "CREATE_CLICKUP_TASK"
+    UPDATE_CLICKUP_TASK = "UPDATE_CLICKUP_TASK"
+    COMMENT_CLICKUP_TASK = "COMMENT_CLICKUP_TASK"
+    CREATE_DRAFT = "CREATE_DRAFT"
+    // v3 round 2 (2026-05-12) — line-level GitLab MR discussion
+    ADD_MR_SUGGESTION = "ADD_MR_SUGGESTION"
+    // v3 round 6 (2026-05-12) — image-anchored GitLab MR comment
+    ADD_MR_IMAGE_COMMENT = "ADD_MR_IMAGE_COMMENT"
+    // Post-pack hardening — calendar write path (both providers were
+    // read-only; this is the one write action each supports)
+    CREATE_GOOGLE_CALENDAR_EVENT = "CREATE_GOOGLE_CALENDAR_EVENT"
+    CREATE_OUTLOOK_CALENDAR_EVENT = "CREATE_OUTLOOK_CALENDAR_EVENT"
+  }
+
+  native_enum WorkspaceActionStatus {
+    PENDING_APPROVAL = "PENDING_APPROVAL"
+    APPROVED = "APPROVED"
+    REJECTED = "REJECTED"
+    EXECUTING = "EXECUTING"
+    EXECUTED = "EXECUTED"
+    FAILED = "FAILED"
+    EXPIRED = "EXPIRED"
+    EDITED = "EDITED"
+  }
+
+  native_enum AiActionPolicyKind {
+    DENY = "DENY"
+    ALLOW = "ALLOW"
+    AUTO_APPROVE = "AUTO_APPROVE"
+  }
+
+  native_enum AiActionRiskLabel {
+    LOW = "LOW"
+    MEDIUM = "MEDIUM"
+    HIGH = "HIGH"
+    CRITICAL = "CRITICAL"
+  }
+
+  native_enum AiActionQueueStatus {
+    PENDING_APPROVAL = "PENDING_APPROVAL"
+    AUTO_APPROVED = "AUTO_APPROVED"
+    APPROVED = "APPROVED"
+    REJECTED = "REJECTED"
+    EXECUTING = "EXECUTING"
+    EXECUTED = "EXECUTED"
+    FAILED = "FAILED"
+    EXPIRED = "EXPIRED"
+    EDITED = "EDITED"
+    DENIED = "DENIED"
+  }
+
+  // ─── Workspace Automation Phase 03: Canonical Event Fabric ───────────────
+  //
+  // Provider-neutral, deduped, replayable record of "something happened" —
+  // the single normalized representation every downstream consumer (workflow
+  // triggers, the knowledge graph, digest, learning, audit) should subscribe
+  // to instead of re-parsing raw provider webhook payloads. Populated by
+  // WorkspaceEventMapperService from WebhookDelivery rows; sourceDeliveryId
+  // links back to the raw payload that produced it.
+  //
+  // Deliberately scoped down from the pack's full proposed shape for this
+  // first pass: organizationId/installationId/actorExternalId/causationId
+  // (multi-tenant + actor attribution — Phase 12's territory) and
+  // riskClass/privacyClass (redaction — Phase 14's territory) are not yet
+  // modeled. See docs/workspace/work-os-current-state-and-gap-map.md.
+  native_enum WorkspaceEventProcessingStatus {
+    PENDING = "PENDING"
+    PROCESSED = "PROCESSED"
+    FAILED = "FAILED"
+  }
+
+  native_enum AutoSuggestRunStatus {
+    RUNNING = "RUNNING"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
+  }
+
+  native_enum ImplPromptHandoffMode {
+    CHAT = "CHAT"
+    AGENT = "AGENT"
+    CLIPBOARD = "CLIPBOARD"
+  }
+
+  native_enum ImplPromptHandoffStatus {
+    PENDING = "PENDING"
+    DELIVERED = "DELIVERED"
+    FAILED = "FAILED"
+  }
+
+  native_enum DigestScope {
+    DAILY = "DAILY"
+    WEEKLY = "WEEKLY"
+  }
+
+  // v3 round 5 (2026-05-12) — Prompt 12 polish: per-connector RBAC. The
+  // connector owner (WorkspaceConnector.userId) always has full access.
+  // Grants below let the owner share a connector with another user at a
+  // specific scope — e.g. share a Jira connector with a teammate but only
+  // allow them to queue AI suggestions, not see raw tokens or sync state.
+  //
+  // Access is the union of (owner-of-connector) ∪ (grantee-with-row-here).
+  // Lookups are by (userId, connectorId) — both indexed.
+  native_enum WorkspaceConnectorAccessLevel {
+    // can view object list + run AI actions read-only kinds
+    READ_ONLY = "READ_ONLY"
+    // READ_ONLY + can submit write-action proposals into the approval queue
+    AI_ACTIONS = "AI_ACTIONS"
+    // AI_ACTIONS + can edit connector config, rotate tokens
+    FULL = "FULL"
+  }
+
+  // v3 round 12 (2026-05-14) — Prompt 11: cross-workspace automation
+  // chains. A chain is an ordered list of workspace-action steps —
+  // e.g. "create Jira ticket" → "post Slack message" referencing the new
+  // ticket's key. Each step's payload may contain {{steps.N.output.field}}
+  // placeholders that the executor resolves from prior step outputs.
+  //
+  // The executor is SEQUENTIAL (step 1 → 2 → 3); a step can read any
+  // earlier step's output. A true parallel DAG is a future enhancement —
+  // sequential covers the Gmail→Slack→Jira use case named in the v3 plan.
+  native_enum WorkspaceChainRunStatus {
+    PENDING = "PENDING"
+    RUNNING = "RUNNING"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
+  }
+
+  native_enum WorkspaceChainStepStatus {
+    PENDING = "PENDING"
+    RUNNING = "RUNNING"
+    SUCCEEDED = "SUCCEEDED"
+    FAILED = "FAILED"
+    SKIPPED = "SKIPPED"
+  }
+
+  // Phase 06 — the error taxonomy the pack's "Add" list asks for
+  // (transient / auth / rate-limit / validation / permission / conflict /
+  // permanent), reusing the same message-pattern classification approach
+  // WorkspaceSyncManager.classifyError already uses for sync runs (see
+  // WorkspaceSyncErrorClass), extended to the full 7-way taxonomy since chain
+  // steps hit a wider range of failure modes (payload validation, RBAC
+  // denial, conflicting external state) than a read-only sync does.
+  native_enum WorkspaceChainStepErrorClass {
+    TRANSIENT = "TRANSIENT"
+    AUTH = "AUTH"
+    RATE_LIMIT = "RATE_LIMIT"
+    VALIDATION = "VALIDATION"
+    PERMISSION = "PERMISSION"
+    CONFLICT = "CONFLICT"
+    PERMANENT = "PERMANENT"
+  }
+
+  native_enum FileDeliveryState {
+    /// Claimed by one confirm, before anything leaves.
+    SENDING = "SENDING"
+    SENT = "SENT"
+    /// No answer in time: it may have arrived.
+    UNCERTAIN = "UNCERTAIN"
+  }
+}

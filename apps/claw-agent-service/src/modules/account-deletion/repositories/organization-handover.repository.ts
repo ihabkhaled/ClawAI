@@ -1,11 +1,11 @@
 import { Injectable } from '@nestjs/common';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
-import { OrganizationRole, type Prisma } from '../../../generated/prisma';
+import { OrganizationRole } from '../../../generated/prisma';
+import type { PrismaModels, PrismaSession } from '../../../generated/prisma/client';
 import {
   ACCOUNT_DELETION_BATCH_SIZE,
   ORGANIZATION_DEPARTURE_ABSENT,
-  ORGANIZATION_LONGEST_STANDING,
 } from '../constants/account-deletion.constants';
 import type { OrganizationDeparture } from '../types/account-deletion.types';
 
@@ -23,95 +23,111 @@ export class OrganizationHandoverRepository {
 
   /** One batch of the organizations the user still belongs to. A finished user returns nothing. */
   async takeOrganizationIds(userId: string): Promise<string[]> {
-    const rows = await this.prisma.organizationMember.findMany({
-      where: { userId },
-      select: { organizationId: true },
-      orderBy: { id: 'asc' },
-      take: ACCOUNT_DELETION_BATCH_SIZE,
-    });
+    const rows = await this.prisma.orm.public.OrganizationMember.where({ userId })
+      .select('organizationId')
+      .orderBy((member) => member.id.asc())
+      .limit(ACCOUNT_DELETION_BATCH_SIZE)
+      .all();
     return rows.map((row) => row.organizationId);
   }
 
   async leave(organizationId: string, userId: string): Promise<OrganizationDeparture> {
-    return this.prisma.$transaction(async (transaction) => {
-      const locked = await transaction.$queryRaw<Array<{ id: string }>>`
-        SELECT "id" FROM "organizations" WHERE "id" = ${organizationId} FOR UPDATE
-      `;
+    return this.prisma.transaction(async (transaction) => {
+      const locked = await transaction.query(
+        transaction.raw
+          .sql`SELECT "id" FROM "organizations" WHERE "id" = ${organizationId} FOR UPDATE`
+          .returnsRow({ id: 'pg/text@1' })
+          .build(),
+      );
       if (locked.length === 0) return ORGANIZATION_DEPARTURE_ABSENT;
 
-      const membership = await transaction.organizationMember.findUnique({
-        where: { organizationId_userId: { organizationId, userId } },
-        select: { id: true, role: true },
-      });
+      const membership = await transaction.orm.public.OrganizationMember.where({
+        organizationId,
+        userId,
+      })
+        .select('id', 'role')
+        .first();
       if (membership === null) return ORGANIZATION_DEPARTURE_ABSENT;
 
-      const others = { organizationId, userId: { not: userId } };
-      const anyoneLeft = await transaction.organizationMember.findFirst({
-        where: others,
-        select: { id: true },
-      });
+      const anyoneLeft = await this.others(transaction, organizationId, userId)
+        .select('id')
+        .first();
       if (anyoneLeft === null) return this.deleteOrganization(transaction, organizationId);
 
       let promoted = false;
       if (membership.role === OrganizationRole.OWNER) {
-        const coOwner = await transaction.organizationMember.findFirst({
-          where: { ...others, role: OrganizationRole.OWNER },
-          select: { id: true },
-        });
+        const coOwner = await this.others(transaction, organizationId, userId)
+          .where({ role: OrganizationRole.OWNER })
+          .select('id')
+          .first();
         if (coOwner === null) {
           // Nothing has been written yet, so a refusal here leaves the organization untouched.
-          if (!(await this.promoteSuccessor(transaction, organizationId, others))) {
+          if (!(await this.promoteSuccessor(transaction, organizationId, userId))) {
             return { outcome: 'conflict', policies: 0 };
           }
           promoted = true;
         }
       }
-      await transaction.organizationMember.deleteMany({ where: { id: membership.id } });
+      await transaction.orm.public.OrganizationMember.where({ id: membership.id }).deleteAndCount();
       return { outcome: promoted ? 'promoted' : 'left', policies: 0 };
     });
   }
 
-  /** ADMIN before MEMBER, then the earliest membership. False if nobody could be made OWNER. */
-  private async promoteSuccessor(
-    transaction: Prisma.TransactionClient,
+  /** Every membership of the organization except the departing user's. */
+  private others(
+    transaction: PrismaSession,
     organizationId: string,
-    others: { organizationId: string; userId: { not: string } },
-  ): Promise<boolean> {
-    const successor =
-      (await this.firstWithRole(transaction, others, OrganizationRole.ADMIN)) ??
-      (await this.firstWithRole(transaction, others, OrganizationRole.MEMBER));
-    if (successor === null) return false;
-    const promoted = await transaction.organizationMember.updateMany({
-      where: { id: successor.id, organizationId, role: { not: OrganizationRole.OWNER } },
-      data: { role: OrganizationRole.OWNER },
-    });
-    return promoted.count === 1;
+    userId: string,
+  ): PrismaModels['OrganizationMember'] {
+    return transaction.orm.public.OrganizationMember.where({ organizationId }).where((member) =>
+      member.userId.neq(userId),
+    );
   }
 
+  /** ADMIN before MEMBER, then the earliest membership. False if nobody could be made OWNER. */
+  private async promoteSuccessor(
+    transaction: PrismaSession,
+    organizationId: string,
+    userId: string,
+  ): Promise<boolean> {
+    const successor =
+      (await this.firstWithRole(transaction, organizationId, userId, OrganizationRole.ADMIN)) ??
+      (await this.firstWithRole(transaction, organizationId, userId, OrganizationRole.MEMBER));
+    if (successor === null) return false;
+    const promoted = await transaction.orm.public.OrganizationMember.where({
+      id: successor.id,
+      organizationId,
+    })
+      .where((member) => member.role.neq(OrganizationRole.OWNER))
+      .updateAndCount({ role: OrganizationRole.OWNER });
+    return promoted === 1;
+  }
+
+  /** Longest-standing first; the id breaks a tie so every replica picks the same person. */
   private async firstWithRole(
-    transaction: Prisma.TransactionClient,
-    others: { organizationId: string; userId: { not: string } },
+    transaction: PrismaSession,
+    organizationId: string,
+    userId: string,
     role: OrganizationRole,
   ): Promise<{ id: string } | null> {
-    return transaction.organizationMember.findFirst({
-      where: { ...others, role },
-      select: { id: true },
-      orderBy: ORGANIZATION_LONGEST_STANDING,
-    });
+    return this.others(transaction, organizationId, userId)
+      .where({ role })
+      .select('id')
+      .orderBy([(member) => member.createdAt.asc(), (member) => member.id.asc()])
+      .first();
   }
 
   private async deleteOrganization(
-    transaction: Prisma.TransactionClient,
+    transaction: PrismaSession,
     organizationId: string,
   ): Promise<OrganizationDeparture> {
-    const policies = await transaction.accessPolicy.deleteMany({
-      where: { orgId: organizationId },
+    const policies = await transaction.orm.public.AccessPolicy.where({
+      orgId: organizationId,
+    }).deleteAndCount();
+    await transaction.orm.public.Device.where({ orgId: organizationId }).updateAndCount({
+      orgId: null,
     });
-    await transaction.device.updateMany({
-      where: { orgId: organizationId },
-      data: { orgId: null },
-    });
-    await transaction.organization.deleteMany({ where: { id: organizationId } });
-    return { outcome: 'deleted', policies: policies.count };
+    await transaction.orm.public.Organization.where({ id: organizationId }).deleteAndCount();
+    return { outcome: 'deleted', policies };
   }
 }

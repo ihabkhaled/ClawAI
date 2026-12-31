@@ -1,4 +1,5 @@
-import { Prisma } from '../../../generated/prisma';
+import { type SqlFragment } from '../types/sql-fragment.types';
+import { sqlFragment } from '../utilities/sql-fragment.utility';
 import { type ExplorerSumsRow } from '../types/admin-usage-explorer.types';
 
 /** Rows per page when the caller sends no `limit`. */
@@ -43,7 +44,7 @@ export const CURSOR_NUMERIC_PATTERN = /^(?:-?\d+|-?\d+\.\d+)$/;
  * Normalised provider key: `local-ollama` and `LOCAL_OLLAMA` group together.
  * Written once; every explorer query reads `k.provider_key` / `k.workflow_key`.
  */
-export const EXPLORER_FROM_SQL = Prisma.sql`
+export const EXPLORER_FROM_SQL = sqlFragment`
   weighted_usage_records w
   LEFT JOIN users u ON u.id = w.user_id
   CROSS JOIN LATERAL (
@@ -51,26 +52,26 @@ export const EXPLORER_FROM_SQL = Prisma.sql`
            COALESCE(w.workflow, 'UNKNOWN') AS workflow_key
   ) k`;
 
-const PRICED_SQL = Prisma.sql`(w.actual_cost_micro_usd > 0)`;
-const FALLBACK_SQL = Prisma.sql`(w.actual_cost_micro_usd IS NULL AND w.estimated_cost_micro_usd > 0)`;
-const UNMETERED_SQL = Prisma.sql`(NOT ${PRICED_SQL} AND NOT ${FALLBACK_SQL} AND u.role::text = 'ADMIN')`;
+const PRICED_SQL = sqlFragment`(w.actual_cost_micro_usd > 0)`;
+const FALLBACK_SQL = sqlFragment`(w.actual_cost_micro_usd IS NULL AND w.estimated_cost_micro_usd > 0)`;
+const UNMETERED_SQL = sqlFragment`(NOT ${PRICED_SQL} AND NOT ${FALLBACK_SQL} AND u.role::text = 'ADMIN')`;
 
 /** Per-row cost kind, one expression every query agrees on. */
-export const ROW_COST_KIND_SQL = Prisma.sql`CASE
+export const ROW_COST_KIND_SQL = sqlFragment`CASE
   WHEN ${PRICED_SQL} THEN 'PRICED'
   WHEN ${FALLBACK_SQL} THEN 'FALLBACK'
   WHEN ${UNMETERED_SQL} THEN 'UNMETERED'
   ELSE 'UNPRICED' END`;
 
 /** Per-row billing kind. */
-export const ROW_BILLING_KIND_SQL = Prisma.sql`CASE
+export const ROW_BILLING_KIND_SQL = sqlFragment`CASE
   WHEN w.is_payg THEN 'CREDIT'
   WHEN w.is_free_allowance THEN 'ALLOWANCE'
   WHEN u.role::text = 'ADMIN' THEN 'UNMETERED'
   ELSE 'PLAN' END`;
 
 /** Cost of one row: the settled figure when there is one, else the estimate. */
-export const ROW_COST_SQL = Prisma.sql`COALESCE(w.actual_cost_micro_usd, w.estimated_cost_micro_usd)`;
+export const ROW_COST_SQL = sqlFragment`COALESCE(w.actual_cost_micro_usd, w.estimated_cost_micro_usd)`;
 
 /**
  * The whole prompt and the whole reply of one row. A metered call's only row is
@@ -78,11 +79,11 @@ export const ROW_COST_SQL = Prisma.sql`COALESCE(w.actual_cost_micro_usd, w.estim
  * the slices back and agree with the quota meter. The slices stay readable on
  * their own (cached, cache write, reasoning) as parts of those two totals.
  */
-export const ROW_INPUT_TOKENS_SQL = Prisma.sql`(w.raw_input_tokens + w.raw_cached_tokens + w.raw_cache_write_tokens)`;
-export const ROW_OUTPUT_TOKENS_SQL = Prisma.sql`(w.raw_output_tokens + w.raw_reasoning_tokens)`;
+export const ROW_INPUT_TOKENS_SQL = sqlFragment`(w.raw_input_tokens + w.raw_cached_tokens + w.raw_cache_write_tokens)`;
+export const ROW_OUTPUT_TOKENS_SQL = sqlFragment`(w.raw_output_tokens + w.raw_reasoning_tokens)`;
 
 /** The columns of a per-client split over `EXPLORER_FROM_SQL` or `OBS_FROM_SQL`. */
-export const CLIENT_SPLIT_COLUMNS_SQL = Prisma.sql`
+export const CLIENT_SPLIT_COLUMNS_SQL = sqlFragment`
   w.client_kind::text AS client_kind,
   COUNT(*)::int AS requests,
   COALESCE(SUM(${ROW_INPUT_TOKENS_SQL}), 0)::bigint AS input_tokens,
@@ -94,7 +95,7 @@ export const CLIENT_SPLIT_COLUMNS_SQL = Prisma.sql`
 export const CLIENT_SPLIT_LIMIT = 10;
 
 /** Aggregate columns every grouped explorer query returns. */
-export const EXPLORER_SUMS_SQL = Prisma.sql`
+export const EXPLORER_SUMS_SQL = sqlFragment`
   COUNT(*)::int AS requests,
   COALESCE(SUM(${ROW_INPUT_TOKENS_SQL}), 0)::bigint AS input_tokens,
   COALESCE(SUM(${ROW_OUTPUT_TOKENS_SQL}), 0)::bigint AS output_tokens,
@@ -116,49 +117,49 @@ export const EXPLORER_SUMS_SQL = Prisma.sql`
 
 /** SQL pieces that differ per leaderboard dimension. Static fragments: no caller text is ever interpolated. */
 export type ExplorerDimensionSql = {
-  key: Prisma.Sql;
-  groupBy: Prisma.Sql;
-  extras: Prisma.Sql;
+  key: SqlFragment;
+  groupBy: SqlFragment;
+  extras: SqlFragment;
 };
 
-const NO_USER_COLUMNS = Prisma.sql`NULL::text AS email, NULL::text AS username, NULL::text AS role`;
+const NO_USER_COLUMNS = sqlFragment`NULL::text AS email, NULL::text AS username, NULL::text AS role`;
 
 export const EXPLORER_DIMENSION_SQL: Readonly<Record<string, ExplorerDimensionSql>> = {
   provider: {
-    key: Prisma.sql`k.provider_key`,
-    groupBy: Prisma.sql`k.provider_key`,
-    extras: Prisma.sql`${NO_USER_COLUMNS}, MIN(w.provider) AS raw_provider, NULL::text AS model`,
+    key: sqlFragment`k.provider_key`,
+    groupBy: sqlFragment`k.provider_key`,
+    extras: sqlFragment`${NO_USER_COLUMNS}, MIN(w.provider) AS raw_provider, NULL::text AS model`,
   },
   model: {
-    key: Prisma.sql`k.provider_key || '/' || w.model`,
-    groupBy: Prisma.sql`k.provider_key, w.model`,
-    extras: Prisma.sql`${NO_USER_COLUMNS}, MIN(w.provider) AS raw_provider, w.model AS model`,
+    key: sqlFragment`k.provider_key || '/' || w.model`,
+    groupBy: sqlFragment`k.provider_key, w.model`,
+    extras: sqlFragment`${NO_USER_COLUMNS}, MIN(w.provider) AS raw_provider, w.model AS model`,
   },
   workflow: {
-    key: Prisma.sql`k.workflow_key`,
-    groupBy: Prisma.sql`k.workflow_key`,
-    extras: Prisma.sql`${NO_USER_COLUMNS}, NULL::text AS raw_provider, NULL::text AS model`,
+    key: sqlFragment`k.workflow_key`,
+    groupBy: sqlFragment`k.workflow_key`,
+    extras: sqlFragment`${NO_USER_COLUMNS}, NULL::text AS raw_provider, NULL::text AS model`,
   },
   user: {
-    key: Prisma.sql`w.user_id`,
-    groupBy: Prisma.sql`w.user_id`,
-    extras: Prisma.sql`MAX(u.email) AS email, MAX(u.username) AS username, MAX(u.role::text) AS role, NULL::text AS raw_provider, NULL::text AS model`,
+    key: sqlFragment`w.user_id`,
+    groupBy: sqlFragment`w.user_id`,
+    extras: sqlFragment`MAX(u.email) AS email, MAX(u.username) AS username, MAX(u.role::text) AS role, NULL::text AS raw_provider, NULL::text AS model`,
   },
 };
 
 /** Sort expressions over a grouped query. All numeric so one keyset comparison fits every sort. */
-export const EXPLORER_GROUP_SORT_SQL: Readonly<Record<string, Prisma.Sql>> = {
-  requests: Prisma.sql`COUNT(*)::numeric`,
-  tokens: Prisma.sql`COALESCE(SUM(${ROW_INPUT_TOKENS_SQL} + ${ROW_OUTPUT_TOKENS_SQL}), 0)::numeric`,
-  cost: Prisma.sql`COALESCE(SUM(${ROW_COST_SQL}), 0)::numeric`,
-  lastSeen: Prisma.sql`(EXTRACT(EPOCH FROM MAX(w.created_at)) * 1000)::numeric`,
+export const EXPLORER_GROUP_SORT_SQL: Readonly<Record<string, SqlFragment>> = {
+  requests: sqlFragment`COUNT(*)::numeric`,
+  tokens: sqlFragment`COALESCE(SUM(${ROW_INPUT_TOKENS_SQL} + ${ROW_OUTPUT_TOKENS_SQL}), 0)::numeric`,
+  cost: sqlFragment`COALESCE(SUM(${ROW_COST_SQL}), 0)::numeric`,
+  lastSeen: sqlFragment`(EXTRACT(EPOCH FROM MAX(w.created_at)) * 1000)::numeric`,
 };
 
 /** Sort expressions over single ledger rows. */
-export const EXPLORER_ROW_SORT_SQL: Readonly<Record<string, Prisma.Sql>> = {
-  time: Prisma.sql`(EXTRACT(EPOCH FROM w.created_at) * 1000)::numeric`,
-  tokens: Prisma.sql`(${ROW_INPUT_TOKENS_SQL} + ${ROW_OUTPUT_TOKENS_SQL})::numeric`,
-  cost: Prisma.sql`COALESCE(${ROW_COST_SQL}, 0)::numeric`,
+export const EXPLORER_ROW_SORT_SQL: Readonly<Record<string, SqlFragment>> = {
+  time: sqlFragment`(EXTRACT(EPOCH FROM w.created_at) * 1000)::numeric`,
+  tokens: sqlFragment`(${ROW_INPUT_TOKENS_SQL} + ${ROW_OUTPUT_TOKENS_SQL})::numeric`,
+  cost: sqlFragment`COALESCE(${ROW_COST_SQL}, 0)::numeric`,
 };
 
 /** An aggregate with no rows behind it. */
@@ -182,3 +183,72 @@ export const EMPTY_EXPLORER_SUMS_ROW: ExplorerSumsRow = {
   credit_spend_micro_usd: '0',
   last_seen_at: null,
 };
+
+/** A raw column that may be NULL. */
+export const NULLABLE_TEXT_COLUMN = { codecId: 'pg/text@1', nullable: true } as const;
+export const NULLABLE_TIME_COLUMN = { codecId: 'pg/timestamp-date@1', nullable: true } as const;
+
+/** The columns of `CLIENT_SPLIT_COLUMNS_SQL`, with the codec that decodes each one. */
+export const CLIENT_SPLIT_ROW = {
+  client_kind: NULLABLE_TEXT_COLUMN,
+  requests: 'pg/int4@1',
+  input_tokens: 'pg/int8@1',
+  output_tokens: 'pg/int8@1',
+  weighted_tokens: 'pg/int8@1',
+  cost_micro_usd: 'pg/text@1',
+} as const;
+
+/** The columns of `EXPLORER_SUMS_SQL`. */
+export const EXPLORER_SUMS_ROW = {
+  requests: 'pg/int4@1',
+  input_tokens: 'pg/int8@1',
+  output_tokens: 'pg/int8@1',
+  cached_tokens: 'pg/int8@1',
+  cache_write_tokens: 'pg/int8@1',
+  reasoning_tokens: 'pg/int8@1',
+  weighted_tokens: 'pg/int8@1',
+  tool_calls: 'pg/int8@1',
+  actual_micro_usd: 'pg/text@1',
+  estimated_micro_usd: 'pg/text@1',
+  priced_requests: 'pg/int4@1',
+  fallback_requests: 'pg/int4@1',
+  unmetered_requests: 'pg/int4@1',
+  unpriced_requests: 'pg/int4@1',
+  credit_requests: 'pg/int4@1',
+  allowance_requests: 'pg/int4@1',
+  credit_spend_micro_usd: 'pg/text@1',
+  last_seen_at: NULLABLE_TIME_COLUMN,
+} as const;
+
+/** One leaderboard group: the sums, its key and the columns of its dimension. */
+export const EXPLORER_GROUP_ROW = {
+  ...EXPLORER_SUMS_ROW,
+  group_key: 'pg/text@1',
+  sort_val: 'pg/text@1',
+  email: NULLABLE_TEXT_COLUMN,
+  username: NULLABLE_TEXT_COLUMN,
+  role: NULLABLE_TEXT_COLUMN,
+  raw_provider: NULLABLE_TEXT_COLUMN,
+  model: NULLABLE_TEXT_COLUMN,
+} as const;
+
+/** One single ledger row of the request list. */
+export const EXPLORER_REQUEST_ROW = {
+  id: 'pg/text@1',
+  created_at: 'pg/timestamp-date@1',
+  provider: 'pg/text@1',
+  model: 'pg/text@1',
+  workflow: NULLABLE_TEXT_COLUMN,
+  state: 'pg/text@1',
+  input_tokens: 'pg/int4@1',
+  output_tokens: 'pg/int4@1',
+  cached_tokens: 'pg/int4@1',
+  cache_write_tokens: 'pg/int4@1',
+  reasoning_tokens: 'pg/int4@1',
+  weighted_tokens: 'pg/int4@1',
+  tool_call_count: 'pg/int4@1',
+  cost_micro_usd: 'pg/text@1',
+  cost_kind: 'pg/text@1',
+  billing: 'pg/text@1',
+  sort_val: 'pg/text@1',
+} as const;

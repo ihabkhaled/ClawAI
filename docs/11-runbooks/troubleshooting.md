@@ -140,36 +140,33 @@ docker restart claw-auth-service claw-chat-service-1 claw-connector-service claw
 
 ### Symptoms
 
-- Service fails to start with migration errors
-- `P3009: migrate found failed migrations` error
-- `P1001: Can't reach database server`
+- Service fails to start with `[migrate] FAILED: ...`
+- The log says the database state is unknown, or the role may not create a schema
 
 ### Diagnosis
 
-These commands are for the development stack. A production image has no `npx`
-([ADR-246](../13-adr/adr-246-production-images-install-from-the-lockfile.md)): replace `npx prisma` with
-`./node_modules/.bin/prisma`. Never run `migrate reset` in production.
+The messages and their fixes are in the
+[Prisma 8 runbook](runbook-prisma-8-migration.md#when-a-service-refuses). The commands below are for the development
+stack. In a production image, run them from `/app` as `node tools/prisma/orm-cli.mjs ...`.
 
 ```bash
 # Check migration status from inside the container
-docker exec -it claw-auth-service npx prisma migrate status
+docker exec -it claw-auth-service node ../../tools/prisma/orm-cli.mjs migration status
 
 # View migration files
-ls apps/claw-auth-service/prisma/migrations/
+ls apps/claw-auth-service/prisma/migrations/app/
 ```
 
 ### Fixes
 
-**Failed migration**: Reset the database (DESTRUCTIVE):
+**Failed migration (development only)**: Remove that database's volume and start the stack again (DESTRUCTIVE). Never in
+production.
+
+**Schema drift**: The database does not match the contract. Check what differs, then apply pending migrations:
 
 ```bash
-docker exec -it claw-auth-service npx prisma migrate reset --force
-```
-
-**Schema drift**: The database schema does not match the Prisma schema. Deploy pending migrations:
-
-```bash
-docker exec -it claw-auth-service npx prisma migrate deploy
+docker exec -it claw-auth-service node ../../tools/prisma/orm-cli.mjs db verify
+docker exec -it claw-auth-service npm run migrate
 ```
 
 **Database not reachable during migration**: Ensure the PostgreSQL container is healthy before the service starts. The `docker-entrypoint.dev.sh` script runs migrations before starting the app.

@@ -7,24 +7,19 @@ import {
   PAID_INVOICE_SCAN_LIMIT,
 } from '../../constants/subscriptions.constants';
 import { InvoiceRepository } from '../invoice.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 type InvoiceDelegate = {
   findMany: Mock;
   findFirst: Mock;
 };
 
-// A Prisma delegate has far more methods than a repository calls, so the stub
-// is grafted onto an empty object rather than declared as the full delegate
-// type. Object.create hands back an untyped object, which is what lets the
-// double type assertion this codebase bans stay out of the test.
 function buildPrisma(): { prisma: PrismaService; invoice: InvoiceDelegate } {
   const invoice: InvoiceDelegate = {
     findMany: vi.fn(async () => []),
     findFirst: vi.fn(async () => null),
   };
-  const prisma: PrismaService = Object.create(null);
-  Object.assign(prisma, { invoice });
-  return { prisma, invoice };
+  return { prisma: prismaDouble({ invoice }), invoice };
 }
 
 describe('InvoiceRepository', () => {

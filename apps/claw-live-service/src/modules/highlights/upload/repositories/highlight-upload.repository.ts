@@ -1,10 +1,11 @@
+import { and, or } from '@prisma/orm-postgres/orm-client';
+import { param } from '@prisma/orm-postgres/runtime';
 import { Injectable } from '@nestjs/common';
 
 import {
   HighlightAssetKind,
   HighlightJobStatus,
   HighlightUploadStatus,
-  Prisma,
 } from '../../../../generated/prisma';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { HIGHLIGHT_RETRYABLE_JOB_STATUSES } from '../../contracts/constants/highlight-retry.constants';
@@ -43,74 +44,82 @@ export class HighlightUploadRepository {
     replacedIds: readonly string[],
     poolMaxBytes: bigint | null = null,
   ): Promise<HighlightUploadRow | typeof HIGHLIGHT_UPLOAD_POOL_FULL | null> {
-    return this.prisma.$transaction(async (tx) => {
-      await tx.$executeRaw(
-        Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${`highlight:upload-user:${input.userId}`}, 0))`,
+    return this.prisma.transaction(async (tx) => {
+      const userLock = `highlight:upload-user:${input.userId}`;
+      await tx.execute(
+        tx.raw.sql`SELECT pg_advisory_xact_lock(hashtextextended(${userLock}, 0))`
+          .affectedCount()
+          .build(),
       );
       // A running job that already copied its file does not use up the user's room: the file is only
       // still there so that a retry can use it if the job fails (ADR-270).
-      const copied = await tx.highlightJob.findMany({
-        where: {
-          userId: input.userId,
-          sourceUploadId: { not: null },
-          status: { notIn: [...HIGHLIGHT_UPLOAD_ENDED_JOB_STATUSES] },
-          assets: { some: { kind: HighlightAssetKind.SOURCE, deletedAt: null } },
-        },
-        select: { sourceUploadId: true },
-      });
-      const held = await tx.highlightUpload.aggregate({
-        where: {
-          userId: input.userId,
-          status: { in: [...HIGHLIGHT_UPLOAD_OPEN_STATUSES] },
-          id: {
-            notIn: [
+      const copied = await tx.orm.public.HighlightJob.where({ userId: input.userId })
+        .where((job) =>
+          and(
+            job.sourceUploadId.isNotNull(),
+            job.status.notIn([...HIGHLIGHT_UPLOAD_ENDED_JOB_STATUSES]),
+            job.assets.some({ kind: HighlightAssetKind.SOURCE, deletedAt: null }),
+          ),
+        )
+        .select('sourceUploadId')
+        .all();
+      const held = await tx.orm.public.HighlightUpload.where({ userId: input.userId })
+        .where((upload) =>
+          and(
+            upload.status.in([...HIGHLIGHT_UPLOAD_OPEN_STATUSES]),
+            upload.id.notIn([
               ...replacedIds,
               ...copied.flatMap((job) => (job.sourceUploadId === null ? [] : [job.sourceUploadId])),
-            ],
-          },
-        },
-        _sum: { sizeBytes: true },
-      });
-      if ((held._sum.sizeBytes ?? 0n) + input.sizeBytes > maxOpenBytes) return null;
+            ]),
+          ),
+        )
+        .aggregate((agg) => ({ sumSizeBytes: agg.sumBigInt('sizeBytes') }));
+      if ((held.sumSizeBytes ?? 0n) + input.sizeBytes > maxOpenBytes) return null;
       if (poolMaxBytes !== null) {
-        await tx.$executeRaw(
-          Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended('highlight:upload-pool', 0))`,
+        await tx.execute(
+          tx.raw.sql`SELECT pg_advisory_xact_lock(hashtextextended('highlight:upload-pool', 0))`
+            .affectedCount()
+            .build(),
         );
-        const all = await tx.highlightUpload.aggregate({
-          where: {
-            status: { in: [...HIGHLIGHT_UPLOAD_OPEN_STATUSES] },
-            id: { notIn: [...replacedIds] },
-          },
-          _sum: { sizeBytes: true },
-        });
-        if ((all._sum.sizeBytes ?? 0n) + input.sizeBytes > poolMaxBytes) {
+        const all = await tx.orm.public.HighlightUpload.where((upload) =>
+          and(
+            upload.status.in([...HIGHLIGHT_UPLOAD_OPEN_STATUSES]),
+            upload.id.notIn([...replacedIds]),
+          ),
+        ).aggregate((agg) => ({ sumSizeBytes: agg.sumBigInt('sizeBytes') }));
+        if ((all.sumSizeBytes ?? 0n) + input.sizeBytes > poolMaxBytes) {
           return HIGHLIGHT_UPLOAD_POOL_FULL;
         }
       }
-      return tx.highlightUpload.create({
-        data: { ...input, received: highlightUploadEmptyBitmap(input.totalChunks) },
+      return tx.orm.public.HighlightUpload.create({
+        ...input,
+        received: highlightUploadEmptyBitmap(input.totalChunks),
       });
     });
   }
 
   /** Uploads that never received a chunk and have not changed since `cutoff`, oldest first. */
-  untouchedSince(cutoff: Date, take: number): Promise<HighlightUntouchedUpload[]> {
-    return this.prisma.$queryRaw<HighlightUntouchedUpload[]>(
-      Prisma.sql`SELECT id, received FROM highlight_uploads
-        WHERE status = 'UPLOADING'::"HighlightUploadStatus" AND updated_at < ${cutoff}
-          AND bit_count(received) = 0
-        ORDER BY updated_at ASC
-        LIMIT ${take}::int`,
+  async untouchedSince(cutoff: Date, take: number): Promise<HighlightUntouchedUpload[]> {
+    return this.prisma.query(
+      this.prisma.raw.sql`SELECT id, received FROM highlight_uploads
+          WHERE status = 'UPLOADING'::"HighlightUploadStatus"
+            AND updated_at < ${param(cutoff, { codecId: 'pg/timestamp-date@1' })}
+            AND bit_count(received) = 0
+          ORDER BY updated_at ASC
+          LIMIT ${take}::int`
+        .returnsRow({ id: 'pg/text@1', received: 'pg/bytea@1' })
+        .build(),
     );
   }
 
   /** Restarts the idle clock of an upload handed out again; false when it is no longer receiving. */
   async touchUntouched(userId: string, id: string): Promise<boolean> {
-    const moved = await this.prisma.highlightUpload.updateMany({
-      where: { id, userId, status: HighlightUploadStatus.UPLOADING },
-      data: { updatedAt: new Date() },
-    });
-    return moved.count === 1;
+    const moved = await this.prisma.orm.public.HighlightUpload.where({
+      id,
+      userId,
+      status: HighlightUploadStatus.UPLOADING,
+    }).updateAndCount({ updatedAt: new Date() });
+    return moved === 1;
   }
 
   /**
@@ -122,52 +131,51 @@ export class HighlightUploadRepository {
     received: HighlightUntouchedUpload['received'],
     cutoff: Date,
   ): Promise<boolean> {
-    const moved = await this.prisma.highlightUpload.updateMany({
-      where: {
-        id,
-        status: HighlightUploadStatus.UPLOADING,
-        received: { equals: received },
-        updatedAt: { lt: cutoff },
-      },
-      data: { status: HighlightUploadStatus.EXPIRED, updatedAt: new Date() },
-    });
-    return moved.count === 1;
+    const moved = await this.prisma.orm.public.HighlightUpload.where({
+      id,
+      status: HighlightUploadStatus.UPLOADING,
+    })
+      .where((upload) => and(upload.received.eq(received), upload.updatedAt.lt(cutoff)))
+      .updateAndCount({ status: HighlightUploadStatus.EXPIRED, updatedAt: new Date() });
+    return moved === 1;
   }
 
   /** The user's own upload; another user's id is null, exactly as an unknown one. */
   findOwned(userId: string, id: string): Promise<HighlightUploadRow | null> {
-    return this.prisma.highlightUpload.findFirst({ where: { id, userId } });
+    return this.prisma.orm.public.HighlightUpload.where({ id, userId }).first();
   }
 
   findById(id: string): Promise<HighlightUploadRow | null> {
-    return this.prisma.highlightUpload.findUnique({ where: { id } });
+    return this.prisma.orm.public.HighlightUpload.where({ id }).first();
   }
 
-  openOfUser(userId: string): Promise<HighlightUploadRow[]> {
-    return this.prisma.highlightUpload.findMany({
-      where: { userId, status: { in: [...HIGHLIGHT_UPLOAD_OPEN_STATUSES] } },
-    });
+  async openOfUser(userId: string): Promise<HighlightUploadRow[]> {
+    return this.prisma.orm.public.HighlightUpload.where({ userId })
+      .where((upload) => upload.status.in([...HIGHLIGHT_UPLOAD_OPEN_STATUSES]))
+      .all();
   }
 
   async openBytes(): Promise<bigint> {
-    const total = await this.prisma.highlightUpload.aggregate({
-      where: { status: { in: [...HIGHLIGHT_UPLOAD_OPEN_STATUSES] } },
-      _sum: { sizeBytes: true },
-    });
-    return total._sum.sizeBytes ?? 0n;
+    const total = await this.prisma.orm.public.HighlightUpload.where((upload) =>
+      upload.status.in([...HIGHLIGHT_UPLOAD_OPEN_STATUSES]),
+    ).aggregate((agg) => ({ sumSizeBytes: agg.sumBigInt('sizeBytes') }));
+    return total.sumSizeBytes ?? 0n;
   }
 
   /** Uploads still receiving although they began before `cutoff`, oldest first. */
-  uploadingStartedBefore(cutoff: Date, take: number): Promise<HighlightUploadRow[]> {
-    return this.prisma.highlightUpload.findMany({
-      where: { status: HighlightUploadStatus.UPLOADING, createdAt: { lt: cutoff } },
-      orderBy: { createdAt: 'asc' },
-      take,
-    });
+  async uploadingStartedBefore(cutoff: Date, take: number): Promise<HighlightUploadRow[]> {
+    return this.prisma.orm.public.HighlightUpload.where({ status: HighlightUploadStatus.UPLOADING })
+      .where((upload) => upload.createdAt.lt(cutoff))
+      .orderBy((upload) => upload.createdAt.asc())
+      .limit(take)
+      .all();
   }
 
   countSince(userId: string, since: Date): Promise<number> {
-    return this.prisma.highlightUpload.count({ where: { userId, createdAt: { gte: since } } });
+    return this.prisma.orm.public.HighlightUpload.where({ userId })
+      .where((upload) => upload.createdAt.gte(since))
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 
   /**
@@ -175,11 +183,13 @@ export class HighlightUploadRepository {
    * overwrite each other. Null when the upload is not the user's or no longer receiving.
    */
   async markReceived(userId: string, id: string, index: number): Promise<Uint8Array | null> {
-    const rows = await this.prisma.$queryRaw<Array<{ received: Uint8Array }>>(
-      Prisma.sql`UPDATE highlight_uploads
+    const rows = await this.prisma.query(
+      this.prisma.raw.sql`UPDATE highlight_uploads
         SET received = set_bit(received, ${index}::int, 1), updated_at = now()
         WHERE id = ${id} AND user_id = ${userId} AND status = 'UPLOADING'::"HighlightUploadStatus"
-        RETURNING received`,
+        RETURNING received`
+        .returnsRow({ received: 'pg/bytea@1' })
+        .build(),
     );
     return rows[0]?.received ?? null;
   }
@@ -191,11 +201,10 @@ export class HighlightUploadRepository {
     to: HighlightUploadStatus,
     data: Partial<Pick<HighlightUploadRow, 'failureCode'>> = {},
   ): Promise<boolean> {
-    const moved = await this.prisma.highlightUpload.updateMany({
-      where: { id, status: { in: [...from] } },
-      data: { ...data, status: to, updatedAt: new Date() },
-    });
-    return moved.count === 1;
+    const moved = await this.prisma.orm.public.HighlightUpload.where({ id })
+      .where((upload) => upload.status.in([...from]))
+      .updateAndCount({ ...data, status: to, updatedAt: new Date() });
+    return moved === 1;
   }
 
   /**
@@ -204,77 +213,85 @@ export class HighlightUploadRepository {
    */
   async queueCheck(id: string, limits: HighlightUploadLimits): Promise<boolean> {
     const now = new Date();
-    const moved = await this.prisma.highlightUpload.updateMany({
-      where: { id, status: HighlightUploadStatus.UPLOADING },
-      data: {
-        status: HighlightUploadStatus.VALIDATING,
-        checkMaxSeconds: limits.maxSeconds,
-        checkMaxHeight: limits.maxHeight,
-        checkMaxBytes: limits.maxBytes,
-        checkQueuedAt: now,
-        updatedAt: now,
-      },
+    const moved = await this.prisma.orm.public.HighlightUpload.where({
+      id,
+      status: HighlightUploadStatus.UPLOADING,
+    }).updateAndCount({
+      status: HighlightUploadStatus.VALIDATING,
+      checkMaxSeconds: limits.maxSeconds,
+      checkMaxHeight: limits.maxHeight,
+      checkMaxBytes: limits.maxBytes,
+      checkQueuedAt: now,
+      updatedAt: now,
     });
-    return moved.count === 1;
+    return moved === 1;
   }
 
   /** Checks queued before `cutoff` that no worker finished (the backstop of the sweeper). */
-  staleChecks(cutoff: Date, take: number): Promise<HighlightUploadRow[]> {
-    return this.prisma.highlightUpload.findMany({
-      where: {
-        status: HighlightUploadStatus.VALIDATING,
-        OR: [{ checkQueuedAt: { lt: cutoff } }, { checkQueuedAt: null, updatedAt: { lt: cutoff } }],
-      },
-      orderBy: { updatedAt: 'asc' },
-      take,
-    });
+  async staleChecks(cutoff: Date, take: number): Promise<HighlightUploadRow[]> {
+    return this.prisma.orm.public.HighlightUpload.where({
+      status: HighlightUploadStatus.VALIDATING,
+    })
+      .where((upload) =>
+        or(
+          upload.checkQueuedAt.lt(cutoff),
+          and(upload.checkQueuedAt.isNull(), upload.updatedAt.lt(cutoff)),
+        ),
+      )
+      .orderBy((upload) => upload.updatedAt.asc())
+      .limit(take)
+      .all();
   }
 
   /** True while any worker holds a check under a lease it still renews. */
   async hasLiveCheck(now: Date): Promise<boolean> {
-    const held = await this.prisma.highlightUpload.count({
-      where: { status: HighlightUploadStatus.VALIDATING, checkLeaseExpiresAt: { gt: now } },
-    });
+    const held = (
+      await this.prisma.orm.public.HighlightUpload.where({
+        status: HighlightUploadStatus.VALIDATING,
+      })
+        .where((upload) => upload.checkLeaseExpiresAt.gt(now))
+        .aggregate((agg) => ({ total: agg.count() }))
+    ).total;
     return held > 0;
   }
 
   /** Refused uploads whose file may still be on the volume (the worker cannot delete it, the API does). */
-  recentlyRefused(since: Date, take: number): Promise<HighlightUploadRow[]> {
-    return this.prisma.highlightUpload.findMany({
-      where: { status: HighlightUploadStatus.REJECTED, updatedAt: { gte: since } },
-      orderBy: { updatedAt: 'asc' },
-      take,
-    });
+  async recentlyRefused(since: Date, take: number): Promise<HighlightUploadRow[]> {
+    return this.prisma.orm.public.HighlightUpload.where({ status: HighlightUploadStatus.REJECTED })
+      .where((upload) => upload.updatedAt.gte(since))
+      .orderBy((upload) => upload.updatedAt.asc())
+      .limit(take)
+      .all();
   }
 
   /** Rows that sat in `statuses` since before `cutoff`, oldest first. */
-  idleSince(
+  async idleSince(
     statuses: readonly HighlightUploadStatus[],
     cutoff: Date,
     take: number,
   ): Promise<HighlightUploadRow[]> {
-    return this.prisma.highlightUpload.findMany({
-      where: { status: { in: [...statuses] }, updatedAt: { lt: cutoff } },
-      orderBy: { updatedAt: 'asc' },
-      take,
-    });
+    return this.prisma.orm.public.HighlightUpload.where((upload) =>
+      and(upload.status.in([...statuses]), upload.updatedAt.lt(cutoff)),
+    )
+      .orderBy((upload) => upload.updatedAt.asc())
+      .limit(take)
+      .all();
   }
 
   /** One page of READY uploads, by id: the sweeper walks all of them, kept files included. */
-  readyRows(take: number, afterId = ''): Promise<HighlightUploadRow[]> {
-    return this.prisma.highlightUpload.findMany({
-      where: { status: HighlightUploadStatus.READY, id: { gt: afterId } },
-      orderBy: { id: 'asc' },
-      take,
-    });
+  async readyRows(take: number, afterId = ''): Promise<HighlightUploadRow[]> {
+    return this.prisma.orm.public.HighlightUpload.where({ status: HighlightUploadStatus.READY })
+      .where((upload) => upload.id.gt(afterId))
+      .orderBy((upload) => upload.id.asc())
+      .limit(take)
+      .all();
   }
 
   /** The job that reads this upload, if any. */
   async jobOf(uploadId: string): Promise<HighlightUploadJob | null> {
-    const job = await this.prisma.highlightJob.findUnique({
-      where: { sourceUploadId: uploadId },
-      select: { status: true, finishedAt: true },
-    });
+    const job = await this.prisma.orm.public.HighlightJob.where({ sourceUploadId: uploadId })
+      .select('status', 'finishedAt')
+      .first();
     if (job === null) return null;
     return {
       isEnded: HIGHLIGHT_UPLOAD_ENDED_JOB_STATUSES.includes(job.status),
@@ -286,39 +303,39 @@ export class HighlightUploadRepository {
 
   /** The upload a job reads, read before the job's rows are deleted. */
   async uploadIdOfJob(jobId: string): Promise<string | null> {
-    const job = await this.prisma.highlightJob.findUnique({
-      where: { id: jobId },
-      select: { sourceUploadId: true },
-    });
+    const job = await this.prisma.orm.public.HighlightJob.where({ id: jobId })
+      .select('sourceUploadId')
+      .first();
     return job?.sourceUploadId ?? null;
   }
 
-  idsOfUser(userId: string): Promise<Array<{ id: string }>> {
-    return this.prisma.highlightUpload.findMany({ where: { userId }, select: { id: true } });
+  async idsOfUser(userId: string): Promise<Array<{ id: string }>> {
+    return this.prisma.orm.public.HighlightUpload.where({ userId }).select('id').all();
   }
 
   async deleteRow(id: string): Promise<void> {
-    await this.prisma.highlightUpload.deleteMany({ where: { id } });
+    await this.prisma.orm.public.HighlightUpload.where({ id }).deleteAndCount();
   }
 
   async deleteUserRows(userId: string): Promise<number> {
-    const gone = await this.prisma.highlightUpload.deleteMany({ where: { userId } });
-    return gone.count;
+    const gone = await this.prisma.orm.public.HighlightUpload.where({ userId }).deleteAndCount();
+    return gone;
   }
 
   async deleteRowsOlderThan(cutoff: Date): Promise<number> {
-    const gone = await this.prisma.highlightUpload.deleteMany({
-      where: { status: { notIn: [...HIGHLIGHT_UPLOAD_OPEN_STATUSES] }, updatedAt: { lt: cutoff } },
-    });
-    return gone.count;
+    const gone = await this.prisma.orm.public.HighlightUpload.where((upload) =>
+      and(upload.status.notIn([...HIGHLIGHT_UPLOAD_OPEN_STATUSES]), upload.updatedAt.lt(cutoff)),
+    ).deleteAndCount();
+    return gone;
   }
 
   /** The ids among `ids` that have a row. */
   async existing(ids: readonly string[]): Promise<Set<string>> {
-    const rows = await this.prisma.highlightUpload.findMany({
-      where: { id: { in: [...ids] } },
-      select: { id: true },
-    });
+    const rows = await this.prisma.orm.public.HighlightUpload.where((upload) =>
+      upload.id.in([...ids]),
+    )
+      .select('id')
+      .all();
     return new Set(rows.map((row) => row.id));
   }
 }

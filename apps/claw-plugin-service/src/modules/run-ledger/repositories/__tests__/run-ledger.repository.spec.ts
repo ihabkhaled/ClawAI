@@ -1,18 +1,18 @@
 import { RunLedgerRepository } from '../run-ledger.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const NOW = new Date('2026-12-23T10:00:00.000Z');
 const KEY = { userId: 'user-1', runId: 'run-1', targetKey: 'inst-1', toolName: 'send' };
 
 function build() {
   const claims = {
-    findUnique: vi.fn().mockResolvedValue(null),
     findFirst: vi.fn().mockResolvedValue(null),
     findMany: vi.fn().mockResolvedValue([]),
     createMany: vi.fn().mockResolvedValue({ count: 1 }),
     updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
   };
-  return { claims, repository: new RunLedgerRepository({ pluginRunClaim: claims } as never) };
+  return { claims, repository: new RunLedgerRepository(prismaDouble({ pluginRunClaim: claims })) };
 }
 
 describe('RunLedgerRepository', () => {

@@ -1,7 +1,7 @@
 import { type Mock, vi } from 'vitest';
 
-import { type PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { UserDeviceRepository } from '../user-device.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const DEVICE = { fingerprintHash: 'f'.repeat(64), deviceIdHash: 'd'.repeat(64) };
 const SEEN = new Date('2026-11-27T10:00:00.000Z');
@@ -20,7 +20,7 @@ describe('UserDeviceRepository', () => {
       planTrialRedemption: { count: vi.fn().mockResolvedValue(1) },
       user: { findUnique: vi.fn(), findMany: vi.fn().mockResolvedValue([{ id: 'u3' }]) },
     };
-    repository = new UserDeviceRepository(prisma as unknown as PrismaService);
+    repository = new UserDeviceRepository(prismaDouble(prisma));
   });
 
   it('upserts one row per (user, fingerprint) and keeps the first-seen columns', async () => {
@@ -31,9 +31,7 @@ describe('UserDeviceRepository', () => {
       seenAt: SEEN,
     });
     const args = prisma.userDevice.upsert.mock.calls[0]?.[0];
-    expect(args.where).toEqual({
-      userId_fingerprintHash: { userId: 'u1', fingerprintHash: DEVICE.fingerprintHash },
-    });
+    expect(args.where).toEqual({ userId: 'u1', fingerprintHash: DEVICE.fingerprintHash });
     expect(args.create).toMatchObject({ firstIp: '203.0.113.9', lastIp: '203.0.113.9' });
     expect(args.update).not.toHaveProperty('firstIp');
     expect(args.update).not.toHaveProperty('firstSeenAt');

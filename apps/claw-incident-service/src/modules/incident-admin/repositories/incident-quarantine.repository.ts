@@ -1,3 +1,4 @@
+import { and, or } from '@prisma/orm-postgres/orm-client';
 import { Injectable } from '@nestjs/common';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
@@ -15,10 +16,12 @@ export class IncidentQuarantineRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async findOne(eventId: string): Promise<QuarantinedEventRow | null> {
-    return this.prisma.incidentEvent.findFirst({
-      where: { eventId, trustStatus: IncidentTrustStatus.QUARANTINED },
-      select: QUARANTINED_EVENT_SELECT,
-    });
+    return this.prisma.orm.public.IncidentEvent.where({
+      eventId,
+      trustStatus: IncidentTrustStatus.QUARANTINED,
+    })
+      .select(...QUARANTINED_EVENT_SELECT)
+      .first();
   }
 
   /** Newest first, starting after `position`. */
@@ -26,36 +29,37 @@ export class IncidentQuarantineRepository {
     position: QuarantinePosition | null,
     take: number,
   ): Promise<QuarantinedEventRow[]> {
-    return this.prisma.incidentEvent.findMany({
-      where: {
-        trustStatus: IncidentTrustStatus.QUARANTINED,
-        ...(position === null
-          ? {}
-          : {
-              OR: [
-                { receivedAt: { lt: position.receivedAt } },
-                { receivedAt: position.receivedAt, eventId: { lt: position.eventId } },
-              ],
-            }),
-      },
-      select: QUARANTINED_EVENT_SELECT,
-      orderBy: [{ receivedAt: 'desc' }, { eventId: 'desc' }],
-      take,
-    });
+    return this.prisma.orm.public.IncidentEvent.where({
+      trustStatus: IncidentTrustStatus.QUARANTINED,
+    })
+      .with((query) =>
+        position === null
+          ? query
+          : query.where((event) =>
+              or(
+                event.receivedAt.lt(position.receivedAt),
+                and(event.receivedAt.eq(position.receivedAt), event.eventId.lt(position.eventId)),
+              ),
+            ),
+      )
+      .select(...QUARANTINED_EVENT_SELECT)
+      .orderBy([(event) => event.receivedAt.desc(), (event) => event.eventId.desc()])
+      .limit(take)
+      .all();
   }
 
   /** Stores the decision with its audit row. False when the event is gone or another operator was first. */
   async decide({ eventId, text, audit }: QuarantineDecision): Promise<boolean> {
-    return this.prisma.$transaction(async (transaction) => {
-      const { count } = await transaction.incidentEvent.updateMany({
-        where: { eventId, trustStatus: IncidentTrustStatus.QUARANTINED },
-        data: {
-          sanitizedMessage: text.message,
-          logTail: text.logTail,
-          sanitizerFlags: text.flags,
-          trustStatus: text.trustStatus,
-          quarantineReason: text.quarantineReason,
-        },
+    return this.prisma.transaction(async (transaction) => {
+      const count = await transaction.orm.public.IncidentEvent.where({
+        eventId,
+        trustStatus: IncidentTrustStatus.QUARANTINED,
+      }).updateAndCount({
+        sanitizedMessage: text.message,
+        logTail: text.logTail,
+        sanitizerFlags: text.flags,
+        trustStatus: text.trustStatus,
+        quarantineReason: text.quarantineReason,
       });
       if (count === 0) return false;
       await audit(transaction);

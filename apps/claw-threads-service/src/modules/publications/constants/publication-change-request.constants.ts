@@ -13,11 +13,11 @@ export const CHANGE_REQUEST_LIST_LIMIT = 200;
 export const CHANGE_REQUEST_CREDIT_LIMIT = 20;
 
 /** The columns of a suggestion that the owner review and the reader's own list show. */
-export const CHANGE_REQUEST_VIEW_SELECT = {
-  id: true,
-  suggestion: true,
-  status: true,
-  ownerResponse: true,
-  acceptedRevisionId: true,
-  createdAt: true,
-} as const;
+export const CHANGE_REQUEST_VIEW_COLUMNS = [
+  'id',
+  'suggestion',
+  'status',
+  'ownerResponse',
+  'acceptedRevisionId',
+  'createdAt',
+] as const;

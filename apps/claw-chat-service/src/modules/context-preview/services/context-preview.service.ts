@@ -18,7 +18,7 @@ export class ContextPreviewService {
     userId: string,
     dto: PreviewContextDto,
   ): Promise<RetrievalBundle> {
-    const thread = await this.prisma.chatThread.findUnique({ where: { id: threadId } });
+    const thread = await this.prisma.orm.public.ChatThread.where({ id: threadId }).first();
     if (!thread) {
       throw new EntityNotFoundException('ChatThread', threadId);
     }

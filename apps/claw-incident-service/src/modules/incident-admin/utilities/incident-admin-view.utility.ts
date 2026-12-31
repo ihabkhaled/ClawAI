@@ -16,7 +16,7 @@ export function toIncidentView(row: Incident, smallCountFloor: number): Incident
     lastSeenAt: row.lastSeenAt.toISOString(),
     state: row.state,
     severity: row.severity,
-    affectedVersions: row.affectedVersions,
+    affectedVersions: [...row.affectedVersions],
   };
 }
 
@@ -30,7 +30,7 @@ export function toQuarantinedEventView(row: QuarantinedEventRow): QuarantinedEve
     errorCode: row.errorCode,
     message: row.sanitizedMessage,
     logTail: row.logTail,
-    flags: row.sanitizerFlags,
+    flags: [...row.sanitizerFlags],
     quarantineReason: row.quarantineReason,
   };
 }

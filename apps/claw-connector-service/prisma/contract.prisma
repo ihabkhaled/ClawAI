@@ -1,0 +1,363 @@
+// use prisma-8
+
+capabilities {
+  conn.interactiveTransactions
+  db.checkConstraint
+  db.defaultInInsert
+  db.distinctOn
+  db.forKeyShare
+  db.forNoKeyUpdate
+  db.forShare
+  db.forUpdate
+  db.fullJoin
+  db.indexNullsOrder
+  db.insertOnConflictSkip
+  db.insertOnConflictTarget
+  db.insertOnConflictWithoutTarget
+  db.jsonAgg
+  db.jsonAggWithoutTruncation
+  db.lateral
+  db.lockNowait
+  db.lockOf
+  db.lockSkipLocked
+  db.outerReferencesInDerivedTables
+  db.returning
+  db.rightJoin
+  db.scalarList
+}
+
+namespace public {
+  model ConnectorProviderDefinition {
+    id                   String                         @id @onCreate(cuid(2))
+    key                  String
+    displayName          String                         @map("display_name")
+    description          String?
+    adapterFamily        pg.enum(ProviderAdapterFamily) @map("adapter_family")
+    defaultBaseUrl       String?                        @map("default_base_url")
+    modelsEndpoint       String?                        @map("models_endpoint")
+    modelsResponseFormat String?                        @map("models_response_format")
+    healthCheckEndpoint  String?                        @map("health_check_endpoint")
+    authType             pg.enum(ConnectorAuthType)?    @map("auth_type")
+    authHeaderName       String                         @default("Authorization") @map("auth_header_name")
+    authHeaderScheme     String                         @default("Bearer") @map("auth_header_scheme")
+    chatCompletionsPath  String                         @default("/chat/completions") @map("chat_completions_path")
+    supportsNativeTools  Boolean                        @default(false) @map("supports_native_tools")
+    supportsVision       Boolean                        @default(false) @map("supports_vision")
+    registerUrl          String?                        @map("register_url")
+    apiKeyUrl            String?                        @map("api_key_url")
+    pricingUrl           String?                        @map("pricing_url")
+    docsUrl              String?                        @map("docs_url")
+    defaultIsPayAsYouGo  Boolean                        @default(false) @map("default_is_pay_as_you_go")
+    hasFreeTier          Boolean                        @default(false) @map("has_free_tier")
+    isActive             Boolean                        @default(true) @map("is_active")
+    isBuiltIn            Boolean                        @default(false) @map("is_built_in")
+    connectorProvider    pg.enum(ConnectorProvider)?    @map("connector_provider")
+    everConnected        Boolean                        @default(false) @map("ever_connected")
+    capabilityDefaults   Json(storage: jsonb)           @default(json`{}`) @map("capability_defaults")
+    createdBy            String?                        @map("created_by")
+    updatedBy            String?                        @map("updated_by")
+    createdAt            DateTime(storage: timestamp)   @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt            DateTime(storage: timestamp)   @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    connectors           Connector[]
+
+    @@index([key], map: "connector_provider_definitions_key_key", unique: true)
+    @@index([connectorProvider], map: "connector_provider_definitions_connector_provider_key", unique: true)
+    @@index([isActive, updatedAt], map: "connector_provider_definitions_is_active_updated_at_idx")
+    @@index([adapterFamily, isActive], map: "connector_provider_definitions_adapter_family_is_active_idx")
+    @@map("connector_provider_definitions")
+  }
+
+  model Connector {
+    id                      String                       @id @onCreate(cuid(2))
+    name                    String
+    provider                pg.enum(ConnectorProvider)
+    providerDefinitionId    String?                      @map("provider_definition_id")
+    status                  pg.enum(ConnectorStatus)     @default("UNKNOWN")
+    authType                pg.enum(ConnectorAuthType)   @map("auth_type")
+    encryptedConfig         String?                      @map("encrypted_config")
+    isEnabled               Boolean                      @default(true) @map("is_enabled")
+    defaultModelId          String?                      @map("default_model_id")
+    baseUrl                 String?                      @map("base_url")
+    region                  String?
+    // Anthropic identity-linked keys refuse every call unless the request names
+    // the workspace it acts in. Kept out of `region` on purpose: that field means
+    // an AWS region, and overloading it would make both unreadable.
+    workspaceId             String?                      @map("workspace_id")
+    // Cloudflare Workers AI scopes every URL to an account: the preset's base and
+    // models URLs carry `{ACCOUNT_ID}`, filled from this column. Its own column
+    // for the same reason `workspaceId` has one — `region` means an AWS region.
+    // Validated as 32 lowercase hex characters before it is written (ADR-117).
+    accountId               String?                      @map("account_id")
+    // LLM-gateway headers (F092) — LiteLLM, Portkey, Helicone, Cloudflare AI
+    // Gateway and similar proxies authenticate or route on headers of their own
+    // (`x-portkey-api-key`, `Helicone-Auth`, `cf-aig-authorization`). JSON object,
+    // AES-encrypted like `encryptedConfig` because the values are credentials.
+    // Null means "no gateway headers", never an empty object.
+    encryptedGatewayHeaders String?                      @map("encrypted_gateway_headers")
+    // Whether inference through this connector costs ClawAI real money and must
+    // therefore debit the user's PAYG credit wallet.
+    //
+    // `false` is the SAFE default: an unknown or newly added provider is free
+    // until an operator says otherwise. The opposite default would start silently
+    // charging users the moment someone adds a connector nobody classified, which
+    // is a billing incident rather than a bug.
+    //
+    // THIS COLUMN IS THE RUNTIME AUTHORITY, not `PAYG_DEFAULT_PROVIDERS` in
+    // `@claw/shared-constants`. That list is only the one-time default the
+    // migration backfills with. Compiling the decision into six `node_modules`
+    // copies of a shared package would make the admin toggle unenforceable
+    // without a six-container rebuild (ADR-082), so the reservation path reads
+    // the rolled-up connector policy from this column instead.
+    isPayAsYouGo            Boolean                      @default(false) @map("is_pay_as_you_go")
+    createdAt               DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt               DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    healthEvents            ConnectorHealthEvent[]
+    modelEvents             ConnectorModelEvent[]
+    models                  ConnectorModel[]
+    syncRuns                ModelSyncRun[]
+    providerDefinition      ConnectorProviderDefinition? @relation(fields: [providerDefinitionId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+    @@index([provider], map: "connectors_provider_idx")
+    @@index([status], map: "connectors_status_idx")
+    @@index([isEnabled], map: "connectors_is_enabled_idx")
+    @@index([providerDefinitionId], map: "connectors_provider_definition_id_idx")
+    @@map("connectors")
+  }
+
+  model ConnectorHealthEvent {
+    id           String                       @id @onCreate(cuid(2))
+    connectorId  String                       @map("connector_id")
+    status       pg.enum(ConnectorStatus)
+    latencyMs    Int?                         @map("latency_ms")
+    errorMessage String?                      @map("error_message")
+    checkedAt    DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("checked_at")
+    connector    Connector                    @relation(fields: [connectorId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([connectorId], map: "connector_health_events_connector_id_idx")
+    @@index([checkedAt], map: "connector_health_events_checked_at_idx")
+    @@map("connector_health_events")
+  }
+
+  model ConnectorModel {
+    id                                  String                            @id @onCreate(cuid(2))
+    connectorId                         String                            @map("connector_id")
+    provider                            pg.enum(ConnectorProvider)
+    modelKey                            String                            @map("model_key")
+    displayName                         String                            @map("display_name")
+    lifecycle                           pg.enum(ModelLifecycle)           @default("ACTIVE")
+    supportsStreaming                   Boolean                           @default(false) @map("supports_streaming")
+    supportsTools                       Boolean                           @default(false) @map("supports_tools")
+    supportsVision                      Boolean                           @default(false) @map("supports_vision")
+    supportsAudio                       Boolean                           @default(false) @map("supports_audio")
+    supportsVideoInput                  Boolean                           @default(false) @map("supports_video_input")
+    supportsStructuredOutput            Boolean                           @default(false) @map("supports_structured_output")
+    // Reasoning-effort values the model accepts (listing, else documented table). Empty = send none.
+    effortValues                        String[]                         @default([]) @map("effort_values")
+    maxContextTokens                    Int?                              @map("max_context_tokens")
+    // Output ceiling the provider's catalog publishes (a sync overwrites it).
+    maxOutputTokens                     Int?                              @map("max_output_tokens")
+    // Output ceiling learned from a provider refusal: only ever lowered, never
+    // touched by a sync (ADR-125). NULL = unknown, not unlimited.
+    learnedMaxOutputTokens              Int?                              @map("learned_max_output_tokens")
+    learnedMaxOutputAt                  DateTime(storage: timestamp)?     @map("learned_max_output_at")
+    usageTier                           pg.enum(ModelUsageTier)           @default("UNKNOWN") @map("usage_tier")
+    inputUsdPerMillion                  Decimal(precision: 12, scale: 6)? @map("input_usd_per_million")
+    cachedInputUsdPerMillion            Decimal(precision: 12, scale: 6)? @map("cached_input_usd_per_million")
+    outputUsdPerMillion                 Decimal(precision: 12, scale: 6)? @map("output_usd_per_million")
+    // Published by some listings only (OpenRouter). NULL = not published.
+    audioInputUsdPerMillion             Decimal(precision: 12, scale: 6)? @map("audio_input_usd_per_million")
+    cachedAudioInputUsdPerMillion       Decimal(precision: 12, scale: 6)? @map("cached_audio_input_usd_per_million")
+    imageOutputUsdPerMillion            Decimal(precision: 12, scale: 6)? @map("image_output_usd_per_million")
+    longContextThresholdTokens          Int?                              @map("long_context_threshold_tokens")
+    longContextInputUsdPerMillion       Decimal(precision: 12, scale: 6)? @map("long_context_input_usd_per_million")
+    longContextCachedInputUsdPerMillion Decimal(precision: 12, scale: 6)? @map("long_context_cached_input_usd_per_million")
+    longContextOutputUsdPerMillion      Decimal(precision: 12, scale: 6)? @map("long_context_output_usd_per_million")
+    syncedAt                            DateTime(storage: timestamp)      @default(now()) @onCreate(now()) @map("synced_at")
+    exposure                            pg.enum(ModelExposure)            @default("UNEXPOSED")
+    kind                                pg.enum(ModelKind)                @default("CHAT")
+    // Why a sync classified the model as non-CHAT, in words an admin can act on
+    // ("Google lists only: createDecision"). NULL for chat models and for rows no
+    // sync has classified since the column was added.
+    kindReason                          String?                           @map("kind_reason")
+    lastSeenAt                          DateTime(storage: timestamp)?     @map("last_seen_at")
+    // Provider answers of "model does not exist" reported by chat-service inside
+    // the retire window (ADR-151). A sync never resets it.
+    unavailableCount                    Int                               @default(0) @map("unavailable_count")
+    unavailableAt                       DateTime(storage: timestamp)?     @map("unavailable_at")
+    // F093: ask the provider to cache this model's prompt (Anthropic Messages API
+    // `cache_control`). DEFAULT OFF and never touched by a sync. Turning it on
+    // changes what a request costs, because a cache WRITE is billed at the
+    // model's `cacheWritePerMillionMicroUsd` rate in routing-service, so it is an
+    // administrator decision per model, never inferred. Only ANTHROPIC rows can
+    // carry it.
+    promptCaching                       Boolean                           @default(false) @map("prompt_caching")
+    connector                           Connector                         @relation(fields: [connectorId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([connectorId, modelKey], map: "connector_models_connector_id_model_key_key", unique: true)
+    @@index([connectorId], map: "connector_models_connector_id_idx")
+    @@index([provider], map: "connector_models_provider_idx")
+    @@index([lifecycle], map: "connector_models_lifecycle_idx")
+    @@index([exposure], map: "connector_models_exposure_idx")
+    @@map("connector_models")
+  }
+
+  // What a sync changed on a model without an administrator asking: its kind
+  // flipped (it left the chat picker) or it was unexposed. Before this table, a
+  // kind flip left no trail at all (2026-11-22, models/gemini-decision-1).
+  model ConnectorModelEvent {
+    id             String                           @id @onCreate(cuid(2))
+    connectorId    String                           @map("connector_id")
+    modelKey       String                           @map("model_key")
+    type           pg.enum(ConnectorModelEventType)
+    beforeKind     pg.enum(ModelKind)?              @map("before_kind")
+    afterKind      pg.enum(ModelKind)?              @map("after_kind")
+    beforeExposure pg.enum(ModelExposure)?          @map("before_exposure")
+    afterExposure  pg.enum(ModelExposure)?          @map("after_exposure")
+    reason         String?
+    createdAt      DateTime(storage: timestamp)     @default(now()) @onCreate(now()) @map("created_at")
+    connector      Connector                        @relation(fields: [connectorId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "connector_model_events_connector_id_model_key_created_at_idx")
+
+    @@index([connectorId, modelKey, createdAt], map: "connector_model_events_connector_id_model_key_created_at_idx")
+    @@map("connector_model_events")
+  }
+
+  model ModelSyncRun {
+    id            String                        @id @onCreate(cuid(2))
+    connectorId   String                        @map("connector_id")
+    status        pg.enum(ModelSyncStatus)
+    modelsFound   Int                           @default(0) @map("models_found")
+    modelsAdded   Int                           @default(0) @map("models_added")
+    modelsRemoved Int                           @default(0) @map("models_removed")
+    startedAt     DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("started_at")
+    completedAt   DateTime(storage: timestamp)? @map("completed_at")
+    errorMessage  String?                       @map("error_message")
+    connector     Connector                     @relation(fields: [connectorId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([connectorId], map: "model_sync_runs_connector_id_idx")
+    @@index([status], map: "model_sync_runs_status_idx")
+    @@map("model_sync_runs")
+  }
+
+  // The admin settings registry (rule 76, ADR-300). The actor columns are opaque auth-service ids.
+  model TunableSetting {
+    id              String                                @id @onCreate(cuid(2))
+    key             String(storage: varchar, length: 128)
+    value           String
+    version         Int                                   @default(1)
+    defaultHash     String(storage: varchar, length: 64)? @map("default_hash")
+    updatedAt       DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    updatedByUserId String?                               @map("updated_by_user_id")
+
+    @@index([key], map: "tunable_settings_key_key", unique: true)
+    @@map("tunable_settings")
+  }
+
+  // Append-only: one row per admin change or reset, written in the same transaction as the change. Never updated or
+  // deleted by code, except that account erasure nulls `actor_user_id`.
+  model TunableSettingHistory {
+    id          String                                @id @onCreate(cuid(2))
+    key         String(storage: varchar, length: 128)
+    action      String(storage: varchar, length: 16)
+    oldValue    String?                               @map("old_value")
+    newValue    String?                               @map("new_value")
+    version     Int
+    reason      String(storage: varchar, length: 500)
+    actorUserId String?                               @map("actor_user_id")
+    createdAt   DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @map("created_at")
+
+    @@index([key, createdAt], map: "tunable_setting_history_key_created_at_idx")
+    @@index([actorUserId], map: "tunable_setting_history_actor_user_id_idx")
+    @@map("tunable_setting_history")
+  }
+
+  native_enum ConnectorProvider {
+    OPENAI = "OPENAI"
+    ANTHROPIC = "ANTHROPIC"
+    GEMINI = "GEMINI"
+    AWS_BEDROCK = "AWS_BEDROCK"
+    DEEPSEEK = "DEEPSEEK"
+    OLLAMA = "OLLAMA"
+    GROK = "GROK"
+    LLAMACPP = "LLAMACPP"
+    // OpenAI-compatible presets (ADR-117). Base URLs, links and model-list
+    // shapes live in CONNECTOR_PRESETS (@claw/shared-utilities), not here.
+    OPENROUTER = "OPENROUTER"
+    GROQ = "GROQ"
+    CEREBRAS = "CEREBRAS"
+    SAMBANOVA = "SAMBANOVA"
+    DEEPINFRA = "DEEPINFRA"
+    FIREWORKS = "FIREWORKS"
+    TOGETHER = "TOGETHER"
+    MISTRAL = "MISTRAL"
+    MOONSHOT = "MOONSHOT"
+    ZAI = "ZAI"
+    QWEN = "QWEN"
+    CLOUDFLARE = "CLOUDFLARE"
+    VERCEL_AI_GATEWAY = "VERCEL_AI_GATEWAY"
+    PERPLEXITY = "PERPLEXITY"
+    COHERE = "COHERE"
+    // Custom provider identity is resolved through its linked database definition.
+    CUSTOM_OPENAI_COMPATIBLE = "CUSTOM_OPENAI_COMPATIBLE"
+  }
+
+  native_enum ProviderAdapterFamily {
+    OPENAI_COMPATIBLE = "OPENAI_COMPATIBLE"
+    CODE_MANAGED = "CODE_MANAGED"
+  }
+
+  native_enum ConnectorStatus {
+    HEALTHY = "HEALTHY"
+    DEGRADED = "DEGRADED"
+    DOWN = "DOWN"
+    UNKNOWN = "UNKNOWN"
+  }
+
+  native_enum ConnectorAuthType {
+    API_KEY = "API_KEY"
+    OAUTH2 = "OAUTH2"
+    NONE = "NONE"
+  }
+
+  native_enum ModelLifecycle {
+    ACTIVE = "ACTIVE"
+    DEPRECATED = "DEPRECATED"
+    SUNSET = "SUNSET"
+    REMOVED = "REMOVED"
+  }
+
+  native_enum ModelSyncStatus {
+    RUNNING = "RUNNING"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
+  }
+
+  native_enum ModelExposure {
+    UNEXPOSED = "UNEXPOSED"
+    EXPOSED = "EXPOSED"
+  }
+
+  native_enum ModelKind {
+    CHAT = "CHAT"
+    EMBEDDING = "EMBEDDING"
+    RERANKER = "RERANKER"
+    TOOL = "TOOL"
+    AUDIO = "AUDIO"
+    IMAGE = "IMAGE"
+    VIDEO = "VIDEO"
+    TRANSCRIPTION = "TRANSCRIPTION"
+    DECISION = "DECISION"
+  }
+
+  native_enum ConnectorModelEventType {
+    KIND_CHANGED = "KIND_CHANGED"
+    UNEXPOSED_BY_SYNC = "UNEXPOSED_BY_SYNC"
+  }
+
+  native_enum ModelUsageTier {
+    UNKNOWN = "UNKNOWN"
+    LOW = "LOW"
+    MEDIUM = "MEDIUM"
+    HIGH = "HIGH"
+    EXTRA_HIGH = "EXTRA_HIGH"
+  }
+}

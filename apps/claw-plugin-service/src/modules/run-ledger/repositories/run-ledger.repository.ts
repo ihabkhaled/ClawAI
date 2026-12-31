@@ -1,3 +1,4 @@
+import { and } from '@prisma/orm-postgres/orm-client';
 import { Injectable } from '@nestjs/common';
 
 import { RunClaimState } from '../../../generated/prisma';
@@ -13,21 +14,23 @@ export class RunLedgerRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   /** The row that elected the owning loop of this run, tool and target. */
-  findOwnerRow(ownerKey: string): Promise<ClaimRow | null> {
-    return this.prisma.pluginRunClaim.findUnique({ where: { ownerKey } });
+  async findOwnerRow(ownerKey: string): Promise<ClaimRow | null> {
+    return this.prisma.orm.public.PluginRunClaim.where({ ownerKey }).first();
   }
 
-  findById(userId: string, id: string): Promise<ClaimRow | null> {
-    return this.prisma.pluginRunClaim.findFirst({ where: { id, userId } });
+  async findById(userId: string, id: string): Promise<ClaimRow | null> {
+    return this.prisma.orm.public.PluginRunClaim.where({ id, userId }).first();
   }
 
-  findByOrdinal(key: RunKey, ordinal: number): Promise<ClaimRow | null> {
-    return this.prisma.pluginRunClaim.findFirst({ where: { ...key, ordinal } });
+  async findByOrdinal(key: RunKey, ordinal: number): Promise<ClaimRow | null> {
+    return this.prisma.orm.public.PluginRunClaim.where({ ...key, ordinal }).first();
   }
 
   /** The owner's most recent call of this tool in the run. */
-  findLatest(key: RunKey): Promise<ClaimRow | null> {
-    return this.prisma.pluginRunClaim.findFirst({ where: key, orderBy: { ordinal: 'desc' } });
+  async findLatest(key: RunKey): Promise<ClaimRow | null> {
+    return this.prisma.orm.public.PluginRunClaim.where(key)
+      .orderBy((claim) => claim.ordinal.desc())
+      .first();
   }
 
   /**
@@ -35,40 +38,44 @@ export class RunLedgerRepository {
    * claim and may run the tool; false means somebody else's row is there and the caller reads it.
    */
   async insert(claim: NewClaim): Promise<boolean> {
-    const result = await this.prisma.pluginRunClaim.createMany({
-      data: [{ ...claim, state: RunClaimState.CLAIMED }],
-      skipDuplicates: true,
-    });
-    return result.count === 1;
+    const result = await this.prisma.orm.public.PluginRunClaim.createAndCount(
+      [{ ...claim, state: RunClaimState.CLAIMED }],
+      { onConflict: 'skip' },
+    );
+    return result === 1;
   }
 
   /** CLAIMED -> SETTLED once. False when it was already settled or released. */
   async settle(userId: string, id: string, settle: SettleClaim, now: Date): Promise<boolean> {
-    const result = await this.prisma.pluginRunClaim.updateMany({
-      where: { id, userId, state: RunClaimState.CLAIMED },
-      data: { ...settle, state: RunClaimState.SETTLED, settledAt: now },
-    });
-    return result.count === 1;
+    const result = await this.prisma.orm.public.PluginRunClaim.where({
+      id,
+      userId,
+      state: RunClaimState.CLAIMED,
+    }).updateAndCount({ ...settle, state: RunClaimState.SETTLED, settledAt: now });
+    return result === 1;
   }
 
   /** A claim whose call never reached the platform: it is removed so another call may take its place. */
   async release(userId: string, id: string): Promise<boolean> {
-    const result = await this.prisma.pluginRunClaim.deleteMany({
-      where: { id, userId, state: RunClaimState.CLAIMED },
-    });
-    return result.count === 1;
+    const result = await this.prisma.orm.public.PluginRunClaim.where({
+      id,
+      userId,
+      state: RunClaimState.CLAIMED,
+    }).deleteAndCount();
+    return result === 1;
   }
 
   /** A claim that stayed CLAIMED past the stale time: its result is not known. */
   async markUnknown(userId: string, id: string, now: Date): Promise<void> {
-    await this.prisma.pluginRunClaim.updateMany({
-      where: { id, userId, state: RunClaimState.CLAIMED },
-      data: {
-        state: RunClaimState.SETTLED,
-        unknown: true,
-        outcome: 'ERROR',
-        settledAt: now,
-      },
+    await this.prisma.orm.public.PluginRunClaim.where({
+      id,
+      userId,
+      state: RunClaimState.CLAIMED,
+    }).updateAndCount({
+      state: RunClaimState.SETTLED,
+      unknown: true,
+      outcome: 'ERROR',
+      settledAt: now,
     });
   }
 
@@ -77,7 +84,9 @@ export class RunLedgerRepository {
    * a moment ago is never touched, so two callers that both saw the old owner expired cannot both win.
    */
   async deleteExpiredRunTool(key: RunKey, now: Date): Promise<void> {
-    await this.prisma.pluginRunClaim.deleteMany({ where: { ...key, expiresAt: { lte: now } } });
+    await this.prisma.orm.public.PluginRunClaim.where(key)
+      .where((claim) => claim.expiresAt.lte(now))
+      .deleteAndCount();
   }
 
   /**
@@ -85,22 +94,21 @@ export class RunLedgerRepository {
    * row that has already expired.
    */
   async extendOwner(ownerKey: string, expiresAt: Date, now: Date): Promise<void> {
-    await this.prisma.pluginRunClaim.updateMany({
-      where: { ownerKey, expiresAt: { gt: now, lt: expiresAt } },
-      data: { expiresAt },
-    });
+    await this.prisma.orm.public.PluginRunClaim.where({ ownerKey })
+      .where((claim) => and(claim.expiresAt.gt(now), claim.expiresAt.lt(expiresAt)))
+      .updateAndCount({ expiresAt });
   }
 
   async deleteExpired(now: Date): Promise<number> {
-    const result = await this.prisma.pluginRunClaim.deleteMany({
-      where: { expiresAt: { lt: now } },
-    });
-    return result.count;
+    const result = await this.prisma.orm.public.PluginRunClaim.where((claim) =>
+      claim.expiresAt.lt(now),
+    ).deleteAndCount();
+    return result;
   }
 
   /** Account deletion: everything of this user. */
   async deleteForUser(userId: string): Promise<number> {
-    const result = await this.prisma.pluginRunClaim.deleteMany({ where: { userId } });
-    return result.count;
+    const result = await this.prisma.orm.public.PluginRunClaim.where({ userId }).deleteAndCount();
+    return result;
   }
 }

@@ -1,45 +1,28 @@
-import { readFile } from 'node:fs/promises';
-import { resolve } from 'node:path';
+import { readBaselineSql } from '../../../../infrastructure/database/prisma/__tests__/support/baseline-sql.helper';
 
-describe('payment-method setup migration', () => {
+const readCheck = async (): Promise<string> => {
+  const sql = await readBaselineSql();
+  const start = sql.indexOf('ADD CONSTRAINT "checkout_sessions_purpose_fields_check"');
+  expect(start).toBeGreaterThan(-1);
+  return sql.slice(start).split(';')[0] ?? '';
+};
+
+describe('payment-method setup constraint', () => {
   it('enforces purpose-dependent fields in PostgreSQL', async () => {
-    const migration = await readFile(
-      resolve(
-        process.cwd(),
-        'prisma/migrations/20260727013000_add_payment_method_setup_sessions/migration.sql',
-      ),
-      'utf8',
-    );
+    const check = await readCheck();
 
-    expect(migration).toContain('checkout_sessions_purpose_fields_check');
-    expect(migration).toMatch(/"purpose" = 'PAYMENT_METHOD_SETUP'[\s\S]*"plan_id" IS NULL/u);
-    expect(migration).toMatch(
-      /"purpose" IN \('NEW_SUBSCRIPTION', 'UPGRADE', 'RENEWAL'\)[\s\S]*"plan_id" IS NOT NULL/u,
-    );
-    expect(migration).toMatch(/"payment_method_consented_at" IS NOT NULL/u);
+    expect(check).toMatch(/purpose = 'PAYMENT_METHOD_SETUP'[\s\S]*plan_id IS NULL/u);
+    expect(check).toMatch(/purpose = ANY \(ARRAY\['NEW_SUBSCRIPTION'[\s\S]*plan_id IS NOT NULL/u);
+    expect(check).toContain('payment_method_consented_at IS NOT NULL');
   });
 
   it('permits the refundable provider verification amount', async () => {
-    const migration = await readFile(
-      resolve(
-        process.cwd(),
-        'prisma/migrations/20260728150000_allow_setup_verification_amount/migration.sql',
-      ),
-      'utf8',
-    );
+    const check = await readCheck();
+    const setup = check.slice(0, check.indexOf('purpose = ANY'));
 
-    expect(migration).toContain(
-      'DROP CONSTRAINT IF EXISTS "checkout_sessions_purpose_fields_check"',
-    );
-    expect(migration).toMatch(
-      /UPDATE "checkout_sessions"[\s\S]*"purpose" = 'PAYMENT_METHOD_SETUP'/u,
-    );
-    expect(migration).toMatch(
-      /"purpose" = 'PAYMENT_METHOD_SETUP'[\s\S]*"base_amount_minor" IS NOT NULL/u,
-    );
-    expect(migration).toMatch(
-      /"purpose" = 'PAYMENT_METHOD_SETUP'[\s\S]*"charge_amount_minor" IS NOT NULL/u,
-    );
-    expect(migration).toMatch(/"payment_method_consented_at" IS NOT NULL/u);
+    expect(setup).toContain("purpose = 'PAYMENT_METHOD_SETUP'");
+    expect(setup).toContain('base_amount_minor IS NOT NULL');
+    expect(setup).toContain('charge_amount_minor IS NOT NULL');
+    expect(setup).toContain('payment_method_consented_at IS NOT NULL');
   });
 });

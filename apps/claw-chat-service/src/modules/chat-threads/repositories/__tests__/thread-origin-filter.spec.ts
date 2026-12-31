@@ -2,8 +2,7 @@ import { type Mock, vi } from 'vitest';
 import { ChatThreadsRepository } from '../chat-threads.repository';
 import { SortOrder } from '../../../../common/enums';
 import { ThreadOrigin } from '../../../../generated/prisma';
-
-import type { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 function repositoryWithSpy(): {
   repository: ChatThreadsRepository;
@@ -12,7 +11,7 @@ function repositoryWithSpy(): {
 } {
   const findMany = vi.fn().mockResolvedValue([]);
   const count = vi.fn().mockResolvedValue(0);
-  const prisma = { chatThread: { findMany, count } } as unknown as PrismaService;
+  const prisma = prismaDouble({ chatThread: { findMany, count } });
   return { repository: new ChatThreadsRepository(prisma), findMany, count };
 }
 

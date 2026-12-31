@@ -13,16 +13,16 @@ export class HighlightYoutubeAppRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   find(): Promise<HighlightStoredYoutubeApp | null> {
-    return this.prisma.highlightYoutubeAppConfig.findUnique({
-      where: { id: HIGHLIGHT_YOUTUBE_APP_ID },
-    });
+    return this.prisma.orm.public.HighlightYoutubeAppConfig.where({
+      id: HIGHLIGHT_YOUTUBE_APP_ID,
+    }).first();
   }
 
   save(write: HighlightYoutubeAppWrite): Promise<HighlightStoredYoutubeApp> {
-    return this.prisma.highlightYoutubeAppConfig.upsert({
-      where: { id: HIGHLIGHT_YOUTUBE_APP_ID },
+    return this.prisma.orm.public.HighlightYoutubeAppConfig.upsert({
       create: { id: HIGHLIGHT_YOUTUBE_APP_ID, ...write },
       update: write,
+      conflictOn: ['id'],
     });
   }
 }

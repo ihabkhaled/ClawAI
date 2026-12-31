@@ -3,8 +3,8 @@ import { Permission, UserRole } from '@claw/shared-types';
 
 import { AppConfig } from '../../../../app/config/app.config';
 import { PermissionsSeederService } from '../permissions-seeder.service';
-import { type PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { USER_DEFAULT_PERMISSIONS } from '../../../../common/constants/rbac.constants';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 // Lightweight in-memory Prisma double. Only the four methods reconcile() uses
 // are stubbed; everything else throws if hit, so tests catch accidental
@@ -24,7 +24,7 @@ const makePrismaDouble = (): PrismaDouble => {
   const double: PrismaDouble = {
     $transaction: vi.fn((work: (tx: PrismaDouble) => unknown) => work(double)),
     $queryRaw: vi.fn(),
-    role: { findUnique: vi.fn(), update: vi.fn() },
+    role: { findUnique: vi.fn(), update: vi.fn().mockResolvedValue({ id: 'role' }) },
     rolePermission: {
       findMany: vi.fn(),
       createMany: vi.fn(),
@@ -69,7 +69,7 @@ describe('PermissionsSeederService', () => {
 
   beforeEach(() => {
     prisma = makePrismaDouble();
-    service = new PermissionsSeederService(prisma as unknown as PrismaService);
+    service = new PermissionsSeederService(prismaDouble(prisma));
   });
 
   afterEach(() => {

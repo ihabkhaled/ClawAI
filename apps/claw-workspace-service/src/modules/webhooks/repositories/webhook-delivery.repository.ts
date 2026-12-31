@@ -1,3 +1,5 @@
+import { optionalFilters } from '@prisma/orm-postgres/orm-client';
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
@@ -5,26 +7,25 @@ import type {
   CreateWebhookDeliveryInput,
   ListWebhookDeliveriesFilters,
 } from '../types/webhook-repository.types';
-import type { Prisma, WebhookDelivery, WorkspaceProvider } from '../../../generated/prisma';
+import type { WebhookDelivery, WorkspaceProvider } from '../../../generated/prisma';
+import { LISTED_DELIVERY_FIELDS } from '../constants/webhook-delivery.constants';
 
 @Injectable()
 export class WebhookDeliveryRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(input: CreateWebhookDeliveryInput): Promise<WebhookDelivery> {
-    return this.prisma.webhookDelivery.create({
-      data: {
-        connectorId: input.connectorId,
-        provider: input.provider,
-        externalDeliveryId: input.externalDeliveryId,
-        eventType: input.eventType,
-        signatureValid: input.signatureValid,
-        signature: input.signature,
-        rawPayload: input.rawPayload,
-        errorMessage: input.errorMessage,
-        ipAddress: input.ipAddress,
-        bodyBytes: input.bodyBytes,
-      },
+    return this.prisma.orm.public.WebhookDelivery.create({
+      connectorId: input.connectorId,
+      provider: input.provider,
+      externalDeliveryId: input.externalDeliveryId,
+      eventType: input.eventType,
+      signatureValid: input.signatureValid,
+      signature: input.signature,
+      rawPayload: input.rawPayload,
+      errorMessage: input.errorMessage,
+      ipAddress: input.ipAddress,
+      bodyBytes: input.bodyBytes,
     });
   }
 
@@ -32,37 +33,39 @@ export class WebhookDeliveryRepository {
     provider: WorkspaceProvider,
     externalDeliveryId: string,
   ): Promise<WebhookDelivery | null> {
-    return this.prisma.webhookDelivery.findUnique({
-      where: { provider_externalDeliveryId: { provider, externalDeliveryId } },
-    });
+    return this.prisma.orm.public.WebhookDelivery.where({ provider, externalDeliveryId }).first();
   }
 
   async findById(id: string): Promise<WebhookDelivery | null> {
-    return this.prisma.webhookDelivery.findUnique({ where: { id } });
+    return this.prisma.orm.public.WebhookDelivery.where({ id }).first();
   }
 
   /** The admin list: never the raw request bodies (the row shows their size in `bodyBytes`). */
   async list(
     filters: ListWebhookDeliveriesFilters,
   ): Promise<Omit<WebhookDelivery, 'rawPayload'>[]> {
-    const where: Prisma.WebhookDeliveryWhereInput = {};
-    if (filters.provider !== undefined) where.provider = filters.provider;
-    if (filters.signatureValid !== undefined) where.signatureValid = filters.signatureValid;
-    if (filters.connectorId !== undefined) where.connectorId = filters.connectorId;
-    return this.prisma.webhookDelivery.findMany({
-      where,
-      take: filters.limit,
-      orderBy: { createdAt: 'desc' },
-      omit: { rawPayload: true },
-      ...(filters.cursor !== undefined ? { skip: 1, cursor: { id: filters.cursor } } : {}),
-    });
+    const { provider, signatureValid, connectorId, cursor } = filters;
+    const ordered = this.prisma.orm.public.WebhookDelivery.with(
+      optionalFilters({ provider, signatureValid, connectorId }),
+    )
+      .select(...LISTED_DELIVERY_FIELDS)
+      .orderBy([(delivery) => delivery.createdAt.desc(), (delivery) => delivery.id.desc()])
+      .limit(filters.limit);
+    if (cursor === undefined) return ordered.all();
+    // The page starts after the cursor's row; a cursor that names no row gives an empty page.
+    const after = await this.prisma.orm.public.WebhookDelivery.where({ id: cursor })
+      .select('createdAt', 'id')
+      .first();
+    return after === null ? [] : ordered.cursor(after).all();
   }
 
   async markProcessed(id: string): Promise<void> {
-    await this.prisma.webhookDelivery.update({
-      where: { id },
-      data: { processedAt: new Date() },
-    });
+    requireRow(
+      await this.prisma.orm.public.WebhookDelivery.where({ id }).updateFirst({
+        processedAt: new Date(),
+      }),
+      'WebhookDelivery',
+    );
   }
 
   // Post-pack hardening — durable signal for a publish outcome. Called
@@ -70,9 +73,11 @@ export class WebhookDeliveryRepository {
   // and with `failed: false` on the next publish for this row that
   // succeeds (e.g. a later replay), clearing the flag back to null.
   async setPublishFailed(id: string, failed: boolean): Promise<void> {
-    await this.prisma.webhookDelivery.update({
-      where: { id },
-      data: { publishFailedAt: failed ? new Date() : null },
-    });
+    requireRow(
+      await this.prisma.orm.public.WebhookDelivery.where({ id }).updateFirst({
+        publishFailedAt: failed ? new Date() : null,
+      }),
+      'WebhookDelivery',
+    );
   }
 }

@@ -1,0 +1,904 @@
+// use prisma-8
+
+capabilities {
+  conn.interactiveTransactions
+  db.checkConstraint
+  db.defaultInInsert
+  db.distinctOn
+  db.forKeyShare
+  db.forNoKeyUpdate
+  db.forShare
+  db.forUpdate
+  db.fullJoin
+  db.indexNullsOrder
+  db.insertOnConflictSkip
+  db.insertOnConflictTarget
+  db.insertOnConflictWithoutTarget
+  db.jsonAgg
+  db.jsonAggWithoutTruncation
+  db.lateral
+  db.lockNowait
+  db.lockOf
+  db.lockSkipLocked
+  db.outerReferencesInDerivedTables
+  db.returning
+  db.rightJoin
+  db.scalarList
+}
+
+namespace public {
+  model AccessPolicy {
+    id                      String                        @id @onCreate(cuid(2))
+    name                    String
+    kind                    pg.enum(PolicyKind)
+    pattern                 String
+    scope                   String?
+    riskScore               Int                           @default(0)
+    riskLabel               pg.enum(RiskLabel)            @default("LOW")
+    description             String?
+    priority                Int                           @default(0)
+    isActive                Boolean                       @default(true)
+    orgId                   String?
+    // === Capability framework extensions (Stream 10) ===
+    // null capabilityClass = legacy terminal-command policy; non-null = new path.
+    capabilityClass         pg.enum(CapabilityClass)?
+    capabilityOperation     pg.enum(CapabilityOperation)?
+    targetMatcherJson       Json(storage: jsonb)?
+    autoApproveMaxRiskScore Int?
+    requireReason           Boolean                       @default(false)
+    isSystemDefault         Boolean                       @default(false)
+    createdAt               DateTime(storage: timestamp)  @default(now()) @onCreate(now())
+    updatedAt               DateTime(storage: timestamp)  @onCreate(now()) @onUpdate(now())
+    commands                TerminalCommand[]
+    invocations             CapabilityInvocation[]
+
+    @@index([kind, isActive, priority], map: "access_policies_kind_isActive_priority_idx")
+    @@index([orgId], map: "access_policies_orgId_idx")
+    @@index([capabilityClass, capabilityOperation, isActive, priority], map: "access_policies_capabilityClass_capabilityOperation_isActiv_idx")
+    @@map("access_policies")
+  }
+
+  model ActivityMemoryEntry {
+    id            String                       @id @onCreate(cuid(2))
+    userId        String
+    deviceId      String
+    // free-form classifier (e.g. 'capability_executed', 'shell_session', 'browser_focus')
+    kind          String
+    summary       String
+    occurredAt    DateTime(storage: timestamp)
+    syncedToCloud Boolean                      @default(false)
+    metadata      Json(storage: jsonb)?
+    createdAt     DateTime(storage: timestamp) @default(now()) @onCreate(now())
+
+    @@index([userId, occurredAt], map: "activity_memory_entries_userId_occurredAt_idx")
+    @@index([deviceId, occurredAt], map: "activity_memory_entries_deviceId_occurredAt_idx")
+    @@index([userId, kind, occurredAt], map: "activity_memory_entries_userId_kind_occurredAt_idx")
+    @@map("activity_memory_entries")
+  }
+
+  model Device {
+    id                String                        @id @onCreate(cuid(2))
+    userId            String
+    orgId             String?
+    name              String
+    hostname          String
+    os                String
+    platform          String
+    agentVersion      String
+    scopesCsv         String
+    // F097: "device" (desktop agent) or "mobile" (narrow run-approval token). Fixed at pairing.
+    tokenClass        String                        @default("device")
+    status            pg.enum(DeviceStatus)         @default("ACTIVE")
+    lastSeenAt        DateTime(storage: timestamp)?
+    lastIp            String?
+    revokedAt         DateTime(storage: timestamp)?
+    revokeReason      String?
+    metadata          Json(storage: jsonb)?
+    createdAt         DateTime(storage: timestamp)  @default(now()) @onCreate(now())
+    updatedAt         DateTime(storage: timestamp)  @onCreate(now()) @onUpdate(now())
+    refreshTokens     RefreshToken[]
+    scheduledCommands ScheduledCommand[]
+    sessions          AgentSession[]
+
+    @@index([userId, status], map: "devices_userId_status_idx")
+    @@index([userId, lastSeenAt], map: "devices_userId_lastSeenAt_idx")
+    @@index([userId, tokenClass, status], map: "devices_userId_tokenClass_status_idx")
+    @@map("devices")
+  }
+
+  model AgentSession {
+    id                     String                        @id @onCreate(cuid(2))
+    userId                 String
+    deviceId               String?
+    sessionKey             String
+    deprecatedKey          Boolean                       @default(false)
+    hostname               String
+    platform               String
+    agentVersion           String
+    status                 pg.enum(AgentSessionStatus)   @default("CONNECTED")
+    lastHeartbeatAt        DateTime(storage: timestamp)?
+    connectedAt            DateTime(storage: timestamp)  @default(now()) @onCreate(now())
+    disconnectedAt         DateTime(storage: timestamp)?
+    metadata               Json(storage: jsonb)?
+    /// F100: last runner-policy verdict ('compliant' | 'noncompliant' | 'unknown'); NULL = not evaluated.
+    runnerCompliance       String?
+    /// F100: comma-separated reason codes for a non-compliant or unknown verdict.
+    runnerComplianceReason String?
+    createdAt              DateTime(storage: timestamp)  @default(now()) @onCreate(now())
+    updatedAt              DateTime(storage: timestamp)  @onCreate(now()) @onUpdate(now())
+    commands               TerminalCommand[]
+    fileEvents             FileWatchEvent[]
+    repos                  LocalRepo[]
+    runnerCredential       RunnerCredential?
+    device                 Device?                       @relation(fields: [deviceId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+    @@index([sessionKey], map: "agent_sessions_sessionKey_key", unique: true)
+    @@index([userId, status], map: "agent_sessions_userId_status_idx")
+    @@index([sessionKey], map: "agent_sessions_sessionKey_idx")
+    @@index([deviceId], map: "agent_sessions_deviceId_idx")
+    @@map("agent_sessions")
+  }
+
+  // V2 Stream 05 — activity-driven suggestions.
+  //
+  // AgentSuggestionManager scans activity_memory_entries on a cron and
+  // emits a row here whenever a (userId, kind) pair crosses an
+  // occurrence threshold in the rolling 7-day window. The frontend lists
+  // PENDING rows and the user accepts (creating a real Recipe) or
+  // dismisses them. EXPIRED rows are swept after 14 days untouched.
+  model AgentSuggestion {
+    id                 String                         @id @onCreate(cuid(2))
+    userId             String
+    // mirrors ActivityMemoryEntry.kind
+    kind               String
+    summary            String
+    occurrencesLast7d  Int
+    // array of cuid strings, capped at 50
+    sourceActivityIds  Json(storage: jsonb)
+    // optional pre-rendered DSL the user can accept
+    suggestedRecipeDsl Json(storage: jsonb)?
+    status             pg.enum(AgentSuggestionStatus) @default("PENDING")
+    reviewedAt         DateTime(storage: timestamp)?
+    reviewedByUserId   String?
+    createdAt          DateTime(storage: timestamp)   @default(now()) @onCreate(now())
+    updatedAt          DateTime(storage: timestamp)   @onCreate(now()) @onUpdate(now())
+
+    @@index([userId, kind, status], map: "agent_suggestions_userId_kind_status_key", unique: true)
+    @@index([userId, status, createdAt], map: "agent_suggestions_userId_status_createdAt_idx")
+    @@map("agent_suggestions")
+  }
+
+  // CapabilityInvocation is the unified record for every approval-gated agent
+  // action (Stream 10). For TERMINAL class it dual-writes alongside
+  // TerminalCommand during a deprecation window controlled by
+  // CAPABILITY_DEPRECATED_TERMINAL_COMMAND_DUAL_WRITE.
+  model CapabilityInvocation {
+    id                  String                              @id @onCreate(cuid(2))
+    userId              String
+    deviceId            String
+    recipeRunId         String?
+    parentInvocationId  String?
+    capabilityClass     pg.enum(CapabilityClass)
+    capabilityOperation pg.enum(CapabilityOperation)
+    targetDescriptor    Json(storage: jsonb)
+    requiredScopes      Json(storage: jsonb)
+    blastRadius         pg.enum(CapabilityBlastRadius)
+    reversibility       pg.enum(CapabilityReversibility)
+    payload             Json(storage: jsonb)
+    status              pg.enum(CapabilityInvocationStatus) @default("PENDING_APPROVAL")
+    riskScore           Int                                 @default(0)
+    riskLabel           pg.enum(RiskLabel)                  @default("LOW")
+    matchedPolicyId     String?
+    matchedPolicyName   String?
+    reviewedBy          String?
+    reviewedAt          DateTime(storage: timestamp)?
+    rejectionReason     String?
+    expiresAt           DateTime(storage: timestamp)
+    startedExecutingAt  DateTime(storage: timestamp)?
+    completedAt         DateTime(storage: timestamp)?
+    executionResult     Json(storage: jsonb)?
+    executionError      String?
+    undoPlan            Json(storage: jsonb)?
+    rolledBackAt        DateTime(storage: timestamp)?
+    rollbackResult      Json(storage: jsonb)?
+    rollbackError       String?
+    metadata            Json(storage: jsonb)?
+    createdAt           DateTime(storage: timestamp)        @default(now()) @onCreate(now())
+    updatedAt           DateTime(storage: timestamp)        @onCreate(now()) @onUpdate(now())
+    matchedPolicy       AccessPolicy?                       @relation(fields: [matchedPolicyId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+    parent              CapabilityInvocation?               @relation(name: "CapabilityInvocation_parent", fields: [parentInvocationId], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
+    children            CapabilityInvocation[]              @relation(name: "CapabilityInvocation_parent")
+
+    @@index([userId, status], map: "capability_invocations_userId_status_idx")
+    @@index([deviceId, status], map: "capability_invocations_deviceId_status_idx")
+    @@index([recipeRunId], map: "capability_invocations_recipeRunId_idx")
+    @@index([status, expiresAt], map: "capability_invocations_status_expiresAt_idx")
+    @@index([capabilityClass, capabilityOperation], map: "capability_invocations_capabilityClass_capabilityOperation_idx")
+    @@index([matchedPolicyId], map: "capability_invocations_matchedPolicyId_idx")
+    @@map("capability_invocations")
+  }
+
+  model DeviceCodeRequest {
+    id                String                        @id @onCreate(cuid(2))
+    userCode          String
+    deviceCodeHash    String
+    deviceHint        Json(storage: jsonb)
+    intervalSeconds   Int                           @default(5)
+    slowDownUntil     DateTime(storage: timestamp)?
+    offenceCount      Int                           @default(0)
+    status            pg.enum(DeviceCodeStatus)     @default("PENDING")
+    approvedByUserId  String?
+    approvedDeviceId  String?
+    approvedScopesCsv String?
+    expiresAt         DateTime(storage: timestamp)
+    createdAt         DateTime(storage: timestamp)  @default(now()) @onCreate(now())
+    consumedAt        DateTime(storage: timestamp)?
+
+    @@index([userCode], map: "device_code_requests_userCode_key", unique: true)
+    @@index([deviceCodeHash], map: "device_code_requests_deviceCodeHash_key", unique: true)
+    @@index([status, expiresAt], map: "device_code_requests_status_expiresAt_idx")
+    @@map("device_code_requests")
+  }
+
+  model FileWatchEvent {
+    id        String                       @id @onCreate(cuid(2))
+    sessionId String
+    userId    String
+    eventType pg.enum(FileEventType)
+    filePath  String
+    repoId    String?
+    createdAt DateTime(storage: timestamp) @default(now()) @onCreate(now())
+    session   AgentSession                 @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "file_watch_events_sessionId_createdAt_idx")
+
+    @@index([sessionId, createdAt], map: "file_watch_events_sessionId_createdAt_idx")
+    @@index([userId, createdAt], map: "file_watch_events_userId_createdAt_idx")
+    @@map("file_watch_events")
+  }
+
+  model LocalRepo {
+    id            String                        @id @onCreate(cuid(2))
+    sessionId     String
+    userId        String
+    repoPath      String
+    name          String
+    branch        String?
+    commitHash    String?
+    isDirty       Boolean                       @default(false)
+    fileCount     Int                           @default(0)
+    lastScannedAt DateTime(storage: timestamp)?
+    createdAt     DateTime(storage: timestamp)  @default(now()) @onCreate(now())
+    updatedAt     DateTime(storage: timestamp)  @onCreate(now()) @onUpdate(now())
+    session       AgentSession                  @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([userId], map: "local_repos_userId_idx")
+    @@index([sessionId], map: "local_repos_sessionId_idx")
+    @@map("local_repos")
+  }
+
+  model MarketplaceInstall {
+    id          String                       @id @onCreate(cuid(2))
+    listingId   String
+    userId      String
+    // populated after the install creates a local Recipe
+    recipeId    String?
+    installedAt DateTime(storage: timestamp) @default(now()) @onCreate(now())
+
+    @@index([listingId, userId], map: "marketplace_installs_listingId_userId_key", unique: true)
+    @@index([userId], map: "marketplace_installs_userId_idx")
+    @@map("marketplace_installs")
+  }
+
+  model MarketplaceListing {
+    id                 String                            @id @onCreate(cuid(2))
+    publisherUserId    String
+    recipeId           String?
+    name               String
+    description        String?
+    dsl                Json(storage: jsonb)
+    // Ed25519 public key (hex)
+    signaturePublicKey String
+    // Ed25519 signature over canonical(dsl) (hex)
+    signature          String
+    signatureAlgorithm String                            @default("ed25519")
+    status             pg.enum(MarketplaceListingStatus) @default("DRAFT")
+    installs           Int                               @default(0)
+    metadata           Json(storage: jsonb)?
+    createdAt          DateTime(storage: timestamp)      @default(now()) @onCreate(now())
+    updatedAt          DateTime(storage: timestamp)      @onCreate(now()) @onUpdate(now())
+
+    @@index([publisherUserId, name], map: "marketplace_listings_publisherUserId_name_key", unique: true)
+    @@index([status, createdAt], map: "marketplace_listings_status_createdAt_idx")
+    @@map("marketplace_listings")
+  }
+
+  model Organization {
+    id              String                       @id @onCreate(cuid(2))
+    name            String
+    slug            String
+    ssoEnabled      Boolean                      @default(false)
+    ssoMetadataJson Json(storage: jsonb)?
+    createdAt       DateTime(storage: timestamp) @default(now()) @onCreate(now())
+    updatedAt       DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now())
+    members         OrganizationMember[]
+    policy          OrganizationPolicy?
+
+    @@index([slug], map: "organizations_slug_key", unique: true)
+    @@map("organizations")
+  }
+
+  model OrganizationMember {
+    id             String                       @id @onCreate(cuid(2))
+    organizationId String
+    userId         String
+    role           pg.enum(OrganizationRole)    @default("MEMBER")
+    createdAt      DateTime(storage: timestamp) @default(now()) @onCreate(now())
+    organization   Organization                 @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "organization_members_organizationId_userId_key")
+
+    @@index([organizationId, userId], map: "organization_members_organizationId_userId_key", unique: true)
+    @@index([userId], map: "organization_members_userId_idx")
+    @@map("organization_members")
+  }
+
+  /// The policy an organization imposes on its members' coding-agent clients.
+  ///
+  /// Every field narrows what a client may do and none widens it, which is what
+  /// makes it safe to deliver over an authenticated HTTPS request rather than as
+  /// a signed document: a forged policy could only refuse work, never grant it.
+  /// A signed distribution would additionally survive a compromised backend, and
+  /// is deliberately left for the day that threat is in scope — entitlements,
+  /// which gate money, already arrive the same way.
+  model OrganizationPolicy {
+    id                        String                       @id @onCreate(cuid(2))
+    organizationId            String
+    /// Empty means every tool is allowed; a non-empty list is exhaustive.
+    allowedTools              String[]                   @default([])
+    /// Empty means every model is allowed; a non-empty list is exhaustive.
+    allowedModels             String[]                   @default([])
+    /// Highest risk class a member may reach: R0 through R4.
+    maximumRisk               String                       @default("R4")
+    /// Effects that are refused outright, by the client's effect taxonomy.
+    deniedEffects             String[]                   @default([])
+    /// Effects that always require an explicit approval, even in automatic modes.
+    requireApproval           String[]                   @default([])
+    /// 0 means the client keeps nothing durable it does not have to.
+    maximumRetentionDays      Int                          @default(3650)
+    /// When set, members cannot select a weaker permission mode than this one.
+    minimumPermissionMode     String?
+    /// F053 hard deny/ask rules, the extension's `policyRuleSchema` shape. Validated on write.
+    rules                     Json(storage: jsonb)         @default(json`[]`)
+    /// F053 trust lists: { repositories, domains, commands } glob arrays; empty constrains nothing.
+    trust                     Json(storage: jsonb)         @default(json`{"repositories":[],"domains":[],"commands":[]}`)
+    /// F054 MCP server patterns: { allow, deny }; deny wins, empty allow admits every server.
+    mcpServers                Json(storage: jsonb)         @default(json`{"allow":[],"deny":[]}`)
+    /// F081: the only plugin marketplaces members may install from. NULL means the
+    /// organization has no opinion; `[]` means none is allowed (the client's reading).
+    allowedPluginMarketplaces Json(storage: jsonb)?
+    /// F100: oldest runner version members' self-hosted runners may report (semver). NULL = no opinion.
+    /// Self-reported and unsigned: it detects stale runners, it does not prove identity.
+    minRunnerVersion          String?
+    /// F100: runner platforms allowed (normalized names). NULL = no opinion; `[]` is refused on write.
+    allowedRunnerPlatforms    Json(storage: jsonb)?
+    /// F100: 'off' (default, nothing evaluated) | 'report' (flag, never refuse) | 'enforce' (refuse).
+    runnerPolicyMode          String                       @default("off")
+    /// F100: in enforce mode, also refuse a runner that reports nothing to check against.
+    requireVersionReport      Boolean                      @default(false)
+    createdAt                 DateTime(storage: timestamp) @default(now()) @onCreate(now())
+    updatedAt                 DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now())
+    organization              Organization                 @relation(fields: [organizationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([organizationId], map: "organization_policies_organizationId_key", unique: true)
+    @@map("organization_policies")
+  }
+
+  model PairingRequest {
+    id                String                        @id @onCreate(cuid(2))
+    codeHash          String
+    stateNonce        String
+    deviceHint        Json(storage: jsonb)
+    loopbackPort      Int?
+    status            pg.enum(PairingStatus)        @default("PENDING")
+    approvedByUserId  String?
+    approvedDeviceId  String?
+    approvedScopesCsv String?
+    expiresAt         DateTime(storage: timestamp)
+    createdAt         DateTime(storage: timestamp)  @default(now()) @onCreate(now())
+    consumedAt        DateTime(storage: timestamp)?
+
+    @@index([codeHash], map: "pairing_requests_codeHash_key", unique: true)
+    @@index([status, expiresAt], map: "pairing_requests_status_expiresAt_idx")
+    @@map("pairing_requests")
+  }
+
+  model Recipe {
+    id          String                       @id @onCreate(cuid(2))
+    userId      String
+    name        String
+    description String?
+    dsl         Json(storage: jsonb)
+    isEnabled   Boolean                      @default(true)
+    version     Int                          @default(1)
+    metadata    Json(storage: jsonb)?
+    createdAt   DateTime(storage: timestamp) @default(now()) @onCreate(now())
+    updatedAt   DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now())
+    runs        RecipeRun[]
+
+    @@index([userId, name], map: "recipes_userId_name_key", unique: true)
+    @@index([userId, isEnabled], map: "recipes_userId_isEnabled_idx")
+    @@map("recipes")
+  }
+
+  model RecipeRun {
+    id           String                        @id @onCreate(cuid(2))
+    recipeId     String
+    userId       String
+    deviceId     String
+    status       pg.enum(RecipeRunStatus)      @default("PENDING")
+    params       Json(storage: jsonb)
+    // V2 Stream 01 — dryRun runs propose-and-skip every step instead of
+    // actually invoking the capability framework. Step rows are still
+    // created so the visual builder's preview UI can show the resolved
+    // target/payload for each step. metadata.dryRun=true is set on the
+    // run itself and on each step row.
+    dryRun       Boolean                       @default(false)
+    startedAt    DateTime(storage: timestamp)?
+    completedAt  DateTime(storage: timestamp)?
+    errorMessage String?
+    createdAt    DateTime(storage: timestamp)  @default(now()) @onCreate(now())
+    updatedAt    DateTime(storage: timestamp)  @onCreate(now()) @onUpdate(now())
+    steps        RecipeRunStep[]
+    recipe       Recipe                        @relation(fields: [recipeId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "recipe_runs_recipeId_createdAt_idx")
+
+    @@index([userId, status], map: "recipe_runs_userId_status_idx")
+    @@index([recipeId, createdAt], map: "recipe_runs_recipeId_createdAt_idx")
+    @@index([status, startedAt], map: "recipe_runs_status_startedAt_idx")
+    @@map("recipe_runs")
+  }
+
+  model RecipeRunStep {
+    id           String                        @id @onCreate(cuid(2))
+    recipeRunId  String
+    stepId       String
+    stepIndex    Int
+    status       pg.enum(RecipeRunStepStatus)  @default("PENDING")
+    invocationId String?
+    output       Json(storage: jsonb)?
+    errorMessage String?
+    metadata     Json(storage: jsonb)?
+    startedAt    DateTime(storage: timestamp)?
+    completedAt  DateTime(storage: timestamp)?
+    createdAt    DateTime(storage: timestamp)  @default(now()) @onCreate(now())
+    updatedAt    DateTime(storage: timestamp)  @onCreate(now()) @onUpdate(now())
+    run          RecipeRun                     @relation(fields: [recipeRunId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "recipe_run_steps_recipeRunId_stepId_key")
+
+    @@index([recipeRunId, stepId], map: "recipe_run_steps_recipeRunId_stepId_key", unique: true)
+    @@index([recipeRunId, stepIndex], map: "recipe_run_steps_recipeRunId_stepIndex_idx")
+    @@map("recipe_run_steps")
+  }
+
+  model RefreshToken {
+    id           String                        @id @onCreate(cuid(2))
+    deviceId     String
+    tokenHash    String
+    jti          String
+    status       pg.enum(RefreshTokenStatus)   @default("ACTIVE")
+    expiresAt    DateTime(storage: timestamp)
+    usedAt       DateTime(storage: timestamp)?
+    replacedById String?
+    createdAt    DateTime(storage: timestamp)  @default(now()) @onCreate(now())
+    lastUsedIp   String?
+    device       Device                        @relation(fields: [deviceId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "refresh_tokens_deviceId_status_idx")
+    replacedBy   RefreshToken?                 @relation(name: "RefreshToken_replacedBy", fields: [replacedById], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
+    ancestors    RefreshToken[]                @relation(name: "RefreshToken_replacedBy")
+
+    @@index([tokenHash], map: "refresh_tokens_tokenHash_key", unique: true)
+    @@index([jti], map: "refresh_tokens_jti_key", unique: true)
+    @@index([deviceId, status], map: "refresh_tokens_deviceId_status_idx")
+    @@index([expiresAt], map: "refresh_tokens_expiresAt_idx")
+    @@map("refresh_tokens")
+  }
+
+  model ScheduledCommand {
+    id                    String                          @id @onCreate(cuid(2))
+    userId                String
+    /// Null for PROMPT routines: they go to a runner, not to a paired device.
+    deviceId              String?
+    name                  String
+    kind                  pg.enum(ScheduledCommandKind)   @default("COMMAND")
+    /// The shell command, or the agent prompt for a PROMPT routine.
+    command               String
+    model                 String?
+    repoRef               String?
+    runnerLabels          String[]                      @default([])
+    workingDir            String?
+    intervalMinutes       Int
+    /// F099: five-field cron read in UTC (PROMPT routines). When set it decides
+    /// `nextRunAt` and `intervalMinutes` is an unused placeholder.
+    cron                  String?
+    /// F099: when true a signed webhook can fire this PROMPT routine now. Off by
+    /// default, so no existing routine gains a public entry point.
+    webhookEnabled        Boolean                         @default(false)
+    /// F099: the webhook secret is derived from this, never stored; bumping it
+    /// retires the previous secret.
+    webhookSecretVersion  Int                             @default(0)
+    /// F099 step 2: when true a webhook-fired run also receives this routine's secrets.
+    /// Off by default: the owner opts in, because the webhook is a public entry point.
+    webhookSecretsEnabled Boolean                         @default(false)
+    status                pg.enum(ScheduledCommandStatus) @default("ENABLED")
+    lastRunAt             DateTime(storage: timestamp)?
+    lastCommandId         String?
+    nextRunAt             DateTime(storage: timestamp)
+    createdAt             DateTime(storage: timestamp)    @default(now()) @onCreate(now())
+    updatedAt             DateTime(storage: timestamp)    @onCreate(now()) @onUpdate(now())
+    secrets               RoutineSecret[]
+    device                Device?                         @relation(fields: [deviceId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "scheduled_commands_deviceId_status_idx")
+
+    @@index([deviceId, status], map: "scheduled_commands_deviceId_status_idx")
+    @@index([nextRunAt, status], map: "scheduled_commands_nextRunAt_status_idx")
+    @@map("scheduled_commands")
+  }
+
+  /// F099 step 2: a secret one routine can read. Only ciphertext is stored (AES-256-GCM, the
+  /// service ENCRYPTION_KEY, per-row random nonce). The additional authenticated data binds
+  /// routineId + userId + name, so a row copied to another routine fails to decrypt.
+  model RoutineSecret {
+    id         String                       @id @onCreate(cuid(2))
+    routineId  String
+    userId     String
+    name       String
+    ciphertext String
+    createdAt  DateTime(storage: timestamp) @default(now()) @onCreate(now())
+    updatedAt  DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now())
+    routine    ScheduledCommand             @relation(fields: [routineId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "routine_secrets_routineId_name_key")
+
+    @@index([routineId, name], map: "routine_secrets_routineId_name_key", unique: true)
+    @@index([userId], map: "routine_secrets_userId_idx")
+    @@map("routine_secrets")
+  }
+
+  /// F100: a runner's own credential, separate from the user's token. Only the
+  /// SHA-256 of the token is stored; the token is shown once at issue or rotation.
+  model RunnerCredential {
+    id          String                        @id @onCreate(cuid(2))
+    sessionId   String
+    userId      String
+    tokenHash   String
+    tokenPrefix String
+    issuedAt    DateTime(storage: timestamp)  @default(now()) @onCreate(now())
+    rotatedAt   DateTime(storage: timestamp)?
+    revokedAt   DateTime(storage: timestamp)?
+    lastUsedAt  DateTime(storage: timestamp)?
+    session     AgentSession                  @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([sessionId], map: "runner_credentials_sessionId_key", unique: true)
+    @@index([tokenHash], map: "runner_credentials_tokenHash_key", unique: true)
+    @@index([userId], map: "runner_credentials_userId_idx")
+    @@map("runner_credentials")
+  }
+
+  model TerminalCommand {
+    id               String                         @id @onCreate(cuid(2))
+    sessionId        String
+    userId           String
+    command          String
+    workingDir       String?
+    /// F099: PROMPT jobs carry the prompt in `command`, plus model and repository.
+    kind             pg.enum(TerminalCommandKind)   @default("SHELL")
+    model            String?
+    repoRef          String?
+    status           pg.enum(TerminalCommandStatus) @default("PENDING_APPROVAL")
+    riskScore        Int                            @default(0)
+    riskLabel        pg.enum(RiskLabel)             @default("LOW")
+    matchedPolicyId  String?
+    riskReasons      String?
+    autoApproved     Boolean                        @default(false)
+    blockedByPolicy  Boolean                        @default(false)
+    stdout           String?
+    stderr           String?
+    exitCode         Int?
+    approvedAt       DateTime(storage: timestamp)?
+    rejectedAt       DateTime(storage: timestamp)?
+    startedAt        DateTime(storage: timestamp)?
+    completedAt      DateTime(storage: timestamp)?
+    cancelledAt      DateTime(storage: timestamp)?
+    cancelRequested  Boolean                        @default(false)
+    rejectionReason  String?
+    /// F099 step 2: the routine a PROMPT job came from, and what fired it (SCHEDULE, MANUAL, WEBHOOK).
+    /// Together they decide, at claim time, whether the runner is handed the routine's secrets.
+    routineId        String?
+    routineRunSource String?
+    timeoutSeconds   Int                            @default(300)
+    requestedAt      DateTime(storage: timestamp)   @default(now()) @onCreate(now())
+    expiresAt        DateTime(storage: timestamp)
+    createdAt        DateTime(storage: timestamp)   @default(now()) @onCreate(now())
+    updatedAt        DateTime(storage: timestamp)   @onCreate(now()) @onUpdate(now())
+    session          AgentSession                   @relation(fields: [sessionId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "terminal_commands_sessionId_status_idx")
+    matchedPolicy    AccessPolicy?                  @relation(fields: [matchedPolicyId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+    @@index([sessionId, status], map: "terminal_commands_sessionId_status_idx")
+    @@index([userId, status], map: "terminal_commands_userId_status_idx")
+    @@index([matchedPolicyId], map: "terminal_commands_matchedPolicyId_idx")
+    @@map("terminal_commands")
+  }
+
+  /// Admin-tunable settings of this service (rule 76, ADR-295, ADR-300). The boot seeder inserts the
+  /// registry defaults with ON CONFLICT DO NOTHING; an admin's value is never overwritten. The actor is
+  /// an opaque auth-service user id with no foreign key.
+  model TunableSetting {
+    id              String                                @id @onCreate(cuid(2))
+    key             String(storage: varchar, length: 128)
+    value           String
+    version         Int                                   @default(1)
+    defaultHash     String(storage: varchar, length: 64)? @map("default_hash")
+    updatedAt       DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    updatedByUserId String?                               @map("updated_by_user_id")
+
+    @@index([key], map: "tunable_settings_key_key", unique: true)
+    @@map("tunable_settings")
+  }
+
+  /// Append-only: one row per admin change or reset, written in the change's own transaction.
+  model TunableSettingHistory {
+    id          String                                @id @onCreate(cuid(2))
+    key         String(storage: varchar, length: 128)
+    action      String(storage: varchar, length: 16)
+    oldValue    String?                               @map("old_value")
+    newValue    String?                               @map("new_value")
+    version     Int
+    reason      String(storage: varchar, length: 500)
+    actorUserId String?                               @map("actor_user_id")
+    createdAt   DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @map("created_at")
+
+    @@index([key, createdAt], map: "tunable_setting_history_key_created_at_idx")
+    @@index([actorUserId], map: "tunable_setting_history_actor_user_id_idx")
+    @@map("tunable_setting_history")
+  }
+
+  native_enum AgentSessionStatus {
+    CONNECTED = "CONNECTED"
+    DISCONNECTED = "DISCONNECTED"
+    EXPIRED = "EXPIRED"
+  }
+
+  native_enum TerminalCommandStatus {
+    PENDING_APPROVAL = "PENDING_APPROVAL"
+    APPROVED = "APPROVED"
+    REJECTED = "REJECTED"
+    EXECUTING = "EXECUTING"
+    EXECUTED = "EXECUTED"
+    FAILED = "FAILED"
+    EXPIRED = "EXPIRED"
+    CANCELLED = "CANCELLED"
+  }
+
+  native_enum FileEventType {
+    CREATED = "CREATED"
+    MODIFIED = "MODIFIED"
+    DELETED = "DELETED"
+    RENAMED = "RENAMED"
+  }
+
+  native_enum DeviceStatus {
+    ACTIVE = "ACTIVE"
+    REVOKED = "REVOKED"
+  }
+
+  native_enum RefreshTokenStatus {
+    ACTIVE = "ACTIVE"
+    USED = "USED"
+    REVOKED = "REVOKED"
+  }
+
+  native_enum PairingStatus {
+    PENDING = "PENDING"
+    APPROVED = "APPROVED"
+    DENIED = "DENIED"
+    EXPIRED = "EXPIRED"
+    CONSUMED = "CONSUMED"
+  }
+
+  native_enum DeviceCodeStatus {
+    PENDING = "PENDING"
+    APPROVED = "APPROVED"
+    DENIED = "DENIED"
+    EXPIRED = "EXPIRED"
+    CONSUMED = "CONSUMED"
+  }
+
+  native_enum PolicyKind {
+    ALLOW = "ALLOW"
+    DENY = "DENY"
+    AUTO_APPROVE = "AUTO_APPROVE"
+  }
+
+  native_enum RiskLabel {
+    LOW = "LOW"
+    MEDIUM = "MEDIUM"
+    HIGH = "HIGH"
+    CRITICAL = "CRITICAL"
+  }
+
+  native_enum ScheduledCommandStatus {
+    ENABLED = "ENABLED"
+    PAUSED = "PAUSED"
+    DISABLED = "DISABLED"
+  }
+
+  /// F099: COMMAND runs a shell command on a paired device; PROMPT runs an agent
+  /// prompt on an online registered runner whose labels match.
+  native_enum ScheduledCommandKind {
+    COMMAND = "COMMAND"
+    PROMPT = "PROMPT"
+  }
+
+  /// F099: SHELL is a command line; PROMPT is an agent prompt a runner executes
+  /// through the headless SDK under its own local approval policy.
+  native_enum TerminalCommandKind {
+    SHELL = "SHELL"
+    PROMPT = "PROMPT"
+  }
+
+  // === Capability Framework (Stream 10 — flagship) ===
+  //
+  // Generalises the existing terminal-command approval flow into a unified
+  // Capability layer that every later stream (filesystem, process, browser,
+  // screen, clipboard, application, audio, recipe step) plugs into.
+  // Existing TerminalCommand flow stays for back-compat; under dual-write
+  // every new TerminalCommand also creates a CapabilityInvocation row whose
+  // `metadata.legacyTerminalCommandId` references it.
+  native_enum CapabilityClass {
+    TERMINAL = "TERMINAL"
+    FILESYSTEM = "FILESYSTEM"
+    PROCESS = "PROCESS"
+    BROWSER = "BROWSER"
+    SCREEN = "SCREEN"
+    CLIPBOARD = "CLIPBOARD"
+    NOTIFICATION = "NOTIFICATION"
+    APPLICATION = "APPLICATION"
+    AUDIO = "AUDIO"
+    SYSTEM = "SYSTEM"
+    RECIPE_STEP = "RECIPE_STEP"
+  }
+
+  native_enum CapabilityOperation {
+    // Generic + per-class subsets used. Names line up with the per-class
+    // capability provider operation files in agent-cli/src/capability-providers/.
+    READ = "READ"
+    WRITE = "WRITE"
+    APPEND = "APPEND"
+    MOVE = "MOVE"
+    DELETE = "DELETE"
+    LIST = "LIST"
+    STAT = "STAT"
+    WATCH = "WATCH"
+    SEARCH = "SEARCH"
+    DIFF = "DIFF"
+    MKDIR = "MKDIR"
+    SPAWN = "SPAWN"
+    KILL = "KILL"
+    SIGNAL = "SIGNAL"
+    SET_ENV = "SET_ENV"
+    TAIL_OUTPUT = "TAIL_OUTPUT"
+    OPEN = "OPEN"
+    NAVIGATE = "NAVIGATE"
+    CLICK = "CLICK"
+    FILL = "FILL"
+    SCROLL = "SCROLL"
+    SCREENSHOT = "SCREENSHOT"
+    EXTRACT_TEXT = "EXTRACT_TEXT"
+    UPLOAD_FILE = "UPLOAD_FILE"
+    DOWNLOAD = "DOWNLOAD"
+    NETWORK_TRACE = "NETWORK_TRACE"
+    INTERCEPT = "INTERCEPT"
+    COOKIE_READ = "COOKIE_READ"
+    COOKIE_CLEAR = "COOKIE_CLEAR"
+    SESSION_SAVE = "SESSION_SAVE"
+    SESSION_RESTORE = "SESSION_RESTORE"
+    CAPTURE_FULL = "CAPTURE_FULL"
+    CAPTURE_REGION = "CAPTURE_REGION"
+    CAPTURE_WINDOW = "CAPTURE_WINDOW"
+    OCR = "OCR"
+    COLOR_PICK = "COLOR_PICK"
+    FIND_IMAGE = "FIND_IMAGE"
+    RECORD_VIDEO = "RECORD_VIDEO"
+    COMPARE_REGIONS = "COMPARE_REGIONS"
+    GET_TEXT = "GET_TEXT"
+    SET_TEXT = "SET_TEXT"
+    GET_IMAGE = "GET_IMAGE"
+    PUSH = "PUSH"
+    POP = "POP"
+    HISTORY = "HISTORY"
+    SHOW_TOAST = "SHOW_TOAST"
+    SHOW_MODAL = "SHOW_MODAL"
+    SHOW_TRAY = "SHOW_TRAY"
+    LAUNCH = "LAUNCH"
+    ACTIVATE = "ACTIVATE"
+    QUIT = "QUIT"
+    LIST_RUNNING = "LIST_RUNNING"
+    LIST_INSTALLED = "LIST_INSTALLED"
+    SEND_KEYSTROKE = "SEND_KEYSTROKE"
+    CLICK_ELEMENT = "CLICK_ELEMENT"
+    READ_ELEMENT = "READ_ELEMENT"
+    FIND_WINDOW = "FIND_WINDOW"
+    TRANSCRIBE_FILE = "TRANSCRIBE_FILE"
+    TRANSCRIBE_MIC = "TRANSCRIBE_MIC"
+    SYNTHESISE = "SYNTHESISE"
+    PLAY = "PLAY"
+    RECORD = "RECORD"
+    NETWORK_INFO = "NETWORK_INFO"
+    DISK_USAGE = "DISK_USAGE"
+    TIMEZONE = "TIMEZONE"
+    LOCK = "LOCK"
+    SUSPEND = "SUSPEND"
+    COMPOSITE = "COMPOSITE"
+  }
+
+  native_enum CapabilityBlastRadius {
+    NONE = "NONE"
+    SINGLE_RESOURCE = "SINGLE_RESOURCE"
+    MANY_RESOURCES = "MANY_RESOURCES"
+    USER_SCOPE = "USER_SCOPE"
+    SYSTEM_SCOPE = "SYSTEM_SCOPE"
+    EXTERNAL = "EXTERNAL"
+  }
+
+  native_enum CapabilityReversibility {
+    REVERSIBLE = "REVERSIBLE"
+    COMPENSATABLE = "COMPENSATABLE"
+    IRREVERSIBLE = "IRREVERSIBLE"
+  }
+
+  native_enum CapabilityInvocationStatus {
+    PENDING_APPROVAL = "PENDING_APPROVAL"
+    AUTO_APPROVED = "AUTO_APPROVED"
+    APPROVED = "APPROVED"
+    EXECUTING = "EXECUTING"
+    EXECUTED = "EXECUTED"
+    FAILED = "FAILED"
+    REJECTED = "REJECTED"
+    EXPIRED = "EXPIRED"
+    CANCELLED = "CANCELLED"
+    ROLLED_BACK = "ROLLED_BACK"
+    ROLLBACK_FAILED = "ROLLBACK_FAILED"
+    DENIED = "DENIED"
+  }
+
+  native_enum RecipeRunStatus {
+    PENDING = "PENDING"
+    RUNNING = "RUNNING"
+    SUCCEEDED = "SUCCEEDED"
+    FAILED = "FAILED"
+    CANCELLED = "CANCELLED"
+    TIMED_OUT = "TIMED_OUT"
+  }
+
+  native_enum RecipeRunStepStatus {
+    PENDING = "PENDING"
+    RUNNING = "RUNNING"
+    SUCCEEDED = "SUCCEEDED"
+    FAILED = "FAILED"
+    SKIPPED = "SKIPPED"
+  }
+
+  // Stream 40 — fleet admin
+  native_enum OrganizationRole {
+    OWNER = "OWNER"
+    ADMIN = "ADMIN"
+    MEMBER = "MEMBER"
+  }
+
+  // V2 Stream 05 — activity-driven suggestion lifecycle
+  native_enum AgentSuggestionStatus {
+    PENDING = "PENDING"
+    ACCEPTED = "ACCEPTED"
+    DISMISSED = "DISMISSED"
+    EXPIRED = "EXPIRED"
+  }
+
+  // Stream 42 — marketplace
+  native_enum MarketplaceListingStatus {
+    DRAFT = "DRAFT"
+    PUBLISHED = "PUBLISHED"
+    HIDDEN = "HIDDEN"
+    REMOVED = "REMOVED"
+  }
+}

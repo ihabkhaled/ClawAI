@@ -11,6 +11,7 @@ import {
 
 import { createLoadedSettingsReader } from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { SubscriptionLifecycleService } from '../subscription-lifecycle.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const at = (iso: string): number => Date.parse(iso);
 
@@ -55,13 +56,13 @@ describe('paid period on subscription events', () => {
     tx = {
       subscription,
       checkoutSession: {
-        update: vi.fn(),
+        update: vi.fn().mockResolvedValue({ id: 'session-1' }),
         updateMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
     };
     outbox = { enqueue: vi.fn() };
     service = new SubscriptionLifecycleService(
-      { $transaction: (run: (client: unknown) => unknown) => run(tx) } as never,
+      prismaDouble({ $transaction: (run: (client: unknown) => unknown) => run(tx) }),
       outbox as never,
       {
         recordCharge: vi.fn().mockResolvedValue({ transactionId: 't', invoiceNumber: 'i' }),

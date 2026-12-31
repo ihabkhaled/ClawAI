@@ -1,7 +1,8 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { DeviceAuthorizationRepository } from '../device-authorization.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('DeviceAuthorizationRepository', () => {
   let repository: DeviceAuthorizationRepository;
@@ -24,7 +25,10 @@ describe('DeviceAuthorizationRepository', () => {
       },
     };
     const module: TestingModule = await Test.createTestingModule({
-      providers: [DeviceAuthorizationRepository, { provide: PrismaService, useValue: prisma }],
+      providers: [
+        DeviceAuthorizationRepository,
+        { provide: PrismaService, useValue: prismaDouble(prisma) },
+      ],
     }).compile();
     repository = module.get(DeviceAuthorizationRepository);
   });

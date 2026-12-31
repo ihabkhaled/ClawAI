@@ -1,12 +1,14 @@
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable, Logger } from '@nestjs/common';
-import { type Prisma, type RouterProvider } from '../../../generated/prisma';
+import { type ModelDeploymentCreateInput, type RouterProvider } from '../../../generated/prisma';
+import type { PrismaSession } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { DISCOVERY_METADATA_SOURCE } from '../constants/model-discovery.constants';
 import {
   MODEL_IMPORT_CHUNK_SIZE,
   MODEL_IMPORT_TRANSACTION_TIMEOUT_MS,
 } from '../constants/model-import.constants';
-import { byProvider, inChunks, registryKey, toImportRow } from '../utilities/model-import.utility';
+import { inChunks, matchesKeys, registryKey, toImportRow } from '../utilities/model-import.utility';
 import type {
   AliasMatchCandidate,
   DiscoveredModel,
@@ -37,7 +39,7 @@ export class ModelDiscoveryRepository {
     const skipped = models.length - rows.length;
 
     // All or nothing: a failed import leaves the registry as it was.
-    const definitionsCreated = await this.prisma.$transaction(
+    const definitionsCreated = await this.prisma.transaction(
       async (tx) => {
         let discovered = 0;
         for (const chunk of inChunks(rows, MODEL_IMPORT_CHUNK_SIZE)) {
@@ -58,14 +60,15 @@ export class ModelDiscoveryRepository {
 
   /** Stores one chunk; returns the metadata source of each row's definition. */
   private async importChunk(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     rows: readonly ModelImportRow[],
   ): Promise<Array<string | undefined>> {
-    const keys = byProvider(rows.map((row) => row.definition));
-    const stored = await tx.routerModelRegistry.findMany({
-      where: { OR: keys },
-      select: { provider: true, modelKey: true },
-    });
+    const keys = rows.map((row) => row.definition);
+    const stored = await tx.orm.public.RouterModelRegistry.where((registry) =>
+      matchesKeys(registry, keys),
+    )
+      .select('provider', 'modelKey')
+      .all();
     const seen = new Set(stored.map(registryKey));
     const added: ModelImportRow['definition'][] = [];
     const listedAgain: ModelImportRow['definition'][] = [];
@@ -74,19 +77,19 @@ export class ModelDiscoveryRepository {
       (seen.has(key) ? listedAgain : added).push(definition);
       seen.add(key);
     }
-    if (added.length > 0) await tx.routerModelRegistry.createMany({ data: added });
+    if (added.length > 0) await tx.orm.public.RouterModelRegistry.createAndCount(added);
     // Never clobber curated or admin-edited metadata on a re-import.
     if (listedAgain.length > 0) {
-      await tx.routerModelRegistry.updateMany({
-        where: { OR: byProvider(listedAgain) },
-        data: { lastSyncedAt: new Date() },
-      });
+      await tx.orm.public.RouterModelRegistry.where((registry) =>
+        matchesKeys(registry, listedAgain),
+      ).updateAndCount({ lastSyncedAt: new Date() });
     }
 
-    const definitions = await tx.routerModelRegistry.findMany({
-      where: { OR: keys },
-      select: { id: true, provider: true, modelKey: true, metadataSource: true },
-    });
+    const definitions = await tx.orm.public.RouterModelRegistry.where((registry) =>
+      matchesKeys(registry, keys),
+    )
+      .select('id', 'provider', 'modelKey', 'metadataSource')
+      .all();
     const byKey = new Map(definitions.map((row) => [registryKey(row), row]));
     await this.importDeployments(
       tx,
@@ -99,15 +102,16 @@ export class ModelDiscoveryRepository {
   }
 
   private async importDeployments(
-    tx: Prisma.TransactionClient,
-    deployments: readonly Prisma.ModelDeploymentCreateManyInput[],
+    tx: PrismaSession,
+    deployments: readonly ModelDeploymentCreateInput[],
   ): Promise<void> {
-    const stored = await tx.modelDeployment.findMany({
-      where: { deploymentKey: { in: deployments.map((row) => row.deploymentKey) } },
-      select: { deploymentKey: true },
-    });
+    const stored = await tx.orm.public.ModelDeployment.where((deployment) =>
+      deployment.deploymentKey.in(deployments.map((row) => row.deploymentKey)),
+    )
+      .select('deploymentKey')
+      .all();
     const seen = new Set(stored.map((row) => row.deploymentKey));
-    const added: Prisma.ModelDeploymentCreateManyInput[] = [];
+    const added: ModelDeploymentCreateInput[] = [];
     const listedAgain = new Map<string | null, string[]>();
     for (const row of deployments) {
       if (seen.has(row.deploymentKey)) {
@@ -118,20 +122,21 @@ export class ModelDiscoveryRepository {
         seen.add(row.deploymentKey);
       }
     }
-    if (added.length > 0) await tx.modelDeployment.createMany({ data: added });
+    if (added.length > 0) await tx.orm.public.ModelDeployment.createAndCount(added);
     for (const [runtimeProviderKey, deploymentKeys] of listedAgain) {
-      await tx.modelDeployment.updateMany({
-        where: { deploymentKey: { in: deploymentKeys } },
-        data: { runtimeProviderKey },
-      });
+      await tx.orm.public.ModelDeployment.where((deployment) =>
+        deployment.deploymentKey.in(deploymentKeys),
+      ).updateAndCount({ runtimeProviderKey });
     }
   }
 
   /** Deployments a chain alias may resolve to. */
   async findAliasCandidates(): Promise<AliasMatchCandidate[]> {
-    const rows = await this.prisma.modelDeployment.findMany({
-      select: { id: true, provider: true, providerModelId: true },
-    });
+    const rows = await this.prisma.orm.public.ModelDeployment.select(
+      'id',
+      'provider',
+      'providerModelId',
+    ).all();
     return rows.map((row) => ({
       deploymentId: row.id,
       provider: row.provider,
@@ -143,18 +148,20 @@ export class ModelDiscoveryRepository {
   async findUnresolvedChainEntries(): Promise<
     Array<{ id: string; order: number; provider: RouterProvider; modelAlias: string }>
   > {
-    return this.prisma.routerChainEntry.findMany({
-      where: { deploymentId: null },
-      select: { id: true, order: true, provider: true, modelAlias: true },
-      orderBy: { order: 'asc' },
-    });
+    return this.prisma.orm.public.RouterChainEntry.where({ deploymentId: null })
+      .select('id', 'order', 'provider', 'modelAlias')
+      .orderBy((entry) => entry.order.asc())
+      .all();
   }
 
   async linkChainEntry(entryId: string, deploymentId: string): Promise<void> {
-    await this.prisma.routerChainEntry.update({
-      where: { id: entryId },
-      data: { deploymentId, lastValidatedAt: new Date() },
-    });
+    requireRow(
+      await this.prisma.orm.public.RouterChainEntry.where({ id: entryId }).updateFirst({
+        deploymentId,
+        lastValidatedAt: new Date(),
+      }),
+      'RouterChainEntry',
+    );
   }
 
   /**
@@ -169,14 +176,11 @@ export class ModelDiscoveryRepository {
     if (deploymentIds.length === 0) {
       return 0;
     }
-    const result = await this.prisma.modelDeployment.updateMany({
-      where: { id: { in: [...deploymentIds] }, activationState: 'REQUIRES_VALIDATION' },
-      // lastHealthyAt is deliberately NOT set: discovery proves a model is
-      // LISTED, and no request has been made to this endpoint. Claiming health
-      // here would contradict this method's own contract and make an
-      // unreachable endpoint look recently verified.
-      data: { activationState: 'ACTIVE', lastValidatedAt: new Date() },
-    });
-    return result.count;
+    const result = await this.prisma.orm.public.ModelDeployment.where({
+      activationState: 'REQUIRES_VALIDATION',
+    })
+      .where((deployment) => deployment.id.in([...deploymentIds]))
+      .updateAndCount({ activationState: 'ACTIVE', lastValidatedAt: new Date() });
+    return result;
   }
 }

@@ -5,7 +5,7 @@ import { toSafeUser } from '../to-safe-user.utility';
 
 const NOW = new Date('2026-10-31T12:00:00.000Z');
 
-function row(overrides: Partial<User> = {}): User {
+function row(overrides: Partial<Record<keyof User, unknown>> = {}): User {
   return {
     id: 'u1',
     email: 'a@b.co',

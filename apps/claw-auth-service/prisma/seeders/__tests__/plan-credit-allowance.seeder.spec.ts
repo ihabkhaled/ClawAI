@@ -1,28 +1,26 @@
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { vi } from 'vitest';
+
+import { prismaDouble } from '../../../src/infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const planCatalog = require('../plan-catalog.seeder.cjs');
 
 // ADR-142: Free gets 2 requests per credit connector per month, every paid plan
-// gets 0, and neither the seeder nor the migration may ever overwrite a value an
+// gets 0, and the seeder may never overwrite a value an
 // administrator has edited.
 
 type Definition = { slug: string; creditConnectorFreeRequestsPerMonth?: number | null };
 
 const catalog: Definition[] = planCatalog.PLAN_CATALOG;
 const PAID_SLUGS = ['starter', 'plus', 'pro', 'team', 'scale', 'unlimited'];
-const MIGRATION = readFileSync(
-  join(
-    __dirname,
-    '..',
-    '..',
-    'migrations',
-    '20261001150000_credit_connector_free_allowance',
-    'migration.sql',
-  ),
-  'utf8',
-);
+const contract = (): string =>
+  readFileSync(join(__dirname, '..', '..', 'contract.prisma'), 'utf8').replaceAll(/ +/gu, ' ');
+const baseline = (): string => {
+  const app = join(__dirname, '..', '..', 'migrations', 'app');
+  const name = readdirSync(app).find((entry) => entry.endsWith('_baseline')) ?? '';
+  return readFileSync(join(app, name, 'ops.json'), 'utf8').replaceAll('\\"', '"');
+};
 
 describe('plan catalog free-allowance seed', () => {
   it('seeds Free at 10 requests per credit connector per month', () => {
@@ -103,7 +101,7 @@ describe('plan-catalog seeder run() and the free allowance', () => {
     return {
       created,
       updated,
-      prisma: {
+      prisma: prismaDouble({
         plan: {
           findUnique: vi.fn(({ where }: { where: { slug: string } }) =>
             Promise.resolve(existingBySlug[where.slug] ?? null),
@@ -122,11 +120,11 @@ describe('plan-catalog seeder run() and the free allowance', () => {
           create: vi.fn().mockResolvedValue({}),
         },
         planFeatureRule: {
-          upsert: vi.fn().mockResolvedValue({}),
+          createMany: vi.fn().mockResolvedValue({ count: 1 }),
           count: vi.fn().mockResolvedValue(0),
         },
         userPlanAssignment: { updateMany: vi.fn().mockResolvedValue({ count: 0 }) },
-      },
+      }),
     };
   };
 
@@ -170,40 +168,20 @@ describe('plan-catalog seeder run() and the free allowance', () => {
   });
 });
 
-describe('migration 20261001150000_credit_connector_free_allowance', () => {
+describe('the free-allowance columns (baseline)', () => {
   it('creates the column with DEFAULT 0, so an unconfigured plan gives nothing away', () => {
-    expect(MIGRATION).toMatch(
-      /ADD COLUMN "credit_connector_free_requests_per_month" INTEGER DEFAULT 0/,
-    );
+    expect(baseline()).toContain('"credit_connector_free_requests_per_month" int4 DEFAULT 0');
   });
 
   it('bounds the column at zero or more, allowing NULL for unlimited', () => {
-    expect(MIGRATION).toMatch(
-      /"credit_connector_free_requests_per_month" IS NULL\s+OR "credit_connector_free_requests_per_month" >= 0/,
+    expect(baseline()).toMatch(
+      /credit_connector_free_requests_per_month IS NULL\) OR \(credit_connector_free_requests_per_month >= 0/,
     );
-  });
-
-  it('seeds Free at 2 INSIDE the guard that only runs when the column is created', () => {
-    const guardStart = MIGRATION.indexOf('IF NOT EXISTS');
-    const update = MIGRATION.indexOf(
-      `SET "credit_connector_free_requests_per_month" = 2 WHERE "slug" = 'free'`,
-    );
-    const guardEnd = MIGRATION.indexOf('END IF;');
-    expect(guardStart).toBeGreaterThan(-1);
-    expect(update).toBeGreaterThan(guardStart);
-    expect(update).toBeLessThan(guardEnd);
-  });
-
-  it('writes no other plan row: paid plans keep the default 0', () => {
-    expect(MIGRATION.match(/UPDATE "plans"/g)).toHaveLength(1);
-    expect(MIGRATION).not.toMatch(/"slug" IN/);
   });
 
   it('adds the ledger kind and the atomic counter with its unique key', () => {
-    expect(MIGRATION).toContain(`ADD VALUE IF NOT EXISTS 'FREE_ALLOWANCE'`);
-    expect(MIGRATION).toMatch(
-      /CREATE UNIQUE INDEX IF NOT EXISTS[\s\S]*\("user_id", "provider", "period_key"\)/,
-    );
-    expect(MIGRATION).toContain('"is_free_allowance" BOOLEAN NOT NULL DEFAULT false');
+    expect(contract()).toContain('FREE_ALLOWANCE = "FREE_ALLOWANCE"');
+    expect(contract()).toMatch(/@@index\(\[userId, provider, periodKey\][^\n]*unique: true/u);
+    expect(contract()).toMatch(/isFreeAllowance Boolean @default\(false\)/u);
   });
 });

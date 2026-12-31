@@ -42,7 +42,6 @@
     "apps/claw-thread-generation-service/src/modules/generation/constants/format-scan.constants.ts::FORMATTED_MAX_PARAGRAPH_WORDS": "110",
     "apps/claw-thread-generation-service/src/modules/generation/constants/format-scan.constants.ts::FORMATTED_MIN_SECTIONS": "2",
     "apps/claw-thread-generation-service/src/modules/generation/constants/format-scan.constants.ts::HEADING_MAX_LEVEL": "6",
-    "apps/claw-thread-generation-service/src/modules/generation/constants/generation-job-select.constants.ts::UNREPORTED_FAILURE_SELECT.attempts.take": "1",
     "apps/claw-thread-generation-service/src/modules/generation/constants/generation.constants.ts::BUDGET_CLOSE_BASE_DELAY_MS": "15000",
     "apps/claw-thread-generation-service/src/modules/generation/constants/generation.constants.ts::BUDGET_CLOSE_MAX_ATTEMPTS": "8",
     "apps/claw-thread-generation-service/src/modules/generation/constants/generation.constants.ts::BUDGET_CLOSE_MAX_DELAY_MS": "1800000",

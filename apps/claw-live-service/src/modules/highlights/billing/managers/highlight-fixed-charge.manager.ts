@@ -1,6 +1,7 @@
 import { Injectable, Logger } from '@nestjs/common';
 import type { PaygHold } from '@claw/shared-entitlements';
 import { HighlightErrorCode, HighlightPauseReason } from '@claw/shared-types';
+import { isUniqueViolation } from '@claw/shared-utilities';
 
 import { HighlightSpendKind, type HighlightUsageCharge } from '../../../../generated/prisma';
 import { HighlightLeaseLostError } from '../../contracts/errors/highlight-lease-lost.error';
@@ -31,7 +32,6 @@ import {
   highlightDueMicroUsd,
 } from '../utilities/highlight-fixed-charge.utility';
 import { highlightHoldHandle } from '../utilities/highlight-hold.utility';
-import { isHighlightUniqueViolation } from '../utilities/highlight-prisma-error.utility';
 import { HighlightFixedHoldManager } from './highlight-fixed-hold.manager';
 import { HighlightSpendManager } from './highlight-spend.manager';
 
@@ -296,7 +296,7 @@ export class HighlightFixedChargeManager {
     error: unknown,
   ): Promise<HighlightFixedCommitKind> {
     const row = await this.repository.findCharge(entry.idempotencyKey);
-    if (row === null || (isHighlightUniqueViolation(error) && row.jobId !== entry.jobId)) {
+    if (row === null || (isUniqueViolation(error) && row.jobId !== entry.jobId)) {
       await this.abandon(ticket, hold);
       throw error;
     }

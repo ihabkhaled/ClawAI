@@ -98,6 +98,3 @@ export const VIDEO_REFUND_REASON_NO_VIDEO = 'NO_VIDEO';
 
 // invariant(export): bump when the shape of the user data export changes.
 export const VIDEO_PROJECT_EXPORT_VERSION = 1;
-
-// invariant(structure): every read of a project loads its shots in their order.
-export const SHOTS_IN_ORDER = { shots: { orderBy: { position: 'asc' as const } } };

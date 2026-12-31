@@ -3,7 +3,11 @@ import { Injectable } from '@nestjs/common';
 import { EntityNotFoundException } from '../../../common/errors/entity-not-found.exception';
 import { toInputJson } from '../../../common/utilities/prisma-json.utility';
 import { FetchStrategyConfigRepository } from '../repositories/fetch-strategy-config.repository';
-import type { FetchStrategyConfig, FetchStrategyKind, Prisma } from '../../../generated/prisma';
+import type {
+  FetchStrategyConfig,
+  FetchStrategyConfigUpdateInput,
+  FetchStrategyKind,
+} from '../../../generated/prisma';
 import type { UpdateFetchStrategyDto } from '../dto/update-fetch-strategy.dto';
 
 /**
@@ -25,7 +29,7 @@ export class FetchStrategyStatusService {
     if (existing === null) {
       throw new EntityNotFoundException('FetchStrategyConfig', kind);
     }
-    const data: Prisma.FetchStrategyConfigUpdateInput = {
+    const data: FetchStrategyConfigUpdateInput = {
       enabled: dto.enabled,
       tier: dto.tier,
       timeoutMs: dto.timeoutMs,

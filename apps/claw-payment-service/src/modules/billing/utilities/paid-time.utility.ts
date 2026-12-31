@@ -1,4 +1,5 @@
-import { CheckoutSessionPurpose, type Prisma } from '../../../generated/prisma';
+import { CheckoutSessionPurpose } from '../../../generated/prisma';
+import { type PrismaModels, type PrismaSession } from '../../../generated/prisma/client';
 import { type PaidTimeHolder } from '../types/paid-time.types';
 
 // Whether the row holding a user's `uniqueActiveKey` stands in the way of a new purchase.
@@ -16,13 +17,16 @@ export function holdsPaidTime(holder: PaidTimeHolder, nowMs: number): boolean {
 }
 
 // The same rule as a filter: the row holding the key, only if `holdsPaidTime` is false for it.
-export function paidTimeOverWhere(userId: string, now: Date): Prisma.SubscriptionWhereInput {
-  return {
+export function paidTimeOverSubscription(
+  orm: PrismaSession['orm'],
+  userId: string,
+  now: Date,
+): ReturnType<PrismaModels['Subscription']['where']> {
+  return orm.public.Subscription.where({
     uniqueActiveKey: userId,
-    currentPeriodEnd: { lte: now },
     encryptedGatewaySubscriptionId: null,
     gatewaySubscriptionLookupHash: null,
-  };
+  }).where((subscription) => subscription.currentPeriodEnd.lte(now));
 }
 
 // A NEW purchase while another subscription still has paid time: the database would refuse the

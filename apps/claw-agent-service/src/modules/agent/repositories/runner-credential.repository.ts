@@ -1,3 +1,5 @@
+import { and } from '@prisma/orm-postgres/orm-client';
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { AgentSessionStatus } from '../../../common/enums/agent-session-status.enum';
@@ -18,8 +20,11 @@ export class RunnerCredentialRepository {
     tokenHash: string,
     tokenPrefix: string,
   ): Promise<void> {
-    await this.prisma.runnerCredential.create({
-      data: { session: { connect: { id: sessionId } }, userId, tokenHash, tokenPrefix },
+    await this.prisma.orm.public.RunnerCredential.create({
+      sessionId,
+      userId,
+      tokenHash,
+      tokenPrefix,
     });
   }
 
@@ -35,18 +40,18 @@ export class RunnerCredentialRepository {
     tokenHash: string,
     tokenPrefix: string,
   ): Promise<void> {
-    await this.prisma.runnerCredential.upsert({
-      where: { sessionId },
+    await this.prisma.orm.public.RunnerCredential.upsert({
+      create: { sessionId, userId, tokenHash, tokenPrefix },
       update: { tokenHash, tokenPrefix, rotatedAt: new Date(), revokedAt: null },
-      create: { session: { connect: { id: sessionId } }, userId, tokenHash, tokenPrefix },
+      conflictOn: ['sessionId'],
     });
   }
 
   async revoke(sessionId: string): Promise<void> {
-    await this.prisma.runnerCredential.updateMany({
-      where: { sessionId, revokedAt: null },
-      data: { revokedAt: new Date() },
-    });
+    await this.prisma.orm.public.RunnerCredential.where({
+      sessionId,
+      revokedAt: null,
+    }).updateAndCount({ revokedAt: new Date() });
   }
 
   /**
@@ -55,24 +60,25 @@ export class RunnerCredentialRepository {
    * so its heartbeat can bring it back; claiming checks freshness separately.
    */
   async findActiveByHash(tokenHash: string): Promise<RunnerCredentialIdentity | null> {
-    const row = await this.prisma.runnerCredential.findFirst({
-      where: {
-        tokenHash,
-        revokedAt: null,
-        session: {
-          status: { not: AgentSessionStatus.DISCONNECTED },
-          metadata: { path: ['kind'], equals: RUNNER_METADATA_KIND },
-        },
-      },
-      select: { sessionId: true, userId: true },
-    });
-    return row;
+    return this.prisma.orm.public.RunnerCredential.where({ tokenHash, revokedAt: null })
+      .where((credential, { fns }) =>
+        credential.session.some((session) =>
+          and(
+            session.status.neq(AgentSessionStatus.DISCONNECTED),
+            fns.raw`${session.metadata} ->> 'kind' = ${RUNNER_METADATA_KIND}`.returns('pg/bool@1'),
+          ),
+        ),
+      )
+      .select('sessionId', 'userId')
+      .first();
   }
 
   async touch(sessionId: string): Promise<void> {
-    await this.prisma.runnerCredential.update({
-      where: { sessionId },
-      data: { lastUsedAt: new Date() },
-    });
+    requireRow(
+      await this.prisma.orm.public.RunnerCredential.where({ sessionId }).updateFirst({
+        lastUsedAt: new Date(),
+      }),
+      'RunnerCredential',
+    );
   }
 }

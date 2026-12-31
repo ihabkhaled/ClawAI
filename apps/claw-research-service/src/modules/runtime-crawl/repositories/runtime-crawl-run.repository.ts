@@ -1,33 +1,41 @@
+import { and, or } from '@prisma/orm-postgres/orm-client';
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 
 import { withoutNulDeep } from '../../../common/utilities/without-nul.utility';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
-import { type Prisma, type RuntimeCrawlRun, RuntimeCrawlStatus } from '../../../generated/prisma';
+import {
+  type RuntimeCrawlRun,
+  type RuntimeCrawlRunCreateInput,
+  type RuntimeCrawlRunUpdateInput,
+  RuntimeCrawlStatus,
+} from '../../../generated/prisma';
 import type { RuntimeCrawlUsageSnapshot } from '../types/runtime-crawl.types';
 
 @Injectable()
 export class RuntimeCrawlRunRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(data: Prisma.RuntimeCrawlRunCreateInput): Promise<RuntimeCrawlRun> {
-    return this.prisma.runtimeCrawlRun.create({ data: withoutNulDeep(data) });
+  async create(data: RuntimeCrawlRunCreateInput): Promise<RuntimeCrawlRun> {
+    return this.prisma.orm.public.RuntimeCrawlRun.create(withoutNulDeep(data));
   }
 
-  async update(id: string, data: Prisma.RuntimeCrawlRunUpdateInput): Promise<RuntimeCrawlRun> {
-    return this.prisma.runtimeCrawlRun.update({ where: { id }, data: withoutNulDeep(data) });
+  async update(id: string, data: RuntimeCrawlRunUpdateInput): Promise<RuntimeCrawlRun> {
+    return this.prisma.orm.public.RuntimeCrawlRun.where({ id })
+      .updateFirst(withoutNulDeep(data))
+      .then((row) => requireRow(row, 'RuntimeCrawlRun'));
   }
 
   /** Owner-scoped: another user's id finds nothing. */
   async findOwned(id: string, userId: string): Promise<RuntimeCrawlRun | null> {
-    return this.prisma.runtimeCrawlRun.findFirst({ where: { id, userId } });
+    return this.prisma.orm.public.RuntimeCrawlRun.where({ id, userId }).first();
   }
 
   async listByUser(userId: string, limit: number): Promise<RuntimeCrawlRun[]> {
-    return this.prisma.runtimeCrawlRun.findMany({
-      where: { userId },
-      orderBy: { startedAt: 'desc' },
-      take: limit,
-    });
+    return this.prisma.orm.public.RuntimeCrawlRun.where({ userId })
+      .orderBy((run) => run.startedAt.desc())
+      .limit(limit)
+      .all();
   }
 
   /**
@@ -40,10 +48,10 @@ export class RuntimeCrawlRunRepository {
     since: Date,
     staleBefore: Date,
   ): Promise<RuntimeCrawlUsageSnapshot> {
-    const rows = await this.prisma.runtimeCrawlRun.findMany({
-      where: { userId, startedAt: { gte: since } },
-      select: { status: true, startedAt: true, maxPages: true, pagesFetched: true },
-    });
+    const rows = await this.prisma.orm.public.RuntimeCrawlRun.where({ userId })
+      .where((run) => run.startedAt.gte(since))
+      .select('status', 'startedAt', 'maxPages', 'pagesFetched')
+      .all();
     const live = rows.filter(
       (row) => row.status !== RuntimeCrawlStatus.RUNNING || row.startedAt >= staleBefore,
     );
@@ -64,26 +72,27 @@ export class RuntimeCrawlRunRepository {
    * it started for a row that never recorded a completion.
    */
   async deleteFinishedBefore(cutoff: Date): Promise<number> {
-    const result = await this.prisma.runtimeCrawlRun.deleteMany({
-      where: {
-        status: { not: RuntimeCrawlStatus.RUNNING },
-        OR: [{ completedAt: { lt: cutoff } }, { completedAt: null, startedAt: { lt: cutoff } }],
-      },
-    });
-    return result.count;
+    const result = await this.prisma.orm.public.RuntimeCrawlRun.where((run) =>
+      and(
+        run.status.neq(RuntimeCrawlStatus.RUNNING),
+        or(run.completedAt.lt(cutoff), and(run.completedAt.isNull(), run.startedAt.lt(cutoff))),
+      ),
+    ).deleteAndCount();
+    return result;
   }
 
   /** Boot sweep: a RUNNING row that outlived its timeout died with its process. */
   async failStale(staleBefore: Date, errorCode: string, errorMessage: string): Promise<number> {
-    const result = await this.prisma.runtimeCrawlRun.updateMany({
-      where: { status: RuntimeCrawlStatus.RUNNING, startedAt: { lt: staleBefore } },
-      data: {
+    const result = await this.prisma.orm.public.RuntimeCrawlRun.where({
+      status: RuntimeCrawlStatus.RUNNING,
+    })
+      .where((run) => run.startedAt.lt(staleBefore))
+      .updateAndCount({
         status: RuntimeCrawlStatus.FAILED,
         errorCode,
         errorMessage,
         completedAt: new Date(),
-      },
-    });
-    return result.count;
+      });
+    return result;
   }
 }

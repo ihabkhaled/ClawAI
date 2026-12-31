@@ -1,6 +1,7 @@
 import { LiveCapability, LivePlatform, LiveSourceKind } from '../../../../generated/prisma';
 import { SourceUnsafeException } from '../../errors/source-unsafe.exception';
 import { SourcesService } from '../sources.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('SourcesService', () => {
   const guard = { assertSafe: vi.fn().mockResolvedValue(['93.184.216.34']) };
@@ -12,7 +13,7 @@ describe('SourcesService', () => {
   const recordedVideos = { probe: vi.fn().mockResolvedValue(null) };
   const shareLinks = { follow: vi.fn(async (resolution: unknown) => resolution) };
   const service = new SourcesService(
-    prisma as never,
+    prismaDouble(prisma),
     guard as never,
     fixtures as never,
     serverPull as never,
@@ -225,10 +226,8 @@ describe('SourcesService', () => {
     expect(prisma.liveStream.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
-          sourceIdentity_accessScope: {
-            sourceIdentity: resolution.sourceIdentity,
-            accessScope: 'PUBLIC',
-          },
+          sourceIdentity: resolution.sourceIdentity,
+          accessScope: 'PUBLIC',
         },
       }),
     );

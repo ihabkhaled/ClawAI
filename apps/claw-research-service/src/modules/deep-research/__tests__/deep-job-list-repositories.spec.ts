@@ -3,12 +3,9 @@ import { describe, expect, it, vi } from 'vitest';
 import { listDeepJobsSchema } from '../dto/deep-job-list.dto';
 import { ResearchJobListRepository } from '../repositories/research-job-list.repository';
 import { ResearchJobSourceViewRepository } from '../repositories/research-job-source-view.repository';
-import {
-  jobListConditions,
-  jobListCountSql,
-  jobListPageSql,
-} from '../utilities/deep-job-list-query.utility';
+import { jobListConditions, jobListCountSql, jobListPageSql } from './deep-sql-render';
 import { makeJob } from './deep-research-harness';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const parse = (input: Record<string, unknown>) => listDeepJobsSchema.parse(input);
 
@@ -129,7 +126,7 @@ describe('ResearchJobListRepository', () => {
         .mockResolvedValue([{ total: 42n }]),
       researchJob: { findMany: vi.fn().mockResolvedValue(rows) },
     };
-    return { prisma, repository: new ResearchJobListRepository(prisma as never) };
+    return { prisma, repository: new ResearchJobListRepository(prismaDouble(prisma)) };
   };
 
   it('returns the rows in the order of the ids and the window total', async () => {
@@ -173,7 +170,7 @@ describe('ResearchJobListRepository', () => {
       $queryRaw: vi.fn().mockResolvedValueOnce([]).mockResolvedValueOnce([]),
       researchJob: { findMany: vi.fn() },
     };
-    const repository = new ResearchJobListRepository(prisma as never);
+    const repository = new ResearchJobListRepository(prismaDouble(prisma));
     expect((await repository.listPage('u', parse({ page: '2' }))).total).toBe(0);
   });
 });
@@ -181,9 +178,9 @@ describe('ResearchJobListRepository', () => {
 describe('ResearchJobSourceViewRepository', () => {
   it("reads one job's sources, cited first, within the cap", async () => {
     const findMany = vi.fn().mockResolvedValue([]);
-    const repository = new ResearchJobSourceViewRepository({
-      researchJobSource: { findMany },
-    } as never);
+    const repository = new ResearchJobSourceViewRepository(
+      prismaDouble({ researchJobSource: { findMany } }),
+    );
     await repository.forDetail('job-1');
     const args = findMany.mock.calls[0]?.[0] as {
       where: unknown;

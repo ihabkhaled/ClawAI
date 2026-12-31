@@ -1,11 +1,12 @@
 import { GenerationJobsRepository } from '../generation-jobs.repository';
 import { repositoryDeps } from './support/repository-deps.helper';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 function build() {
   const updateMany = vi.fn().mockResolvedValue({ count: 1 });
   const prisma = { threadGenerationJob: { updateMany } };
   return {
-    repository: new GenerationJobsRepository(prisma as never, ...repositoryDeps()),
+    repository: new GenerationJobsRepository(prismaDouble(prisma), ...repositoryDeps()),
     updateMany,
   };
 }
@@ -68,9 +69,9 @@ describe('GenerationJobsRepository.findLastFailureCode', () => {
   it('reads the code of the newest failed step that has one', async () => {
     const findFirst = vi.fn().mockResolvedValue({ code: 'MODEL_IDLE_TIMEOUT' });
     const repository = new GenerationJobsRepository(
-      {
+      prismaDouble({
         threadGenerationStep: { findFirst },
-      } as never,
+      }),
       ...repositoryDeps(),
     );
 
@@ -84,9 +85,9 @@ describe('GenerationJobsRepository.findLastFailureCode', () => {
 
   it('is null when no failed step exists', async () => {
     const repository = new GenerationJobsRepository(
-      {
+      prismaDouble({
         threadGenerationStep: { findFirst: vi.fn().mockResolvedValue(null) },
-      } as never,
+      }),
       ...repositoryDeps(),
     );
 

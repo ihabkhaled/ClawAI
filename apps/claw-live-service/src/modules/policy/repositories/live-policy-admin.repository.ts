@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
+import type { LivePolicyVersionCreateInput } from '../../../generated/prisma';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { LIVE_POLICY_ACTIVE_KEY, LIVE_POLICY_LOCK_KEY } from '../constants/live-policy.constants';
 import type { StoredPolicyVersion } from '../types/live-policy-admin.types';
@@ -8,18 +9,20 @@ import type { StoredPolicyVersion } from '../types/live-policy-admin.types';
 export class LivePolicyAdminRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  listRecent(take: number): Promise<StoredPolicyVersion[]> {
-    return this.prisma.livePolicyVersion.findMany({ orderBy: { version: 'desc' }, take });
+  async listRecent(take: number): Promise<StoredPolicyVersion[]> {
+    return this.prisma.orm.public.LivePolicyVersion.orderBy((version) => version.version.desc())
+      .limit(take)
+      .all();
   }
 
   findActive(): Promise<StoredPolicyVersion | null> {
-    return this.prisma.livePolicyVersion.findUnique({
-      where: { activeKey: LIVE_POLICY_ACTIVE_KEY },
-    });
+    return this.prisma.orm.public.LivePolicyVersion.where({
+      activeKey: LIVE_POLICY_ACTIVE_KEY,
+    }).first();
   }
 
   findVersion(version: number): Promise<StoredPolicyVersion | null> {
-    return this.prisma.livePolicyVersion.findUnique({ where: { version } });
+    return this.prisma.orm.public.LivePolicyVersion.where({ version }).first();
   }
 
   /**
@@ -34,28 +37,32 @@ export class LivePolicyAdminRepository {
     createdBy: string | null,
     expectedActiveVersion: number | null = null,
   ): Promise<StoredPolicyVersion | null> {
-    return this.prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${LIVE_POLICY_LOCK_KEY}, 0))`;
+    return this.prisma.transaction(async (tx) => {
+      await tx.execute(
+        tx.raw.sql`SELECT pg_advisory_xact_lock(hashtextextended(${LIVE_POLICY_LOCK_KEY}, 0))`
+          .affectedCount()
+          .build(),
+      );
       if (expectedActiveVersion !== null) {
-        const active = await tx.livePolicyVersion.findUnique({
-          where: { activeKey: LIVE_POLICY_ACTIVE_KEY },
-          select: { version: true },
-        });
+        const active = await tx.orm.public.LivePolicyVersion.where({
+          activeKey: LIVE_POLICY_ACTIVE_KEY,
+        })
+          .select('version')
+          .first();
         if (active?.version !== expectedActiveVersion) return null;
       }
-      const latest = await tx.livePolicyVersion.aggregate({ _max: { version: true } });
-      await tx.livePolicyVersion.updateMany({
-        where: { activeKey: LIVE_POLICY_ACTIVE_KEY },
-        data: { activeKey: null },
-      });
-      return tx.livePolicyVersion.create({
-        data: {
-          version: (latest._max.version ?? 0) + 1,
-          activeKey: LIVE_POLICY_ACTIVE_KEY,
-          config: config as object,
-          note,
-          createdBy,
-        },
+      const latest = await tx.orm.public.LivePolicyVersion.aggregate((agg) => ({
+        maxVersion: agg.max('version'),
+      }));
+      await tx.orm.public.LivePolicyVersion.where({
+        activeKey: LIVE_POLICY_ACTIVE_KEY,
+      }).updateAndCount({ activeKey: null });
+      return tx.orm.public.LivePolicyVersion.create({
+        version: (latest.maxVersion ?? 0) + 1,
+        activeKey: LIVE_POLICY_ACTIVE_KEY,
+        config: config as LivePolicyVersionCreateInput['config'],
+        note,
+        createdBy,
       });
     });
   }

@@ -1,3 +1,4 @@
+import { and } from '@prisma/orm-postgres/orm-client';
 import { Injectable } from '@nestjs/common';
 import { ACCOUNT_WRITE_TRANSACTION_OPTIONS } from '../../../common/constants/account-write.constants';
 import {
@@ -24,11 +25,11 @@ export class DeletedAccountsRepository {
     if (event.userId === '') {
       return false;
     }
-    return this.prisma.$transaction(async (transaction) => {
+    return this.prisma.transaction(async (transaction) => {
       await lockAccountForDeletion(transaction, event.userId);
       const hash = accountHash(event.userId);
-      const { count } = await transaction.deletedAccount.createMany({
-        data: [
+      const count = await transaction.orm.public.DeletedAccount.createAndCount(
+        [
           {
             accountHash: hash,
             userId: event.userId,
@@ -36,48 +37,55 @@ export class DeletedAccountsRepository {
             deletedAt: new Date(event.deletedAt),
           },
         ],
-        skipDuplicates: true,
-      });
+        { onConflict: 'skip' },
+      );
       if (count > 0 || (event.round ?? 0) === 0) {
         return count > 0;
       }
-      const reopened = await transaction.deletedAccount.updateMany({
-        where: { accountHash: hash, purgedAt: { not: null } },
-        data: { userId: event.userId, purgedAt: null, attempts: 0, nextAttemptAt: new Date() },
-      });
-      return reopened.count > 0;
+      const reopened = await transaction.orm.public.DeletedAccount.where({ accountHash: hash })
+        .where((account) => account.purgedAt.isNotNull())
+        .updateAndCount({
+          userId: event.userId,
+          purgedAt: null,
+          attempts: 0,
+          nextAttemptAt: new Date(),
+        });
+      return reopened > 0;
     }, ACCOUNT_WRITE_TRANSACTION_OPTIONS);
   }
 
   /** The deletions to work on now, oldest first. */
   async findDue(now: Date, limit: number): Promise<DueAccountPurge[]> {
-    const rows = await this.prisma.deletedAccount.findMany({
-      where: { purgedAt: null, userId: { not: null }, nextAttemptAt: { lte: now } },
-      orderBy: { nextAttemptAt: 'asc' },
-      take: limit,
-    });
+    const rows = await this.prisma.orm.public.DeletedAccount.where({ purgedAt: null })
+      .where((account) => and(account.userId.isNotNull(), account.nextAttemptAt.lte(now)))
+      .orderBy((account) => account.nextAttemptAt.asc())
+      .limit(limit)
+      .all();
     return rows.flatMap((row) =>
       row.userId === null || row.userId === '' ? [] : [{ ...row, userId: row.userId }],
     );
   }
 
   async reschedule(hash: string, nextAttemptAt: Date, attempts: number): Promise<void> {
-    await this.prisma.deletedAccount.updateMany({
-      where: { accountHash: hash },
-      data: { nextAttemptAt, attempts },
+    await this.prisma.orm.public.DeletedAccount.where({ accountHash: hash }).updateAndCount({
+      nextAttemptAt,
+      attempts,
     });
   }
 
   /** The account was not deleted after all: forget the claim, so it can write again. */
   async discard(hash: string): Promise<void> {
-    await this.prisma.deletedAccount.deleteMany({ where: { accountHash: hash, purgedAt: null } });
+    await this.prisma.orm.public.DeletedAccount.where({
+      accountHash: hash,
+      purgedAt: null,
+    }).deleteAndCount();
   }
 
   /** Nothing is left: the user id goes, the hash stays so nothing can be made for it again. */
   async complete(hash: string, now: Date): Promise<void> {
-    await this.prisma.deletedAccount.updateMany({
-      where: { accountHash: hash },
-      data: { purgedAt: now, userId: null },
+    await this.prisma.orm.public.DeletedAccount.where({ accountHash: hash }).updateAndCount({
+      purgedAt: now,
+      userId: null,
     });
   }
 
@@ -91,13 +99,11 @@ export class DeletedAccountsRepository {
     if (userId === '') {
       return;
     }
-    await this.prisma.tunableSettingHistory.updateMany({
-      where: { actorUserId: userId },
-      data: { actorUserId: null },
-    });
-    await this.prisma.tunableSetting.updateMany({
-      where: { updatedByUserId: userId },
-      data: { updatedByUserId: null },
+    await this.prisma.orm.public.TunableSettingHistory.where({
+      actorUserId: userId,
+    }).updateAndCount({ actorUserId: null });
+    await this.prisma.orm.public.TunableSetting.where({ updatedByUserId: userId }).updateAndCount({
+      updatedByUserId: null,
     });
   }
 }

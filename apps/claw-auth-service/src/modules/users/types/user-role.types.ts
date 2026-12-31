@@ -1,4 +1,4 @@
-import { type Prisma, type User } from '../../../generated/prisma';
+import { type User, type UserCreateInput } from '../../../generated/prisma';
 import { type UserRole } from '../../../common/enums';
 import { type SessionTerminationReason } from '../../sessions/enums/session-termination-reason.enum';
 import { type RbacAuditRoleRef } from '../../roles/types/rbac-audit.types';
@@ -47,7 +47,7 @@ export type RoleChangeOutcome = {
 };
 
 export type RoleCreateInput = {
-  data: Omit<Prisma.UserUncheckedCreateInput, 'role' | 'roleId'>;
+  data: Omit<UserCreateInput, 'role' | 'roleId'>;
   selection: RoleSelection;
   decide: RoleDecision;
 };

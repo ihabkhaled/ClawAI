@@ -1,8 +1,8 @@
 #!/usr/bin/env node
 // A workspace build in one command: the native TypeScript 7 compiler, then finish-build
-// (Prisma copy and import rewriting). Replaces
-//   run-ts7.mjs -p tsconfig.build.json && copy-generated-prisma.mjs && tsc-alias -p tsconfig.build.json -f
-// which started four Node processes; this starts one, plus the compiler.
+// (import rewriting). Replaces
+//   run-ts7.mjs -p tsconfig.build.json && tsc-alias -p tsconfig.build.json -f
+// which started three Node processes; this starts one, plus the compiler.
 //
 // Usage (from a workspace folder): node ../../tools/typescript/build.mjs [-p tsconfig.build.json]
 import { finishBuild } from './finish-build.mjs';

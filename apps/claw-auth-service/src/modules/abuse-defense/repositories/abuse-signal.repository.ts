@@ -23,20 +23,19 @@ export class AbuseSignalRepository {
     bucketStart: Date;
   }): Promise<void> {
     const { userId, code, source, count, counted, bucketStart } = input;
-    await this.prisma.abuseSignal.upsert({
-      where: { userId_code_bucketStart: { userId, code, bucketStart } },
+    await this.prisma.orm.public.AbuseSignal.upsert({
       create: { userId, code, source, count, counted, bucketStart },
       update: { count, source },
+      conflictOn: ['userId', 'code', 'bucketStart'],
     });
   }
 
   async listRecent(userId: string, limit = ADMIN_SIGNAL_LIMIT): Promise<AbuseSignalRow[]> {
-    return this.prisma.abuseSignal.findMany({
-      where: { userId },
-      orderBy: { bucketStart: 'desc' },
-      take: limit,
-      select: { code: true, source: true, count: true, counted: true, bucketStart: true },
-    });
+    return this.prisma.orm.public.AbuseSignal.where({ userId })
+      .select('code', 'source', 'count', 'counted', 'bucketStart')
+      .orderBy((signal) => signal.bucketStart.desc())
+      .limit(limit)
+      .all();
   }
 
   /**
@@ -46,27 +45,27 @@ export class AbuseSignalRepository {
    * is within a minute of `bucket_start`, which has no index of its own.
    */
   async deleteOlderThan(cutoff: Date, limit: number): Promise<number> {
-    const stale = await this.prisma.abuseSignal.findMany({
-      where: { createdAt: { lt: cutoff } },
-      orderBy: { createdAt: 'asc' },
-      take: limit,
-      select: { id: true },
-    });
+    const stale = await this.prisma.orm.public.AbuseSignal.where((signal) =>
+      signal.createdAt.lt(cutoff),
+    )
+      .select('id')
+      .orderBy((signal) => signal.createdAt.asc())
+      .limit(limit)
+      .all();
     if (stale.length === 0) {
       return 0;
     }
-    const result = await this.prisma.abuseSignal.deleteMany({
-      where: { id: { in: stale.map((row) => row.id) } },
-    });
-    return result.count;
+    const result = await this.prisma.orm.public.AbuseSignal.where((signal) =>
+      signal.id.in(stale.map((row) => row.id)),
+    ).deleteAndCount();
+    return result;
   }
 
   /** Every event of one code ever stored for the account (bucket counts added up). */
   async totalFor(userId: string, code: AbuseSignalCode): Promise<number> {
-    const result = await this.prisma.abuseSignal.aggregate({
-      where: { userId, code },
-      _sum: { count: true },
-    });
-    return result._sum.count ?? 0;
+    const result = await this.prisma.orm.public.AbuseSignal.where({ userId, code }).aggregate(
+      (agg) => ({ sumCount: agg.sum('count') }),
+    );
+    return result.sumCount ?? 0;
   }
 }

@@ -1,0 +1,10 @@
+{
+  "prisma7Migrations": [
+    "20260404145310_init",
+    "20260501300000_workspace_object_embeddings",
+    "20260524000000_memory_context_v2",
+    "20260524100000_memory_context_v2_embeddings",
+    "20260528000000_fix_legacy_type_nullable",
+    "20261225090000_memory_text_origin"
+  ]
+}

@@ -1,10 +1,11 @@
+import { isUniqueViolation } from '@claw/shared-utilities';
+
 import { randomBytes } from 'node:crypto';
 
 import type { FixRequest } from '../../../generated/prisma';
 import { INCIDENT_FIX_TOKEN_BYTES } from '../../incidents/constants/incident-fix.constants';
 import { IncidentSeverity } from '../../incidents/enums/incident-stored.enum';
 import type { FixRequestView } from '../../incidents/types/incident-fix.types';
-import { PRISMA_UNIQUE_VIOLATION } from '../constants/incident-fixes.constants';
 
 export function newClaimToken(): string {
   return randomBytes(INCIDENT_FIX_TOKEN_BYTES).toString('hex');
@@ -12,8 +13,7 @@ export function newClaimToken(): string {
 
 /** A broken unique index means somebody else holds the claim; anything else is a real failure. */
 export function nullOnUniqueViolation(error: unknown): null {
-  const code = typeof error === 'object' && error !== null && 'code' in error ? error.code : null;
-  if (code === PRISMA_UNIQUE_VIOLATION) return null;
+  if (isUniqueViolation(error)) return null;
   throw error;
 }
 
@@ -39,7 +39,7 @@ export function toFixRequestView(row: FixRequest): FixRequestView {
     runnerId: row.runnerId,
     summary: row.summary,
     summaryFlagged: row.summaryFlagged,
-    changedFiles: row.changedFiles,
+    changedFiles: [...row.changedFiles],
     createdAt: row.createdAt.toISOString(),
     updatedAt: row.updatedAt.toISOString(),
   };

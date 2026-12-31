@@ -3,11 +3,11 @@ import { RabbitMQService, StructuredLogger } from '@claw/shared-rabbitmq';
 import { EventPattern, LogLevel } from '@claw/shared-types';
 import { AppConfig } from '../../../app/config/app.config';
 import {
-  type Prisma,
   type ComplexityClass as PrismaComplexityClass,
   RouterProvider,
   type RoutingMode,
 } from '../../../generated/prisma';
+import type { InputJsonValue } from '../../../common/types/database-json.types';
 import { EntityNotFoundException } from '../../../common/errors';
 import { type PaginatedResult } from '../../../common/types';
 import { buildInterServiceAuthHeader, httpRequest, toInputJson } from '../../../common/utilities';
@@ -202,7 +202,7 @@ export class RoutingService implements OnModuleInit {
       name: dto.name,
       routingMode: dto.routingMode,
       priority: dto.priority,
-      config: dto.config as Prisma.InputJsonValue,
+      config: dto.config as InputJsonValue,
     });
   }
 
@@ -243,7 +243,7 @@ export class RoutingService implements OnModuleInit {
     }
     const updateData = {
       ...dto,
-      config: dto.config ? (dto.config as Prisma.InputJsonValue) : undefined,
+      config: dto.config ? (dto.config as InputJsonValue) : undefined,
     };
     return this.policiesRepository.update(id, updateData);
   }
@@ -846,7 +846,7 @@ export class RoutingService implements OnModuleInit {
       latencyScore: decision.latencyScore,
       riskScore: decision.riskScore,
       uncertaintyScore: decision.uncertaintyScore,
-      explanation: decision.explanation as Prisma.InputJsonValue | undefined,
+      explanation: decision.explanation as InputJsonValue | undefined,
       routingDurationMs: decision.routingDurationMs,
       selectedWorkflow: decision.selectedWorkflow ?? null,
       workflowReason: decision.workflowReason ?? null,
@@ -886,7 +886,7 @@ export class RoutingService implements OnModuleInit {
       selectedExecutionPath: decision.selectedExecutionPath ?? decision.detectedCategory,
       routeRoadmap: toInputJson(this.buildRouteRoadmap(decision)),
       modelInventorySnapshot: toInputJson(modelInventorySnapshot),
-      connectorHealthSnapshot: connectorHealthSnapshot as Prisma.InputJsonValue,
+      connectorHealthSnapshot: connectorHealthSnapshot as InputJsonValue,
       ...this.decisionScoreFields(decision),
     });
 

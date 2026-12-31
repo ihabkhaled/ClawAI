@@ -207,7 +207,7 @@ Outstanding follow-ups:
 | §9 Workflows             | `apps/claw-routing-service/src/modules/workflows/`                                                                                              |
 | §10 Fallback executor    | `apps/claw-chat-service/src/modules/chat-messages/managers/escalation-chain.manager.ts` (becomes the basis for the new FallbackExecutorManager) |
 | §11 Prompt assembly      | `apps/claw-chat-service/src/modules/chat-messages/managers/context-assembly.manager.ts`                                                         |
-| §12 Decision persistence | `apps/claw-routing-service/prisma/schema.prisma` `RoutingDecision` model                                                                        |
+| §12 Decision persistence | `apps/claw-routing-service/prisma/contract.prisma` `RoutingDecision` model                                                                      |
 | §13 UI                   | `apps/claw-frontend/src/app/(portal)/routing/`                                                                                                  |
 | §14 API                  | `apps/claw-routing-service/src/modules/{intelligence,playground,routing,observability}/controllers/`                                            |
 | §16 Tests                | `qa/routing-*` + each service's `__tests__/`                                                                                                    |

@@ -4,10 +4,11 @@ import {
   DEEP_JOB_RELEASING_STAGE,
 } from '../constants/deep-admission.constants';
 import { DEEP_DELETED_REPORT_MARK } from '../constants/deep-price-policy.constants';
-import { DEEP_QUEUE_ORDER } from '../constants/deep-research.constants';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
 import { dueJob } from '../utilities/deep-job-queries.utility';
 import { knownPricePolicy } from '../utilities/deep-price-policy.utility';
+import { whereOf } from './deep-where';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const row = (id: string, stage: string | null) => ({ id, stage, runId: `run-${id}` });
 
@@ -15,7 +16,6 @@ function makeRepository() {
   const job = {
     findMany: vi.fn(),
     findFirst: vi.fn(),
-    findUniqueOrThrow: vi.fn(),
     updateMany: vi.fn(),
     delete: vi.fn(),
     deleteMany: vi.fn(),
@@ -36,7 +36,7 @@ function makeRepository() {
     researchJob: job,
     $transaction: vi.fn(async (work: (client: typeof tx) => unknown) => work(tx)),
   };
-  return { repository: new ResearchJobRepository(prisma as never), job, tx };
+  return { repository: new ResearchJobRepository(prismaDouble(prisma)), job, tx };
 }
 
 const activation = {
@@ -64,7 +64,7 @@ describe('the job table guards that keep the money safe', () => {
     expect(tx.researchCostEntry.updateMany).not.toHaveBeenCalled();
 
     job.updateMany.mockResolvedValueOnce({ count: 1 });
-    job.findUniqueOrThrow.mockResolvedValue({ runId: 'run-1' });
+    job.findFirst.mockResolvedValueOnce({ runId: 'run-1' });
     await expect(repository.activate(activation as never)).resolves.toBe(true);
     expect(tx.researchCostEntry.updateMany).toHaveBeenCalledTimes(1);
   });
@@ -76,6 +76,7 @@ describe('the job table guards that keep the money safe', () => {
     expect(job.delete).not.toHaveBeenCalled();
 
     job.findFirst.mockResolvedValueOnce(row('j1', DEEP_JOB_ADMITTING_STAGE));
+    job.delete.mockResolvedValueOnce(row('j1', DEEP_JOB_ADMITTING_STAGE));
     await expect(repository.discardPending('j1')).resolves.toBe(true);
     expect(job.delete).toHaveBeenCalledWith({ where: { id: 'j1' } });
     expect(tx.researchRun.deleteMany).toHaveBeenCalledWith({ where: { id: 'run-j1' } });
@@ -154,7 +155,7 @@ describe('the job table guards that keep the money safe', () => {
       id: 'j1',
       userId: 'u2',
       status: ResearchJobStatus.WRITING,
-      AND: [knownPricePolicy()],
+      ...(await whereOf(knownPricePolicy())),
     });
     expect(job.updateMany.mock.calls[0]?.[0].data.reservedMicroUsd).toBe(0n);
   });
@@ -166,7 +167,7 @@ describe('the job table guards that keep the money safe', () => {
 
     job.findFirst.mockResolvedValueOnce(row('j1', null));
     job.updateMany.mockResolvedValue({ count: 1 });
-    job.findMany.mockResolvedValue([{ runId: 'run-1' }]);
+    job.findMany.mockResolvedValue([{ id: 'j1', runId: 'run-1' }]);
     await expect(repository.softDelete('j1', 'u1', new Date())).resolves.toBe(true);
     const [hidden, marked] = job.updateMany.mock.calls.map((call) => call[0]);
     expect(hidden.data).toMatchObject({ topic: '', removal: ResearchJobRemoval.OWNER });
@@ -213,11 +214,12 @@ describe('the claim and the retention sweep, as the database is asked today', ()
     const { repository, job } = makeRepository();
     job.count.mockResolvedValue(0);
     job.findFirst.mockResolvedValueOnce({ id: 'j1', leaseToken: null });
+    job.update.mockResolvedValueOnce({ id: 'j1' });
 
     await repository.claimNext('token', now, lease, 3);
 
     expect(job.findFirst.mock.calls.map((call) => call[0])).toEqual([
-      { where: dueJob(now), orderBy: DEEP_QUEUE_ORDER },
+      { where: await whereOf(dueJob(now)), orderBy: [{ createdAt: 'asc' }, { id: 'asc' }] },
     ]);
     expect(job.update.mock.calls[0]?.[0].where).toEqual({ id: 'j1' });
   });
@@ -242,7 +244,10 @@ describe('the claim and the retention sweep, as the database is asked today', ()
         { reportExpiresAt: null, reportRetentionDays: null, finishedAt: { lt: cutoff } },
       ],
     };
-    job.findMany.mockResolvedValue([{ id: 'j1' }, { id: 'j2' }]);
+    job.findMany.mockResolvedValue([
+      { id: 'j1', runId: 'run-1' },
+      { id: 'j2', runId: 'run-2' },
+    ]);
     job.updateMany.mockResolvedValue({ count: 2 });
 
     await expect(repository.emptyExpired(cutoff, now, 25)).resolves.toBe(2);

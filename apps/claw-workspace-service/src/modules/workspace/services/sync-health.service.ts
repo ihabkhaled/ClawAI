@@ -1,3 +1,4 @@
+import { or } from '@prisma/orm-postgres/orm-client';
 import { Injectable } from '@nestjs/common';
 
 import { AppConfig } from '../../../app/config/app.config';
@@ -34,35 +35,39 @@ export class SyncHealthService {
     const generatedAt = new Date();
     const since = new Date(generatedAt.getTime() - DASHBOARD_WINDOW_MS);
 
-    const connectors = await this.prisma.workspaceConnector.findMany({
-      where: { isEnabled: true },
-      select: {
-        id: true,
-        name: true,
-        provider: true,
-        status: true,
-        syncIntervalSeconds: true,
-        lastSyncAt: true,
-        pausedAt: true,
-        pauseReason: true,
-        statusReason: true,
-      },
-    });
+    const connectors = await this.prisma.orm.public.WorkspaceConnector.where({ isEnabled: true })
+      .select(
+        'id',
+        'name',
+        'provider',
+        'status',
+        'syncIntervalSeconds',
+        'lastSyncAt',
+        'pausedAt',
+        'pauseReason',
+        'statusReason',
+      )
+      .all();
 
-    const runStatsRaw: unknown = await this.prisma.workspaceSyncRun.groupBy({
-      by: ['connectorId', 'status'],
-      where: { startedAt: { gte: since } },
-      _count: true,
-      _avg: { durationMs: true },
-    });
-    const runStats = runStatsRaw as RunStatRow[];
+    const runGroups = await this.prisma.orm.public.WorkspaceSyncRun.where((run) =>
+      run.startedAt.gte(since),
+    )
+      .groupBy('connectorId', 'status')
+      .aggregate((agg) => ({ runs: agg.count(), averageMs: agg.avg('durationMs') }));
+    const runStats: RunStatRow[] = runGroups.map((group) => ({
+      connectorId: group.connectorId,
+      status: group.status,
+      _count: group.runs,
+      _avg: { durationMs: group.averageMs },
+    }));
 
-    const activeRunsRaw: unknown = await this.prisma.workspaceSyncRun.groupBy({
-      by: ['connectorId'],
-      where: { status: 'RUNNING' },
-      _count: true,
-    });
-    const activeRuns = activeRunsRaw as ActiveRunRow[];
+    const activeGroups = await this.prisma.orm.public.WorkspaceSyncRun.where({ status: 'RUNNING' })
+      .groupBy('connectorId')
+      .aggregate((agg) => ({ runs: agg.count() }));
+    const activeRuns: ActiveRunRow[] = activeGroups.map((group) => ({
+      connectorId: group.connectorId,
+      _count: group.runs,
+    }));
 
     const connectorHealth = connectors.map((connector) =>
       this.projectConnector(connector as SyncHealthConnectorProjection, runStats, activeRuns),
@@ -84,10 +89,16 @@ export class SyncHealthService {
 
   async getInternalHealth(): Promise<InternalSyncHealth> {
     const [degraded, paused, stale, active] = await Promise.all([
-      this.prisma.workspaceConnector.count({ where: { status: 'DEGRADED' } }),
-      this.prisma.workspaceConnector.count({ where: { status: 'PAUSED' } }),
+      this.prisma.orm.public.WorkspaceConnector.where({ status: 'DEGRADED' })
+        .aggregate((agg) => ({ total: agg.count() }))
+        .then(({ total }) => total),
+      this.prisma.orm.public.WorkspaceConnector.where({ status: 'PAUSED' })
+        .aggregate((agg) => ({ total: agg.count() }))
+        .then(({ total }) => total),
       this.countStaleConnectors(),
-      this.prisma.workspaceSyncRun.count({ where: { status: 'RUNNING' } }),
+      this.prisma.orm.public.WorkspaceSyncRun.where({ status: 'RUNNING' })
+        .aggregate((agg) => ({ total: agg.count() }))
+        .then(({ total }) => total),
     ]);
 
     const lastTick = this.scheduler.getLastTickAt();
@@ -107,13 +118,15 @@ export class SyncHealthService {
   }
 
   private countStaleConnectors(): Promise<number> {
-    return this.prisma.workspaceConnector.count({
-      where: {
-        isEnabled: true,
-        status: 'DEGRADED',
-        OR: [{ lastSyncAt: null }, { lastSyncAt: { lt: new Date(Date.now() - 3_600_000) } }],
-      },
-    });
+    return this.prisma.orm.public.WorkspaceConnector.where({ isEnabled: true, status: 'DEGRADED' })
+      .where((connector) =>
+        or(
+          connector.lastSyncAt.isNull(),
+          connector.lastSyncAt.lt(new Date(Date.now() - 3_600_000)),
+        ),
+      )
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 
   private projectConnector(

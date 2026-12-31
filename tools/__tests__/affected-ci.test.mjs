@@ -223,8 +223,10 @@ test('a sharded workspace declares vitest, which is what --shard needs', () => {
 
 test('every Prisma workspace exposes the generation script used by CI', () => {
   const prismaWorkspaces = buildManifests().workspaces.workspaces.filter(({ dir }) =>
-    existsSync(repoPath(dir, 'prisma/schema.prisma')),
+    existsSync(repoPath(dir, 'prisma/contract.prisma')),
   );
+
+  assert.ok(prismaWorkspaces.length >= 19, 'the check looks at every Prisma workspace');
 
   for (const workspace of prismaWorkspaces) {
     assert.ok(workspace.scripts.includes('prisma:generate'), workspace.name);

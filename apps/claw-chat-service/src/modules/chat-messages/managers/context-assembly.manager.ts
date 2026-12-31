@@ -38,6 +38,7 @@ import type { FixedContextSources } from '../types/evidence-fit.types';
 import { fitEvidenceToBudget } from '../utilities/evidence-fit.utility';
 import { type RetrievalBundle } from '@claw/shared-types';
 import { ResearchWorkflow } from '../../../common/enums/research-workflow.enum';
+import { isJsonObject } from '../../../common/utilities/json-object.utility';
 import { detectPromptUrls } from '../../../common/utilities/prompt-url.utility';
 import { userTypedLinkUrls } from '../../../common/utilities/user-link-url.utility';
 import { userTypedMediaUrls } from '../../../common/utilities/user-media-url.utility';
@@ -2382,10 +2383,9 @@ ${reminder}`;
   }
 
   private runtimeV2TranscriptKind(metadata: ChatMessage['metadata']): string | null {
-    if (metadata === null || typeof metadata !== 'object' || Array.isArray(metadata)) return null;
+    if (!isJsonObject(metadata)) return null;
     const runtimeV2 = metadata['runtimeV2'];
-    if (runtimeV2 === null || typeof runtimeV2 !== 'object' || Array.isArray(runtimeV2))
-      return null;
+    if (!isJsonObject(runtimeV2)) return null;
     const kind = runtimeV2['kind'];
     return typeof kind === 'string' ? kind : null;
   }

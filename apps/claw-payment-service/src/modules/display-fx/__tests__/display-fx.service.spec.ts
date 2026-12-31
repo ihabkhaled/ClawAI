@@ -1,4 +1,4 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import { DisplayFxSource } from '@claw/shared-types';
 
 import { type RedisService } from '../../../infrastructure/redis/redis.service';

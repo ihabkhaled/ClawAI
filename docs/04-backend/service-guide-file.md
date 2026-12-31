@@ -6,7 +6,7 @@
 | ----------- | ------------------------- |
 | Port        | 4006                      |
 | Database    | PostgreSQL (`claw_files`) |
-| ORM         | Prisma 5.20               |
+| ORM         | Prisma 8                  |
 | Env prefix  | `FILES_`                  |
 | Nginx route | `/api/v1/files/*`         |
 

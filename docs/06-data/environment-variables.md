@@ -588,7 +588,7 @@ live-service also reads `RESEARCH_SERVICE_URL` (2026-11-24, ADR-221 batch 5: the
 
 ## Per-Service Database URLs
 
-Prisma reads from `DATABASE_URL` per service. Each service's `.env` or the root `.env` sets a namespaced variable:
+Each service's `prisma.config.ts` and config read one namespaced variable, set in the service's `.env` or the root `.env`:
 
 | Variable                        | Service         |
 | ------------------------------- | --------------- |

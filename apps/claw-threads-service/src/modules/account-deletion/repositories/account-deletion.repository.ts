@@ -1,8 +1,11 @@
+import { and } from '@prisma/orm-postgres/orm-client';
 import { createHash } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
-import { Prisma, PublicationCommentStatus } from '../../../generated/prisma';
+import { PublicationCommentStatus } from '../../../generated/prisma';
 import { AppConfig } from '../../../app/config/app.config';
+import type { PrismaSession } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
+import { textArray } from '../../../infrastructure/database/prisma/sql.utility';
 import { hashReader } from '../../publications/utilities/publication-viewer.utility';
 import {
   DELETION_BATCH_SIZE,
@@ -29,10 +32,10 @@ export class AccountDeletionRepository {
     deletedAt: Date,
   ): Promise<AccountDeletionOutcome> {
     // The tombstone first: from here no queued work can make a Thread for this account.
-    const inserted = await this.prisma.threadDeletedAccount.createMany({
-      data: [{ accountHash: this.accountHash(userId), eventId, deletedAt }],
-      skipDuplicates: true,
-    });
+    const inserted = await this.prisma.orm.public.ThreadDeletedAccount.createAndCount(
+      [{ accountHash: this.accountHash(userId), eventId, deletedAt }],
+      { onConflict: 'skip' },
+    );
     const steps = [
       () => this.removeOwnPublications(userId),
       () => this.removeReaderTraces(userId),
@@ -47,7 +50,7 @@ export class AccountDeletionRepository {
     for (const step of steps) {
       complete = (await step()) && complete;
     }
-    return { firstTime: inserted.count > 0, complete };
+    return { firstTime: inserted > 0, complete };
   }
 
   /**
@@ -55,20 +58,19 @@ export class AccountDeletionRepository {
    * cascade), after the Board's did-you-mean words that only these Threads contributed.
    */
   private async removeOwnPublications(userId: string): Promise<boolean> {
-    await this.prisma.threadFormatPass.deleteMany({ where: { ownerId: userId } });
+    await this.prisma.orm.public.ThreadFormatPass.where({ ownerId: userId }).deleteAndCount();
     for (let batch = 0; batch < DELETION_MAX_BATCHES; batch += 1) {
-      const rows = await this.prisma.threadPublication.findMany({
-        where: { ownerId: userId },
-        select: { id: true },
-        take: DELETION_PUBLICATION_BATCH_SIZE,
-      });
+      const rows = await this.prisma.orm.public.ThreadPublication.where({ ownerId: userId })
+        .select('id')
+        .limit(DELETION_PUBLICATION_BATCH_SIZE)
+        .all();
       if (rows.length === 0) return true;
       const ids = rows.map(({ id }) => id);
-      await this.prisma.$transaction(async (transaction) => {
+      await this.prisma.transaction(async (transaction) => {
         await this.removeBoardWords(transaction, ids);
-        await transaction.threadPublication.deleteMany({
-          where: { ownerId: userId, id: { in: ids } },
-        });
+        await transaction.orm.public.ThreadPublication.where({ ownerId: userId })
+          .where((publication) => publication.id.in(ids))
+          .deleteAndCount();
       });
     }
     return false;
@@ -76,25 +78,29 @@ export class AccountDeletionRepository {
 
   /** The words only these Threads' index rows contributed (the same rule as `deleteDoc`). */
   private async removeBoardWords(
-    transaction: Prisma.TransactionClient,
+    transaction: PrismaSession,
     publicationIds: string[],
   ): Promise<void> {
-    await transaction.$executeRaw(Prisma.sql`
+    await transaction.execute(
+      transaction.raw.sql`
       DELETE FROM thread_board_words b
       USING (
         SELECT DISTINCT d.content_locale AS lang, w.word
         FROM thread_publication_search_docs d
         CROSS JOIN LATERAL regexp_split_to_table(d.title_norm, ' ') AS w(word)
-        WHERE d.publication_id IN (${Prisma.join(publicationIds)})
+        WHERE d.publication_id = ANY(${textArray(publicationIds)}::text[])
       ) gone
       WHERE b.lang = gone.lang AND b.word = gone.word
         AND NOT EXISTS (
           SELECT 1
           FROM thread_publication_search_docs o
           CROSS JOIN LATERAL regexp_split_to_table(o.title_norm, ' ') AS w2(word)
-          WHERE o.publication_id NOT IN (${Prisma.join(publicationIds)})
+          WHERE o.publication_id <> ALL(${textArray(publicationIds)}::text[])
             AND o.content_locale = b.lang AND w2.word = b.word
-        )`);
+        )`
+        .affectedCount()
+        .build(),
+    );
   }
 
   /**
@@ -104,32 +110,33 @@ export class AccountDeletionRepository {
   private async removeReaderTraces(userId: string): Promise<boolean> {
     const readerHash = hashReader(AppConfig.get().INTER_SERVICE_AUTH_TOKEN, userId);
     for (let batch = 0; batch < DELETION_MAX_BATCHES; batch += 1) {
-      const read = await this.prisma.threadPublicationReader.findMany({
-        where: { readerHash },
-        select: { publicationId: true },
-        take: DELETION_BATCH_SIZE,
-      });
-      const views = await this.prisma.threadPublicationView.findMany({
-        where: { viewerHash: readerHash },
-        select: { id: true },
-        take: DELETION_BATCH_SIZE,
-      });
+      const read = await this.prisma.orm.public.ThreadPublicationReader.where({ readerHash })
+        .select('publicationId')
+        .limit(DELETION_BATCH_SIZE)
+        .all();
+      const views = await this.prisma.orm.public.ThreadPublicationView.where({
+        viewerHash: readerHash,
+      })
+        .select('id')
+        .limit(DELETION_BATCH_SIZE)
+        .all();
       if (read.length === 0 && views.length === 0) return true;
-      await this.prisma.$transaction(async (transaction) => {
+      await this.prisma.transaction(async (transaction) => {
         if (read.length > 0) {
           const publicationIds = read.map(({ publicationId }) => publicationId);
-          await transaction.threadPublicationReader.deleteMany({
-            where: { readerHash, publicationId: { in: publicationIds } },
-          });
-          await transaction.threadPublication.updateMany({
-            where: { id: { in: publicationIds } },
-            data: { readerCount: { decrement: 1 } },
-          });
+          await transaction.orm.public.ThreadPublicationReader.where({ readerHash })
+            .where((reader) => reader.publicationId.in(publicationIds))
+            .deleteAndCount();
+          await transaction.orm.public.ThreadPublication.where((publication) =>
+            publication.id.in(publicationIds),
+          ).updateAndCount((publication, { fns }) => ({
+            readerCount: fns.subtract(publication.readerCount, 1),
+          }));
         }
         if (views.length > 0) {
-          await transaction.threadPublicationView.deleteMany({
-            where: { viewerHash: readerHash, id: { in: views.map(({ id }) => id) } },
-          });
+          await transaction.orm.public.ThreadPublicationView.where({ viewerHash: readerHash })
+            .where((view) => view.id.in(views.map(({ id }) => id)))
+            .deleteAndCount();
         }
       });
     }
@@ -139,16 +146,15 @@ export class AccountDeletionRepository {
   /** Likes and dislikes of the account on other people's Threads; the Board counts are recomputed. */
   private async removeReactions(userId: string): Promise<boolean> {
     for (let batch = 0; batch < DELETION_MAX_BATCHES; batch += 1) {
-      const rows = await this.prisma.threadPublicationReaction.findMany({
-        where: { userId },
-        select: { id: true, publicationId: true },
-        take: DELETION_BATCH_SIZE,
-      });
+      const rows = await this.prisma.orm.public.ThreadPublicationReaction.where({ userId })
+        .select('id', 'publicationId')
+        .limit(DELETION_BATCH_SIZE)
+        .all();
       if (rows.length === 0) return true;
-      await this.prisma.$transaction(async (transaction) => {
-        await transaction.threadPublicationReaction.deleteMany({
-          where: { userId, id: { in: rows.map(({ id }) => id) } },
-        });
+      await this.prisma.transaction(async (transaction) => {
+        await transaction.orm.public.ThreadPublicationReaction.where({ userId })
+          .where((reaction) => reaction.id.in(rows.map(({ id }) => id)))
+          .deleteAndCount();
         await this.recomputeBoardCounts(
           transaction,
           uniqueIds(rows.map((row) => row.publicationId)),
@@ -168,16 +174,18 @@ export class AccountDeletionRepository {
    */
   private async removeComments(userId: string): Promise<boolean> {
     for (let batch = 0; batch < DELETION_MAX_BATCHES; batch += 1) {
-      const leaves = await this.prisma.threadPublicationComment.findMany({
-        where: { authorId: userId, children: { none: {} }, replies: { none: {} } },
-        select: { id: true, publicationId: true },
-        take: DELETION_BATCH_SIZE,
-      });
+      const leaves = await this.prisma.orm.public.ThreadPublicationComment.where({
+        authorId: userId,
+      })
+        .where((comment) => and(comment.children.none(), comment.replies.none()))
+        .select('id', 'publicationId')
+        .limit(DELETION_BATCH_SIZE)
+        .all();
       if (leaves.length === 0) break;
-      await this.prisma.$transaction(async (transaction) => {
-        await transaction.threadPublicationComment.deleteMany({
-          where: { authorId: userId, id: { in: leaves.map(({ id }) => id) } },
-        });
+      await this.prisma.transaction(async (transaction) => {
+        await transaction.orm.public.ThreadPublicationComment.where({ authorId: userId })
+          .where((comment) => comment.id.in(leaves.map(({ id }) => id)))
+          .deleteAndCount();
         await this.recomputeBoardCounts(
           transaction,
           uniqueIds(leaves.map((row) => row.publicationId)),
@@ -185,29 +193,29 @@ export class AccountDeletionRepository {
       });
     }
     for (let batch = 0; batch < DELETION_MAX_BATCHES; batch += 1) {
-      const answered = await this.prisma.threadPublicationComment.findMany({
-        where: { authorId: userId },
-        select: { id: true, publicationId: true },
-        take: DELETION_BATCH_SIZE,
-      });
+      const answered = await this.prisma.orm.public.ThreadPublicationComment.where({
+        authorId: userId,
+      })
+        .select('id', 'publicationId')
+        .limit(DELETION_BATCH_SIZE)
+        .all();
       if (answered.length === 0) return true;
       const ids = answered.map(({ id }) => id);
-      await this.prisma.$transaction(async (transaction) => {
-        await transaction.threadPublicationCommentReaction.deleteMany({
-          where: { commentId: { in: ids } },
-        });
-        await transaction.threadPublicationCommentMention.deleteMany({
-          where: { commentId: { in: ids } },
-        });
-        await transaction.threadPublicationComment.updateMany({
-          where: { authorId: userId, id: { in: ids } },
-          data: {
+      await this.prisma.transaction(async (transaction) => {
+        await transaction.orm.public.ThreadPublicationCommentReaction.where((reaction) =>
+          reaction.commentId.in(ids),
+        ).deleteAndCount();
+        await transaction.orm.public.ThreadPublicationCommentMention.where((mention) =>
+          mention.commentId.in(ids),
+        ).deleteAndCount();
+        await transaction.orm.public.ThreadPublicationComment.where({ authorId: userId })
+          .where((comment) => comment.id.in(ids))
+          .updateAndCount({
             authorId: null,
             replyToUserId: null,
             status: PublicationCommentStatus.DELETED,
             content: '',
-          },
-        });
+          });
         await this.recomputeBoardCounts(
           transaction,
           uniqueIds(answered.map((row) => row.publicationId)),
@@ -222,37 +230,35 @@ export class AccountDeletionRepository {
     let complete = true;
     for (const step of [
       async () => {
-        const rows = await this.prisma.threadPublicationCommentReaction.findMany({
-          where: { userId },
-          select: { id: true },
-          take: DELETION_BATCH_SIZE,
-        });
-        await this.prisma.threadPublicationCommentReaction.deleteMany({
-          where: { userId, id: { in: rows.map(({ id }) => id) } },
-        });
+        const rows = await this.prisma.orm.public.ThreadPublicationCommentReaction.where({ userId })
+          .select('id')
+          .limit(DELETION_BATCH_SIZE)
+          .all();
+        await this.prisma.orm.public.ThreadPublicationCommentReaction.where({ userId })
+          .where((reaction) => reaction.id.in(rows.map(({ id }) => id)))
+          .deleteAndCount();
         return rows.length;
       },
       async () => {
-        const rows = await this.prisma.threadPublicationCommentMention.findMany({
-          where: { userId },
-          select: { commentId: true },
-          take: DELETION_BATCH_SIZE,
-        });
-        await this.prisma.threadPublicationCommentMention.deleteMany({
-          where: { userId, commentId: { in: rows.map(({ commentId }) => commentId) } },
-        });
+        const rows = await this.prisma.orm.public.ThreadPublicationCommentMention.where({ userId })
+          .select('commentId')
+          .limit(DELETION_BATCH_SIZE)
+          .all();
+        await this.prisma.orm.public.ThreadPublicationCommentMention.where({ userId })
+          .where((mention) => mention.commentId.in(rows.map(({ commentId }) => commentId)))
+          .deleteAndCount();
         return rows.length;
       },
       async () => {
-        const rows = await this.prisma.threadPublicationComment.findMany({
-          where: { replyToUserId: userId },
-          select: { id: true },
-          take: DELETION_BATCH_SIZE,
-        });
-        await this.prisma.threadPublicationComment.updateMany({
-          where: { replyToUserId: userId, id: { in: rows.map(({ id }) => id) } },
-          data: { replyToUserId: null },
-        });
+        const rows = await this.prisma.orm.public.ThreadPublicationComment.where({
+          replyToUserId: userId,
+        })
+          .select('id')
+          .limit(DELETION_BATCH_SIZE)
+          .all();
+        await this.prisma.orm.public.ThreadPublicationComment.where({ replyToUserId: userId })
+          .where((comment) => comment.id.in(rows.map(({ id }) => id)))
+          .updateAndCount({ replyToUserId: null });
         return rows.length;
       },
     ]) {
@@ -264,14 +270,15 @@ export class AccountDeletionRepository {
   /** Suggestions the account made on other people's Threads, decided or not. */
   private async removeChangeRequests(userId: string): Promise<boolean> {
     return this.drain(async () => {
-      const rows = await this.prisma.threadPublicationChangeRequest.findMany({
-        where: { requesterId: userId },
-        select: { id: true },
-        take: DELETION_BATCH_SIZE,
-      });
-      await this.prisma.threadPublicationChangeRequest.deleteMany({
-        where: { requesterId: userId, id: { in: rows.map(({ id }) => id) } },
-      });
+      const rows = await this.prisma.orm.public.ThreadPublicationChangeRequest.where({
+        requesterId: userId,
+      })
+        .select('id')
+        .limit(DELETION_BATCH_SIZE)
+        .all();
+      await this.prisma.orm.public.ThreadPublicationChangeRequest.where({ requesterId: userId })
+        .where((request) => request.id.in(rows.map(({ id }) => id)))
+        .deleteAndCount();
       return rows.length;
     });
   }
@@ -281,14 +288,12 @@ export class AccountDeletionRepository {
    * report it moderated forgets the moderator. Reports about its own Threads and comments went with them.
    */
   private async anonymiseReports(userId: string): Promise<boolean> {
-    await this.prisma.threadPublicationReport.updateMany({
-      where: { reporterId: userId },
-      data: { reporterId: null, details: null },
-    });
-    await this.prisma.threadPublicationReport.updateMany({
-      where: { moderatedBy: userId },
-      data: { moderatedBy: null },
-    });
+    await this.prisma.orm.public.ThreadPublicationReport.where({
+      reporterId: userId,
+    }).updateAndCount({ reporterId: null, details: null });
+    await this.prisma.orm.public.ThreadPublicationReport.where({
+      moderatedBy: userId,
+    }).updateAndCount({ moderatedBy: null });
     return true;
   }
 
@@ -297,13 +302,11 @@ export class AccountDeletionRepository {
    * ON DELETE SET NULL, ADR-293). The actor columns are opaque ids with no foreign key, so they are nulled here.
    */
   private async anonymiseSettingsActor(userId: string): Promise<boolean> {
-    await this.prisma.tunableSettingHistory.updateMany({
-      where: { actorUserId: userId },
-      data: { actorUserId: null },
-    });
-    await this.prisma.tunableSetting.updateMany({
-      where: { updatedByUserId: userId },
-      data: { updatedByUserId: null },
+    await this.prisma.orm.public.TunableSettingHistory.where({
+      actorUserId: userId,
+    }).updateAndCount({ actorUserId: null });
+    await this.prisma.orm.public.TunableSetting.where({ updatedByUserId: userId }).updateAndCount({
+      updatedByUserId: null,
     });
     return true;
   }
@@ -318,11 +321,12 @@ export class AccountDeletionRepository {
 
   /** The Board row's like, dislike and visible-comment counts, taken from the source rows again. */
   private async recomputeBoardCounts(
-    transaction: Prisma.TransactionClient,
+    transaction: PrismaSession,
     publicationIds: string[],
   ): Promise<void> {
     if (publicationIds.length === 0) return;
-    await transaction.$executeRaw(Prisma.sql`
+    await transaction.execute(
+      transaction.raw.sql`
       UPDATE thread_publication_search_docs d SET
         like_count = (SELECT count(*) FROM thread_publication_reactions r
           WHERE r.publication_id = d.publication_id AND r.value = 'LIKE'),
@@ -331,7 +335,10 @@ export class AccountDeletionRepository {
         comment_count = (SELECT count(*) FROM thread_publication_comments c
           WHERE c.publication_id = d.publication_id AND c.status = 'VISIBLE'),
         updated_at = now()
-      WHERE d.publication_id IN (${Prisma.join(publicationIds)})`);
+      WHERE d.publication_id = ANY(${textArray(publicationIds)}::text[])`
+        .affectedCount()
+        .build(),
+    );
   }
 
   private accountHash(userId: string): string {

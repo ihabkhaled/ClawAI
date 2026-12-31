@@ -11819,7 +11819,7 @@
           "file": "rules/03-frontend-rules.md"
         },
         {
-          "bytes": 3292,
+          "bytes": 3290,
           "file": "rules/03-microservice-boundaries.md"
         },
         {
@@ -11835,7 +11835,7 @@
           "file": "rules/05-frontend-components-and-hooks.md"
         },
         {
-          "bytes": 16405,
+          "bytes": 16317,
           "file": "rules/05-infra-rules.md"
         },
         {
@@ -11871,7 +11871,7 @@
           "file": "rules/09-refactor-rules.md"
         },
         {
-          "bytes": 3091,
+          "bytes": 6678,
           "file": "rules/10-repositories-and-persistence.md"
         },
         {
@@ -11927,7 +11927,7 @@
           "file": "rules/23-git-commits-hooks-and-release-gates.md"
         },
         {
-          "bytes": 6184,
+          "bytes": 6192,
           "file": "rules/24-generated-files-and-knowledge-freshness.md"
         },
         {
@@ -12039,7 +12039,7 @@
           "file": "rules/51-router-candidates-and-model-window-fit.md"
         },
         {
-          "bytes": 1163,
+          "bytes": 1349,
           "file": "rules/52-every-schema-ships-a-migration.md"
         },
         {
@@ -12169,15 +12169,15 @@
           "file": "skills/00-index.md"
         },
         {
-          "bytes": 9041,
+          "bytes": 9052,
           "file": "skills/01-codebase-navigation.md"
         },
         {
-          "bytes": 5934,
+          "bytes": 6027,
           "file": "skills/02-service-scaffold.md"
         },
         {
-          "bytes": 9595,
+          "bytes": 9859,
           "file": "skills/03-feature-scaffold.md"
         },
         {
@@ -12193,7 +12193,7 @@
           "file": "skills/06-docker-toolkit.md"
         },
         {
-          "bytes": 6071,
+          "bytes": 6245,
           "file": "skills/07-database-toolkit.md"
         },
         {
@@ -12217,7 +12217,7 @@
           "file": "skills/add-a-catalog-plugin.md"
         },
         {
-          "bytes": 6635,
+          "bytes": 6629,
           "file": "skills/add-a-fetch-strategy.md"
         },
         {
@@ -12229,7 +12229,7 @@
           "file": "skills/add-a-grafana-dashboard.md"
         },
         {
-          "bytes": 9068,
+          "bytes": 9054,
           "file": "skills/add-a-helper-model-role.md"
         },
         {
@@ -12297,7 +12297,7 @@
           "file": "skills/add-an-admin-usage-dimension.md"
         },
         {
-          "bytes": 3125,
+          "bytes": 3134,
           "file": "skills/add-an-answer-export-format.md"
         },
         {
@@ -12305,7 +12305,7 @@
           "file": "skills/add-an-archive-format.md"
         },
         {
-          "bytes": 7297,
+          "bytes": 7290,
           "file": "skills/add-an-openai-compatible-provider.md"
         },
         {
@@ -12333,7 +12333,7 @@
           "file": "skills/add-library-adapter.md"
         },
         {
-          "bytes": 4953,
+          "bytes": 5022,
           "file": "skills/add-migration.md"
         },
         {
@@ -12345,7 +12345,7 @@
           "file": "skills/add-permission.md"
         },
         {
-          "bytes": 4047,
+          "bytes": 4173,
           "file": "skills/add-prisma-model.md"
         },
         {
@@ -12385,7 +12385,7 @@
           "file": "skills/bump-the-node-version.md"
         },
         {
-          "bytes": 5500,
+          "bytes": 5502,
           "file": "skills/change-a-transactional-email.md"
         },
         {
@@ -12437,7 +12437,7 @@
           "file": "skills/create-manager-or-use-case.md"
         },
         {
-          "bytes": 6835,
+          "bytes": 6924,
           "file": "skills/create-microservice.md"
         },
         {
@@ -12449,7 +12449,7 @@
           "file": "skills/create-query.md"
         },
         {
-          "bytes": 3841,
+          "bytes": 3843,
           "file": "skills/create-repository.md"
         },
         {
@@ -12613,11 +12613,11 @@
           "file": "skills/reuse-before-creating.md"
         },
         {
-          "bytes": 8272,
+          "bytes": 8261,
           "file": "skills/run-coding-agent-release-rounds.md"
         },
         {
-          "bytes": 6704,
+          "bytes": 6712,
           "file": "skills/run-gates-once-and-land.md"
         },
         {
@@ -14007,133 +14007,133 @@
         "models": [
           {
             "confidence": "verified",
-            "source": "apps/claw-agent-service/prisma/schema.prisma",
+            "source": "apps/claw-agent-service/prisma/contract.prisma",
             "value": "AccessPolicy"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-agent-service/prisma/schema.prisma",
+            "source": "apps/claw-agent-service/prisma/contract.prisma",
             "value": "ActivityMemoryEntry"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-agent-service/prisma/schema.prisma",
+            "source": "apps/claw-agent-service/prisma/contract.prisma",
             "value": "AgentSession"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-agent-service/prisma/schema.prisma",
+            "source": "apps/claw-agent-service/prisma/contract.prisma",
             "value": "AgentSuggestion"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-agent-service/prisma/schema.prisma",
+            "source": "apps/claw-agent-service/prisma/contract.prisma",
             "value": "CapabilityInvocation"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-agent-service/prisma/schema.prisma",
+            "source": "apps/claw-agent-service/prisma/contract.prisma",
             "value": "Device"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-agent-service/prisma/schema.prisma",
+            "source": "apps/claw-agent-service/prisma/contract.prisma",
             "value": "DeviceCodeRequest"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-agent-service/prisma/schema.prisma",
+            "source": "apps/claw-agent-service/prisma/contract.prisma",
             "value": "FileWatchEvent"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-agent-service/prisma/schema.prisma",
+            "source": "apps/claw-agent-service/prisma/contract.prisma",
             "value": "LocalRepo"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-agent-service/prisma/schema.prisma",
+            "source": "apps/claw-agent-service/prisma/contract.prisma",
             "value": "MarketplaceInstall"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-agent-service/prisma/schema.prisma",
+            "source": "apps/claw-agent-service/prisma/contract.prisma",
             "value": "MarketplaceListing"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-agent-service/prisma/schema.prisma",
+            "source": "apps/claw-agent-service/prisma/contract.prisma",
             "value": "Organization"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-agent-service/prisma/schema.prisma",
+            "source": "apps/claw-agent-service/prisma/contract.prisma",
             "value": "OrganizationMember"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-agent-service/prisma/schema.prisma",
+            "source": "apps/claw-agent-service/prisma/contract.prisma",
             "value": "OrganizationPolicy"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-agent-service/prisma/schema.prisma",
+            "source": "apps/claw-agent-service/prisma/contract.prisma",
             "value": "PairingRequest"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-agent-service/prisma/schema.prisma",
+            "source": "apps/claw-agent-service/prisma/contract.prisma",
             "value": "Recipe"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-agent-service/prisma/schema.prisma",
+            "source": "apps/claw-agent-service/prisma/contract.prisma",
             "value": "RecipeRun"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-agent-service/prisma/schema.prisma",
+            "source": "apps/claw-agent-service/prisma/contract.prisma",
             "value": "RecipeRunStep"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-agent-service/prisma/schema.prisma",
+            "source": "apps/claw-agent-service/prisma/contract.prisma",
             "value": "RefreshToken"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-agent-service/prisma/schema.prisma",
+            "source": "apps/claw-agent-service/prisma/contract.prisma",
             "value": "RoutineSecret"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-agent-service/prisma/schema.prisma",
+            "source": "apps/claw-agent-service/prisma/contract.prisma",
             "value": "RunnerCredential"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-agent-service/prisma/schema.prisma",
+            "source": "apps/claw-agent-service/prisma/contract.prisma",
             "value": "ScheduledCommand"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-agent-service/prisma/schema.prisma",
+            "source": "apps/claw-agent-service/prisma/contract.prisma",
             "value": "TerminalCommand"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-agent-service/prisma/schema.prisma",
+            "source": "apps/claw-agent-service/prisma/contract.prisma",
             "value": "TunableSetting"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-agent-service/prisma/schema.prisma",
+            "source": "apps/claw-agent-service/prisma/contract.prisma",
             "value": "TunableSettingHistory"
           }
         ],
         "provider": {
           "confidence": "verified",
-          "source": "apps/claw-agent-service/prisma/schema.prisma",
+          "source": "apps/claw-agent-service/prisma/contract.prisma",
           "value": "postgresql"
         }
       },
@@ -14141,253 +14141,253 @@
         "models": [
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "AbuseSignal"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "AbuseSuspension"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "BannedDeviceMark"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "CreditFreeAllowanceUsage"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "CreditLateSettle"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "CreditLedgerEntry"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "CreditPackage"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "CreditPackageVersion"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "DeepResearchAdmission"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "DeepResearchAdmissionLine"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "DeepResearchBudgetExtension"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "DeploymentCredential"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "DeviceAuthorizationGrant"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "EmailChangeRequest"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "EmailVerificationToken"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "EntitlementInboxEvent"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "FeatureUsageRecord"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "OpsAccessToken"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "PasswordResetToken"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "Plan"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "PlanFeatureRule"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "PlanModelAccess"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "PlanPriceVersion"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "PlanRetirementMigration"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "PlanTrialRedemption"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "PriceChangeNotice"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "PushSubscription"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "Role"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "RolePermission"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "SeedExecution"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "Session"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "SessionAdminAudit"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "SystemSetting"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "ThreadJobBudget"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "ThreadJobBudgetCall"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "TokenCallCharge"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "TokenUsageLedger"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "TunableSetting"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "TunableSettingHistory"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "UnbilledThinkingRecord"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "User"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "UserClientPresence"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "UserCreditWallet"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "UserDeletionOutboxEvent"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "UserDevice"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "UserNotification"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "UserNotificationPreference"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "UserPlanAssignment"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-auth-service/prisma/schema.prisma",
+            "source": "apps/claw-auth-service/prisma/contract.prisma",
             "value": "WeightedUsageRecord"
           }
         ],
         "provider": {
           "confidence": "verified",
-          "source": "apps/claw-auth-service/prisma/schema.prisma",
+          "source": "apps/claw-auth-service/prisma/contract.prisma",
           "value": "postgresql"
         }
       },
@@ -14395,88 +14395,88 @@
         "models": [
           {
             "confidence": "verified",
-            "source": "apps/claw-chat-service/prisma/schema.prisma",
+            "source": "apps/claw-chat-service/prisma/contract.prisma",
             "value": "BackgroundRun"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-chat-service/prisma/schema.prisma",
+            "source": "apps/claw-chat-service/prisma/contract.prisma",
             "value": "ChatDailyUsage"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-chat-service/prisma/schema.prisma",
+            "source": "apps/claw-chat-service/prisma/contract.prisma",
             "value": "ChatMessage"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-chat-service/prisma/schema.prisma",
+            "source": "apps/claw-chat-service/prisma/contract.prisma",
             "value": "ChatMessageContextReceipt"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-chat-service/prisma/schema.prisma",
+            "source": "apps/claw-chat-service/prisma/contract.prisma",
             "value": "ChatShare"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-chat-service/prisma/schema.prisma",
+            "source": "apps/claw-chat-service/prisma/contract.prisma",
             "value": "ChatShareMessage"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-chat-service/prisma/schema.prisma",
+            "source": "apps/claw-chat-service/prisma/contract.prisma",
             "value": "ChatShareMessageAsset"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-chat-service/prisma/schema.prisma",
+            "source": "apps/claw-chat-service/prisma/contract.prisma",
             "value": "ChatThread"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-chat-service/prisma/schema.prisma",
+            "source": "apps/claw-chat-service/prisma/contract.prisma",
             "value": "FileDeliveryRecord"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-chat-service/prisma/schema.prisma",
+            "source": "apps/claw-chat-service/prisma/contract.prisma",
             "value": "MessageAttachment"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-chat-service/prisma/schema.prisma",
+            "source": "apps/claw-chat-service/prisma/contract.prisma",
             "value": "PaygPendingFinalize"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-chat-service/prisma/schema.prisma",
+            "source": "apps/claw-chat-service/prisma/contract.prisma",
             "value": "PromptTemplate"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-chat-service/prisma/schema.prisma",
+            "source": "apps/claw-chat-service/prisma/contract.prisma",
             "value": "TunableSetting"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-chat-service/prisma/schema.prisma",
+            "source": "apps/claw-chat-service/prisma/contract.prisma",
             "value": "TunableSettingHistory"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-chat-service/prisma/schema.prisma",
+            "source": "apps/claw-chat-service/prisma/contract.prisma",
             "value": "TurnCharge"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-chat-service/prisma/schema.prisma",
+            "source": "apps/claw-chat-service/prisma/contract.prisma",
             "value": "VideoStoryRefund"
           }
         ],
         "provider": {
           "confidence": "verified",
-          "source": "apps/claw-chat-service/prisma/schema.prisma",
+          "source": "apps/claw-chat-service/prisma/contract.prisma",
           "value": "postgresql"
         }
       },
@@ -14484,48 +14484,48 @@
         "models": [
           {
             "confidence": "verified",
-            "source": "apps/claw-connector-service/prisma/schema.prisma",
+            "source": "apps/claw-connector-service/prisma/contract.prisma",
             "value": "Connector"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-connector-service/prisma/schema.prisma",
+            "source": "apps/claw-connector-service/prisma/contract.prisma",
             "value": "ConnectorHealthEvent"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-connector-service/prisma/schema.prisma",
+            "source": "apps/claw-connector-service/prisma/contract.prisma",
             "value": "ConnectorModel"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-connector-service/prisma/schema.prisma",
+            "source": "apps/claw-connector-service/prisma/contract.prisma",
             "value": "ConnectorModelEvent"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-connector-service/prisma/schema.prisma",
+            "source": "apps/claw-connector-service/prisma/contract.prisma",
             "value": "ConnectorProviderDefinition"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-connector-service/prisma/schema.prisma",
+            "source": "apps/claw-connector-service/prisma/contract.prisma",
             "value": "ModelSyncRun"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-connector-service/prisma/schema.prisma",
+            "source": "apps/claw-connector-service/prisma/contract.prisma",
             "value": "TunableSetting"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-connector-service/prisma/schema.prisma",
+            "source": "apps/claw-connector-service/prisma/contract.prisma",
             "value": "TunableSettingHistory"
           }
         ],
         "provider": {
           "confidence": "verified",
-          "source": "apps/claw-connector-service/prisma/schema.prisma",
+          "source": "apps/claw-connector-service/prisma/contract.prisma",
           "value": "postgresql"
         }
       },
@@ -14533,33 +14533,33 @@
         "models": [
           {
             "confidence": "verified",
-            "source": "apps/claw-file-generation-service/prisma/schema.prisma",
+            "source": "apps/claw-file-generation-service/prisma/contract.prisma",
             "value": "FileGeneration"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-file-generation-service/prisma/schema.prisma",
+            "source": "apps/claw-file-generation-service/prisma/contract.prisma",
             "value": "FileGenerationAsset"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-file-generation-service/prisma/schema.prisma",
+            "source": "apps/claw-file-generation-service/prisma/contract.prisma",
             "value": "FileGenerationEvent"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-file-generation-service/prisma/schema.prisma",
+            "source": "apps/claw-file-generation-service/prisma/contract.prisma",
             "value": "TunableSetting"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-file-generation-service/prisma/schema.prisma",
+            "source": "apps/claw-file-generation-service/prisma/contract.prisma",
             "value": "TunableSettingHistory"
           }
         ],
         "provider": {
           "confidence": "verified",
-          "source": "apps/claw-file-generation-service/prisma/schema.prisma",
+          "source": "apps/claw-file-generation-service/prisma/contract.prisma",
           "value": "postgresql"
         }
       },
@@ -14567,48 +14567,48 @@
         "models": [
           {
             "confidence": "verified",
-            "source": "apps/claw-file-service/prisma/schema.prisma",
+            "source": "apps/claw-file-service/prisma/contract.prisma",
             "value": "DeletedAccount"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-file-service/prisma/schema.prisma",
+            "source": "apps/claw-file-service/prisma/contract.prisma",
             "value": "File"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-file-service/prisma/schema.prisma",
+            "source": "apps/claw-file-service/prisma/contract.prisma",
             "value": "FileChunk"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-file-service/prisma/schema.prisma",
+            "source": "apps/claw-file-service/prisma/contract.prisma",
             "value": "PaygPendingFinalize"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-file-service/prisma/schema.prisma",
+            "source": "apps/claw-file-service/prisma/contract.prisma",
             "value": "PublishedArtifact"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-file-service/prisma/schema.prisma",
+            "source": "apps/claw-file-service/prisma/contract.prisma",
             "value": "TranscriptionPlatformCost"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-file-service/prisma/schema.prisma",
+            "source": "apps/claw-file-service/prisma/contract.prisma",
             "value": "TunableSetting"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-file-service/prisma/schema.prisma",
+            "source": "apps/claw-file-service/prisma/contract.prisma",
             "value": "TunableSettingHistory"
           }
         ],
         "provider": {
           "confidence": "verified",
-          "source": "apps/claw-file-service/prisma/schema.prisma",
+          "source": "apps/claw-file-service/prisma/contract.prisma",
           "value": "postgresql"
         }
       },
@@ -14616,68 +14616,68 @@
         "models": [
           {
             "confidence": "verified",
-            "source": "apps/claw-image-service/prisma/schema.prisma",
+            "source": "apps/claw-image-service/prisma/contract.prisma",
             "value": "AudioGeneration"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-image-service/prisma/schema.prisma",
+            "source": "apps/claw-image-service/prisma/contract.prisma",
             "value": "AudioGenerationAsset"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-image-service/prisma/schema.prisma",
+            "source": "apps/claw-image-service/prisma/contract.prisma",
             "value": "ImageGeneration"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-image-service/prisma/schema.prisma",
+            "source": "apps/claw-image-service/prisma/contract.prisma",
             "value": "ImageGenerationAsset"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-image-service/prisma/schema.prisma",
+            "source": "apps/claw-image-service/prisma/contract.prisma",
             "value": "ImageGenerationEvent"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-image-service/prisma/schema.prisma",
+            "source": "apps/claw-image-service/prisma/contract.prisma",
             "value": "PaygPendingFinalize"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-image-service/prisma/schema.prisma",
+            "source": "apps/claw-image-service/prisma/contract.prisma",
             "value": "TunableSetting"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-image-service/prisma/schema.prisma",
+            "source": "apps/claw-image-service/prisma/contract.prisma",
             "value": "TunableSettingHistory"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-image-service/prisma/schema.prisma",
+            "source": "apps/claw-image-service/prisma/contract.prisma",
             "value": "VideoGeneration"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-image-service/prisma/schema.prisma",
+            "source": "apps/claw-image-service/prisma/contract.prisma",
             "value": "VideoGenerationAsset"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-image-service/prisma/schema.prisma",
+            "source": "apps/claw-image-service/prisma/contract.prisma",
             "value": "VideoProject"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-image-service/prisma/schema.prisma",
+            "source": "apps/claw-image-service/prisma/contract.prisma",
             "value": "VideoShot"
           }
         ],
         "provider": {
           "confidence": "verified",
-          "source": "apps/claw-image-service/prisma/schema.prisma",
+          "source": "apps/claw-image-service/prisma/contract.prisma",
           "value": "postgresql"
         }
       },
@@ -14685,58 +14685,58 @@
         "models": [
           {
             "confidence": "verified",
-            "source": "apps/claw-incident-service/prisma/schema.prisma",
+            "source": "apps/claw-incident-service/prisma/contract.prisma",
             "value": "FixRequest"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-incident-service/prisma/schema.prisma",
+            "source": "apps/claw-incident-service/prisma/contract.prisma",
             "value": "FixSpend"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-incident-service/prisma/schema.prisma",
+            "source": "apps/claw-incident-service/prisma/contract.prisma",
             "value": "Incident"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-incident-service/prisma/schema.prisma",
+            "source": "apps/claw-incident-service/prisma/contract.prisma",
             "value": "IncidentAudit"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-incident-service/prisma/schema.prisma",
+            "source": "apps/claw-incident-service/prisma/contract.prisma",
             "value": "IncidentConfig"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-incident-service/prisma/schema.prisma",
+            "source": "apps/claw-incident-service/prisma/contract.prisma",
             "value": "IncidentCounter"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-incident-service/prisma/schema.prisma",
+            "source": "apps/claw-incident-service/prisma/contract.prisma",
             "value": "IncidentEvent"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-incident-service/prisma/schema.prisma",
+            "source": "apps/claw-incident-service/prisma/contract.prisma",
             "value": "InstallationKey"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-incident-service/prisma/schema.prisma",
+            "source": "apps/claw-incident-service/prisma/contract.prisma",
             "value": "TunableSetting"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-incident-service/prisma/schema.prisma",
+            "source": "apps/claw-incident-service/prisma/contract.prisma",
             "value": "TunableSettingHistory"
           }
         ],
         "provider": {
           "confidence": "verified",
-          "source": "apps/claw-incident-service/prisma/schema.prisma",
+          "source": "apps/claw-incident-service/prisma/contract.prisma",
           "value": "postgresql"
         }
       },
@@ -14744,298 +14744,298 @@
         "models": [
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "HighlightAsset"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "HighlightCandidate"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "HighlightClip"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "HighlightClipEdit"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "HighlightJob"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "HighlightJobContinue"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "HighlightJobModel"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "HighlightJobRefund"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "HighlightModelCall"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "HighlightOauthState"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "HighlightObservation"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "HighlightPickReplacement"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "HighlightPolicyVersion"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "HighlightProviderCost"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "HighlightPublication"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "HighlightRendition"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "HighlightResearchNote"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "HighlightRightsAttestation"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "HighlightScannerHealth"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "HighlightSignalBucket"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "HighlightSourceFetchConfig"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "HighlightSourceFetchDay"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "HighlightSpendReservation"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "HighlightStageRun"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "HighlightTiktokAccount"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "HighlightTiktokAppConfig"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "HighlightTiktokPost"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "HighlightTiktokSend"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "HighlightTokenHold"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "HighlightTombstone"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "HighlightTranscriptSegment"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "HighlightUpload"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "HighlightUsageCharge"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "HighlightVote"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "HighlightWorkUnit"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "HighlightYoutubeAccount"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "HighlightYoutubeAppConfig"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "HighlightYoutubeQuotaDay"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "HighlightYoutubeUserQuotaDay"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "LiveBillingState"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "LiveEnhancement"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "LiveFeedEvent"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "LiveFeedEventVersion"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "LiveMemorySnapshot"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "LiveOwedCharge"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "LivePolicyVersion"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "LiveProcessingRun"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "LiveProviderCost"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "LiveRunTombstone"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "LiveSessionCoverage"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "LiveStream"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "LiveTranscriptSegment"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "LiveTranslation"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "LiveUsageCharge"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "LiveUsageMonth"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "LiveViewerSession"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "TunableSetting"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-live-service/prisma/schema.prisma",
+            "source": "apps/claw-live-service/prisma/contract.prisma",
             "value": "TunableSettingHistory"
           }
         ],
         "provider": {
           "confidence": "verified",
-          "source": "apps/claw-live-service/prisma/schema.prisma",
+          "source": "apps/claw-live-service/prisma/contract.prisma",
           "value": "postgresql"
         }
       },
@@ -15043,43 +15043,43 @@
         "models": [
           {
             "confidence": "verified",
-            "source": "apps/claw-llamacpp-service/prisma/schema.prisma",
+            "source": "apps/claw-llamacpp-service/prisma/contract.prisma",
             "value": "BinaryRelease"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-llamacpp-service/prisma/schema.prisma",
+            "source": "apps/claw-llamacpp-service/prisma/contract.prisma",
             "value": "FrontierCatalogEntry"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-llamacpp-service/prisma/schema.prisma",
+            "source": "apps/claw-llamacpp-service/prisma/contract.prisma",
             "value": "HardwareSnapshot"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-llamacpp-service/prisma/schema.prisma",
+            "source": "apps/claw-llamacpp-service/prisma/contract.prisma",
             "value": "ModelLoadEvent"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-llamacpp-service/prisma/schema.prisma",
+            "source": "apps/claw-llamacpp-service/prisma/contract.prisma",
             "value": "PreflightOverrideAudit"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-llamacpp-service/prisma/schema.prisma",
+            "source": "apps/claw-llamacpp-service/prisma/contract.prisma",
             "value": "PullJob"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-llamacpp-service/prisma/schema.prisma",
+            "source": "apps/claw-llamacpp-service/prisma/contract.prisma",
             "value": "RuntimeConfig"
           }
         ],
         "provider": {
           "confidence": "verified",
-          "source": "apps/claw-llamacpp-service/prisma/schema.prisma",
+          "source": "apps/claw-llamacpp-service/prisma/contract.prisma",
           "value": "postgresql"
         }
       },
@@ -15087,68 +15087,68 @@
         "models": [
           {
             "confidence": "verified",
-            "source": "apps/claw-memory-service/prisma/schema.prisma",
+            "source": "apps/claw-memory-service/prisma/contract.prisma",
             "value": "ContextPack"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-memory-service/prisma/schema.prisma",
+            "source": "apps/claw-memory-service/prisma/contract.prisma",
             "value": "ContextPackAttachment"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-memory-service/prisma/schema.prisma",
+            "source": "apps/claw-memory-service/prisma/contract.prisma",
             "value": "ContextPackItem"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-memory-service/prisma/schema.prisma",
+            "source": "apps/claw-memory-service/prisma/contract.prisma",
             "value": "ContextPackTemplate"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-memory-service/prisma/schema.prisma",
+            "source": "apps/claw-memory-service/prisma/contract.prisma",
             "value": "ContextPackUsage"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-memory-service/prisma/schema.prisma",
+            "source": "apps/claw-memory-service/prisma/contract.prisma",
             "value": "ContextPackVersion"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-memory-service/prisma/schema.prisma",
+            "source": "apps/claw-memory-service/prisma/contract.prisma",
             "value": "MemoryAuditLog"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-memory-service/prisma/schema.prisma",
+            "source": "apps/claw-memory-service/prisma/contract.prisma",
             "value": "MemoryPreference"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-memory-service/prisma/schema.prisma",
+            "source": "apps/claw-memory-service/prisma/contract.prisma",
             "value": "MemoryRecord"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-memory-service/prisma/schema.prisma",
+            "source": "apps/claw-memory-service/prisma/contract.prisma",
             "value": "MemorySuggestion"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-memory-service/prisma/schema.prisma",
+            "source": "apps/claw-memory-service/prisma/contract.prisma",
             "value": "MemoryUsage"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-memory-service/prisma/schema.prisma",
+            "source": "apps/claw-memory-service/prisma/contract.prisma",
             "value": "WorkspaceObjectEmbedding"
           }
         ],
         "provider": {
           "confidence": "verified",
-          "source": "apps/claw-memory-service/prisma/schema.prisma",
+          "source": "apps/claw-memory-service/prisma/contract.prisma",
           "value": "postgresql"
         }
       },
@@ -15156,48 +15156,48 @@
         "models": [
           {
             "confidence": "verified",
-            "source": "apps/claw-ollama-service/prisma/schema.prisma",
+            "source": "apps/claw-ollama-service/prisma/contract.prisma",
             "value": "DiscoverySource"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-ollama-service/prisma/schema.prisma",
+            "source": "apps/claw-ollama-service/prisma/contract.prisma",
             "value": "LocalModel"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-ollama-service/prisma/schema.prisma",
+            "source": "apps/claw-ollama-service/prisma/contract.prisma",
             "value": "LocalModelRoleAssignment"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-ollama-service/prisma/schema.prisma",
+            "source": "apps/claw-ollama-service/prisma/contract.prisma",
             "value": "ModelCatalogEntry"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-ollama-service/prisma/schema.prisma",
+            "source": "apps/claw-ollama-service/prisma/contract.prisma",
             "value": "ModelDiscoveryCandidate"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-ollama-service/prisma/schema.prisma",
+            "source": "apps/claw-ollama-service/prisma/contract.prisma",
             "value": "ModelDiscoveryRun"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-ollama-service/prisma/schema.prisma",
+            "source": "apps/claw-ollama-service/prisma/contract.prisma",
             "value": "PullJob"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-ollama-service/prisma/schema.prisma",
+            "source": "apps/claw-ollama-service/prisma/contract.prisma",
             "value": "RuntimeConfig"
           }
         ],
         "provider": {
           "confidence": "verified",
-          "source": "apps/claw-ollama-service/prisma/schema.prisma",
+          "source": "apps/claw-ollama-service/prisma/contract.prisma",
           "value": "postgresql"
         }
       },
@@ -15205,123 +15205,123 @@
         "models": [
           {
             "confidence": "verified",
-            "source": "apps/claw-payment-service/prisma/schema.prisma",
+            "source": "apps/claw-payment-service/prisma/contract.prisma",
             "value": "BillingCustomer"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-payment-service/prisma/schema.prisma",
+            "source": "apps/claw-payment-service/prisma/contract.prisma",
             "value": "CheckoutSession"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-payment-service/prisma/schema.prisma",
+            "source": "apps/claw-payment-service/prisma/contract.prisma",
             "value": "FxQuote"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-payment-service/prisma/schema.prisma",
+            "source": "apps/claw-payment-service/prisma/contract.prisma",
             "value": "GatewayConfiguration"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-payment-service/prisma/schema.prisma",
+            "source": "apps/claw-payment-service/prisma/contract.prisma",
             "value": "GatewayPlanMapping"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-payment-service/prisma/schema.prisma",
+            "source": "apps/claw-payment-service/prisma/contract.prisma",
             "value": "IdempotencyRecord"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-payment-service/prisma/schema.prisma",
+            "source": "apps/claw-payment-service/prisma/contract.prisma",
             "value": "InboxEvent"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-payment-service/prisma/schema.prisma",
+            "source": "apps/claw-payment-service/prisma/contract.prisma",
             "value": "Invoice"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-payment-service/prisma/schema.prisma",
+            "source": "apps/claw-payment-service/prisma/contract.prisma",
             "value": "InvoiceDelivery"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-payment-service/prisma/schema.prisma",
+            "source": "apps/claw-payment-service/prisma/contract.prisma",
             "value": "InvoiceLine"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-payment-service/prisma/schema.prisma",
+            "source": "apps/claw-payment-service/prisma/contract.prisma",
             "value": "OutboxEvent"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-payment-service/prisma/schema.prisma",
+            "source": "apps/claw-payment-service/prisma/contract.prisma",
             "value": "PaymentMethod"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-payment-service/prisma/schema.prisma",
+            "source": "apps/claw-payment-service/prisma/contract.prisma",
             "value": "PaymentTransaction"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-payment-service/prisma/schema.prisma",
+            "source": "apps/claw-payment-service/prisma/contract.prisma",
             "value": "ProrationQuote"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-payment-service/prisma/schema.prisma",
+            "source": "apps/claw-payment-service/prisma/contract.prisma",
             "value": "ReconciliationDivergence"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-payment-service/prisma/schema.prisma",
+            "source": "apps/claw-payment-service/prisma/contract.prisma",
             "value": "ReconciliationRun"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-payment-service/prisma/schema.prisma",
+            "source": "apps/claw-payment-service/prisma/contract.prisma",
             "value": "Refund"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-payment-service/prisma/schema.prisma",
+            "source": "apps/claw-payment-service/prisma/contract.prisma",
             "value": "RefundResolution"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-payment-service/prisma/schema.prisma",
+            "source": "apps/claw-payment-service/prisma/contract.prisma",
             "value": "SeedExecution"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-payment-service/prisma/schema.prisma",
+            "source": "apps/claw-payment-service/prisma/contract.prisma",
             "value": "Subscription"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-payment-service/prisma/schema.prisma",
+            "source": "apps/claw-payment-service/prisma/contract.prisma",
             "value": "TunableSetting"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-payment-service/prisma/schema.prisma",
+            "source": "apps/claw-payment-service/prisma/contract.prisma",
             "value": "TunableSettingHistory"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-payment-service/prisma/schema.prisma",
+            "source": "apps/claw-payment-service/prisma/contract.prisma",
             "value": "WebhookEvent"
           }
         ],
         "provider": {
           "confidence": "verified",
-          "source": "apps/claw-payment-service/prisma/schema.prisma",
+          "source": "apps/claw-payment-service/prisma/contract.prisma",
           "value": "postgresql"
         }
       },
@@ -15329,143 +15329,143 @@
         "models": [
           {
             "confidence": "verified",
-            "source": "apps/claw-plugin-service/prisma/schema.prisma",
+            "source": "apps/claw-plugin-service/prisma/contract.prisma",
             "value": "ImportedPlugin"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-plugin-service/prisma/schema.prisma",
+            "source": "apps/claw-plugin-service/prisma/contract.prisma",
             "value": "ImportedPluginFile"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-plugin-service/prisma/schema.prisma",
+            "source": "apps/claw-plugin-service/prisma/contract.prisma",
             "value": "McpServer"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-plugin-service/prisma/schema.prisma",
+            "source": "apps/claw-plugin-service/prisma/contract.prisma",
             "value": "McpServerCredential"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-plugin-service/prisma/schema.prisma",
+            "source": "apps/claw-plugin-service/prisma/contract.prisma",
             "value": "McpServerTool"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-plugin-service/prisma/schema.prisma",
+            "source": "apps/claw-plugin-service/prisma/contract.prisma",
             "value": "PluginAdminAudit"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-plugin-service/prisma/schema.prisma",
+            "source": "apps/claw-plugin-service/prisma/contract.prisma",
             "value": "PluginCatalogEntry"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-plugin-service/prisma/schema.prisma",
+            "source": "apps/claw-plugin-service/prisma/contract.prisma",
             "value": "PluginChatConsent"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-plugin-service/prisma/schema.prisma",
+            "source": "apps/claw-plugin-service/prisma/contract.prisma",
             "value": "PluginConnectRequest"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-plugin-service/prisma/schema.prisma",
+            "source": "apps/claw-plugin-service/prisma/contract.prisma",
             "value": "PluginConsentRequest"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-plugin-service/prisma/schema.prisma",
+            "source": "apps/claw-plugin-service/prisma/contract.prisma",
             "value": "PluginCredential"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-plugin-service/prisma/schema.prisma",
+            "source": "apps/claw-plugin-service/prisma/contract.prisma",
             "value": "PluginHostRule"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-plugin-service/prisma/schema.prisma",
+            "source": "apps/claw-plugin-service/prisma/contract.prisma",
             "value": "PluginImportAudit"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-plugin-service/prisma/schema.prisma",
+            "source": "apps/claw-plugin-service/prisma/contract.prisma",
             "value": "PluginImportDraft"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-plugin-service/prisma/schema.prisma",
+            "source": "apps/claw-plugin-service/prisma/contract.prisma",
             "value": "PluginInstall"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-plugin-service/prisma/schema.prisma",
+            "source": "apps/claw-plugin-service/prisma/contract.prisma",
             "value": "PluginInstallTool"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-plugin-service/prisma/schema.prisma",
+            "source": "apps/claw-plugin-service/prisma/contract.prisma",
             "value": "PluginInvocation"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-plugin-service/prisma/schema.prisma",
+            "source": "apps/claw-plugin-service/prisma/contract.prisma",
             "value": "PluginOAuthApp"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-plugin-service/prisma/schema.prisma",
+            "source": "apps/claw-plugin-service/prisma/contract.prisma",
             "value": "PluginOAuthAppSlug"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-plugin-service/prisma/schema.prisma",
+            "source": "apps/claw-plugin-service/prisma/contract.prisma",
             "value": "PluginOAuthDiscovery"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-plugin-service/prisma/schema.prisma",
+            "source": "apps/claw-plugin-service/prisma/contract.prisma",
             "value": "PluginOAuthState"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-plugin-service/prisma/schema.prisma",
+            "source": "apps/claw-plugin-service/prisma/contract.prisma",
             "value": "PluginRunClaim"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-plugin-service/prisma/schema.prisma",
+            "source": "apps/claw-plugin-service/prisma/contract.prisma",
             "value": "PluginSetting"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-plugin-service/prisma/schema.prisma",
+            "source": "apps/claw-plugin-service/prisma/contract.prisma",
             "value": "PluginTool"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-plugin-service/prisma/schema.prisma",
+            "source": "apps/claw-plugin-service/prisma/contract.prisma",
             "value": "PluginToolConsent"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-plugin-service/prisma/schema.prisma",
+            "source": "apps/claw-plugin-service/prisma/contract.prisma",
             "value": "PluginToolPermission"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-plugin-service/prisma/schema.prisma",
+            "source": "apps/claw-plugin-service/prisma/contract.prisma",
             "value": "PluginVersion"
           }
         ],
         "provider": {
           "confidence": "verified",
-          "source": "apps/claw-plugin-service/prisma/schema.prisma",
+          "source": "apps/claw-plugin-service/prisma/contract.prisma",
           "value": "postgresql"
         }
       },
@@ -15473,193 +15473,193 @@
         "models": [
           {
             "confidence": "verified",
-            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "source": "apps/claw-research-service/prisma/contract.prisma",
             "value": "FetchJob"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "source": "apps/claw-research-service/prisma/contract.prisma",
             "value": "FetchStrategyConfig"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "source": "apps/claw-research-service/prisma/contract.prisma",
             "value": "HostStrategyMemory"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "source": "apps/claw-research-service/prisma/contract.prisma",
             "value": "PageCache"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "source": "apps/claw-research-service/prisma/contract.prisma",
             "value": "ResearchBlockedDomain"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "source": "apps/claw-research-service/prisma/contract.prisma",
             "value": "ResearchCatalogProbe"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "source": "apps/claw-research-service/prisma/contract.prisma",
             "value": "ResearchCatalogProbeRun"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "source": "apps/claw-research-service/prisma/contract.prisma",
             "value": "ResearchCatalogSource"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "source": "apps/claw-research-service/prisma/contract.prisma",
             "value": "ResearchClaim"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "source": "apps/claw-research-service/prisma/contract.prisma",
             "value": "ResearchClaimEvidence"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "source": "apps/claw-research-service/prisma/contract.prisma",
             "value": "ResearchCostEntry"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "source": "apps/claw-research-service/prisma/contract.prisma",
             "value": "ResearchDisclosureConsent"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "source": "apps/claw-research-service/prisma/contract.prisma",
             "value": "ResearchGovernanceConfig"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "source": "apps/claw-research-service/prisma/contract.prisma",
             "value": "ResearchJob"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "source": "apps/claw-research-service/prisma/contract.prisma",
             "value": "ResearchJobCharge"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "source": "apps/claw-research-service/prisma/contract.prisma",
             "value": "ResearchJobConfig"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "source": "apps/claw-research-service/prisma/contract.prisma",
             "value": "ResearchJobPlanLimit"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "source": "apps/claw-research-service/prisma/contract.prisma",
             "value": "ResearchJobShare"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "source": "apps/claw-research-service/prisma/contract.prisma",
             "value": "ResearchJobShareBlock"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "source": "apps/claw-research-service/prisma/contract.prisma",
             "value": "ResearchJobSource"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "source": "apps/claw-research-service/prisma/contract.prisma",
             "value": "ResearchMediaTranscription"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "source": "apps/claw-research-service/prisma/contract.prisma",
             "value": "ResearchPlanLimit"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "source": "apps/claw-research-service/prisma/contract.prisma",
             "value": "ResearchPlatform"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "source": "apps/claw-research-service/prisma/contract.prisma",
             "value": "ResearchPublicArtifact"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "source": "apps/claw-research-service/prisma/contract.prisma",
             "value": "ResearchReportRevision"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "source": "apps/claw-research-service/prisma/contract.prisma",
             "value": "ResearchReportTranslation"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "source": "apps/claw-research-service/prisma/contract.prisma",
             "value": "ResearchRun"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "source": "apps/claw-research-service/prisma/contract.prisma",
             "value": "ResearchSource"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "source": "apps/claw-research-service/prisma/contract.prisma",
             "value": "ResearchTranslationSpend"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "source": "apps/claw-research-service/prisma/contract.prisma",
             "value": "RuntimeCrawlConfig"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "source": "apps/claw-research-service/prisma/contract.prisma",
             "value": "RuntimeCrawlPage"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "source": "apps/claw-research-service/prisma/contract.prisma",
             "value": "RuntimeCrawlRun"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "source": "apps/claw-research-service/prisma/contract.prisma",
             "value": "SearchProvider"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "source": "apps/claw-research-service/prisma/contract.prisma",
             "value": "SearchProviderTemplate"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "source": "apps/claw-research-service/prisma/contract.prisma",
             "value": "SearchRun"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "source": "apps/claw-research-service/prisma/contract.prisma",
             "value": "TunableSetting"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-research-service/prisma/schema.prisma",
+            "source": "apps/claw-research-service/prisma/contract.prisma",
             "value": "TunableSettingHistory"
           }
         ],
         "provider": {
           "confidence": "verified",
-          "source": "apps/claw-research-service/prisma/schema.prisma",
+          "source": "apps/claw-research-service/prisma/contract.prisma",
           "value": "postgresql"
         }
       },
@@ -15667,143 +15667,143 @@
         "models": [
           {
             "confidence": "verified",
-            "source": "apps/claw-routing-service/prisma/schema.prisma",
+            "source": "apps/claw-routing-service/prisma/contract.prisma",
             "value": "AssistantModel"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-routing-service/prisma/schema.prisma",
+            "source": "apps/claw-routing-service/prisma/contract.prisma",
             "value": "CapabilityEvidence"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-routing-service/prisma/schema.prisma",
+            "source": "apps/claw-routing-service/prisma/contract.prisma",
             "value": "ModelCostVersion"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-routing-service/prisma/schema.prisma",
+            "source": "apps/claw-routing-service/prisma/contract.prisma",
             "value": "ModelDeployment"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-routing-service/prisma/schema.prisma",
+            "source": "apps/claw-routing-service/prisma/contract.prisma",
             "value": "ReplayCase"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-routing-service/prisma/schema.prisma",
+            "source": "apps/claw-routing-service/prisma/contract.prisma",
             "value": "ReplayRun"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-routing-service/prisma/schema.prisma",
+            "source": "apps/claw-routing-service/prisma/contract.prisma",
             "value": "RouterAdminOverride"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-routing-service/prisma/schema.prisma",
+            "source": "apps/claw-routing-service/prisma/contract.prisma",
             "value": "RouterChainEntry"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-routing-service/prisma/schema.prisma",
+            "source": "apps/claw-routing-service/prisma/contract.prisma",
             "value": "RouterCircuitBreaker"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-routing-service/prisma/schema.prisma",
+            "source": "apps/claw-routing-service/prisma/contract.prisma",
             "value": "RouterConfiguration"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-routing-service/prisma/schema.prisma",
+            "source": "apps/claw-routing-service/prisma/contract.prisma",
             "value": "RouterLearnedScore"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-routing-service/prisma/schema.prisma",
+            "source": "apps/claw-routing-service/prisma/contract.prisma",
             "value": "RouterModelProfile"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-routing-service/prisma/schema.prisma",
+            "source": "apps/claw-routing-service/prisma/contract.prisma",
             "value": "RouterModelRegistry"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-routing-service/prisma/schema.prisma",
+            "source": "apps/claw-routing-service/prisma/contract.prisma",
             "value": "RouterProviderAttempt"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-routing-service/prisma/schema.prisma",
+            "source": "apps/claw-routing-service/prisma/contract.prisma",
             "value": "RouterTopicProfile"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-routing-service/prisma/schema.prisma",
+            "source": "apps/claw-routing-service/prisma/contract.prisma",
             "value": "RouterWorkflow"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-routing-service/prisma/schema.prisma",
+            "source": "apps/claw-routing-service/prisma/contract.prisma",
             "value": "RouterWorkspacePrior"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-routing-service/prisma/schema.prisma",
+            "source": "apps/claw-routing-service/prisma/contract.prisma",
             "value": "RoutingCalibrationSnapshot"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-routing-service/prisma/schema.prisma",
+            "source": "apps/claw-routing-service/prisma/contract.prisma",
             "value": "RoutingCandidateScore"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-routing-service/prisma/schema.prisma",
+            "source": "apps/claw-routing-service/prisma/contract.prisma",
             "value": "RoutingDecision"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-routing-service/prisma/schema.prisma",
+            "source": "apps/claw-routing-service/prisma/contract.prisma",
             "value": "RoutingFeedbackRecord"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-routing-service/prisma/schema.prisma",
+            "source": "apps/claw-routing-service/prisma/contract.prisma",
             "value": "RoutingOutcomeRecord"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-routing-service/prisma/schema.prisma",
+            "source": "apps/claw-routing-service/prisma/contract.prisma",
             "value": "RoutingPolicy"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-routing-service/prisma/schema.prisma",
+            "source": "apps/claw-routing-service/prisma/contract.prisma",
             "value": "SeedExecution"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-routing-service/prisma/schema.prisma",
+            "source": "apps/claw-routing-service/prisma/contract.prisma",
             "value": "TaxonomyRole"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-routing-service/prisma/schema.prisma",
+            "source": "apps/claw-routing-service/prisma/contract.prisma",
             "value": "TunableSetting"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-routing-service/prisma/schema.prisma",
+            "source": "apps/claw-routing-service/prisma/contract.prisma",
             "value": "TunableSettingHistory"
           }
         ],
         "provider": {
           "confidence": "verified",
-          "source": "apps/claw-routing-service/prisma/schema.prisma",
+          "source": "apps/claw-routing-service/prisma/contract.prisma",
           "value": "postgresql"
         }
       },
@@ -15811,58 +15811,58 @@
         "models": [
           {
             "confidence": "verified",
-            "source": "apps/claw-thread-generation-service/prisma/schema.prisma",
+            "source": "apps/claw-thread-generation-service/prisma/contract.prisma",
             "value": "ThreadDeletedAccount"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-thread-generation-service/prisma/schema.prisma",
+            "source": "apps/claw-thread-generation-service/prisma/contract.prisma",
             "value": "ThreadGenerationAttempt"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-thread-generation-service/prisma/schema.prisma",
+            "source": "apps/claw-thread-generation-service/prisma/contract.prisma",
             "value": "ThreadGenerationCheckpoint"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-thread-generation-service/prisma/schema.prisma",
+            "source": "apps/claw-thread-generation-service/prisma/contract.prisma",
             "value": "ThreadGenerationJob"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-thread-generation-service/prisma/schema.prisma",
+            "source": "apps/claw-thread-generation-service/prisma/contract.prisma",
             "value": "ThreadGenerationStep"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-thread-generation-service/prisma/schema.prisma",
+            "source": "apps/claw-thread-generation-service/prisma/contract.prisma",
             "value": "ThreadGenerationWorkerSlot"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-thread-generation-service/prisma/schema.prisma",
+            "source": "apps/claw-thread-generation-service/prisma/contract.prisma",
             "value": "ThreadModelCommunication"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-thread-generation-service/prisma/schema.prisma",
+            "source": "apps/claw-thread-generation-service/prisma/contract.prisma",
             "value": "ThreadRevisionDraft"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-thread-generation-service/prisma/schema.prisma",
+            "source": "apps/claw-thread-generation-service/prisma/contract.prisma",
             "value": "TunableSetting"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-thread-generation-service/prisma/schema.prisma",
+            "source": "apps/claw-thread-generation-service/prisma/contract.prisma",
             "value": "TunableSettingHistory"
           }
         ],
         "provider": {
           "confidence": "verified",
-          "source": "apps/claw-thread-generation-service/prisma/schema.prisma",
+          "source": "apps/claw-thread-generation-service/prisma/contract.prisma",
           "value": "postgresql"
         }
       },
@@ -15870,93 +15870,93 @@
         "models": [
           {
             "confidence": "verified",
-            "source": "apps/claw-threads-service/prisma/schema.prisma",
+            "source": "apps/claw-threads-service/prisma/contract.prisma",
             "value": "ThreadBoardWord"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-threads-service/prisma/schema.prisma",
+            "source": "apps/claw-threads-service/prisma/contract.prisma",
             "value": "ThreadDeletedAccount"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-threads-service/prisma/schema.prisma",
+            "source": "apps/claw-threads-service/prisma/contract.prisma",
             "value": "ThreadFormatPass"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-threads-service/prisma/schema.prisma",
+            "source": "apps/claw-threads-service/prisma/contract.prisma",
             "value": "ThreadPublication"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-threads-service/prisma/schema.prisma",
+            "source": "apps/claw-threads-service/prisma/contract.prisma",
             "value": "ThreadPublicationChangeRequest"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-threads-service/prisma/schema.prisma",
+            "source": "apps/claw-threads-service/prisma/contract.prisma",
             "value": "ThreadPublicationComment"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-threads-service/prisma/schema.prisma",
+            "source": "apps/claw-threads-service/prisma/contract.prisma",
             "value": "ThreadPublicationCommentMention"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-threads-service/prisma/schema.prisma",
+            "source": "apps/claw-threads-service/prisma/contract.prisma",
             "value": "ThreadPublicationCommentReaction"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-threads-service/prisma/schema.prisma",
+            "source": "apps/claw-threads-service/prisma/contract.prisma",
             "value": "ThreadPublicationReaction"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-threads-service/prisma/schema.prisma",
+            "source": "apps/claw-threads-service/prisma/contract.prisma",
             "value": "ThreadPublicationReader"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-threads-service/prisma/schema.prisma",
+            "source": "apps/claw-threads-service/prisma/contract.prisma",
             "value": "ThreadPublicationReport"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-threads-service/prisma/schema.prisma",
+            "source": "apps/claw-threads-service/prisma/contract.prisma",
             "value": "ThreadPublicationRevision"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-threads-service/prisma/schema.prisma",
+            "source": "apps/claw-threads-service/prisma/contract.prisma",
             "value": "ThreadPublicationSearchDoc"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-threads-service/prisma/schema.prisma",
+            "source": "apps/claw-threads-service/prisma/contract.prisma",
             "value": "ThreadPublicationTranslation"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-threads-service/prisma/schema.prisma",
+            "source": "apps/claw-threads-service/prisma/contract.prisma",
             "value": "ThreadPublicationView"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-threads-service/prisma/schema.prisma",
+            "source": "apps/claw-threads-service/prisma/contract.prisma",
             "value": "TunableSetting"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-threads-service/prisma/schema.prisma",
+            "source": "apps/claw-threads-service/prisma/contract.prisma",
             "value": "TunableSettingHistory"
           }
         ],
         "provider": {
           "confidence": "verified",
-          "source": "apps/claw-threads-service/prisma/schema.prisma",
+          "source": "apps/claw-threads-service/prisma/contract.prisma",
           "value": "postgresql"
         }
       },
@@ -15964,163 +15964,163 @@
         "models": [
           {
             "confidence": "verified",
-            "source": "apps/claw-workspace-service/prisma/schema.prisma",
+            "source": "apps/claw-workspace-service/prisma/contract.prisma",
             "value": "AiActionApprovalQueue"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-workspace-service/prisma/schema.prisma",
+            "source": "apps/claw-workspace-service/prisma/contract.prisma",
             "value": "AiActionPolicy"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-workspace-service/prisma/schema.prisma",
+            "source": "apps/claw-workspace-service/prisma/contract.prisma",
             "value": "AutoSuggestRun"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-workspace-service/prisma/schema.prisma",
+            "source": "apps/claw-workspace-service/prisma/contract.prisma",
             "value": "DigestSnapshot"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-workspace-service/prisma/schema.prisma",
+            "source": "apps/claw-workspace-service/prisma/contract.prisma",
             "value": "FileDeliveryReceipt"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-workspace-service/prisma/schema.prisma",
+            "source": "apps/claw-workspace-service/prisma/contract.prisma",
             "value": "ImplPromptHandoff"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-workspace-service/prisma/schema.prisma",
+            "source": "apps/claw-workspace-service/prisma/contract.prisma",
             "value": "SuggestionDeduplication"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-workspace-service/prisma/schema.prisma",
+            "source": "apps/claw-workspace-service/prisma/contract.prisma",
             "value": "SuggestionTriggerRule"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-workspace-service/prisma/schema.prisma",
+            "source": "apps/claw-workspace-service/prisma/contract.prisma",
             "value": "SyncCadenceDefault"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-workspace-service/prisma/schema.prisma",
+            "source": "apps/claw-workspace-service/prisma/contract.prisma",
             "value": "TunableSetting"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-workspace-service/prisma/schema.prisma",
+            "source": "apps/claw-workspace-service/prisma/contract.prisma",
             "value": "TunableSettingHistory"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-workspace-service/prisma/schema.prisma",
+            "source": "apps/claw-workspace-service/prisma/contract.prisma",
             "value": "UserAutomationPreference"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-workspace-service/prisma/schema.prisma",
+            "source": "apps/claw-workspace-service/prisma/contract.prisma",
             "value": "UserDigestPreference"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-workspace-service/prisma/schema.prisma",
+            "source": "apps/claw-workspace-service/prisma/contract.prisma",
             "value": "UserEmailSignature"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-workspace-service/prisma/schema.prisma",
+            "source": "apps/claw-workspace-service/prisma/contract.prisma",
             "value": "UserEmailTemplate"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-workspace-service/prisma/schema.prisma",
+            "source": "apps/claw-workspace-service/prisma/contract.prisma",
             "value": "WebhookDelivery"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-workspace-service/prisma/schema.prisma",
+            "source": "apps/claw-workspace-service/prisma/contract.prisma",
             "value": "WorkspaceAction"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-workspace-service/prisma/schema.prisma",
+            "source": "apps/claw-workspace-service/prisma/contract.prisma",
             "value": "WorkspaceChain"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-workspace-service/prisma/schema.prisma",
+            "source": "apps/claw-workspace-service/prisma/contract.prisma",
             "value": "WorkspaceChainRun"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-workspace-service/prisma/schema.prisma",
+            "source": "apps/claw-workspace-service/prisma/contract.prisma",
             "value": "WorkspaceChainRunStep"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-workspace-service/prisma/schema.prisma",
+            "source": "apps/claw-workspace-service/prisma/contract.prisma",
             "value": "WorkspaceChainTemplate"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-workspace-service/prisma/schema.prisma",
+            "source": "apps/claw-workspace-service/prisma/contract.prisma",
             "value": "WorkspaceConnector"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-workspace-service/prisma/schema.prisma",
+            "source": "apps/claw-workspace-service/prisma/contract.prisma",
             "value": "WorkspaceConnectorGrant"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-workspace-service/prisma/schema.prisma",
+            "source": "apps/claw-workspace-service/prisma/contract.prisma",
             "value": "WorkspaceConnectorGrantAuditLog"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-workspace-service/prisma/schema.prisma",
+            "source": "apps/claw-workspace-service/prisma/contract.prisma",
             "value": "WorkspaceEvent"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-workspace-service/prisma/schema.prisma",
+            "source": "apps/claw-workspace-service/prisma/contract.prisma",
             "value": "WorkspaceHealthEvent"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-workspace-service/prisma/schema.prisma",
+            "source": "apps/claw-workspace-service/prisma/contract.prisma",
             "value": "WorkspaceObject"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-workspace-service/prisma/schema.prisma",
+            "source": "apps/claw-workspace-service/prisma/contract.prisma",
             "value": "WorkspaceObjectLink"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-workspace-service/prisma/schema.prisma",
+            "source": "apps/claw-workspace-service/prisma/contract.prisma",
             "value": "WorkspaceProviderAppConfig"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-workspace-service/prisma/schema.prisma",
+            "source": "apps/claw-workspace-service/prisma/contract.prisma",
             "value": "WorkspaceProviderDefinition"
           },
           {
             "confidence": "verified",
-            "source": "apps/claw-workspace-service/prisma/schema.prisma",
+            "source": "apps/claw-workspace-service/prisma/contract.prisma",
             "value": "WorkspaceSyncRun"
           }
         ],
         "provider": {
           "confidence": "verified",
-          "source": "apps/claw-workspace-service/prisma/schema.prisma",
+          "source": "apps/claw-workspace-service/prisma/contract.prisma",
           "value": "postgresql"
         }
       }
@@ -16164,7 +16164,7 @@
       },
       "@claw/shared-utilities": {
         "runner": "vitest",
-        "testFiles": 76
+        "testFiles": 79
       },
       "claw-agent-service": {
         "runner": "vitest",
@@ -16212,7 +16212,7 @@
       },
       "claw-image-service": {
         "runner": "vitest",
-        "testFiles": 135
+        "testFiles": 136
       },
       "claw-incident-service": {
         "runner": "vitest",
@@ -16228,7 +16228,7 @@
       },
       "claw-memory-service": {
         "runner": "vitest",
-        "testFiles": 44
+        "testFiles": 45
       },
       "claw-ollama-service": {
         "runner": "vitest",
@@ -16244,7 +16244,7 @@
       },
       "claw-research-service": {
         "runner": "vitest",
-        "testFiles": 415
+        "testFiles": 416
       },
       "claw-routing-service": {
         "runner": "vitest",
@@ -16287,7 +16287,6 @@
         "name": "claw-agent-service",
         "scripts": [
           "build",
-          "db:reset",
           "dev",
           "format",
           "format:check",
@@ -16391,7 +16390,6 @@
         "name": "claw-chat-service",
         "scripts": [
           "build",
-          "db:reset",
           "dev",
           "format",
           "format:check",
@@ -16459,7 +16457,6 @@
         "name": "claw-connector-service",
         "scripts": [
           "build",
-          "db:reset",
           "dev",
           "format",
           "format:check",
@@ -16531,6 +16528,7 @@
           "lint",
           "lint:fix",
           "lint:strict",
+          "migrate",
           "migrate:dev",
           "prisma:generate",
           "start",
@@ -16665,6 +16663,7 @@
           "lint",
           "lint:fix",
           "lint:strict",
+          "migrate",
           "migrate:dev",
           "prisma:generate",
           "start",
@@ -16764,6 +16763,8 @@
           "lint",
           "lint:fix",
           "lint:strict",
+          "migrate",
+          "migrate:dev",
           "prisma:generate",
           "seed:catalog",
           "start",
@@ -16831,6 +16832,8 @@
           "lint",
           "lint:fix",
           "lint:strict",
+          "migrate",
+          "migrate:dev",
           "prisma:generate",
           "seed:catalog",
           "start",
@@ -16859,7 +16862,6 @@
         "name": "claw-payment-service",
         "scripts": [
           "build",
-          "db:reset",
           "dev",
           "format",
           "format:check",
@@ -16926,7 +16928,6 @@
         "name": "claw-research-service",
         "scripts": [
           "build",
-          "db:reset",
           "dev",
           "format",
           "format:check",
@@ -16962,7 +16963,6 @@
         "name": "claw-routing-service",
         "scripts": [
           "build",
-          "db:reset",
           "dev",
           "format",
           "format:check",
@@ -17126,7 +17126,6 @@
         "name": "claw-workspace-service",
         "scripts": [
           "build",
-          "db:reset",
           "dev",
           "format",
           "format:check",
@@ -17351,7 +17350,7 @@
     "serviceCount": 23,
     "sharedPackageCount": 10,
     "staleClaimCount": 0,
-    "totalTestFiles": 5934,
+    "totalTestFiles": 5940,
     "workspaceCount": 36
   }
 }

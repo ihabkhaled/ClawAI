@@ -116,7 +116,7 @@ export function compileService(log = console.log) {
       'sh',
       BASE_IMAGE,
       '-c',
-      'npm run build',
+      'npm run prisma:generate && npm run build',
     ],
     { timeout: 900_000 },
   );
@@ -144,12 +144,14 @@ export function buildImage(log = console.log) {
   mkdirSync(svc, { recursive: true });
   for (const item of ['dist', 'prisma', 'prisma.config.ts', 'package.json'])
     cpSync(join(SERVICE, item), join(svc, item), { recursive: true });
+  cpSync(join(ROOT, 'tools/prisma'), join(ctx, 'tools/prisma'), { recursive: true });
   writeFileSync(
     join(ctx, 'Dockerfile'),
     [
       `FROM ${BASE_IMAGE}`,
       'RUN rm -rf /app/packages /app/apps/claw-research-service/src /app/apps/claw-research-service/dist',
       'COPY packages /app/packages',
+      'COPY tools/prisma /app/tools/prisma',
       'COPY service /app/apps/claw-research-service',
       'WORKDIR /app/apps/claw-research-service',
       'ENTRYPOINT ["node"]',
@@ -382,7 +384,7 @@ export function migrate() {
       'sh',
       IMAGE,
       '-c',
-      'npx prisma migrate deploy',
+      'node ../../tools/prisma/migrate-service.mjs',
     ],
     { timeout: 300_000 },
   );

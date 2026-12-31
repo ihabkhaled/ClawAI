@@ -152,7 +152,7 @@ describe('AuthManager', () => {
       );
       expect(created.role).toBe(UserRole.USER);
       expect(created.status).toBe(UserStatus.PENDING);
-      expect(created.roleRef).toEqual({ connect: { id: 'role-user' } });
+      expect(created.roleId).toBe('role-user');
       expect(tokenSessionManager.issue).not.toHaveBeenCalled();
     });
 
@@ -230,12 +230,15 @@ describe('AuthManager', () => {
       });
 
       it('maps a concurrent sign-up losing the email unique index to DUPLICATE_ENTITY, not a 500', async () => {
-        repository.createUser.mockRejectedValue({ code: 'P2002', meta: { target: ['email'] } });
+        repository.createUser.mockRejectedValue({
+          sqlState: '23505',
+          constraint: 'users_email_key',
+        });
         await expect(manager.register(dto)).rejects.toBeInstanceOf(DuplicateEntityException);
       });
 
       it('rethrows a unique violation on another column untouched', async () => {
-        const raw = { code: 'P2002', meta: { target: ['username'] } };
+        const raw = { sqlState: '23505', constraint: 'users_username_key' };
         repository.createUser.mockRejectedValue(raw);
         await expect(manager.register(dto)).rejects.toBe(raw);
       });

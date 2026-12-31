@@ -1,3 +1,4 @@
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
@@ -14,21 +15,23 @@ import type {
 export class HighlightResearchRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  listSpeech(jobId: string): Promise<HighlightTimedText[]> {
-    return this.prisma.highlightTranscriptSegment.findMany({
-      where: { jobId },
-      orderBy: { seq: 'asc' },
-      take: HIGHLIGHT_SAMPLE_MAX_SEGMENTS,
-      select: { startMs: true, text: true },
-    });
+  async listSpeech(jobId: string): Promise<HighlightTimedText[]> {
+    return this.prisma.orm.public.HighlightTranscriptSegment.where({ jobId })
+      .select('startMs', 'text')
+      .orderBy((segment) => segment.seq.asc())
+      .limit(HIGHLIGHT_SAMPLE_MAX_SEGMENTS)
+      .all();
   }
 
-  listNotes(jobId: string): Promise<HighlightStoredNote[]> {
-    return this.prisma.highlightResearchNote.findMany({
-      where: { jobId },
-      orderBy: [{ query: 'asc' }, { createdAt: 'asc' }, { id: 'asc' }],
-      select: { query: true, title: true, snippet: true, host: true, url: true },
-    });
+  async listNotes(jobId: string): Promise<HighlightStoredNote[]> {
+    return this.prisma.orm.public.HighlightResearchNote.where({ jobId })
+      .select('query', 'title', 'snippet', 'host', 'url')
+      .orderBy([
+        (note) => note.query.asc(),
+        (note) => note.createdAt.asc(),
+        (note) => note.id.asc(),
+      ])
+      .all();
   }
 
   /** Replaces the notes of one query, so a repeated unit leaves no duplicate. */
@@ -38,14 +41,17 @@ export class HighlightResearchRepository {
     query: string,
     notes: readonly HighlightStoredNote[],
   ): Promise<void> {
-    await tx.highlightResearchNote.deleteMany({ where: { jobId, query } });
+    await tx.orm.public.HighlightResearchNote.where({ jobId, query }).deleteAndCount();
     if (notes.length === 0) return;
-    await tx.highlightResearchNote.createMany({
-      data: notes.map((note) => ({ ...note, jobId, query })),
-    });
+    await tx.orm.public.HighlightResearchNote.createAndCount(
+      notes.map((note) => ({ ...note, jobId, query })),
+    );
   }
 
   async saveBrief(tx: FencedTx, jobId: string, brief: HighlightResearchBrief): Promise<void> {
-    await tx.highlightJob.update({ where: { id: jobId }, data: { contextBrief: brief } });
+    requireRow(
+      await tx.orm.public.HighlightJob.where({ id: jobId }).updateFirst({ contextBrief: brief }),
+      'HighlightJob',
+    );
   }
 }

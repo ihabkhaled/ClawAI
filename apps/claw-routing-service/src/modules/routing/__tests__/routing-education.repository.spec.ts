@@ -1,10 +1,10 @@
-import { vi, type Mock } from 'vitest';
-import { type PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
+import { type Mock, vi } from 'vitest';
 import { RoutingEducationRepository } from '../repositories/routing-education.repository';
 import type {
   RouterModelProfileRecord,
   RouterTopicProfileRecord,
 } from '../types/routing-education.types';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const modelProfileRow = (
   overrides: Partial<RouterModelProfileRecord> = {},
@@ -108,19 +108,14 @@ const buildRepo = (): {
     routerModelProfile,
     routerTopicProfile,
     routerWorkspacePrior,
-    // The advisory lock that serialises the replace. Returns a resolved value
-    // so it can sit inside the $transaction array like any PrismaPromise.
-    $queryRaw: vi.fn().mockResolvedValue([{ pg_advisory_xact_lock: '' }]),
-    // Mirrors Prisma's array-form $transaction: resolve each already-created
-    // PrismaPromise and return the results in order, so commitCalibrationBatch
-    // can destructure the created snapshot out of the batch.
-    $transaction: vi
-      .fn()
-      .mockImplementation((operations: Array<Promise<unknown>>) => Promise.all(operations)),
+    // The advisory lock that serialises the replace.
+    $queryRaw: vi.fn().mockResolvedValue([{ locked: '' }]),
+    // Runs the callback against these same mocks, as one transaction.
+    $transaction: vi.fn().mockImplementation((work: () => Promise<unknown>) => work()),
   };
 
   return {
-    repository: new RoutingEducationRepository(prisma as unknown as PrismaService),
+    repository: new RoutingEducationRepository(prismaDouble(prisma)),
     prisma,
   };
 };
@@ -165,7 +160,7 @@ describe('RoutingEducationRepository.commitCalibrationBatch', () => {
     // the second transaction's DELETE snapshot predates the first's COMMIT, so
     // it removes only the rows it can see and its INSERT then violates
     // `router_model_profiles_provider_model_task_family_topic_key_key`. The
-    // P2002 is an unhandled rejection that kills routing-service outright, and
+    // unique violation is an unhandled rejection that kills routing-service outright, and
     // `rebuildCalibrationSnapshot()` runs after EVERY routing outcome, so the
     // exposure is every pair of concurrent generations. Observed twice in a
     // long-thread stress run on 2026-08-30.
@@ -186,9 +181,18 @@ describe('RoutingEducationRepository.commitCalibrationBatch', () => {
     });
 
     expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
-    const [operations] = prisma.$transaction.mock.calls[0] as [unknown[]];
-    expect(operations).toHaveLength(7);
-    expect(operations[0]).toBe(prisma.$queryRaw.mock.results[0]?.value);
+    const statements = [
+      prisma.$queryRaw,
+      prisma.routingCalibrationSnapshot.updateMany,
+      prisma.routingCalibrationSnapshot.create,
+      prisma.routerModelProfile.deleteMany,
+      prisma.routerModelProfile.createMany,
+      prisma.routerTopicProfile.deleteMany,
+      prisma.routerTopicProfile.createMany,
+    ];
+    const order = statements.flatMap((statement) => statement.mock.invocationCallOrder);
+    expect(order).toHaveLength(7);
+    expect(order[0]).toBe(Math.min(...order));
   });
 });
 
@@ -269,12 +273,10 @@ describe('RoutingEducationRepository workspace priors', () => {
 
     expect(prisma.routerWorkspacePrior.findUnique).toHaveBeenCalledWith({
       where: {
-        workspaceId_provider_model_taskFamily: {
-          workspaceId: 'ws-1',
-          provider: 'ANTHROPIC',
-          model: 'claude-sonnet-4',
-          taskFamily: 'coding',
-        },
+        workspaceId: 'ws-1',
+        provider: 'ANTHROPIC',
+        model: 'claude-sonnet-4',
+        taskFamily: 'coding',
       },
     });
   });
@@ -296,12 +298,10 @@ describe('RoutingEducationRepository workspace priors', () => {
     expect(prisma.routerWorkspacePrior.upsert).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
-          workspaceId_provider_model_taskFamily: {
-            workspaceId: 'ws-1',
-            provider: 'ANTHROPIC',
-            model: 'claude-sonnet-4',
-            taskFamily: 'coding',
-          },
+          workspaceId: 'ws-1',
+          provider: 'ANTHROPIC',
+          model: 'claude-sonnet-4',
+          taskFamily: 'coding',
         },
         create: expect.objectContaining({ workspaceId: 'ws-1', routeCount: 1 }),
         update: expect.objectContaining({ routeCount: 1 }),

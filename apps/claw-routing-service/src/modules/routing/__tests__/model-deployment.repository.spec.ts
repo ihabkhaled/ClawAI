@@ -1,14 +1,14 @@
 import { type Mock, vi } from 'vitest';
 import { DeploymentActivationState, PrivacyClass, RouterProvider } from '../../../generated/prisma';
-import { type PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { ModelDeploymentRepository } from '../repositories/model-deployment.repository';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const buildRepo = (
   findMany: Mock = vi.fn().mockResolvedValue([]),
 ): { repository: ModelDeploymentRepository; findMany: Mock } => {
   const prisma = { modelDeployment: { findMany } };
   return {
-    repository: new ModelDeploymentRepository(prisma as unknown as PrismaService),
+    repository: new ModelDeploymentRepository(prismaDouble(prisma)),
     findMany,
   };
 };

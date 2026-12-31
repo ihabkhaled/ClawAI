@@ -1,0 +1,637 @@
+[
+  {
+    "id": "clean.organization_policies.allowedTools",
+    "label": "Turn a NULL list in \"organization_policies\".\"allowedTools\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"organization_policies\" SET \"allowedTools\" = COALESCE(array_remove(\"allowedTools\", NULL), '{}') WHERE \"allowedTools\" IS NULL OR array_position(\"allowedTools\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"organization_policies\" WHERE \"allowedTools\" IS NULL OR array_position(\"allowedTools\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.organization_policies.allowedModels",
+    "label": "Turn a NULL list in \"organization_policies\".\"allowedModels\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"organization_policies\" SET \"allowedModels\" = COALESCE(array_remove(\"allowedModels\", NULL), '{}') WHERE \"allowedModels\" IS NULL OR array_position(\"allowedModels\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"organization_policies\" WHERE \"allowedModels\" IS NULL OR array_position(\"allowedModels\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.organization_policies.deniedEffects",
+    "label": "Turn a NULL list in \"organization_policies\".\"deniedEffects\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"organization_policies\" SET \"deniedEffects\" = COALESCE(array_remove(\"deniedEffects\", NULL), '{}') WHERE \"deniedEffects\" IS NULL OR array_position(\"deniedEffects\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"organization_policies\" WHERE \"deniedEffects\" IS NULL OR array_position(\"deniedEffects\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.organization_policies.requireApproval",
+    "label": "Turn a NULL list in \"organization_policies\".\"requireApproval\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"organization_policies\" SET \"requireApproval\" = COALESCE(array_remove(\"requireApproval\", NULL), '{}') WHERE \"requireApproval\" IS NULL OR array_position(\"requireApproval\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"organization_policies\" WHERE \"requireApproval\" IS NULL OR array_position(\"requireApproval\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.scheduled_commands.runnerLabels",
+    "label": "Turn a NULL list in \"scheduled_commands\".\"runnerLabels\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"scheduled_commands\" SET \"runnerLabels\" = COALESCE(array_remove(\"runnerLabels\", NULL), '{}') WHERE \"runnerLabels\" IS NULL OR array_position(\"runnerLabels\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"scheduled_commands\" WHERE \"runnerLabels\" IS NULL OR array_position(\"runnerLabels\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.organization_policies.allowedModels",
+    "label": "Set NOT NULL on \"organization_policies\".\"allowedModels\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "allowedModels",
+        "table": "organization_policies"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"allowedModels\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "organization_policies",
+          "allowedModels"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"allowedModels\" on \"organization_policies\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"allowedModels\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"organization_policies\" WHERE \"allowedModels\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "organization_policies",
+            "column": "allowedModels",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"allowedModels\"",
+        "sql": "ALTER TABLE \"public\".\"organization_policies\" ALTER COLUMN \"allowedModels\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"allowedModels\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "organization_policies",
+          "allowedModels",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.organization_policies.allowedTools",
+    "label": "Set NOT NULL on \"organization_policies\".\"allowedTools\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "allowedTools",
+        "table": "organization_policies"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"allowedTools\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "organization_policies",
+          "allowedTools"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"allowedTools\" on \"organization_policies\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"allowedTools\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"organization_policies\" WHERE \"allowedTools\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "organization_policies",
+            "column": "allowedTools",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"allowedTools\"",
+        "sql": "ALTER TABLE \"public\".\"organization_policies\" ALTER COLUMN \"allowedTools\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"allowedTools\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "organization_policies",
+          "allowedTools",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.organization_policies.deniedEffects",
+    "label": "Set NOT NULL on \"organization_policies\".\"deniedEffects\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "deniedEffects",
+        "table": "organization_policies"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"deniedEffects\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "organization_policies",
+          "deniedEffects"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"deniedEffects\" on \"organization_policies\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"deniedEffects\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"organization_policies\" WHERE \"deniedEffects\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "organization_policies",
+            "column": "deniedEffects",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"deniedEffects\"",
+        "sql": "ALTER TABLE \"public\".\"organization_policies\" ALTER COLUMN \"deniedEffects\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"deniedEffects\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "organization_policies",
+          "deniedEffects",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.organization_policies.requireApproval",
+    "label": "Set NOT NULL on \"organization_policies\".\"requireApproval\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "requireApproval",
+        "table": "organization_policies"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"requireApproval\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "organization_policies",
+          "requireApproval"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"requireApproval\" on \"organization_policies\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"requireApproval\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"organization_policies\" WHERE \"requireApproval\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "organization_policies",
+            "column": "requireApproval",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"requireApproval\"",
+        "sql": "ALTER TABLE \"public\".\"organization_policies\" ALTER COLUMN \"requireApproval\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"requireApproval\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "organization_policies",
+          "requireApproval",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.scheduled_commands.runnerLabels",
+    "label": "Set NOT NULL on \"scheduled_commands\".\"runnerLabels\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "runnerLabels",
+        "table": "scheduled_commands"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"runnerLabels\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "scheduled_commands",
+          "runnerLabels"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"runnerLabels\" on \"scheduled_commands\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"runnerLabels\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"scheduled_commands\" WHERE \"runnerLabels\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "scheduled_commands",
+            "column": "runnerLabels",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"runnerLabels\"",
+        "sql": "ALTER TABLE \"public\".\"scheduled_commands\" ALTER COLUMN \"runnerLabels\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"runnerLabels\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "scheduled_commands",
+          "runnerLabels",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.organization_policies.organization_policies_allowedModels_elem_not_null_745adfad",
+    "label": "Add check constraint \"organization_policies_allowedModels_elem_not_null_745adfad\" on \"organization_policies\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "organization_policies_allowedModels_elem_not_null_745adfad",
+        "table": "organization_policies"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"organization_policies_allowedModels_elem_not_null_745adfad\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "organization_policies_allowedModels_elem_not_null_745adfad",
+          "public",
+          "\"public\".\"organization_policies\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"organization_policies_allowedModels_elem_not_null_745adfad\" on \"organization_policies\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"organization_policies_allowedModels_elem_not_null_745adfad\"",
+        "sql": "ALTER TABLE \"public\".\"organization_policies\" ADD CONSTRAINT \"organization_policies_allowedModels_elem_not_null_745adfad\" CHECK (array_position(\"allowedModels\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"organization_policies_allowedModels_elem_not_null_745adfad\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "organization_policies_allowedModels_elem_not_null_745adfad",
+          "public",
+          "\"public\".\"organization_policies\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.organization_policies.organization_policies_allowedTools_elem_not_null_8fcf89a6",
+    "label": "Add check constraint \"organization_policies_allowedTools_elem_not_null_8fcf89a6\" on \"organization_policies\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "organization_policies_allowedTools_elem_not_null_8fcf89a6",
+        "table": "organization_policies"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"organization_policies_allowedTools_elem_not_null_8fcf89a6\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "organization_policies_allowedTools_elem_not_null_8fcf89a6",
+          "public",
+          "\"public\".\"organization_policies\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"organization_policies_allowedTools_elem_not_null_8fcf89a6\" on \"organization_policies\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"organization_policies_allowedTools_elem_not_null_8fcf89a6\"",
+        "sql": "ALTER TABLE \"public\".\"organization_policies\" ADD CONSTRAINT \"organization_policies_allowedTools_elem_not_null_8fcf89a6\" CHECK (array_position(\"allowedTools\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"organization_policies_allowedTools_elem_not_null_8fcf89a6\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "organization_policies_allowedTools_elem_not_null_8fcf89a6",
+          "public",
+          "\"public\".\"organization_policies\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.organization_policies.organization_policies_deniedEffects_elem_not_null_a9789993",
+    "label": "Add check constraint \"organization_policies_deniedEffects_elem_not_null_a9789993\" on \"organization_policies\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "organization_policies_deniedEffects_elem_not_null_a9789993",
+        "table": "organization_policies"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"organization_policies_deniedEffects_elem_not_null_a9789993\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "organization_policies_deniedEffects_elem_not_null_a9789993",
+          "public",
+          "\"public\".\"organization_policies\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"organization_policies_deniedEffects_elem_not_null_a9789993\" on \"organization_policies\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"organization_policies_deniedEffects_elem_not_null_a9789993\"",
+        "sql": "ALTER TABLE \"public\".\"organization_policies\" ADD CONSTRAINT \"organization_policies_deniedEffects_elem_not_null_a9789993\" CHECK (array_position(\"deniedEffects\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"organization_policies_deniedEffects_elem_not_null_a9789993\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "organization_policies_deniedEffects_elem_not_null_a9789993",
+          "public",
+          "\"public\".\"organization_policies\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.organization_policies.organization_policies_requireApproval_elem_not_null_bbd8cedd",
+    "label": "Add check constraint \"organization_policies_requireApproval_elem_not_null_bbd8cedd\" on \"organization_policies\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "organization_policies_requireApproval_elem_not_null_bbd8cedd",
+        "table": "organization_policies"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"organization_policies_requireApproval_elem_not_null_bbd8cedd\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "organization_policies_requireApproval_elem_not_null_bbd8cedd",
+          "public",
+          "\"public\".\"organization_policies\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"organization_policies_requireApproval_elem_not_null_bbd8cedd\" on \"organization_policies\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"organization_policies_requireApproval_elem_not_null_bbd8cedd\"",
+        "sql": "ALTER TABLE \"public\".\"organization_policies\" ADD CONSTRAINT \"organization_policies_requireApproval_elem_not_null_bbd8cedd\" CHECK (array_position(\"requireApproval\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"organization_policies_requireApproval_elem_not_null_bbd8cedd\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "organization_policies_requireApproval_elem_not_null_bbd8cedd",
+          "public",
+          "\"public\".\"organization_policies\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.scheduled_commands.scheduled_commands_runnerLabels_elem_not_null_3749b9e3",
+    "label": "Add check constraint \"scheduled_commands_runnerLabels_elem_not_null_3749b9e3\" on \"scheduled_commands\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "scheduled_commands_runnerLabels_elem_not_null_3749b9e3",
+        "table": "scheduled_commands"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"scheduled_commands_runnerLabels_elem_not_null_3749b9e3\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "scheduled_commands_runnerLabels_elem_not_null_3749b9e3",
+          "public",
+          "\"public\".\"scheduled_commands\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"scheduled_commands_runnerLabels_elem_not_null_3749b9e3\" on \"scheduled_commands\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"scheduled_commands_runnerLabels_elem_not_null_3749b9e3\"",
+        "sql": "ALTER TABLE \"public\".\"scheduled_commands\" ADD CONSTRAINT \"scheduled_commands_runnerLabels_elem_not_null_3749b9e3\" CHECK (array_position(\"runnerLabels\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"scheduled_commands_runnerLabels_elem_not_null_3749b9e3\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "scheduled_commands_runnerLabels_elem_not_null_3749b9e3",
+          "public",
+          "\"public\".\"scheduled_commands\"",
+          "c"
+        ]
+      }
+    ]
+  }
+]

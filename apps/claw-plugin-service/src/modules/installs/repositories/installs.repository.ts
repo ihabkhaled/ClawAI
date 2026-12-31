@@ -1,10 +1,14 @@
+import { requireRow, withRelation } from '@claw/shared-utilities';
 import { randomUUID } from 'node:crypto';
 import { Injectable } from '@nestjs/common';
 
 import { CatalogStatus } from '../../../common/enums/catalog-status.enum';
 import { toJsonValue } from '../../../common/utilities/to-json-value.utility';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
-import { INSTALL_ENTRY_INCLUDE, INSTALL_INCLUDE } from '../constants/install-query.constants';
+import {
+  INSTALL_CREDENTIAL_COLUMNS,
+  INSTALL_VERSION_COLUMNS,
+} from '../constants/install-query.constants';
 import { INSTALLS_LIST_MAX } from '../constants/installs.constants';
 import {
   type CreateInstallInput,
@@ -22,30 +26,33 @@ export class InstallsRepository {
 
   /** The install when it belongs to the user; another user's id is indistinguishable from none. */
   async findOwned(id: string, userId: string): Promise<InstallRecord | null> {
-    const row = await this.prisma.pluginInstall.findFirst({
-      where: { id, userId },
-      include: INSTALL_INCLUDE,
-    });
+    const row = await this.prisma.orm.public.PluginInstall.where({ id, userId })
+      .include('plugin')
+      .include('version', (version) => version.select(...INSTALL_VERSION_COLUMNS))
+      .include('credential', (credential) => credential.select(...INSTALL_CREDENTIAL_COLUMNS))
+      .include('consents')
+      .first();
     if (row === null) return null;
-    const [record] = await this.hydrate([row]);
+    const [record] = await this.hydrate([withRelation(row, 'version')]);
     return record ?? null;
   }
 
   async findAllOwned(userId: string): Promise<InstallRecord[]> {
-    const rows = await this.prisma.pluginInstall.findMany({
-      where: { userId },
-      include: INSTALL_INCLUDE,
-      orderBy: [{ installedAt: 'desc' }, { id: 'asc' }],
-      take: INSTALLS_LIST_MAX,
-    });
-    return this.hydrate(rows);
+    const rows = await this.prisma.orm.public.PluginInstall.where({ userId })
+      .include('plugin')
+      .include('version', (version) => version.select(...INSTALL_VERSION_COLUMNS))
+      .include('credential', (credential) => credential.select(...INSTALL_CREDENTIAL_COLUMNS))
+      .include('consents')
+      .orderBy([(install) => install.installedAt.desc(), (install) => install.id.asc()])
+      .limit(INSTALLS_LIST_MAX)
+      .all();
+    return this.hydrate(rows.map((row) => withRelation(row, 'version')));
   }
 
   async findEntryForInstall(slug: string): Promise<InstallEntryRecord | null> {
-    const entry = await this.prisma.pluginCatalogEntry.findUnique({
-      where: { slug },
-      include: INSTALL_ENTRY_INCLUDE,
-    });
+    const entry = await this.prisma.orm.public.PluginCatalogEntry.where({ slug })
+      .include('versions', (versions) => versions.select(...INSTALL_VERSION_COLUMNS))
+      .first();
     if (entry === null) return null;
     return {
       id: entry.id,
@@ -53,8 +60,8 @@ export class InstallsRepository {
       status: CatalogStatus[entry.status],
       globallyEnabled: entry.globallyEnabled,
       currentVersionId: entry.currentVersionId,
-      allowedPlanSlugs: entry.allowedPlanSlugs,
-      versions: entry.versions,
+      allowedPlanSlugs: [...entry.allowedPlanSlugs],
+      versions: [...entry.versions],
     };
   }
 
@@ -67,19 +74,27 @@ export class InstallsRepository {
     input: CreateInstallInput,
     cap: number | null,
   ): Promise<CreateInstallOutcome> {
-    return this.prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${input.userId}))`;
-      const existing = await tx.pluginInstall.findUnique({
-        where: { userId_pluginId: { userId: input.userId, pluginId: input.pluginId } },
-        select: { id: true },
-      });
+    return this.prisma.transaction(async (tx) => {
+      await tx.execute(
+        tx.raw.sql`SELECT pg_advisory_xact_lock(hashtext(${input.userId}))`.affectedCount().build(),
+      );
+      const existing = await tx.orm.public.PluginInstall.where({
+        userId: input.userId,
+        pluginId: input.pluginId,
+      })
+        .select('id')
+        .first();
       if (existing !== null) return { kind: 'DUPLICATE' } as const;
-      const current = await tx.pluginInstall.count({ where: { userId: input.userId } });
+      const current = (
+        await tx.orm.public.PluginInstall.where({ userId: input.userId }).aggregate((agg) => ({
+          total: agg.count(),
+        }))
+      ).total;
       if (cap !== null && current >= cap) return { kind: 'LIMIT', current } as const;
       // createMany + skipDuplicates answers a lost race with a zero count instead of an error.
       const installId = randomUUID();
-      const created = await tx.pluginInstall.createMany({
-        data: [
+      const created = await tx.orm.public.PluginInstall.createAndCount(
+        [
           {
             id: installId,
             userId: input.userId,
@@ -88,13 +103,17 @@ export class InstallsRepository {
             settings: toJsonValue(input.settings),
           },
         ],
-        skipDuplicates: true,
-      });
-      if (created.count === 0) return { kind: 'DUPLICATE' } as const;
-      await tx.pluginCatalogEntry.update({
-        where: { id: input.pluginId },
-        data: { installCount: { increment: 1 } },
-      });
+        { onConflict: 'skip' },
+      );
+      if (created === 0) return { kind: 'DUPLICATE' } as const;
+      requireRow(
+        await tx.orm.public.PluginCatalogEntry.where({ id: input.pluginId }).updateFirst(
+          (entry, { fns }) => ({
+            installCount: fns.add(entry.installCount, 1),
+          }),
+        ),
+        'PluginCatalogEntry',
+      );
       return { kind: 'CREATED', installId } as const;
     });
   }
@@ -104,29 +123,26 @@ export class InstallsRepository {
     userId: string,
     input: UpdateInstallInput,
   ): Promise<InstallRecord | null> {
-    const result = await this.prisma.pluginInstall.updateMany({
-      where: { id, userId },
-      data: {
-        ...(input.status === undefined ? {} : { status: input.status }),
-        ...(input.settings === undefined ? {} : { settings: toJsonValue(input.settings) }),
-      },
+    const result = await this.prisma.orm.public.PluginInstall.where({ id, userId }).updateAndCount({
+      ...(input.status === undefined ? {} : { status: input.status }),
+      ...(input.settings === undefined ? {} : { settings: toJsonValue(input.settings) }),
     });
-    return result.count === 0 ? null : this.findOwned(id, userId);
+    return result === 0 ? null : this.findOwned(id, userId);
   }
 
   /** Deletes the install (consents and the credential cascade) and gives the count back. */
   async remove(id: string, userId: string): Promise<boolean> {
-    return this.prisma.$transaction(async (tx) => {
-      const install = await tx.pluginInstall.findFirst({
-        where: { id, userId },
-        select: { pluginId: true },
-      });
+    return this.prisma.transaction(async (tx) => {
+      const install = await tx.orm.public.PluginInstall.where({ id, userId })
+        .select('pluginId')
+        .first();
       if (install === null) return false;
-      await tx.pluginInstall.delete({ where: { id } });
-      await tx.pluginCatalogEntry.updateMany({
-        where: { id: install.pluginId, installCount: { gt: 0 } },
-        data: { installCount: { decrement: 1 } },
-      });
+      requireRow(await tx.orm.public.PluginInstall.where({ id }).deleteFirst(), 'PluginInstall');
+      await tx.orm.public.PluginCatalogEntry.where({ id: install.pluginId })
+        .where((entry) => entry.installCount.gt(0))
+        .updateAndCount((entry, { fns }) => ({
+          installCount: fns.subtract(entry.installCount, 1),
+        }));
       return true;
     });
   }
@@ -137,10 +153,11 @@ export class InstallsRepository {
     const currentIds = rows
       .map((row) => row.plugin.currentVersionId)
       .filter((id): id is string => id !== null);
-    const current = await this.prisma.pluginVersion.findMany({
-      where: { id: { in: currentIds } },
-      select: { id: true, version: true },
-    });
+    const current = await this.prisma.orm.public.PluginVersion.where((version) =>
+      version.id.in(currentIds),
+    )
+      .select('id', 'version')
+      .all();
     const versionById = new Map(current.map((version) => [version.id, version.version]));
     return rows.map((row) =>
       mapInstallRow(row, versionById.get(row.plugin.currentVersionId ?? '') ?? null),

@@ -1,10 +1,14 @@
+import {
+  openPgDatabase,
+  type PgDatabase,
+  runStatement,
+} from '../../__tests__/support/highlight-pg.helper';
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 
-import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { HighlightTokenHoldState, PrismaClient } from '../../../../generated/prisma';
+import { HighlightTokenHoldState } from '../../../../generated/prisma';
 import { seedJob } from '../../engine/__tests__/support/highlight-engine-world';
 import { HighlightTokenReserveKind } from '../../contracts/enums/highlight-token-reserve-kind.enum';
 import { HighlightTokenMeterManager } from '../managers/highlight-token-meter.manager';
@@ -16,7 +20,7 @@ import { FakeAuthWindows } from './support/highlight-token-hold.memory';
 // a THROWAWAY database that has the live-service migrations applied (never the app's own database).
 const OWNER_URL = process.env['HIGHLIGHT_PG_SPEC_OWNER_URL'] ?? '';
 
-let prisma: PrismaClient;
+let prisma: PgDatabase;
 let repository: HighlightTokenHoldRepository;
 let jobId: string;
 
@@ -30,12 +34,12 @@ const fields = (suffix: string) => ({
 
 describe.skipIf(OWNER_URL === '')('token holds on real Postgres', () => {
   beforeAll(() => {
-    prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: OWNER_URL }) });
+    prisma = openPgDatabase(OWNER_URL);
     repository = new HighlightTokenHoldRepository(prisma as never);
   });
 
   afterAll(async () => {
-    await prisma.$disconnect();
+    await prisma.close();
   });
 
   beforeEach(async () => {
@@ -79,12 +83,14 @@ describe.skipIf(OWNER_URL === '')('token holds on real Postgres', () => {
   it('refuses a settled row that names no usage (the table’s check)', async () => {
     const row = await repository.create({ jobId, ...fields('e') });
     await expect(
-      prisma.$executeRawUnsafe(
+      runStatement(
+        prisma,
         `UPDATE highlight_token_holds SET state = 'SETTLED' WHERE id = '${row.id}'`,
       ),
     ).rejects.toThrow();
     await expect(
-      prisma.$executeRawUnsafe(
+      runStatement(
+        prisma,
         `UPDATE highlight_token_holds SET estimated_tokens = -1 WHERE id = '${row.id}'`,
       ),
     ).rejects.toThrow();
@@ -93,7 +99,7 @@ describe.skipIf(OWNER_URL === '')('token holds on real Postgres', () => {
   it('survives the job: deleting the job leaves the hold to be given back', async () => {
     const row = await repository.create({ jobId, ...fields('f') });
     await repository.markOpen(row.id, 1_000);
-    await prisma.highlightJob.delete({ where: { id: jobId } });
+    await prisma.orm.public.HighlightJob.where({ id: jobId }).deleteFirst();
     expect(await repository.jobGeneration(jobId)).toBeNull();
     const [unended] = await repository.findUnended(new Date(Date.now() + 60_000), 500);
     expect(unended).toBeDefined();

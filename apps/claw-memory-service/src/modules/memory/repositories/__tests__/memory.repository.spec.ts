@@ -2,6 +2,7 @@ import { type Mock, vi } from 'vitest';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { MemoryRepository } from '../memory.repository';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('MemoryRepository', () => {
   let repository: MemoryRepository;
@@ -31,7 +32,7 @@ describe('MemoryRepository', () => {
     };
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [MemoryRepository, { provide: PrismaService, useValue: prismaMock }],
+      providers: [MemoryRepository, { provide: PrismaService, useValue: prismaDouble(prismaMock) }],
     }).compile();
 
     repository = module.get<MemoryRepository>(MemoryRepository);
@@ -106,7 +107,10 @@ describe('MemoryRepository', () => {
     // V2 (ADR-034): pause filter applied as OR on pausedUntil
     expect(Array.isArray(args.where.OR)).toBe(true);
     // V2: pinned items lifted first; updatedAt desc as secondary
-    expect(args.orderBy).toEqual([{ pinned: 'desc' }, { updatedAt: 'desc' }]);
+    expect(args.orderBy).toEqual([
+      { raw: { raw: '?', values: ['<pinned>'] }, direction: 'desc' },
+      { updatedAt: 'desc' },
+    ]);
     expect(args.take).toBe(25);
   });
 

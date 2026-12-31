@@ -1,0 +1,2140 @@
+[
+  {
+    "id": "schema.public",
+    "label": "Create schema \"public\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Create schema \"public\"",
+        "sql": "CREATE SCHEMA IF NOT EXISTS \"public\"",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.CandidateStatus",
+    "label": "Create enum type \"CandidateStatus\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "CandidateStatus"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"CandidateStatus\"",
+        "sql": "CREATE TYPE \"public\".\"CandidateStatus\" AS ENUM ('PENDING', 'APPROVED', 'REJECTED', 'IMPORTED', 'DUPLICATE', 'STALE')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.DiscoveryRunStatus",
+    "label": "Create enum type \"DiscoveryRunStatus\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "DiscoveryRunStatus"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"DiscoveryRunStatus\"",
+        "sql": "CREATE TYPE \"public\".\"DiscoveryRunStatus\" AS ENUM ('PENDING', 'RUNNING', 'COMPLETED', 'FAILED', 'CANCELLED')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.DiscoverySourceType",
+    "label": "Create enum type \"DiscoverySourceType\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "DiscoverySourceType"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"DiscoverySourceType\"",
+        "sql": "CREATE TYPE \"public\".\"DiscoverySourceType\" AS ENUM ('OLLAMA_REGISTRY', 'OLLAMA_LIBRARY', 'MANUAL')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.DownloadStatus",
+    "label": "Create enum type \"DownloadStatus\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "DownloadStatus"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"DownloadStatus\"",
+        "sql": "CREATE TYPE \"public\".\"DownloadStatus\" AS ENUM ('AVAILABLE', 'UNAVAILABLE', 'CLOUD_ONLY', 'UNKNOWN')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.LocalModelRole",
+    "label": "Create enum type \"LocalModelRole\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "LocalModelRole"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"LocalModelRole\"",
+        "sql": "CREATE TYPE \"public\".\"LocalModelRole\" AS ENUM ('ROUTER', 'LOCAL_FALLBACK_CHAT', 'LOCAL_REASONING', 'LOCAL_CODING', 'LOCAL_FILE_GENERATION', 'LOCAL_THINKING', 'LOCAL_IMAGE_GENERATION')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.ModelCategory",
+    "label": "Create enum type \"ModelCategory\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "ModelCategory"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"ModelCategory\"",
+        "sql": "CREATE TYPE \"public\".\"ModelCategory\" AS ENUM ('CODING', 'FILE_GENERATION', 'IMAGE_GENERATION', 'ROUTING', 'REASONING', 'THINKING', 'GENERAL', 'MEDICAL', 'MARKETING', 'BUSINESS', 'LITERATURE', 'AGENT', 'SUMMARIZATION', 'JUDGE', 'TRANSLATION', 'VISION', 'EMBEDDING')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.PullJobPhase",
+    "label": "Create enum type \"PullJobPhase\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "PullJobPhase"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"PullJobPhase\"",
+        "sql": "CREATE TYPE \"public\".\"PullJobPhase\" AS ENUM ('QUEUED', 'DOWNLOADING', 'INSTALLING', 'FINALIZING', 'DONE')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.PullJobStatus",
+    "label": "Create enum type \"PullJobStatus\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "PullJobStatus"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"PullJobStatus\"",
+        "sql": "CREATE TYPE \"public\".\"PullJobStatus\" AS ENUM ('PENDING', 'IN_PROGRESS', 'COMPLETED', 'FAILED', 'INSTALLING')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.RuntimeType",
+    "label": "Create enum type \"RuntimeType\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "RuntimeType"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"RuntimeType\"",
+        "sql": "CREATE TYPE \"public\".\"RuntimeType\" AS ENUM ('OLLAMA', 'VLLM', 'LLAMA_CPP', 'LOCAL_AI', 'COMFYUI')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "table.discovery_candidates",
+    "label": "Create table \"discovery_candidates\"",
+    "summary": "Creates table \"discovery_candidates\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "discovery_candidates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"discovery_candidates\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"discovery_candidates\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"discovery_candidates\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"discovery_candidates\"",
+        "sql": "CREATE TABLE \"public\".\"discovery_candidates\" (\n  \"business_categories\" text[] DEFAULT '{}',\n  \"capabilities\" text[] DEFAULT '{}',\n  \"confidence\" float8 DEFAULT 0 NOT NULL,\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"description\" text,\n  \"display_name\" text NOT NULL,\n  \"download_status\" \"DownloadStatus\" DEFAULT 'UNKNOWN'::\"DownloadStatus\" NOT NULL,\n  \"duplicate_of_id\" text,\n  \"family_name\" text,\n  \"hardware_profiles\" text[] DEFAULT '{}',\n  \"id\" text NOT NULL,\n  \"imported_entry_id\" text,\n  \"name\" text NOT NULL,\n  \"ollama_name\" text NOT NULL,\n  \"parameter_count\" text,\n  \"rejection_reason\" text,\n  \"run_id\" text NOT NULL,\n  \"runtime\" \"RuntimeType\" DEFAULT 'OLLAMA'::\"RuntimeType\" NOT NULL,\n  \"size_bytes\" int8,\n  \"source_url\" text,\n  \"status\" \"CandidateStatus\" DEFAULT 'PENDING'::\"CandidateStatus\" NOT NULL,\n  \"suggested_category\" \"ModelCategory\" NOT NULL,\n  \"tag\" text NOT NULL,\n  \"updated_at\" timestamp(3) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"discovery_candidates\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"discovery_candidates\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"discovery_candidates\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.discovery_runs",
+    "label": "Create table \"discovery_runs\"",
+    "summary": "Creates table \"discovery_runs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "discovery_runs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"discovery_runs\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"discovery_runs\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"discovery_runs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"discovery_runs\"",
+        "sql": "CREATE TABLE \"public\".\"discovery_runs\" (\n  \"completed_at\" timestamp(3),\n  \"discovered_count\" int4 DEFAULT 0 NOT NULL,\n  \"error_message\" text,\n  \"failed_count\" int4 DEFAULT 0 NOT NULL,\n  \"id\" text NOT NULL,\n  \"imported_count\" int4 DEFAULT 0 NOT NULL,\n  \"is_dry_run\" bool DEFAULT false NOT NULL,\n  \"skipped_count\" int4 DEFAULT 0 NOT NULL,\n  \"source_id\" text NOT NULL,\n  \"started_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"status\" \"DiscoveryRunStatus\" DEFAULT 'PENDING'::\"DiscoveryRunStatus\" NOT NULL,\n  \"triggered_by\" text,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"discovery_runs\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"discovery_runs\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"discovery_runs\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.discovery_sources",
+    "label": "Create table \"discovery_sources\"",
+    "summary": "Creates table \"discovery_sources\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "discovery_sources"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"discovery_sources\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"discovery_sources\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"discovery_sources\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"discovery_sources\"",
+        "sql": "CREATE TABLE \"public\".\"discovery_sources\" (\n  \"base_url\" text NOT NULL,\n  \"categories\" text[] DEFAULT '{}',\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"id\" text NOT NULL,\n  \"is_enabled\" bool DEFAULT true NOT NULL,\n  \"last_run_at\" timestamp(3),\n  \"max_results\" int4 DEFAULT 50 NOT NULL,\n  \"min_quality\" int4 DEFAULT 0 NOT NULL,\n  \"name\" text NOT NULL,\n  \"type\" \"DiscoverySourceType\" NOT NULL,\n  \"updated_at\" timestamp(3) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"discovery_sources\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"discovery_sources\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"discovery_sources\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.local_model_roles",
+    "label": "Create table \"local_model_roles\"",
+    "summary": "Creates table \"local_model_roles\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "local_model_roles"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"local_model_roles\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"local_model_roles\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"local_model_roles\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"local_model_roles\"",
+        "sql": "CREATE TABLE \"public\".\"local_model_roles\" (\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"id\" text NOT NULL,\n  \"is_active\" bool DEFAULT true NOT NULL,\n  \"model_id\" text NOT NULL,\n  \"role\" \"LocalModelRole\" NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"local_model_roles\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"local_model_roles\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"local_model_roles\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.local_models",
+    "label": "Create table \"local_models\"",
+    "summary": "Creates table \"local_models\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "local_models"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"local_models\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"local_models\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"local_models\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"local_models\"",
+        "sql": "CREATE TABLE \"public\".\"local_models\" (\n  \"category\" \"ModelCategory\",\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"family\" text,\n  \"id\" text NOT NULL,\n  \"is_installed\" bool DEFAULT true NOT NULL,\n  \"name\" text NOT NULL,\n  \"parameters\" text,\n  \"quantization\" text,\n  \"runtime\" \"RuntimeType\" NOT NULL,\n  \"size_bytes\" int8,\n  \"tag\" text NOT NULL,\n  \"updated_at\" timestamp(3) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"local_models\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"local_models\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"local_models\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.model_catalog_entries",
+    "label": "Create table \"model_catalog_entries\"",
+    "summary": "Creates table \"model_catalog_entries\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "model_catalog_entries"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"model_catalog_entries\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"model_catalog_entries\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"model_catalog_entries\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"model_catalog_entries\"",
+        "sql": "CREATE TABLE \"public\".\"model_catalog_entries\" (\n  \"business_categories\" text[] DEFAULT '{}',\n  \"capabilities\" text[],\n  \"category\" \"ModelCategory\" NOT NULL,\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"description\" text,\n  \"discovery_source_id\" text,\n  \"display_name\" text NOT NULL,\n  \"download_status\" \"DownloadStatus\" DEFAULT 'UNKNOWN'::\"DownloadStatus\" NOT NULL,\n  \"hardware_profiles\" text[] DEFAULT '{}',\n  \"id\" text NOT NULL,\n  \"is_discovered\" bool DEFAULT false NOT NULL,\n  \"is_recommended\" bool DEFAULT false NOT NULL,\n  \"last_verified_at\" timestamp(3),\n  \"name\" text NOT NULL,\n  \"ollama_name\" text,\n  \"parameter_count\" text,\n  \"quantization\" text,\n  \"runtime\" \"RuntimeType\" NOT NULL,\n  \"search_browser_reasons\" text[] DEFAULT '{}',\n  \"search_browser_score\" float8,\n  \"search_browser_score_at\" timestamp(3),\n  \"size_bytes\" int8,\n  \"source_url\" text,\n  \"tag\" text NOT NULL,\n  \"updated_at\" timestamp(3) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"model_catalog_entries\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"model_catalog_entries\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"model_catalog_entries\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.pull_jobs",
+    "label": "Create table \"pull_jobs\"",
+    "summary": "Creates table \"pull_jobs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "pull_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"pull_jobs\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"pull_jobs\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"pull_jobs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"pull_jobs\"",
+        "sql": "CREATE TABLE \"public\".\"pull_jobs\" (\n  \"completed_at\" timestamp(3),\n  \"downloaded_bytes\" int8,\n  \"error_message\" text,\n  \"id\" text NOT NULL,\n  \"install_attempts\" int4 DEFAULT 0 NOT NULL,\n  \"install_step\" text,\n  \"last_progress_at\" timestamp(3),\n  \"model_name\" text NOT NULL,\n  \"phase\" \"PullJobPhase\" DEFAULT 'QUEUED'::\"PullJobPhase\" NOT NULL,\n  \"progress\" int4,\n  \"resumed_at\" timestamp(3),\n  \"retry_attempts\" int4 DEFAULT 0 NOT NULL,\n  \"runtime\" \"RuntimeType\" NOT NULL,\n  \"started_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"status\" \"PullJobStatus\" DEFAULT 'PENDING'::\"PullJobStatus\" NOT NULL,\n  \"total_bytes\" int8,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"pull_jobs\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"pull_jobs\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"pull_jobs\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.runtime_configs",
+    "label": "Create table \"runtime_configs\"",
+    "summary": "Creates table \"runtime_configs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "runtime_configs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"runtime_configs\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"runtime_configs\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"runtime_configs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"runtime_configs\"",
+        "sql": "CREATE TABLE \"public\".\"runtime_configs\" (\n  \"base_url\" text NOT NULL,\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"id\" text NOT NULL,\n  \"is_enabled\" bool DEFAULT true NOT NULL,\n  \"runtime\" \"RuntimeType\" NOT NULL,\n  \"updated_at\" timestamp(3) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"runtime_configs\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"runtime_configs\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"runtime_configs\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "index.discovery_candidates.discovery_candidates_download_status_idx",
+    "label": "Create index \"discovery_candidates_download_status_idx\" on \"discovery_candidates\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "discovery_candidates_download_status_idx",
+        "table": "discovery_candidates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"discovery_candidates_download_status_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"discovery_candidates_download_status_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"discovery_candidates_download_status_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"discovery_candidates_download_status_idx\"",
+        "sql": "CREATE INDEX \"discovery_candidates_download_status_idx\" ON \"public\".\"discovery_candidates\" (\"download_status\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"discovery_candidates_download_status_idx\" exists on \"discovery_candidates\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"discovery_candidates_download_status_idx\"",
+          "i",
+          "I",
+          "\"public\".\"discovery_candidates\"",
+          "btree",
+          "[\"download_status\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.discovery_candidates.discovery_candidates_ollama_name_idx",
+    "label": "Create index \"discovery_candidates_ollama_name_idx\" on \"discovery_candidates\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "discovery_candidates_ollama_name_idx",
+        "table": "discovery_candidates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"discovery_candidates_ollama_name_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"discovery_candidates_ollama_name_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"discovery_candidates_ollama_name_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"discovery_candidates_ollama_name_idx\"",
+        "sql": "CREATE INDEX \"discovery_candidates_ollama_name_idx\" ON \"public\".\"discovery_candidates\" (\"ollama_name\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"discovery_candidates_ollama_name_idx\" exists on \"discovery_candidates\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"discovery_candidates_ollama_name_idx\"",
+          "i",
+          "I",
+          "\"public\".\"discovery_candidates\"",
+          "btree",
+          "[\"ollama_name\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.discovery_candidates.discovery_candidates_run_id_name_tag_key",
+    "label": "Create index \"discovery_candidates_run_id_name_tag_key\" on \"discovery_candidates\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "discovery_candidates_run_id_name_tag_key",
+        "table": "discovery_candidates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"discovery_candidates_run_id_name_tag_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"discovery_candidates_run_id_name_tag_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"discovery_candidates_run_id_name_tag_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"discovery_candidates_run_id_name_tag_key\"",
+        "sql": "CREATE UNIQUE INDEX \"discovery_candidates_run_id_name_tag_key\" ON \"public\".\"discovery_candidates\" (\"run_id\", \"name\", \"tag\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"discovery_candidates_run_id_name_tag_key\" exists on \"discovery_candidates\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"discovery_candidates_run_id_name_tag_key\"",
+          "i",
+          "I",
+          "\"public\".\"discovery_candidates\"",
+          "btree",
+          "[\"run_id\",\"name\",\"tag\"]",
+          "[0,0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.discovery_candidates.discovery_candidates_status_idx",
+    "label": "Create index \"discovery_candidates_status_idx\" on \"discovery_candidates\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "discovery_candidates_status_idx",
+        "table": "discovery_candidates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"discovery_candidates_status_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"discovery_candidates_status_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"discovery_candidates_status_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"discovery_candidates_status_idx\"",
+        "sql": "CREATE INDEX \"discovery_candidates_status_idx\" ON \"public\".\"discovery_candidates\" (\"status\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"discovery_candidates_status_idx\" exists on \"discovery_candidates\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"discovery_candidates_status_idx\"",
+          "i",
+          "I",
+          "\"public\".\"discovery_candidates\"",
+          "btree",
+          "[\"status\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.discovery_candidates.discovery_candidates_suggested_category_idx",
+    "label": "Create index \"discovery_candidates_suggested_category_idx\" on \"discovery_candidates\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "discovery_candidates_suggested_category_idx",
+        "table": "discovery_candidates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"discovery_candidates_suggested_category_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"discovery_candidates_suggested_category_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"discovery_candidates_suggested_category_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"discovery_candidates_suggested_category_idx\"",
+        "sql": "CREATE INDEX \"discovery_candidates_suggested_category_idx\" ON \"public\".\"discovery_candidates\" (\"suggested_category\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"discovery_candidates_suggested_category_idx\" exists on \"discovery_candidates\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"discovery_candidates_suggested_category_idx\"",
+          "i",
+          "I",
+          "\"public\".\"discovery_candidates\"",
+          "btree",
+          "[\"suggested_category\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.discovery_runs.discovery_runs_source_id_idx",
+    "label": "Create index \"discovery_runs_source_id_idx\" on \"discovery_runs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "discovery_runs_source_id_idx",
+        "table": "discovery_runs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"discovery_runs_source_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"discovery_runs_source_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"discovery_runs_source_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"discovery_runs_source_id_idx\"",
+        "sql": "CREATE INDEX \"discovery_runs_source_id_idx\" ON \"public\".\"discovery_runs\" (\"source_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"discovery_runs_source_id_idx\" exists on \"discovery_runs\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"discovery_runs_source_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"discovery_runs\"",
+          "btree",
+          "[\"source_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.discovery_runs.discovery_runs_started_at_idx",
+    "label": "Create index \"discovery_runs_started_at_idx\" on \"discovery_runs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "discovery_runs_started_at_idx",
+        "table": "discovery_runs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"discovery_runs_started_at_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"discovery_runs_started_at_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"discovery_runs_started_at_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"discovery_runs_started_at_idx\"",
+        "sql": "CREATE INDEX \"discovery_runs_started_at_idx\" ON \"public\".\"discovery_runs\" (\"started_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"discovery_runs_started_at_idx\" exists on \"discovery_runs\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"discovery_runs_started_at_idx\"",
+          "i",
+          "I",
+          "\"public\".\"discovery_runs\"",
+          "btree",
+          "[\"started_at\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.discovery_runs.discovery_runs_status_idx",
+    "label": "Create index \"discovery_runs_status_idx\" on \"discovery_runs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "discovery_runs_status_idx",
+        "table": "discovery_runs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"discovery_runs_status_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"discovery_runs_status_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"discovery_runs_status_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"discovery_runs_status_idx\"",
+        "sql": "CREATE INDEX \"discovery_runs_status_idx\" ON \"public\".\"discovery_runs\" (\"status\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"discovery_runs_status_idx\" exists on \"discovery_runs\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"discovery_runs_status_idx\"",
+          "i",
+          "I",
+          "\"public\".\"discovery_runs\"",
+          "btree",
+          "[\"status\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.discovery_sources.discovery_sources_is_enabled_idx",
+    "label": "Create index \"discovery_sources_is_enabled_idx\" on \"discovery_sources\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "discovery_sources_is_enabled_idx",
+        "table": "discovery_sources"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"discovery_sources_is_enabled_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"discovery_sources_is_enabled_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"discovery_sources_is_enabled_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"discovery_sources_is_enabled_idx\"",
+        "sql": "CREATE INDEX \"discovery_sources_is_enabled_idx\" ON \"public\".\"discovery_sources\" (\"is_enabled\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"discovery_sources_is_enabled_idx\" exists on \"discovery_sources\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"discovery_sources_is_enabled_idx\"",
+          "i",
+          "I",
+          "\"public\".\"discovery_sources\"",
+          "btree",
+          "[\"is_enabled\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.discovery_sources.discovery_sources_name_key",
+    "label": "Create index \"discovery_sources_name_key\" on \"discovery_sources\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "discovery_sources_name_key",
+        "table": "discovery_sources"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"discovery_sources_name_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"discovery_sources_name_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"discovery_sources_name_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"discovery_sources_name_key\"",
+        "sql": "CREATE UNIQUE INDEX \"discovery_sources_name_key\" ON \"public\".\"discovery_sources\" (\"name\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"discovery_sources_name_key\" exists on \"discovery_sources\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"discovery_sources_name_key\"",
+          "i",
+          "I",
+          "\"public\".\"discovery_sources\"",
+          "btree",
+          "[\"name\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.discovery_sources.discovery_sources_type_idx",
+    "label": "Create index \"discovery_sources_type_idx\" on \"discovery_sources\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "discovery_sources_type_idx",
+        "table": "discovery_sources"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"discovery_sources_type_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"discovery_sources_type_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"discovery_sources_type_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"discovery_sources_type_idx\"",
+        "sql": "CREATE INDEX \"discovery_sources_type_idx\" ON \"public\".\"discovery_sources\" (\"type\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"discovery_sources_type_idx\" exists on \"discovery_sources\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"discovery_sources_type_idx\"",
+          "i",
+          "I",
+          "\"public\".\"discovery_sources\"",
+          "btree",
+          "[\"type\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.local_model_roles.local_model_roles_model_id_idx",
+    "label": "Create index \"local_model_roles_model_id_idx\" on \"local_model_roles\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "local_model_roles_model_id_idx",
+        "table": "local_model_roles"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"local_model_roles_model_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"local_model_roles_model_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"local_model_roles_model_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"local_model_roles_model_id_idx\"",
+        "sql": "CREATE INDEX \"local_model_roles_model_id_idx\" ON \"public\".\"local_model_roles\" (\"model_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"local_model_roles_model_id_idx\" exists on \"local_model_roles\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"local_model_roles_model_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"local_model_roles\"",
+          "btree",
+          "[\"model_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.local_model_roles.local_model_roles_role_idx",
+    "label": "Create index \"local_model_roles_role_idx\" on \"local_model_roles\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "local_model_roles_role_idx",
+        "table": "local_model_roles"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"local_model_roles_role_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"local_model_roles_role_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"local_model_roles_role_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"local_model_roles_role_idx\"",
+        "sql": "CREATE INDEX \"local_model_roles_role_idx\" ON \"public\".\"local_model_roles\" (\"role\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"local_model_roles_role_idx\" exists on \"local_model_roles\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"local_model_roles_role_idx\"",
+          "i",
+          "I",
+          "\"public\".\"local_model_roles\"",
+          "btree",
+          "[\"role\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.local_model_roles.local_model_roles_role_is_active_key",
+    "label": "Create index \"local_model_roles_role_is_active_key\" on \"local_model_roles\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "local_model_roles_role_is_active_key",
+        "table": "local_model_roles"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"local_model_roles_role_is_active_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"local_model_roles_role_is_active_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"local_model_roles_role_is_active_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"local_model_roles_role_is_active_key\"",
+        "sql": "CREATE UNIQUE INDEX \"local_model_roles_role_is_active_key\" ON \"public\".\"local_model_roles\" (\"role\", \"is_active\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"local_model_roles_role_is_active_key\" exists on \"local_model_roles\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"local_model_roles_role_is_active_key\"",
+          "i",
+          "I",
+          "\"public\".\"local_model_roles\"",
+          "btree",
+          "[\"role\",\"is_active\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.local_models.local_models_category_idx",
+    "label": "Create index \"local_models_category_idx\" on \"local_models\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "local_models_category_idx",
+        "table": "local_models"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"local_models_category_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"local_models_category_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"local_models_category_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"local_models_category_idx\"",
+        "sql": "CREATE INDEX \"local_models_category_idx\" ON \"public\".\"local_models\" (\"category\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"local_models_category_idx\" exists on \"local_models\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"local_models_category_idx\"",
+          "i",
+          "I",
+          "\"public\".\"local_models\"",
+          "btree",
+          "[\"category\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.local_models.local_models_is_installed_idx",
+    "label": "Create index \"local_models_is_installed_idx\" on \"local_models\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "local_models_is_installed_idx",
+        "table": "local_models"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"local_models_is_installed_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"local_models_is_installed_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"local_models_is_installed_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"local_models_is_installed_idx\"",
+        "sql": "CREATE INDEX \"local_models_is_installed_idx\" ON \"public\".\"local_models\" (\"is_installed\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"local_models_is_installed_idx\" exists on \"local_models\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"local_models_is_installed_idx\"",
+          "i",
+          "I",
+          "\"public\".\"local_models\"",
+          "btree",
+          "[\"is_installed\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.local_models.local_models_name_tag_runtime_key",
+    "label": "Create index \"local_models_name_tag_runtime_key\" on \"local_models\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "local_models_name_tag_runtime_key",
+        "table": "local_models"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"local_models_name_tag_runtime_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"local_models_name_tag_runtime_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"local_models_name_tag_runtime_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"local_models_name_tag_runtime_key\"",
+        "sql": "CREATE UNIQUE INDEX \"local_models_name_tag_runtime_key\" ON \"public\".\"local_models\" (\"name\", \"tag\", \"runtime\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"local_models_name_tag_runtime_key\" exists on \"local_models\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"local_models_name_tag_runtime_key\"",
+          "i",
+          "I",
+          "\"public\".\"local_models\"",
+          "btree",
+          "[\"name\",\"tag\",\"runtime\"]",
+          "[0,0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.local_models.local_models_runtime_idx",
+    "label": "Create index \"local_models_runtime_idx\" on \"local_models\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "local_models_runtime_idx",
+        "table": "local_models"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"local_models_runtime_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"local_models_runtime_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"local_models_runtime_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"local_models_runtime_idx\"",
+        "sql": "CREATE INDEX \"local_models_runtime_idx\" ON \"public\".\"local_models\" (\"runtime\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"local_models_runtime_idx\" exists on \"local_models\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"local_models_runtime_idx\"",
+          "i",
+          "I",
+          "\"public\".\"local_models\"",
+          "btree",
+          "[\"runtime\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.model_catalog_entries.model_catalog_entries_category_idx",
+    "label": "Create index \"model_catalog_entries_category_idx\" on \"model_catalog_entries\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "model_catalog_entries_category_idx",
+        "table": "model_catalog_entries"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"model_catalog_entries_category_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"model_catalog_entries_category_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"model_catalog_entries_category_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"model_catalog_entries_category_idx\"",
+        "sql": "CREATE INDEX \"model_catalog_entries_category_idx\" ON \"public\".\"model_catalog_entries\" (\"category\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"model_catalog_entries_category_idx\" exists on \"model_catalog_entries\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"model_catalog_entries_category_idx\"",
+          "i",
+          "I",
+          "\"public\".\"model_catalog_entries\"",
+          "btree",
+          "[\"category\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.model_catalog_entries.model_catalog_entries_download_status_idx",
+    "label": "Create index \"model_catalog_entries_download_status_idx\" on \"model_catalog_entries\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "model_catalog_entries_download_status_idx",
+        "table": "model_catalog_entries"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"model_catalog_entries_download_status_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"model_catalog_entries_download_status_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"model_catalog_entries_download_status_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"model_catalog_entries_download_status_idx\"",
+        "sql": "CREATE INDEX \"model_catalog_entries_download_status_idx\" ON \"public\".\"model_catalog_entries\" (\"download_status\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"model_catalog_entries_download_status_idx\" exists on \"model_catalog_entries\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"model_catalog_entries_download_status_idx\"",
+          "i",
+          "I",
+          "\"public\".\"model_catalog_entries\"",
+          "btree",
+          "[\"download_status\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.model_catalog_entries.model_catalog_entries_is_discovered_idx",
+    "label": "Create index \"model_catalog_entries_is_discovered_idx\" on \"model_catalog_entries\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "model_catalog_entries_is_discovered_idx",
+        "table": "model_catalog_entries"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"model_catalog_entries_is_discovered_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"model_catalog_entries_is_discovered_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"model_catalog_entries_is_discovered_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"model_catalog_entries_is_discovered_idx\"",
+        "sql": "CREATE INDEX \"model_catalog_entries_is_discovered_idx\" ON \"public\".\"model_catalog_entries\" (\"is_discovered\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"model_catalog_entries_is_discovered_idx\" exists on \"model_catalog_entries\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"model_catalog_entries_is_discovered_idx\"",
+          "i",
+          "I",
+          "\"public\".\"model_catalog_entries\"",
+          "btree",
+          "[\"is_discovered\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.model_catalog_entries.model_catalog_entries_name_tag_runtime_key",
+    "label": "Create index \"model_catalog_entries_name_tag_runtime_key\" on \"model_catalog_entries\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "model_catalog_entries_name_tag_runtime_key",
+        "table": "model_catalog_entries"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"model_catalog_entries_name_tag_runtime_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"model_catalog_entries_name_tag_runtime_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"model_catalog_entries_name_tag_runtime_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"model_catalog_entries_name_tag_runtime_key\"",
+        "sql": "CREATE UNIQUE INDEX \"model_catalog_entries_name_tag_runtime_key\" ON \"public\".\"model_catalog_entries\" (\"name\", \"tag\", \"runtime\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"model_catalog_entries_name_tag_runtime_key\" exists on \"model_catalog_entries\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"model_catalog_entries_name_tag_runtime_key\"",
+          "i",
+          "I",
+          "\"public\".\"model_catalog_entries\"",
+          "btree",
+          "[\"name\",\"tag\",\"runtime\"]",
+          "[0,0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.model_catalog_entries.model_catalog_entries_runtime_idx",
+    "label": "Create index \"model_catalog_entries_runtime_idx\" on \"model_catalog_entries\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "model_catalog_entries_runtime_idx",
+        "table": "model_catalog_entries"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"model_catalog_entries_runtime_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"model_catalog_entries_runtime_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"model_catalog_entries_runtime_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"model_catalog_entries_runtime_idx\"",
+        "sql": "CREATE INDEX \"model_catalog_entries_runtime_idx\" ON \"public\".\"model_catalog_entries\" (\"runtime\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"model_catalog_entries_runtime_idx\" exists on \"model_catalog_entries\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"model_catalog_entries_runtime_idx\"",
+          "i",
+          "I",
+          "\"public\".\"model_catalog_entries\"",
+          "btree",
+          "[\"runtime\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.model_catalog_entries.model_catalog_entries_search_browser_score_idx",
+    "label": "Create index \"model_catalog_entries_search_browser_score_idx\" on \"model_catalog_entries\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "model_catalog_entries_search_browser_score_idx",
+        "table": "model_catalog_entries"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"model_catalog_entries_search_browser_score_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"model_catalog_entries_search_browser_score_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"model_catalog_entries_search_browser_score_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"model_catalog_entries_search_browser_score_idx\"",
+        "sql": "CREATE INDEX \"model_catalog_entries_search_browser_score_idx\" ON \"public\".\"model_catalog_entries\" (\"search_browser_score\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"model_catalog_entries_search_browser_score_idx\" exists on \"model_catalog_entries\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"model_catalog_entries_search_browser_score_idx\"",
+          "i",
+          "I",
+          "\"public\".\"model_catalog_entries\"",
+          "btree",
+          "[\"search_browser_score\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.pull_jobs.pull_jobs_runtime_idx",
+    "label": "Create index \"pull_jobs_runtime_idx\" on \"pull_jobs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "pull_jobs_runtime_idx",
+        "table": "pull_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"pull_jobs_runtime_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"pull_jobs_runtime_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"pull_jobs_runtime_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"pull_jobs_runtime_idx\"",
+        "sql": "CREATE INDEX \"pull_jobs_runtime_idx\" ON \"public\".\"pull_jobs\" (\"runtime\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"pull_jobs_runtime_idx\" exists on \"pull_jobs\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"pull_jobs_runtime_idx\"",
+          "i",
+          "I",
+          "\"public\".\"pull_jobs\"",
+          "btree",
+          "[\"runtime\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.pull_jobs.pull_jobs_status_idx",
+    "label": "Create index \"pull_jobs_status_idx\" on \"pull_jobs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "pull_jobs_status_idx",
+        "table": "pull_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"pull_jobs_status_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"pull_jobs_status_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"pull_jobs_status_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"pull_jobs_status_idx\"",
+        "sql": "CREATE INDEX \"pull_jobs_status_idx\" ON \"public\".\"pull_jobs\" (\"status\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"pull_jobs_status_idx\" exists on \"pull_jobs\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"pull_jobs_status_idx\"",
+          "i",
+          "I",
+          "\"public\".\"pull_jobs\"",
+          "btree",
+          "[\"status\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.runtime_configs.runtime_configs_runtime_key",
+    "label": "Create index \"runtime_configs_runtime_key\" on \"runtime_configs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "runtime_configs_runtime_key",
+        "table": "runtime_configs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"runtime_configs_runtime_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"runtime_configs_runtime_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"runtime_configs_runtime_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"runtime_configs_runtime_key\"",
+        "sql": "CREATE UNIQUE INDEX \"runtime_configs_runtime_key\" ON \"public\".\"runtime_configs\" (\"runtime\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"runtime_configs_runtime_key\" exists on \"runtime_configs\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"runtime_configs_runtime_key\"",
+          "i",
+          "I",
+          "\"public\".\"runtime_configs\"",
+          "btree",
+          "[\"runtime\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.discovery_candidates.discovery_candidates_run_id_fkey",
+    "label": "Add foreign key \"discovery_candidates_run_id_fkey\" on \"discovery_candidates\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "discovery_candidates_run_id_fkey",
+        "table": "discovery_candidates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"discovery_candidates_run_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "discovery_candidates_run_id_fkey",
+          "public",
+          "\"public\".\"discovery_candidates\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"discovery_candidates_run_id_fkey\" on \"discovery_candidates\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"discovery_candidates_run_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"discovery_candidates\"\nADD CONSTRAINT \"discovery_candidates_run_id_fkey\"\nFOREIGN KEY (\"run_id\")\nREFERENCES \"public\".\"discovery_runs\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"discovery_candidates_run_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "discovery_candidates_run_id_fkey",
+          "public",
+          "\"public\".\"discovery_candidates\"",
+          "f",
+          "[\"run_id\"]",
+          "\"public\".\"discovery_runs\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.discovery_runs.discovery_runs_source_id_fkey",
+    "label": "Add foreign key \"discovery_runs_source_id_fkey\" on \"discovery_runs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "discovery_runs_source_id_fkey",
+        "table": "discovery_runs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"discovery_runs_source_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "discovery_runs_source_id_fkey",
+          "public",
+          "\"public\".\"discovery_runs\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"discovery_runs_source_id_fkey\" on \"discovery_runs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"discovery_runs_source_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"discovery_runs\"\nADD CONSTRAINT \"discovery_runs_source_id_fkey\"\nFOREIGN KEY (\"source_id\")\nREFERENCES \"public\".\"discovery_sources\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"discovery_runs_source_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "discovery_runs_source_id_fkey",
+          "public",
+          "\"public\".\"discovery_runs\"",
+          "f",
+          "[\"source_id\"]",
+          "\"public\".\"discovery_sources\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.local_model_roles.local_model_roles_model_id_fkey",
+    "label": "Add foreign key \"local_model_roles_model_id_fkey\" on \"local_model_roles\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "local_model_roles_model_id_fkey",
+        "table": "local_model_roles"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"local_model_roles_model_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "local_model_roles_model_id_fkey",
+          "public",
+          "\"public\".\"local_model_roles\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"local_model_roles_model_id_fkey\" on \"local_model_roles\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"local_model_roles_model_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"local_model_roles\"\nADD CONSTRAINT \"local_model_roles_model_id_fkey\"\nFOREIGN KEY (\"model_id\")\nREFERENCES \"public\".\"local_models\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"local_model_roles_model_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "local_model_roles_model_id_fkey",
+          "public",
+          "\"public\".\"local_model_roles\"",
+          "f",
+          "[\"model_id\"]",
+          "\"public\".\"local_models\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.model_catalog_entries.model_catalog_entries_discovery_source_id_fkey",
+    "label": "Add foreign key \"model_catalog_entries_discovery_source_id_fkey\" on \"model_catalog_entries\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "model_catalog_entries_discovery_source_id_fkey",
+        "table": "model_catalog_entries"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"model_catalog_entries_discovery_source_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "model_catalog_entries_discovery_source_id_fkey",
+          "public",
+          "\"public\".\"model_catalog_entries\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"model_catalog_entries_discovery_source_id_fkey\" on \"model_catalog_entries\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"model_catalog_entries_discovery_source_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"model_catalog_entries\"\nADD CONSTRAINT \"model_catalog_entries_discovery_source_id_fkey\"\nFOREIGN KEY (\"discovery_source_id\")\nREFERENCES \"public\".\"discovery_sources\" (\"id\")\nON DELETE SET NULL\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"model_catalog_entries_discovery_source_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "model_catalog_entries_discovery_source_id_fkey",
+          "public",
+          "\"public\".\"model_catalog_entries\"",
+          "f",
+          "[\"discovery_source_id\"]",
+          "\"public\".\"discovery_sources\"",
+          "[\"id\"]",
+          "n",
+          "c"
+        ]
+      }
+    ]
+  }
+]

@@ -7,7 +7,7 @@
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 
-import { PrismaPg } from '@prisma/adapter-pg';
+import { all } from '@prisma/orm-postgres/orm-client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
@@ -16,8 +16,8 @@ import {
   LiveMode,
   LiveSessionState,
   LiveSourceKind,
-  PrismaClient,
 } from '../../../generated/prisma';
+import { createPrismaDatabase, type PrismaDatabase } from '../../../generated/prisma/client';
 import { HighlightBudgetBucket } from '../../highlights/models/enums/highlight-budget-bucket.enum';
 import { HighlightBudgetOutcome } from '../../highlights/models/enums/highlight-budget-outcome.enum';
 import { HighlightPlatformBudgetRepository } from '../../highlights/models/repositories/highlight-platform-budget.repository';
@@ -26,31 +26,27 @@ import { LiveSessionRepository } from '../../sessions/repositories/live-session.
 
 const OWNER_URL = process.env['HIGHLIGHT_PG_SPEC_OWNER_URL'] ?? '';
 
-const client = (): PrismaClient =>
-  new PrismaClient({ adapter: new PrismaPg({ connectionString: OWNER_URL }) });
-
-let clients: PrismaClient[] = [];
+let clients: PrismaDatabase[] = [];
 const replica = (index: number): never => clients[index % clients.length] as never;
+const db = (): PrismaDatabase => clients[0] as PrismaDatabase;
 
 describe.skipIf(OWNER_URL === '')('one-at-a-time writes on real Postgres', () => {
   beforeAll(() => {
-    clients = [client(), client()];
+    clients = [createPrismaDatabase(OWNER_URL), createPrismaDatabase(OWNER_URL)];
   });
 
   afterAll(async () => {
-    await Promise.all(clients.map((one) => one.$disconnect()));
+    await Promise.all(clients.map((one) => one.close()));
   });
 
   it('lets 20 concurrent creates open exactly the plan’s 2 sessions', async () => {
     const userId = `qa-lock-${randomUUID()}`;
-    const stream = await (clients[0] as PrismaClient).liveStream.create({
-      data: {
-        sourceKind: LiveSourceKind.FIXTURE,
-        capability: LiveCapability.AUDIO_VISION,
-        sourceIdentity: randomUUID(),
-        accessScope: 'PUBLIC',
-        sourceUrl: 'fixture:live-demo',
-      },
+    const stream = await db().orm.public.LiveStream.create({
+      sourceKind: LiveSourceKind.FIXTURE,
+      capability: LiveCapability.AUDIO_VISION,
+      sourceIdentity: randomUUID(),
+      accessScope: 'PUBLIC',
+      sourceUrl: 'fixture:live-demo',
     });
     const create = (index: number): Promise<unknown> =>
       new LiveSessionRepository(replica(index)).createWithinLimit(
@@ -71,8 +67,10 @@ describe.skipIf(OWNER_URL === '')('one-at-a-time writes on real Postgres', () =>
 
     expect(results.filter((one) => one !== null)).toHaveLength(2);
     await expect(
-      (clients[0] as PrismaClient).liveViewerSession.count({ where: { userId } }),
-    ).resolves.toBe(2);
+      db()
+        .orm.public.LiveViewerSession.where({ userId })
+        .aggregate((agg) => ({ total: agg.count() })),
+    ).resolves.toEqual({ total: 2 });
   }, 60_000);
 
   const claim = (
@@ -98,22 +96,21 @@ describe.skipIf(OWNER_URL === '')('one-at-a-time writes on real Postgres', () =>
     });
 
   it('reserves at most the daily cap across 20 concurrent calls', async () => {
-    await (clients[0] as PrismaClient).highlightProviderCost.deleteMany({});
+    await db().orm.public.HighlightProviderCost.where(all()).deleteAndCount();
 
     const outcomes = await Promise.all(
       Array.from({ length: 20 }, (_unused, index) => claim(index, 'qa-cap:')),
     );
 
     expect(outcomes.filter((one) => one === HighlightBudgetOutcome.RESERVED)).toHaveLength(3);
-    const sum = await (clients[0] as PrismaClient).highlightProviderCost.aggregate({
-      where: { freeJob: true },
-      _sum: { costMicroUsd: true },
-    });
-    expect(sum._sum.costMicroUsd).toBe(90_000n);
+    const sum = await db()
+      .orm.public.HighlightProviderCost.where({ freeJob: true })
+      .aggregate((agg) => ({ spent: agg.sumBigInt('costMicroUsd') }));
+    expect(sum.spent).toBe(90_000n);
   }, 60_000);
 
   it('dials one request id at most twice across 10 concurrent calls', async () => {
-    await (clients[0] as PrismaClient).highlightProviderCost.deleteMany({});
+    await db().orm.public.HighlightProviderCost.where(all()).deleteAndCount();
 
     const outcomes = await Promise.all(
       Array.from({ length: 10 }, (_unused, index) => claim(index, 'pick:qa-dial#', 2)),

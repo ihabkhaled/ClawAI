@@ -2,6 +2,7 @@ import { PluginSettingKey } from '../../../../common/enums/plugin-setting-key.en
 import { PLUGIN_SETTING_DEFAULTS } from '../../constants/plugin-setting-defaults.constants';
 import { PluginSettingsRepository } from '../../repositories/plugin-settings.repository';
 import { PluginSettingsSeederService } from '../plugin-settings-seeder.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('PLUGIN_SETTING_DEFAULTS', () => {
   it('covers every setting key exactly once', () => {
@@ -60,7 +61,7 @@ describe('PluginSettingsRepository', () => {
   it('inserts only missing keys so admin edits are never overwritten', async () => {
     const prisma = { pluginSetting: { createMany: vi.fn().mockResolvedValue({ count: 2 }) } };
 
-    const inserted = await new PluginSettingsRepository(prisma as never).insertMissing(
+    const inserted = await new PluginSettingsRepository(prismaDouble(prisma)).insertMissing(
       PLUGIN_SETTING_DEFAULTS,
     );
 

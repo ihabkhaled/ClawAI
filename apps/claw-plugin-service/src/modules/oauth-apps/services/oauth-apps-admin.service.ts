@@ -1,3 +1,4 @@
+import { isUniqueViolation } from '@claw/shared-utilities';
 import {
   ConflictException,
   Injectable,
@@ -21,7 +22,6 @@ import {
   type OAuthAppView,
   type OAuthAppWrite,
 } from '../types/oauth-app.types';
-import { isUniqueViolation } from '../utilities/is-unique-violation.utility';
 import { toStringParams } from '../utilities/string-params.utility';
 
 /**

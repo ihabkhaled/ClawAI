@@ -4,7 +4,8 @@
 // research migrations applied; the previous release also needs DEEP_PRICE_POLICY_PREVIOUS_SRC (its `src` folder).
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 
-import { type PrismaClient, type ResearchJob, ResearchJobStatus } from '../../../generated/prisma';
+import { type ResearchJob, ResearchJobStatus } from '../../../generated/prisma';
+import type { PrismaDatabase } from '../../../generated/prisma/client';
 import { AccountDeletionRepository } from '../../account-deletion/repositories/account-deletion.repository';
 import { DEEP_JOB_ADMITTING_STAGE } from '../constants/deep-admission.constants';
 import { DeepJobHandoverManager } from '../managers/deep-job-handover.manager';
@@ -19,6 +20,7 @@ import {
   addJob,
   bytesOf,
   connect,
+  countJobs,
   emptyJobs,
   minutes,
   NEWER,
@@ -31,7 +33,7 @@ const { QUEUED, RUNNING, WRITING, COMPLETED, COMPLETED_PARTIAL, CANCELLED, PAUSE
   ResearchJobStatus;
 
 describe.skipIf(URL === undefined)('a job of a price rule this image does not run', () => {
-  let prisma: PrismaClient;
+  let prisma: PrismaDatabase;
   let repo: ResearchJobRepository;
   let evidence: ResearchJobEvidenceRepository;
 
@@ -65,7 +67,7 @@ describe.skipIf(URL === undefined)('a job of a price rule this image does not ru
     evidence = new ResearchJobEvidenceRepository(prisma as never);
   });
   beforeEach(() => emptyJobs(prisma));
-  afterAll(() => prisma.$disconnect());
+  afterAll(() => prisma.close());
 
   it.each([
     ['waiting', { status: QUEUED }],
@@ -252,7 +254,7 @@ describe.skipIf(URL === undefined)('a job of a price rule this image does not ru
     await accounts.deleteAllForUser(userId);
 
     expect(first).toMatchObject({ jobs: 2, jobsKeptForSettlement: 2 });
-    await expect(prisma.researchJob.count({ where: { userId } })).resolves.toBe(2);
+    await expect(countJobs(prisma, userId)).resolves.toBe(2);
     const rows = JSON.stringify(
       await Promise.all([running.id, ended.id].map((id) => bytesOf(prisma, id))),
     );
@@ -268,24 +270,21 @@ describe.skipIf(URL === undefined)('a job of a price rule this image does not ru
     expect(settlementOf(kept)).toBe(settlementOf(ended));
     await expect(bytesOf(prisma, bystander.id)).resolves.toEqual(before);
 
-    await prisma.researchJob.updateMany({ where: { userId }, data: { settledAt: NOW } });
+    await prisma.orm.public.ResearchJob.where({ userId }).updateAndCount({ settledAt: NOW });
     await accounts.deleteAllForUser(userId);
-    await expect(prisma.researchJob.count({ where: { userId } })).resolves.toBe(0);
+    await expect(countJobs(prisma, userId)).resolves.toBe(0);
   });
 
   it.skipIf(PREVIOUS === undefined)(
     'does not stop the previous release from claiming, settling, sweeping and listing its own jobs',
     async () => {
-      const old = (await import(/* @vite-ignore */ `${PREVIOUS}/generated/prisma/index.js`)) as {
-        PrismaClient: new (options: unknown) => PrismaClient;
+      const old = (await import(/* @vite-ignore */ `${PREVIOUS}/generated/prisma/client`)) as {
+        createPrismaDatabase: typeof connect;
       };
       const { ResearchJobRepository: OldRepository } = (await import(
         /* @vite-ignore */ `${PREVIOUS}/modules/deep-research/repositories/research-job.repository`
       )) as { ResearchJobRepository: typeof ResearchJobRepository };
-      const { PrismaPg } = await import('@prisma/adapter-pg');
-      const client = new old.PrismaClient({
-        adapter: new PrismaPg({ connectionString: URL as string }),
-      });
+      const client = old.createPrismaDatabase(URL as string);
       const previous = new OldRepository(client as never);
       const userId = 'pg-both';
       const done = { userId, status: COMPLETED, finishedAt: minutes(-5) };
@@ -310,7 +309,7 @@ describe.skipIf(URL === undefined)('a job of a price rule this image does not ru
         );
         await expect(previous.listOwned(userId, 10)).resolves.toHaveLength(4);
       } finally {
-        await client.$disconnect();
+        await client.close();
       }
     },
   );

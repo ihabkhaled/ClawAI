@@ -136,8 +136,7 @@ export class VisionManager {
         succeeded: parsed.success,
       });
       if (!keep) return null;
-      return tx.liveFeedEvent.upsert({
-        where: { runId_eventKey: { runId, eventKey: `visual:${String(at)}` } },
+      return tx.orm.public.LiveFeedEvent.upsert({
         create: {
           runId,
           eventKey: `visual:${String(at)}`,
@@ -148,6 +147,7 @@ export class VisionManager {
           isOpen: false,
         },
         update: {},
+        conflictOn: ['runId', 'eventKey'],
       });
     });
     if (!row) return;

@@ -1,4 +1,4 @@
-import { type HealthCheckStatus, type ServiceStatus } from "../../../common/enums";
+import { type HealthCheckStatus, type ServiceStatus } from '../../../common/enums';
 
 export interface HealthStatus {
   status: HealthCheckStatus;

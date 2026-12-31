@@ -6,13 +6,13 @@ import { Test } from '@nestjs/testing';
 import { RolesGuard } from '@claw/shared-auth';
 import { EntitlementsModule } from '@claw/shared-entitlements';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
+import { InMemorySettingsDatabase } from '@claw/shared-settings-nest/testing';
 import { UserRole } from '@claw/shared-types';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { LIVE_REDIS_CLIENT } from '../../../infrastructure/redis/constants/redis.constants';
 import { HIGHLIGHT_POLICY_PORT } from '../../highlights/contracts/constants/highlight-tokens.constants';
 import { LivePolicyService } from '../../policy/services/live-policy.service';
-import { InMemoryPrisma } from '../../tunable-settings/__tests__/support/in-memory-prisma.helper';
 
 const TOKEN = 'x'.repeat(32);
 const SETTINGS = '/live/admin/tunable-settings';
@@ -26,7 +26,7 @@ const DELIVERY = {
 };
 
 describe('PlatformMediaModule with its stored settings (a real Nest app)', () => {
-  const prisma = new InMemoryPrisma();
+  const prisma = new InMemorySettingsDatabase();
   const publish = vi.fn(async () => {});
   let app: INestApplication;
   let url: string;

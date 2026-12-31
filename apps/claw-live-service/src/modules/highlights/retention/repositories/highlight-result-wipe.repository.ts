@@ -1,3 +1,4 @@
+import { and, or } from '@prisma/orm-postgres/orm-client';
 import { HighlightErrorCode } from '@claw/shared-types';
 import { Injectable } from '@nestjs/common';
 
@@ -5,8 +6,8 @@ import {
   HighlightClipStatus,
   HighlightPublicationStatus,
   HighlightRenditionStatus,
-  Prisma,
 } from '../../../../generated/prisma';
+import type { PrismaSession } from '../../../../generated/prisma/client';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import {
   HIGHLIGHT_CLIP_ASSET_KINDS,
@@ -37,22 +38,25 @@ export class HighlightResultWipeRepository {
     skip: readonly string[],
     take: number,
   ): Promise<string[]> {
-    // A job stored with no deadline of its own is dated by the old clip days.
-    const fallback: Prisma.HighlightJobWhereInput[] =
-      cutoffs.clipsEndedBefore === null
-        ? []
-        : [{ clipsExpireAt: null, finishedAt: { lte: cutoffs.clipsEndedBefore } }];
-    const rows = await this.prisma.highlightJob.findMany({
-      where: {
-        status: { in: [...HIGHLIGHT_TERMINAL_JOB_STATUSES] },
-        resultsWipedAt: null,
-        id: { notIn: [...skip] },
-        OR: [{ clipsExpireAt: { lte: cutoffs.now } }, ...fallback],
-      },
-      select: { id: true },
-      orderBy: { clipsExpireAt: 'asc' },
-      take,
-    });
+    const { now, clipsEndedBefore } = cutoffs;
+    const rows = await this.prisma.orm.public.HighlightJob.where({ resultsWipedAt: null })
+      .where((job) =>
+        and(
+          job.status.in([...HIGHLIGHT_TERMINAL_JOB_STATUSES]),
+          job.id.notIn([...skip]),
+          or(
+            job.clipsExpireAt.lte(now),
+            // A job stored with no deadline of its own is dated by the old clip days.
+            ...(clipsEndedBefore === null
+              ? []
+              : [and(job.clipsExpireAt.isNull(), job.finishedAt.lte(clipsEndedBefore))]),
+          ),
+        ),
+      )
+      .select('id')
+      .orderBy((job) => job.clipsExpireAt.asc())
+      .limit(take)
+      .all();
     return rows.map((row) => row.id);
   }
 
@@ -61,17 +65,12 @@ export class HighlightResultWipeRepository {
    * Safe to run again. False when the job is no longer an ended one (it is being deleted).
    */
   scrub(jobId: string, now: Date): Promise<boolean> {
-    return this.prisma.$transaction(async (tx) => {
+    return this.prisma.transaction(async (tx) => {
       // First, and it locks the job row: nothing else changes it until this commits.
-      const held = await tx.highlightJob.updateMany({
-        where: {
-          id: jobId,
-          status: { in: [...HIGHLIGHT_TERMINAL_JOB_STATUSES] },
-          resultsWipedAt: null,
-        },
-        data: { contextBrief: Prisma.DbNull },
-      });
-      if (held.count === 0) return false;
+      const held = await tx.orm.public.HighlightJob.where({ id: jobId, resultsWipedAt: null })
+        .where((job) => job.status.in([...HIGHLIGHT_TERMINAL_JOB_STATUSES]))
+        .updateAndCount({ contextBrief: null });
+      if (held === 0) return false;
       await this.endWaitingUploads(tx, jobId, now);
       await this.blankClips(tx, jobId);
       await this.removeDerived(tx, jobId);
@@ -80,25 +79,24 @@ export class HighlightResultWipeRepository {
   }
 
   /** The job's clip files (video, thumbnail, captions) that are still recorded as present. */
-  listResultFiles(jobId: string): Promise<HighlightResultFile[]> {
-    return this.prisma.highlightAsset.findMany({
-      where: { jobId, kind: { in: [...HIGHLIGHT_CLIP_ASSET_KINDS] }, deletedAt: null },
-      select: { id: true, relativePath: true },
-    });
+  async listResultFiles(jobId: string): Promise<HighlightResultFile[]> {
+    return this.prisma.orm.public.HighlightAsset.where({ jobId, deletedAt: null })
+      .where((asset) => asset.kind.in([...HIGHLIGHT_CLIP_ASSET_KINDS]))
+      .select('id', 'relativePath')
+      .all();
   }
 
   async markFileDeleted(assetId: string, at: Date): Promise<void> {
-    await this.prisma.highlightAsset.updateMany({
-      where: { id: assetId },
-      data: { deletedAt: at },
+    await this.prisma.orm.public.HighlightAsset.where({ id: assetId }).updateAndCount({
+      deletedAt: at,
     });
   }
 
   async markWiped(jobId: string, at: Date): Promise<void> {
-    await this.prisma.highlightJob.updateMany({
-      where: { id: jobId, resultsWipedAt: null },
-      data: { resultsWipedAt: at },
-    });
+    await this.prisma.orm.public.HighlightJob.where({
+      id: jobId,
+      resultsWipedAt: null,
+    }).updateAndCount({ resultsWipedAt: at });
   }
 
   /**
@@ -106,86 +104,80 @@ export class HighlightResultWipeRepository {
    * itself before its next chunk, and one whose whole file YouTube already received is only asked
    * about: neither is touched here.
    */
-  private async endWaitingUploads(
-    tx: Prisma.TransactionClient,
-    jobId: string,
-    now: Date,
-  ): Promise<void> {
-    const open = await tx.highlightPublication.findMany({
-      where: {
-        jobId,
-        OR: [
-          { status: { in: [...HIGHLIGHT_WAITING_PUBLICATION_STATUSES] } },
-          { status: HighlightPublicationStatus.UPLOADING, leaseExpiresAt: { lt: now } },
-        ],
-      },
-    });
+  private async endWaitingUploads(tx: PrismaSession, jobId: string, now: Date): Promise<void> {
+    const open = await tx.orm.public.HighlightPublication.where({ jobId })
+      .where((publication) =>
+        or(
+          publication.status.in([...HIGHLIGHT_WAITING_PUBLICATION_STATUSES]),
+          and(
+            publication.status.eq(HighlightPublicationStatus.UPLOADING),
+            publication.leaseExpiresAt.lt(now),
+          ),
+        ),
+      )
+      .all();
     for (const row of open) {
       if (isHighlightFinalDispatched(row)) continue;
-      await tx.highlightPublication.updateMany({
-        where: { id: row.id, generation: row.generation },
-        data: {
-          ...highlightEndedPatch(
-            HighlightPublicationStatus.FAILED,
-            HighlightErrorCode.HIGHLIGHT_RESULTS_EXPIRED,
-            now,
-          ),
-          generation: { increment: 1 },
-        },
+      await tx.orm.public.HighlightPublication.where({
+        id: row.id,
+        generation: row.generation,
+      }).updateAndCount({
+        ...highlightEndedPatch(
+          HighlightPublicationStatus.FAILED,
+          HighlightErrorCode.HIGHLIGHT_RESULTS_EXPIRED,
+          now,
+        ),
+        // The filter pins the generation this was read at.
+        generation: row.generation + 1,
       });
     }
   }
 
-  private async blankClips(tx: Prisma.TransactionClient, jobId: string): Promise<void> {
-    await tx.highlightClip.updateMany({
-      where: { jobId, status: { not: HighlightClipStatus.DELETED } },
-      data: { status: HighlightClipStatus.EXPIRED },
+  private async blankClips(tx: PrismaSession, jobId: string): Promise<void> {
+    await tx.orm.public.HighlightClip.where({ jobId })
+      .where((clip) => clip.status.neq(HighlightClipStatus.DELETED))
+      .updateAndCount({ status: HighlightClipStatus.EXPIRED });
+    await tx.orm.public.HighlightClip.where({ jobId }).updateAndCount({
+      title: '',
+      description: '',
+      tags: '',
+      explanation: null,
+      captions: null,
     });
-    await tx.highlightClip.updateMany({
-      where: { jobId },
-      data: {
-        title: '',
-        description: '',
-        tags: '',
-        explanation: Prisma.DbNull,
-        captions: Prisma.DbNull,
-      },
-    });
-    await tx.highlightRendition.updateMany({
-      where: { clip: { jobId }, status: { not: HighlightRenditionStatus.DELETED } },
-      data: { status: HighlightRenditionStatus.EXPIRED },
-    });
+    await tx.orm.public.HighlightRendition.where((rendition) =>
+      and(rendition.clip.some({ jobId }), rendition.status.neq(HighlightRenditionStatus.DELETED)),
+    ).updateAndCount({ status: HighlightRenditionStatus.EXPIRED });
     // The render plan holds the caption layout of the file.
-    await tx.highlightRendition.updateMany({
-      where: { clip: { jobId } },
-      data: { spec: Prisma.DbNull },
-    });
+    await tx.orm.public.HighlightRendition.where((rendition) =>
+      rendition.clip.some({ jobId }),
+    ).updateAndCount({ spec: null });
     // The copy of the text frozen into each upload record. The video id and status stay.
-    await tx.highlightPublication.updateMany({
-      where: { jobId },
-      data: { title: '', description: '', tags: '' },
+    await tx.orm.public.HighlightPublication.where({ jobId }).updateAndCount({
+      title: '',
+      description: '',
+      tags: '',
     });
   }
 
   /** Transcript, observations, research, candidates, votes and every cached model reply. */
-  private async removeDerived(tx: Prisma.TransactionClient, jobId: string): Promise<void> {
-    await tx.highlightTranscriptSegment.deleteMany({ where: { jobId } });
-    await tx.highlightObservation.deleteMany({ where: { jobId } });
-    await tx.highlightResearchNote.deleteMany({ where: { jobId } });
-    await tx.highlightSignalBucket.deleteMany({ where: { jobId } });
-    await tx.highlightCandidate.updateMany({
-      where: { jobId },
-      data: { reason: '', evidence: [], details: Prisma.DbNull },
+  private async removeDerived(tx: PrismaSession, jobId: string): Promise<void> {
+    await tx.orm.public.HighlightTranscriptSegment.where({ jobId }).deleteAndCount();
+    await tx.orm.public.HighlightObservation.where({ jobId }).deleteAndCount();
+    await tx.orm.public.HighlightResearchNote.where({ jobId }).deleteAndCount();
+    await tx.orm.public.HighlightSignalBucket.where({ jobId }).deleteAndCount();
+    await tx.orm.public.HighlightCandidate.where({ jobId }).updateAndCount({
+      reason: '',
+      evidence: [],
+      details: null,
     });
-    await tx.highlightVote.updateMany({
-      where: { candidate: { jobId } },
-      data: { comment: null, details: Prisma.DbNull },
-    });
-    await tx.highlightWorkUnit.updateMany({
-      where: { jobId },
-      data: { input: {}, result: Prisma.DbNull },
+    await tx.orm.public.HighlightVote.where((vote) =>
+      vote.candidate.some({ jobId }),
+    ).updateAndCount({ comment: null, details: null });
+    await tx.orm.public.HighlightWorkUnit.where({ jobId }).updateAndCount({
+      input: {},
+      result: null,
     });
     // The call's price stays (it is spend); what the model answered goes.
-    await tx.highlightModelCall.updateMany({ where: { jobId }, data: { reply: {} } });
+    await tx.orm.public.HighlightModelCall.where({ jobId }).updateAndCount({ reply: {} });
   }
 }

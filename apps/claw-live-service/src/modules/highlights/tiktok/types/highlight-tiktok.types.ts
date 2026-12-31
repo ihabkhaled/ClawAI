@@ -3,8 +3,15 @@ import type {
   HighlightPolicySettings,
 } from '@claw/shared-types';
 
-import type { HighlightTiktokAccount, Prisma } from '../../../../generated/prisma';
-import type { HIGHLIGHT_TIKTOK_POST_INCLUDE } from '../constants/highlight-tiktok.constants';
+import type {
+  HighlightClip,
+  HighlightJob,
+  HighlightTiktokAccount,
+  HighlightTiktokPost,
+  HighlightTiktokPostCreateInput,
+  HighlightTiktokPostStatus,
+  HighlightTiktokPostUpdateInput,
+} from '../../../../generated/prisma';
 import type { HighlightTiktokResultKind } from '../enums/highlight-tiktok-result-kind.enum';
 
 export type HighlightTiktokEndpoints = { authorizeUrl: string; apiOrigin: string };
@@ -94,20 +101,30 @@ export type HighlightTiktokPlanRules = { graceMs: number; maxGapMs: number; dail
 
 export type HighlightTiktokPlanItem = { id: string; publishAt: Date };
 
-export type HighlightTiktokPostRow = Prisma.HighlightTiktokPostGetPayload<{
-  include: typeof HIGHLIGHT_TIKTOK_POST_INCLUDE;
-}>;
+export type HighlightTiktokPostRow = HighlightTiktokPost & {
+  account: Pick<HighlightTiktokAccount, 'nickname'> | null;
+  clip: Pick<HighlightClip, 'status'>;
+  job: Pick<HighlightJob, 'status' | 'clipsExpireAt' | 'resultsWipedAt'>;
+};
 
-export type HighlightTiktokNewPost = Prisma.HighlightTiktokPostUncheckedCreateInput & {
+export type HighlightTiktokNewPost = HighlightTiktokPostCreateInput & {
   id: string;
   renditionId: string;
   publishAt: Date;
 };
 
-export type HighlightTiktokPostPatch = Prisma.HighlightTiktokPostUncheckedUpdateManyInput;
+export type HighlightTiktokPostPatch = HighlightTiktokPostUpdateInput;
 
 /** Who holds a post: every later write of the holder names the generation it claimed. */
 export type HighlightTiktokFence = { id: string; generation: number; owner: string };
+
+/** The columns a row holds while the fence's holder still owns it. */
+export type HighlightTiktokHeldBy = {
+  id: string;
+  generation: number;
+  leaseOwner: string;
+  status: HighlightTiktokPostStatus;
+};
 
 export type HighlightTiktokCreateCommand = {
   userId: string;

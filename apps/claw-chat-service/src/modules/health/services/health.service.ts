@@ -1,8 +1,8 @@
-import { Injectable } from "@nestjs/common";
-import { PrismaService } from "../../../infrastructure/database/prisma/prisma.service";
-import { RedisService } from "../../../infrastructure/redis/redis.service";
-import { HealthCheckStatus, ServiceStatus } from "../../../common/enums";
-import { HealthStatus } from "../types/health.types";
+import { Injectable } from '@nestjs/common';
+import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
+import { RedisService } from '../../../infrastructure/redis/redis.service';
+import { HealthCheckStatus, ServiceStatus } from '../../../common/enums';
+import { HealthStatus } from '../types/health.types';
 
 @Injectable()
 export class HealthService {
@@ -12,10 +12,7 @@ export class HealthService {
   ) {}
 
   async check(): Promise<HealthStatus> {
-    const [dbOk, redisOk] = await Promise.all([
-      this.checkDatabase(),
-      this.checkRedis(),
-    ]);
+    const [dbOk, redisOk] = await Promise.all([this.checkDatabase(), this.checkRedis()]);
 
     const allUp = dbOk && redisOk;
     const allDown = !dbOk && !redisOk;
@@ -41,7 +38,9 @@ export class HealthService {
 
   private async checkDatabase(): Promise<boolean> {
     try {
-      await this.prisma.$queryRaw`SELECT 1`;
+      await this.prisma.query(
+        this.prisma.raw.sql`SELECT 1 AS ok`.returnsRow({ ok: 'pg/int4@1' }).build(),
+      );
       return true;
     } catch {
       return false;
@@ -51,7 +50,7 @@ export class HealthService {
   private async checkRedis(): Promise<boolean> {
     try {
       const pong = await this.redis.getClient().ping();
-      return pong === "PONG";
+      return pong === 'PONG';
     } catch {
       return false;
     }

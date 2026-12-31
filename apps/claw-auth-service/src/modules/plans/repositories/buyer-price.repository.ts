@@ -1,3 +1,4 @@
+import { or } from '@prisma/orm-postgres/orm-client';
 import { Injectable } from '@nestjs/common';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
@@ -6,8 +7,8 @@ import {
   EntitlementGrantType,
   type PlanPriceVersion,
   PriceChangeNoticeStatus,
-  type Prisma,
 } from '../../../generated/prisma';
+import { type PrismaModels } from '../../../generated/prisma/client';
 import { type PaidPlanTerm } from '../types/buyer-price.types';
 
 /** What one buyer paid before and was told about since. */
@@ -16,35 +17,30 @@ export class BuyerPriceRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   findOnSale(planId: string, interval: BillingIntervalKind): Promise<PlanPriceVersion | null> {
-    return this.prisma.planPriceVersion.findUnique({
-      where: { activeKey: `${planId}:${interval}` },
-    });
+    return this.prisma.orm.public.PlanPriceVersion.where({
+      activeKey: `${planId}:${interval}`,
+    }).first();
   }
 
-  listOnSale(planIds: string[]): Promise<PlanPriceVersion[]> {
-    return this.prisma.planPriceVersion.findMany({
-      where: { planId: { in: planIds }, isActive: true },
-      orderBy: [{ planId: 'asc' }, { billingInterval: 'asc' }],
-    });
+  async listOnSale(planIds: string[]): Promise<PlanPriceVersion[]> {
+    return this.prisma.orm.public.PlanPriceVersion.where({ isActive: true })
+      .where((version) => version.planId.in(planIds))
+      .orderBy([(version) => version.planId.asc(), (version) => version.billingInterval.asc()])
+      .all();
   }
 
   /** The plans this user holds a running bought term of. */
   async findRunningPaidPlanIds(userId: string, now: Date): Promise<string[]> {
-    const rows = await this.prisma.userPlanAssignment.findMany({
-      where: BuyerPriceRepository.runningPaid(userId, now),
-      select: { planId: true },
-      distinct: ['planId'],
-    });
+    const rows = await this.runningPaid(userId, now).select('planId').distinct('planId').all();
     return rows.map((row) => row.planId);
   }
 
-  private static runningPaid(userId: string, now: Date): Prisma.UserPlanAssignmentWhereInput {
-    return {
+  private runningPaid(userId: string, now: Date): PrismaModels['UserPlanAssignment'] {
+    return this.prisma.orm.public.UserPlanAssignment.where({
       userId,
       grantType: EntitlementGrantType.PAID_SUBSCRIPTION,
       paidRefundedAt: null,
-      entitlementValidUntil: { gt: now },
-    };
+    }).where((assignment) => assignment.entitlementValidUntil.gt(now));
   }
 
   /**
@@ -56,11 +52,11 @@ export class BuyerPriceRepository {
     planId: string,
     now: Date,
   ): Promise<PaidPlanTerm | null> {
-    const row = await this.prisma.userPlanAssignment.findFirst({
-      where: { ...BuyerPriceRepository.runningPaid(userId, now), planId },
-      include: { planPriceVersion: true },
-      orderBy: { startsAt: 'desc' },
-    });
+    const row = await this.runningPaid(userId, now)
+      .where({ planId })
+      .include('planPriceVersion')
+      .orderBy((assignment) => assignment.startsAt.desc())
+      .first();
     return row === null ? null : { startsAt: row.startsAt, version: row.planPriceVersion };
   }
 
@@ -71,15 +67,14 @@ export class BuyerPriceRepository {
     currency: string,
     at: Date,
   ): Promise<PlanPriceVersion | null> {
-    return this.prisma.planPriceVersion.findFirst({
-      where: {
-        planId,
-        billingInterval: interval,
-        currency,
-        OR: [{ retiredAt: null }, { retiredAt: { gt: at } }],
-      },
-      orderBy: [{ amountMinor: 'asc' }, { version: 'desc' }],
-    });
+    return this.prisma.orm.public.PlanPriceVersion.where({
+      planId,
+      billingInterval: interval,
+      currency,
+    })
+      .where((version) => or(version.retiredAt.isNull(), version.retiredAt.gt(at)))
+      .orderBy([(version) => version.amountMinor.asc(), (version) => version.version.desc()])
+      .first();
   }
 
   /** The dearest price of this plan and length that a sent mail named to this user. */
@@ -89,21 +84,23 @@ export class BuyerPriceRepository {
     interval: BillingIntervalKind,
     currency: string,
   ): Promise<PlanPriceVersion | null> {
-    const notices = await this.prisma.priceChangeNotice.findMany({
-      where: { userId, currency, status: PriceChangeNoticeStatus.SENT },
-      select: { newPriceVersionId: true },
-    });
+    const notices = await this.prisma.orm.public.PriceChangeNotice.where({
+      userId,
+      currency,
+      status: PriceChangeNoticeStatus.SENT,
+    })
+      .select('newPriceVersionId')
+      .all();
     if (notices.length === 0) {
       return null;
     }
-    return this.prisma.planPriceVersion.findFirst({
-      where: {
-        id: { in: notices.map((notice) => notice.newPriceVersionId) },
-        planId,
-        billingInterval: interval,
-        currency,
-      },
-      orderBy: { amountMinor: 'desc' },
-    });
+    return this.prisma.orm.public.PlanPriceVersion.where({
+      planId,
+      billingInterval: interval,
+      currency,
+    })
+      .where((version) => version.id.in(notices.map((notice) => notice.newPriceVersionId)))
+      .orderBy((version) => version.amountMinor.desc())
+      .first();
   }
 }

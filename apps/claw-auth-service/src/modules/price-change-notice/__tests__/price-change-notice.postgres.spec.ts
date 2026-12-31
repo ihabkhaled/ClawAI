@@ -1,40 +1,21 @@
 // Once per user and price version, on a REAL PostgreSQL with every migration applied. Opt-in: set
 // PRICE_NOTICE_PG_URL to a throwaway database that already has the migrations.
 import { randomInt, randomUUID } from 'node:crypto';
-import { createRequire } from 'node:module';
-import { dirname, sep } from 'node:path';
-import type { PrismaPg as PrismaPgClass } from '@prisma/adapter-pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { PriceChangeNoticeStatus, type PrismaClient } from '../../../generated/prisma';
+import { PriceChangeNoticeStatus } from '../../../generated/prisma';
+import { createPrismaDatabase, type PrismaDatabase } from '../../../generated/prisma/client';
 import { PriceChangeNoticeRepository } from '../repositories/price-change-notice.repository';
 import type { NoticeClaim } from '../types/price-change-notice.types';
 
 const URL = process.env['PRICE_NOTICE_PG_URL'];
-// The generated client is CommonJS with a wasm compiler: it is loaded by Node, not by the test bundler.
-const load = createRequire(import.meta.url);
-
-/**
- * Workers are reused between spec files, and the shared setup deletes the globals a file added while Node
- * keeps the modules that added them. A client loaded by an earlier file then fails every query with
- * "reading 'set_message'". Loading it again puts its global back.
- */
-function loadFreshClient(): { PrismaClient: typeof PrismaClient } {
-  const root = `${dirname(load.resolve('../../../generated/prisma'))}${sep}`;
-  for (const path of Object.keys(load.cache)) {
-    if (path.startsWith(root)) {
-      Reflect.deleteProperty(load.cache, path);
-    }
-  }
-  return load('../../../generated/prisma') as { PrismaClient: typeof PrismaClient };
-}
 
 const RULES = { maxAttempts: 3, retryBaseHours: 6, retryMaxHours: 24 };
 const AT = new Date('2027-01-01T00:00:00.000Z');
 const hours = (n: number): Date => new Date(AT.getTime() + n * 3_600_000);
 
 describe.skipIf(!URL)('price change notice claims, on a real PostgreSQL', () => {
-  let prisma: PrismaClient;
+  let prisma: PrismaDatabase;
   let repository: PriceChangeNoticeRepository;
   const claim = (over: Partial<NoticeClaim> = {}): NoticeClaim => ({
     userId: randomUUID(),
@@ -49,14 +30,12 @@ describe.skipIf(!URL)('price change notice claims, on a real PostgreSQL', () => 
   });
 
   beforeAll(() => {
-    const generated = loadFreshClient();
-    const { PrismaPg } = load('@prisma/adapter-pg') as { PrismaPg: typeof PrismaPgClass };
-    prisma = new generated.PrismaClient({ adapter: new PrismaPg({ connectionString: URL ?? '' }) });
+    prisma = createPrismaDatabase(URL ?? '');
     repository = new PriceChangeNoticeRepository(prisma as never);
   });
 
   afterAll(async () => {
-    await prisma.$disconnect();
+    await prisma.close();
   });
 
   it('gives one of ten parallel runs the right to send', async () => {
@@ -67,7 +46,13 @@ describe.skipIf(!URL)('price change notice claims, on a real PostgreSQL', () => 
     );
 
     expect(ids.filter((id) => id !== null)).toHaveLength(1);
-    expect(await prisma.priceChangeNotice.count({ where: { userId: one.userId } })).toBe(1);
+    expect(
+      (
+        await await prisma.orm.public.PriceChangeNotice.where({ userId: one.userId }).aggregate(
+          (agg) => ({ total: agg.count() }),
+        )
+      ).total,
+    ).toBe(1);
   });
 
   it('never gives it again after a send, or while a run that died holds it', async () => {
@@ -103,7 +88,7 @@ describe.skipIf(!URL)('price change notice claims, on a real PostgreSQL', () => 
     await repository.markFailed(id, 'Error');
 
     expect(await repository.claim(one, two, hours(100))).toBeNull();
-    const row = await prisma.priceChangeNotice.findUnique({ where: { id } });
+    const row = await prisma.orm.public.PriceChangeNotice.where({ id }).first();
     expect(row?.status).toBe(PriceChangeNoticeStatus.FAILED);
     expect(row?.attempts).toBe(2);
   });
@@ -120,7 +105,7 @@ describe.skipIf(!URL)('price change notice claims, on a real PostgreSQL', () => 
     ]);
 
     expect(ids.filter((value) => value !== null)).toEqual([id]);
-    const row = await prisma.priceChangeNotice.findUnique({ where: { id } });
+    const row = await prisma.orm.public.PriceChangeNotice.where({ id }).first();
     expect([row?.attempts, row?.newPriceVersionId]).toEqual([1, 'v-again']);
   });
 
@@ -145,36 +130,30 @@ describe.skipIf(!URL)('price change notice claims, on a real PostgreSQL', () => 
     const day = (offset: number): Date => new Date(epoch + offset * 86_400_000);
     const now = day(0);
     const soon = day(5);
-    const plan = await prisma.plan.create({ data: { name: tag, slug: tag } });
-    const price = await prisma.planPriceVersion.create({
-      data: {
-        planId: plan.id,
-        billingInterval: 'MONTHLY',
-        amountMinor: 500,
-        version: 1,
-        activeKey: `${plan.id}:MONTHLY`,
-        effectiveFrom: new Date('2026-01-01T00:00:00.000Z'),
-      },
+    const plan = await prisma.orm.public.Plan.create({ name: tag, slug: tag });
+    const price = await prisma.orm.public.PlanPriceVersion.create({
+      planId: plan.id,
+      billingInterval: 'MONTHLY',
+      amountMinor: 500,
+      version: 1,
+      activeKey: `${plan.id}:MONTHLY`,
+      effectiveFrom: new Date('2026-01-01T00:00:00.000Z'),
     });
     const add = async (name: string, over: Record<string, unknown> = {}): Promise<string> => {
-      const user = await prisma.user.create({
-        data: {
-          email: `${name}-${tag}@example.test`,
-          username: `${name}-${tag}`,
-          passwordHash: 'x',
-          status: 'ACTIVE',
-        },
+      const user = await prisma.orm.public.User.create({
+        email: `${name}-${tag}@example.test`,
+        username: `${name}-${tag}`,
+        passwordHash: 'x',
+        status: 'ACTIVE',
       });
-      await prisma.userPlanAssignment.create({
-        data: {
-          userId: user.id,
-          planId: plan.id,
-          planPriceVersionId: price.id,
-          grantType: 'PAID_SUBSCRIPTION',
-          sourceSubscriptionId: `sub-${name}`,
-          entitlementValidUntil: soon,
-          ...over,
-        },
+      await prisma.orm.public.UserPlanAssignment.create({
+        userId: user.id,
+        planId: plan.id,
+        planPriceVersionId: price.id,
+        grantType: 'PAID_SUBSCRIPTION',
+        sourceSubscriptionId: `sub-${name}`,
+        entitlementValidUntil: soon,
+        ...over,
       });
       return user.id;
     };

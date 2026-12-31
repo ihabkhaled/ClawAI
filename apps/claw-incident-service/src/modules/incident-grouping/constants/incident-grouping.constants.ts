@@ -29,20 +29,20 @@ export const INCIDENT_SPACES_PATTERN = /\s+/gu;
 export const INCIDENT_VARIABLE_MARK = '#';
 
 /** The columns the grouping reads. No user text beyond the sanitized message. */
-export const INCIDENT_GROUPING_SELECT = {
-  eventId: true,
-  userId: true,
-  eventType: true,
-  outcome: true,
-  errorCode: true,
-  toolName: true,
-  operationClass: true,
-  stackFingerprint: true,
-  sanitizedMessage: true,
-  extensionVersion: true,
-  receivedAt: true,
-  attempt: true,
-} as const;
+export const INCIDENT_GROUPING_SELECT = [
+  'eventId',
+  'userId',
+  'eventType',
+  'outcome',
+  'errorCode',
+  'toolName',
+  'operationClass',
+  'stackFingerprint',
+  'sanitizedMessage',
+  'extensionVersion',
+  'receivedAt',
+  'attempt',
+] as const;
 
 // invariant(security): outlives the day it counts, so a cardinality set never expires while its day is open
 export const INCIDENT_CARDINALITY_KEY_SECONDS = 172_800;

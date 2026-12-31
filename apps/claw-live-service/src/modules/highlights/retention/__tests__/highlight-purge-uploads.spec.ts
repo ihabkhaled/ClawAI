@@ -6,6 +6,7 @@ import { FakeHighlightPrisma } from '../../jobs/__tests__/fixtures/highlight-fak
 import { HighlightPurgeRepository } from '../repositories/highlight-purge.repository';
 import { HighlightJobPurgeService } from '../services/highlight-job-purge.service';
 import { HighlightUserPurgeService } from '../services/highlight-user-purge.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 function build() {
   const prisma = new FakeHighlightPrisma();
@@ -21,7 +22,7 @@ function build() {
     isUsable: vi.fn(),
   };
   const workspace = { removeJobFiles: vi.fn(() => Promise.resolve()) };
-  const repository = new HighlightPurgeRepository(prisma as never);
+  const repository = new HighlightPurgeRepository(prismaDouble(prisma));
   const purge = new HighlightJobPurgeService(
     repository,
     undefined,
@@ -97,7 +98,7 @@ describe('a deleted account and its uploaded files', () => {
 
   it('works where there is no upload package (the worker role)', async () => {
     const prisma = new FakeHighlightPrisma();
-    const repository = new HighlightPurgeRepository(prisma as never);
+    const repository = new HighlightPurgeRepository(prismaDouble(prisma));
     const purge = new HighlightJobPurgeService(repository);
     const users = new HighlightUserPurgeService(repository, purge);
     await expect(users.purgeUser('alice')).resolves.toBeUndefined();

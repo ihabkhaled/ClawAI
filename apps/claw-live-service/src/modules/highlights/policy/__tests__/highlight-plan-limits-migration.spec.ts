@@ -11,14 +11,12 @@ import { highlightPolicySchema } from '../schemas/highlight-policy.schema';
 
 // The plan-limit migration (ADR-256) without a database: its target table is the seeder's table, the
 // numbers sit inside the strict schema's bounds, and the SQL keeps its safety invariants. The SQL
-// itself runs on real Postgres in highlight-plan-limits-migration.pg.spec.ts.
+// itself runs on real Postgres in highlight-plan-limits-migration.pg.spec.ts. The Prisma 8 baseline
+// holds no data steps, so the released statement is kept here as a fixture.
 
-// eslint-disable-next-line security/detect-non-literal-fs-filename -- this service's own migration file
+// eslint-disable-next-line security/detect-non-literal-fs-filename -- this spec's own fixture
 const SQL = readFileSync(
-  join(
-    __dirname,
-    '../../../../../prisma/migrations/20261202110000_highlight_plan_limits/migration.sql',
-  ),
+  join(__dirname, 'fixtures/20261202110000_highlight_plan_limits.sql'),
   'utf8',
 );
 const require = createRequire(import.meta.url);

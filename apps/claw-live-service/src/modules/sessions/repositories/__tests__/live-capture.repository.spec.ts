@@ -1,9 +1,10 @@
 import { LiveCapability, LiveSessionState } from '../../../../generated/prisma';
 import { LiveCaptureRepository } from '../live-capture.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('LiveCaptureRepository', () => {
   const prisma = { liveViewerSession: { findFirst: vi.fn() } };
-  const repository = new LiveCaptureRepository(prisma as never);
+  const repository = new LiveCaptureRepository(prismaDouble(prisma));
 
   it('reads the target scoped to its owner, with stream capability and run capture owner', async () => {
     prisma.liveViewerSession.findFirst.mockResolvedValueOnce({

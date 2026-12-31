@@ -1,0 +1,14 @@
+{
+  "prisma7Migrations": [
+    "20261004120000_threads_generation_jobs",
+    "20261005120000_threads_generation_recovery",
+    "20261005180000_threads_account_deletion",
+    "20261006120000_threads_generation_spend_cap_usd",
+    "20261007100000_threads_generation_failure_report",
+    "20261013120000_threads_generation_steps",
+    "20261013150000_threads_generation_retry_link",
+    "20261014120000_threads_generation_concurrency",
+    "20261014180000_threads_generation_more_slots",
+    "20261212140000_tunable_settings"
+  ]
+}

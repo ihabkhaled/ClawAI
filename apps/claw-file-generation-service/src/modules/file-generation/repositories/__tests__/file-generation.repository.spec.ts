@@ -1,8 +1,8 @@
 import { type Mock, vi } from 'vitest';
 import { Test, type TestingModule } from '@nestjs/testing';
-import { Prisma } from '../../../../generated/prisma';
 import { FileGenerationRepository } from '../file-generation.repository';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('FileGenerationRepository', () => {
   let repository: FileGenerationRepository;
@@ -32,7 +32,10 @@ describe('FileGenerationRepository', () => {
     };
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [FileGenerationRepository, { provide: PrismaService, useValue: prismaMock }],
+      providers: [
+        FileGenerationRepository,
+        { provide: PrismaService, useValue: prismaDouble(prismaMock) },
+      ],
     }).compile();
 
     repository = module.get<FileGenerationRepository>(FileGenerationRepository);
@@ -88,7 +91,9 @@ describe('FileGenerationRepository', () => {
     expect(args.skip).toBe(10);
     expect(args.take).toBe(10);
     expect(args.orderBy).toEqual({ createdAt: 'desc' });
-    expect(args.omit).toEqual({ content: true, renderOptions: true });
+    expect(args.select).toMatchObject({ id: true, prompt: true, assets: true });
+    expect(args.select).not.toHaveProperty('content');
+    expect(args.select).not.toHaveProperty('renderOptions');
   });
 
   it('countByUserId returns prisma count', async () => {
@@ -172,9 +177,9 @@ describe('FileGenerationRepository', () => {
         status: 'QUEUED',
         errorCode: null,
         errorMessage: null,
-        errorParams: Prisma.DbNull,
+        errorParams: null,
         lossNotes: [],
-        resultInfo: Prisma.DbNull,
+        resultInfo: null,
       });
     });
   });

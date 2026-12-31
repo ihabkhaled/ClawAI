@@ -5,4 +5,4 @@ export {
   InvalidCredentialsException,
   AccountSuspendedException,
   InvalidRefreshTokenException,
-} from "./business.exception";
+} from './business.exception';

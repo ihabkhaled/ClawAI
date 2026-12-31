@@ -1,3 +1,5 @@
+import { and, not } from '@prisma/orm-postgres/orm-client';
+import { withRelation } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 
 import {
@@ -20,14 +22,11 @@ export class HighlightGatewayRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   findJob(jobId: string): Promise<HighlightGatewayJob | null> {
-    return this.prisma.highlightJob.findUnique({
-      where: { id: jobId },
-      include: { models: true },
-    });
+    return this.prisma.orm.public.HighlightJob.where({ id: jobId }).include('models').first();
   }
 
   findTombstone(jobId: string): Promise<HighlightTombstone | null> {
-    return this.prisma.highlightTombstone.findUnique({ where: { jobId } });
+    return this.prisma.orm.public.HighlightTombstone.where({ jobId }).first();
   }
 
   findWorkUnit(
@@ -35,20 +34,24 @@ export class HighlightGatewayRepository {
     stage: HighlightStage,
     unitKey: string,
   ): Promise<HighlightWorkUnit | null> {
-    return this.prisma.highlightWorkUnit.findUnique({
-      where: { jobId_stage_unitKey: { jobId, stage, unitKey } },
-    });
+    return this.prisma.orm.public.HighlightWorkUnit.where({ jobId, stage, unitKey }).first();
   }
 
-  findRendition(renditionId: string): Promise<HighlightGatewayRendition | null> {
-    return this.prisma.highlightRendition.findUnique({
-      where: { id: renditionId },
-      include: { clip: { select: { jobId: true } } },
-    });
+  async findRendition(renditionId: string): Promise<HighlightGatewayRendition | null> {
+    const row = await this.prisma.orm.public.HighlightRendition.where({ id: renditionId })
+      .include('clip', (clip) => clip.select('jobId'))
+      .first();
+    return row === null ? null : withRelation(row, 'clip');
   }
 
   async hasClip(jobId: string, clipId: string): Promise<boolean> {
-    return (await this.prisma.highlightClip.count({ where: { id: clipId, jobId } })) > 0;
+    return (
+      (
+        await this.prisma.orm.public.HighlightClip.where({ id: clipId, jobId }).aggregate(
+          (agg) => ({ total: agg.count() }),
+        )
+      ).total > 0
+    );
   }
 
   /** The source range of one clip of this job, or null when the job has no such clip. */
@@ -56,27 +59,31 @@ export class HighlightGatewayRepository {
     jobId: string,
     clipId: string,
   ): Promise<{ startMs: number; endMs: number } | null> {
-    return this.prisma.highlightClip.findFirst({
-      where: { id: clipId, jobId },
-      select: { startMs: true, endMs: true },
-    });
+    return this.prisma.orm.public.HighlightClip.where({ id: clipId, jobId })
+      .select('startMs', 'endMs')
+      .first();
   }
 
   /** Renditions of the job already charged or being charged, the named key not counted. */
   async countOtherRenderCharges(jobId: string, exceptKey: string): Promise<number> {
     const [charged, open] = await Promise.all([
-      this.prisma.highlightUsageCharge.count({
-        where: { jobId, kind: HighlightChargeKind.RENDER, idempotencyKey: { not: exceptKey } },
-      }),
-      this.prisma.highlightSpendReservation.count({
-        where: {
-          jobId,
-          kind: HighlightSpendKind.FIXED,
-          settledAt: null,
-          reservationKey: { not: exceptKey },
-          NOT: { reservationKey: { contains: ':analysis:' } },
-        },
-      }),
+      this.prisma.orm.public.HighlightUsageCharge.where({ jobId, kind: HighlightChargeKind.RENDER })
+        .where((charge) => charge.idempotencyKey.neq(exceptKey))
+        .aggregate((agg) => ({ total: agg.count() }))
+        .then(({ total }) => total),
+      this.prisma.orm.public.HighlightSpendReservation.where({
+        jobId,
+        kind: HighlightSpendKind.FIXED,
+        settledAt: null,
+      })
+        .where((reservation) =>
+          and(
+            reservation.reservationKey.neq(exceptKey),
+            not(reservation.reservationKey.like('%:analysis:%')),
+          ),
+        )
+        .aggregate((agg) => ({ total: agg.count() }))
+        .then(({ total }) => total),
     ]);
     return charged + open;
   }
@@ -86,12 +93,14 @@ export class HighlightGatewayRepository {
    * billed picks the platform paid for (ADR-250), which have their own limits.
    */
   countPlatformModelCalls(jobId: string): Promise<number> {
-    return this.prisma.highlightProviderCost.count({
-      where: {
-        jobId,
-        stage: { not: HighlightStage.TRANSCRIBE },
-        NOT: { idempotencyKey: { startsWith: HIGHLIGHT_ABSORBED_KEY_PREFIX } },
-      },
-    });
+    return this.prisma.orm.public.HighlightProviderCost.where({ jobId })
+      .where((cost) =>
+        and(
+          cost.stage.neq(HighlightStage.TRANSCRIBE),
+          not(cost.idempotencyKey.like(`${HIGHLIGHT_ABSORBED_KEY_PREFIX}%`)),
+        ),
+      )
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 }

@@ -1,6 +1,6 @@
 import { Injectable, Logger, Optional } from '@nestjs/common';
 
-import { type ChatMessage, type ChatThread, type Prisma } from '../../../generated/prisma';
+import { type ChatMessage, type ChatThread } from '../../../generated/prisma';
 import { THREAD_HISTORY_FETCH_LIMIT } from '../../../common/constants/execution.constants';
 import { ChatMessagesRepository } from '../repositories/chat-messages.repository';
 import { ChatThreadsRepository } from '../../chat-threads/repositories/chat-threads.repository';
@@ -47,6 +47,7 @@ import {
   urlsOfEvidenceBlock,
   withMediaLinkMetadata,
 } from '../utilities/media-link.utility';
+import type { InputJsonValue, JsonValue } from '../../../common/types/database-json.types';
 
 /**
  * The one way to ask "what should this model see?".
@@ -118,7 +119,7 @@ export class ChatContextGatewayManager {
       workspace === undefined
         ? threadSettings
         : { ...threadSettings, reservedPromptTokens: workspace.tokens },
-      thread?.contextPackIds ?? undefined,
+      thread?.contextPackIds ? [...thread.contextPackIds] : undefined,
       fileIds.length > 0 ? fileIds : undefined,
       request.research,
       request.routingMode,
@@ -262,14 +263,11 @@ export class ChatContextGatewayManager {
         return message;
       }
       metadata = keepingMediaLinks(current?.metadata, metadata);
-      await this.chatMessagesRepository.updateMetadata(
-        message.id,
-        metadata as Prisma.InputJsonValue,
-      );
+      await this.chatMessagesRepository.updateMetadata(message.id, metadata as InputJsonValue);
     } catch (error: unknown) {
       this.logger.warn(`storeLinks: ${error instanceof Error ? error.message : 'unknown'}`);
     }
-    return { ...message, metadata: metadata as Prisma.JsonValue };
+    return { ...message, metadata: metadata as JsonValue };
   }
 
   /**

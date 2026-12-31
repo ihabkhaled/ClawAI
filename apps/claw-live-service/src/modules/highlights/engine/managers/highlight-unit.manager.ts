@@ -10,13 +10,14 @@ import {
   HighlightJobStatus,
   HighlightStageStatus,
   HighlightWorkUnitStatus,
-  Prisma,
+  type HighlightWorkUnitUpdateInput,
 } from '../../../../generated/prisma';
 import { HIGHLIGHT_PROGRESS_MIN_INTERVAL_MS } from '../../contracts/constants/highlight-engine.constants';
 import { HIGHLIGHT_STAGE_ORDER } from '../../contracts/constants/highlight-stage.constants';
 import { HighlightUnitOutcomeKind } from '../../contracts/enums/highlight-unit-outcome-kind.enum';
 import { HighlightLeaseLostError } from '../../contracts/errors/highlight-lease-lost.error';
 import type {
+  FencedTx,
   StageContext,
   UnitDoneOutcome,
   UnitFailOutcome,
@@ -148,10 +149,7 @@ export class HighlightUnitManager {
       }
       case HighlightUnitOutcomeKind.PAUSE: {
         // A pause is not an attempt: the unit waits for the user.
-        await this.write(ctx, unit, {
-          status: HighlightWorkUnitStatus.PENDING,
-          attempts: { decrement: 1 },
-        });
+        await this.write(ctx, unit, { status: HighlightWorkUnitStatus.PENDING }, undefined, true);
         return {};
       }
     }
@@ -169,7 +167,7 @@ export class HighlightUnitManager {
         unit,
         {
           status: HighlightWorkUnitStatus.DONE,
-          result: outcome.result ?? Prisma.JsonNull,
+          result: outcome.result ?? null,
           errorCode: outcome.degraded === true ? HIGHLIGHT_DEGRADED_UNIT_MARK : null,
         },
         (tx) => request.handler.persist(tx, ctx, unit, outcome),
@@ -237,11 +235,12 @@ export class HighlightUnitManager {
         producer?.status === HighlightStageStatus.DEGRADED;
       if (!waiting && (used || !succeeded)) return false;
       if (!waiting) await this.state.rewindStage(tx, jobId, rewindTo, missing);
-      await this.state.updateUnit(tx, unit.id, {
-        status: HighlightWorkUnitStatus.PENDING,
-        attempts: { decrement: 1 },
-        errorCode: missing,
-      });
+      await this.state.updateUnit(
+        tx,
+        unit.id,
+        { status: HighlightWorkUnitStatus.PENDING, errorCode: missing },
+        true,
+      );
       return true;
     });
   }
@@ -254,12 +253,13 @@ export class HighlightUnitManager {
   private async write(
     ctx: StageContext,
     unit: WorkUnit,
-    data: Prisma.HighlightWorkUnitUpdateInput,
-    alongside?: (tx: Prisma.TransactionClient) => Promise<void>,
+    data: HighlightWorkUnitUpdateInput,
+    alongside?: (tx: FencedTx) => Promise<void>,
+    giveBackAttempt = false,
   ): Promise<void> {
     const progress = await this.writer.commit(ctx.lease, async (tx) => {
       await alongside?.(tx);
-      await this.state.updateUnit(tx, unit.id, data);
+      await this.state.updateUnit(tx, unit.id, data, giveBackAttempt);
       return this.state.refreshProgress(tx, ctx.lease.jobId, unit.stage);
     });
     this.notifier.stage(ctx.lease.jobId, progress);

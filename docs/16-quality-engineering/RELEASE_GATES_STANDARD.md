@@ -305,7 +305,7 @@ This checklist is completed immediately before merge/deploy. Every item is check
 
 - [ ] All affected service containers are healthy: `docker compose ps` shows `(healthy)` for all
 - [ ] New service (if any) starts cleanly with no error logs
-- [ ] Prisma migrations applied: service logs show "All migrations have been successfully applied"
+- [ ] Prisma migrations applied: service logs show "[entrypoint] migrations applied"
 - [ ] Nginx routes correct: new endpoints return non-404 responses through port 4000
 - [ ] All 18 items from `DOCS_ENV_DOCKER_NGINX_CI_CHECKLIST.md` checked and verified
 
@@ -432,10 +432,10 @@ git checkout <previous-release-tag>
 # The service must show (healthy)
 
 # Step 6: If a DB migration was applied — a rollback migration is required
-# NEVER run prisma migrate reset in production — it deletes data
-# Write a manual migration that reverses the schema change:
+# NEVER drop a production database — it deletes data
+# Plan a migration that reverses the schema change:
 cd apps/<service>
-npx prisma migrate dev --name rollback_<feature-name>
+npm run migrate:dev -- --name rollback_<feature-name>
 # This creates a forward migration that reverses the previous migration's changes
 ```
 
@@ -451,7 +451,7 @@ After rollback:
 
 ### DB Rollback Rule
 
-**NEVER use `prisma migrate reset` in production.** It drops and recreates the entire database. Data is lost permanently.
+**NEVER drop or recreate a production database.** Data is lost permanently.
 
 For schema rollback: write a forward migration that reverses the changes. For example, if the failed migration added a column `suspiciousCount`, the rollback migration drops that column.
 

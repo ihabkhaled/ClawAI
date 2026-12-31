@@ -1,15 +1,18 @@
+import { and, or } from '@prisma/orm-postgres/orm-client';
+import { requireRow, withRelation } from '@claw/shared-utilities';
 import { Injectable, Logger } from '@nestjs/common';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import {
   type ChatShare,
   ChatShareAssetScanStatus,
+  type ChatShareCreateInput,
   type ChatShareMessage,
   ChatShareMessageAsset,
   ChatShareSafetyStatus,
   ChatShareStatus,
+  type ChatShareUpdateInput,
   ChatShareVisibility,
-  type Prisma,
 } from '../../../generated/prisma';
 import { type PublishableSnapshotMessage } from '../types/chat-shares.types';
 import type { PublicChatDiscoveryRow, SitemapCursor } from '../types/chat-share-discovery.types';
@@ -22,7 +25,7 @@ export class ChatSharesRepository {
 
   async findByThreadId(threadId: string): Promise<ChatShare | null> {
     this.logger.debug(`findByThreadId: ${threadId}`);
-    return this.prisma.chatShare.findUnique({ where: { threadId } });
+    return this.prisma.orm.public.ChatShare.where({ threadId }).first();
   }
 
   /**
@@ -39,21 +42,19 @@ export class ChatSharesRepository {
     (ChatShare & { messages: (ChatShareMessage & { assets: ChatShareMessageAsset[] })[] }) | null
   > {
     this.logger.debug('findPublicByShareId');
-    return this.prisma.chatShare.findFirst({
-      where: {
-        publicShareId,
-        status: ChatShareStatus.ACTIVE,
-        visibility: {
-          in: [ChatShareVisibility.PUBLIC_UNLISTED, ChatShareVisibility.PUBLIC_INDEXED],
-        },
-      },
-      include: {
-        messages: {
-          orderBy: { sequence: 'asc' },
-          include: { assets: { orderBy: { sequence: 'asc' } } },
-        },
-      },
-    });
+    return this.prisma.orm.public.ChatShare.where({ publicShareId, status: ChatShareStatus.ACTIVE })
+      .where((share) =>
+        share.visibility.in([
+          ChatShareVisibility.PUBLIC_UNLISTED,
+          ChatShareVisibility.PUBLIC_INDEXED,
+        ]),
+      )
+      .include('messages', (messages) =>
+        messages
+          .include('assets', (assets) => assets.orderBy((asset) => asset.sequence.asc()))
+          .orderBy((message) => message.sequence.asc()),
+      )
+      .first();
   }
 
   /**
@@ -66,32 +67,30 @@ export class ChatSharesRepository {
   async replaceSnapshot(
     shareId: string,
     messages: PublishableSnapshotMessage[],
-    shareData: Prisma.ChatShareUpdateInput,
+    shareData: ChatShareUpdateInput,
   ): Promise<ChatShare> {
     this.logger.debug(`replaceSnapshot: share=${shareId} messages=${String(messages.length)}`);
-    return this.prisma.$transaction(async (tx) => {
+    return this.prisma.transaction(async (tx) => {
       // Deleting the messages cascades to their assets, which is what makes a
       // refresh replace the whole snapshot rather than accumulate one.
-      await tx.chatShareMessage.deleteMany({ where: { chatShareId: shareId } });
+      await tx.orm.public.ChatShareMessage.where({ chatShareId: shareId }).deleteAndCount();
       for (const message of messages) {
         // Created one at a time rather than with createMany, because each
         // message's assets need its generated id. A snapshot is capped at
         // MAX_SNAPSHOT_MESSAGES and this runs once per publish.
-        const created = await tx.chatShareMessage.create({
-          data: {
-            chatShareId: shareId,
-            publicMessageId: message.publicMessageId,
-            sequence: message.sequence,
-            role: message.role,
-            content: message.content,
-            providerLabel: message.providerLabel,
-            modelLabel: message.modelLabel,
-            originalCreatedAt: message.originalCreatedAt,
-          },
+        const created = await tx.orm.public.ChatShareMessage.create({
+          chatShareId: shareId,
+          publicMessageId: message.publicMessageId,
+          sequence: message.sequence,
+          role: message.role,
+          content: message.content,
+          providerLabel: message.providerLabel,
+          modelLabel: message.modelLabel,
+          originalCreatedAt: message.originalCreatedAt,
         });
         if (message.assets.length > 0) {
-          await tx.chatShareMessageAsset.createMany({
-            data: message.assets.map((asset) => ({
+          await tx.orm.public.ChatShareMessageAsset.createAndCount(
+            message.assets.map((asset) => ({
               chatShareMessageId: created.id,
               publicAssetId: asset.publicAssetId,
               storedFileId: asset.storedFileId,
@@ -100,10 +99,12 @@ export class ChatSharesRepository {
               altText: asset.altText,
               sequence: asset.sequence,
             })),
-          });
+          );
         }
       }
-      return tx.chatShare.update({ where: { id: shareId }, data: shareData });
+      return tx.orm.public.ChatShare.where({ id: shareId })
+        .updateFirst(shareData)
+        .then((row) => requireRow(row, 'ChatShare'));
     });
   }
 
@@ -114,10 +115,11 @@ export class ChatSharesRepository {
    * no retention expiry, so nothing else will ever reclaim them.
    */
   async listStoredAssetFileIds(shareId: string): Promise<string[]> {
-    const rows = await this.prisma.chatShareMessageAsset.findMany({
-      where: { message: { chatShareId: shareId } },
-      select: { storedFileId: true },
-    });
+    const rows = await this.prisma.orm.public.ChatShareMessageAsset.where((asset) =>
+      asset.message.some({ chatShareId: shareId }),
+    )
+      .select('storedFileId')
+      .all();
     return rows.map((row) => row.storedFileId);
   }
 
@@ -132,39 +134,41 @@ export class ChatSharesRepository {
     publicShareId: string,
     publicAssetId: string,
   ): Promise<{ storedFileId: string; mimeType: string; ownerUserId: string } | null> {
-    const asset = await this.prisma.chatShareMessageAsset.findFirst({
-      where: {
-        publicAssetId,
-        message: { share: { publicShareId, status: ChatShareStatus.ACTIVE } },
-      },
-      select: {
-        storedFileId: true,
-        mimeType: true,
-        message: { select: { share: { select: { ownerUserId: true } } } },
-      },
-    });
-    return asset === null
-      ? null
-      : {
-          storedFileId: asset.storedFileId,
-          mimeType: asset.mimeType,
-          ownerUserId: asset.message.share.ownerUserId,
-        };
+    const asset = await this.prisma.orm.public.ChatShareMessageAsset.where({ publicAssetId })
+      .where((row) =>
+        row.message.some((message) =>
+          message.share.some({ publicShareId, status: ChatShareStatus.ACTIVE }),
+        ),
+      )
+      .select('storedFileId', 'mimeType')
+      .include('message', (message) =>
+        message.include('share', (share) => share.select('ownerUserId')),
+      )
+      .first();
+    if (asset === null) return null;
+    const { share } = withRelation(withRelation(asset, 'message').message, 'share');
+    return {
+      storedFileId: asset.storedFileId,
+      mimeType: asset.mimeType,
+      ownerUserId: share.ownerUserId,
+    };
   }
 
-  async create(data: Prisma.ChatShareCreateInput): Promise<ChatShare> {
+  async create(data: ChatShareCreateInput): Promise<ChatShare> {
     this.logger.debug(`create: thread=${String(data.threadId)}`);
-    return this.prisma.chatShare.create({ data });
+    return this.prisma.orm.public.ChatShare.create(data);
   }
 
-  async update(id: string, data: Prisma.ChatShareUpdateInput): Promise<ChatShare> {
+  async update(id: string, data: ChatShareUpdateInput): Promise<ChatShare> {
     this.logger.debug(`update: ${id}`);
-    return this.prisma.chatShare.update({ where: { id }, data });
+    return this.prisma.orm.public.ChatShare.where({ id })
+      .updateFirst(data)
+      .then((row) => requireRow(row, 'ChatShare'));
   }
 
   async deleteById(id: string): Promise<void> {
     this.logger.debug(`deleteById: ${id}`);
-    await this.prisma.chatShare.delete({ where: { id } });
+    requireRow(await this.prisma.orm.public.ChatShare.where({ id }).deleteFirst(), 'ChatShare');
   }
 
   /**
@@ -180,47 +184,48 @@ export class ChatSharesRepository {
     cursor: SitemapCursor | null,
   ): Promise<PublicChatDiscoveryRow[]> {
     this.logger.debug(`listIndexable: limit=${String(limit)}`);
-    return this.prisma.chatShare.findMany({
-      where: {
-        status: ChatShareStatus.ACTIVE,
-        visibility: ChatShareVisibility.PUBLIC_INDEXED,
-        safetyStatus: ChatShareSafetyStatus.APPROVED,
-        indexEligible: true,
-        contentLocale,
-        ...(cursor === null
-          ? {}
-          : {
-              OR: [
-                { updatedAt: { lt: cursor.updatedAt } },
-                { updatedAt: cursor.updatedAt, id: { lt: cursor.id } },
-              ],
-            }),
-      },
-      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
-      take: limit,
-      select: {
-        id: true,
-        ownerUserId: true,
-        publicShareId: true,
-        contentLocale: true,
-        title: true,
-        description: true,
-        publishedAt: true,
-        updatedAt: true,
-      },
-    });
+    return this.prisma.orm.public.ChatShare.where({
+      status: ChatShareStatus.ACTIVE,
+      visibility: ChatShareVisibility.PUBLIC_INDEXED,
+      safetyStatus: ChatShareSafetyStatus.APPROVED,
+      indexEligible: true,
+      contentLocale,
+    })
+      .with((query) =>
+        cursor === null
+          ? query
+          : query.where((share) =>
+              or(
+                share.updatedAt.lt(cursor.updatedAt),
+                and(share.updatedAt.eq(cursor.updatedAt), share.id.lt(cursor.id)),
+              ),
+            ),
+      )
+      .select(
+        'id',
+        'ownerUserId',
+        'publicShareId',
+        'contentLocale',
+        'title',
+        'description',
+        'publishedAt',
+        'updatedAt',
+      )
+      .orderBy([(share) => share.updatedAt.desc(), (share) => share.id.desc()])
+      .limit(limit)
+      .all();
   }
 
   async countIndexable(contentLocale: string): Promise<number> {
-    return this.prisma.chatShare.count({
-      where: {
-        status: ChatShareStatus.ACTIVE,
-        visibility: ChatShareVisibility.PUBLIC_INDEXED,
-        safetyStatus: ChatShareSafetyStatus.APPROVED,
-        indexEligible: true,
-        contentLocale,
-      },
-    });
+    return this.prisma.orm.public.ChatShare.where({
+      status: ChatShareStatus.ACTIVE,
+      visibility: ChatShareVisibility.PUBLIC_INDEXED,
+      safetyStatus: ChatShareSafetyStatus.APPROVED,
+      indexEligible: true,
+      contentLocale,
+    })
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 
   /**
@@ -232,27 +237,26 @@ export class ChatSharesRepository {
    */
   async revokeForThread(threadId: string): Promise<number> {
     this.logger.debug(`revokeForThread: ${threadId}`);
-    const result = await this.prisma.chatShare.updateMany({
-      where: { threadId, status: ChatShareStatus.ACTIVE },
-      data: {
-        status: ChatShareStatus.REVOKED,
-        visibility: ChatShareVisibility.PRIVATE,
-        adsEligible: false,
-        indexEligible: false,
-        revokedAt: new Date(),
-      },
+    const result = await this.prisma.orm.public.ChatShare.where({
+      threadId,
+      status: ChatShareStatus.ACTIVE,
+    }).updateAndCount({
+      status: ChatShareStatus.REVOKED,
+      visibility: ChatShareVisibility.PRIVATE,
+      adsEligible: false,
+      indexEligible: false,
+      revokedAt: new Date(),
     });
-    return result.count;
+    return result;
   }
   /** Every asset in a share still awaiting a moderation verdict. */
   async findPendingAssets(shareId: string): Promise<ChatShareMessageAsset[]> {
-    return this.prisma.chatShareMessageAsset.findMany({
-      where: {
-        message: { chatShareId: shareId },
-        scanStatus: ChatShareAssetScanStatus.PENDING,
-      },
-      orderBy: { createdAt: 'asc' },
-    });
+    return this.prisma.orm.public.ChatShareMessageAsset.where({
+      scanStatus: ChatShareAssetScanStatus.PENDING,
+    })
+      .where((asset) => asset.message.some({ chatShareId: shareId }))
+      .orderBy((asset) => asset.createdAt.asc())
+      .all();
   }
 
   /**
@@ -266,20 +270,26 @@ export class ChatSharesRepository {
     status: ChatShareAssetScanStatus,
     reason: string | null,
   ): Promise<void> {
-    await this.prisma.chatShareMessageAsset.update({
-      where: { id: assetId },
-      data: { scanStatus: status, scanReason: reason, scannedAt: new Date() },
-    });
+    requireRow(
+      await this.prisma.orm.public.ChatShareMessageAsset.where({ id: assetId }).updateFirst({
+        scanStatus: status,
+        scanReason: reason,
+        scannedAt: new Date(),
+      }),
+      'ChatShareMessageAsset',
+    );
   }
 
   /** True when the share has no asset left in a non-approved state. */
   async allAssetsApproved(shareId: string): Promise<boolean> {
-    const outstanding = await this.prisma.chatShareMessageAsset.count({
-      where: {
-        message: { chatShareId: shareId },
-        scanStatus: { not: ChatShareAssetScanStatus.APPROVED },
-      },
-    });
+    const outstanding = (
+      await this.prisma.orm.public.ChatShareMessageAsset.where((asset) =>
+        and(
+          asset.message.some({ chatShareId: shareId }),
+          asset.scanStatus.neq(ChatShareAssetScanStatus.APPROVED),
+        ),
+      ).aggregate((agg) => ({ total: agg.count() }))
+    ).total;
     return outstanding === 0;
   }
 
@@ -289,9 +299,12 @@ export class ChatSharesRepository {
     adsEligible: boolean,
     indexEligible: boolean,
   ): Promise<void> {
-    await this.prisma.chatShare.update({
-      where: { id: shareId },
-      data: { adsEligible, indexEligible },
-    });
+    requireRow(
+      await this.prisma.orm.public.ChatShare.where({ id: shareId }).updateFirst({
+        adsEligible,
+        indexEligible,
+      }),
+      'ChatShare',
+    );
   }
 }

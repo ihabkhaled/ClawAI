@@ -1,0 +1,17 @@
+{
+  "prisma7Migrations": [
+    "20260409102253_init",
+    "20260925235000_add_image_supersession_and_reference_role",
+    "20260929100000_add_image_edit_mask_and_original_prompt",
+    "20260929120000_add_image_payg_reservation_id",
+    "20260930140000_add_video_generations",
+    "20261001100000_add_video_source_file_id",
+    "20261031100000_add_audio_generations",
+    "20261224120000_add_video_projects",
+    "20261224160000_image_tunable_settings",
+    "20261224170000_add_audio_answered_by_and_options",
+    "20261224180000_video_project_runner",
+    "20261224193000_video_generation_height",
+    "20261224213000_payg_pending_finalizes"
+  ]
+}

@@ -28,13 +28,14 @@
 
 ## Database
 
-### `@prisma/client` + `prisma`
+### `@prisma/orm-postgres` and the Prisma 8 packages
 
-**Version**: 5.22.x  
-**Purpose**: Type-safe PostgreSQL ORM. Each service has its own `schema.prisma` and generates its own client.  
-**Client location**: `src/generated/prisma/` (gitignored, regenerated in Docker entrypoint)  
-**Gotcha**: Never use raw SQL. Never import the generated client outside of repositories.  
-**Migration command**: `npx prisma migrate dev --name <name>`
+**Version**: 8.0.x (`@prisma/cli-engine` 0.12.5)  
+**Packages**: `@prisma/orm-postgres`, `@prisma/orm-framework`, `@prisma/orm-family-sql`, `@prisma/orm-target-postgres`, `@prisma/orm-toolchain`, `@prisma/cli-engine`, with `pg` and `temporal-polyfill`. `prisma` is a development dependency only.  
+**Purpose**: Typed PostgreSQL client over an emitted contract. Each service has its own `prisma/contract.prisma`.  
+**Client location**: `src/generated/prisma/` (gitignored, written by `npm run prisma:generate`)  
+**Gotcha**: Raw SQL only through `db.raw.sql` where the query builder cannot say it. Never query outside repositories.  
+**Migration command**: `npm run migrate:dev -- --name <name>`
 
 ### `@nestjs/mongoose` + `mongoose`
 

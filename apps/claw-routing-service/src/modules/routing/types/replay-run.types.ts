@@ -20,7 +20,7 @@ export type CreateReplayCaseData = {
   improvementScore: number;
   outcomeLabel: OutcomeLabel;
   isSuspicious: boolean;
-  suspiciousReasons: string[];
+  suspiciousReasons: readonly string[];
 };
 
 export type CreateReplayRunData = {
@@ -67,7 +67,7 @@ export type ReplayCaseDetail = {
   improvementScore: number;
   outcomeLabel: ReplayOutcomeLabel;
   isSuspicious: boolean;
-  suspiciousReasons: string[];
+  suspiciousReasons: readonly string[];
   isConfirmedRegression: boolean;
   reviewNotes: string | null;
   isPromoted: boolean;
@@ -94,7 +94,7 @@ export type ExportCase = {
   originalDecision: ExportCaseDecision;
   replayDecision: ExportCaseDecision;
   outcomeLabel: string;
-  suspiciousReasons: string[];
+  suspiciousReasons: readonly string[];
   improvementScore: number;
 };
 

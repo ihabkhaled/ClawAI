@@ -1,19 +1,21 @@
 import { randomUUID } from 'node:crypto';
 
-import { Prisma } from '../../../../../generated/prisma';
+import { prismaDouble } from '../../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import type { PrismaService } from '../../../../../infrastructure/database/prisma/prisma.service';
 
 // The few Prisma calls the billing and model repositories make, over plain arrays. Transactions run
-// one at a time (the job row lock) and roll back on a throw; unique columns raise P2002.
+// one at a time (the job row lock) and roll back on a throw; unique columns raise SQLSTATE 23505.
 
 type Row = Record<string, unknown>;
 
 class UniqueViolation extends Error {
-  readonly code = 'P2002';
+  readonly sqlState = '23505';
 }
 
 function matches(row: Row, where: Row): boolean {
   return Object.entries(where).every(([key, expected]) => {
+    if (key === 'OR') return (expected as Row[]).some((part) => matches(row, part));
+    if (key === 'AND') return (expected as Row[]).every((part) => matches(row, part));
     const actual: unknown = Reflect.get(row, key);
     if (expected === null || typeof expected !== 'object' || expected instanceof Date) {
       return actual === expected;
@@ -57,6 +59,13 @@ class Table {
   api(): Row {
     return {
       findUnique: async ({ where }: { where: Row }) => this.find(where),
+      findFirst: async ({ where }: { where: Row }) => this.find(where),
+      findMany: async ({ where }: { where: Row }) =>
+        this.rows.filter((row) => matches(row, where)).map((row) => ({ ...row })),
+      update: async ({ where, data }: { where: Row; data: Row }) => {
+        const found = this.rows.find((row) => matches(row, where));
+        return found === undefined ? null : { ...Object.assign(found, data) };
+      },
       create: async ({ data }: { data: Row }) => this.insert(data),
       createMany: async ({ data }: { data: Row[] }) => {
         let count = 0;
@@ -72,11 +81,7 @@ class Table {
       },
       updateMany: async ({ where, data }: { where: Row; data: Row }) => {
         const found = this.rows.filter((row) => matches(row, where));
-        // The database's own NULL for a Json column.
-        const written = Object.fromEntries(
-          Object.entries(data).map(([key, value]) => [key, value === Prisma.DbNull ? null : value]),
-        );
-        for (const row of found) Object.assign(row, written);
+        for (const row of found) Object.assign(row, data);
         return { count: found.length };
       },
       count: async ({ where }: { where: Row }) =>
@@ -147,6 +152,11 @@ export class FakeHighlightMoneyDb {
   }
 
   asPrisma(): PrismaService {
+    return prismaDouble(this.handlers());
+  }
+
+  /** The handlers behind `asPrisma`, for a fake that adds tables of its own. */
+  handlers(): Row {
     const client = this.client();
     return {
       ...client,
@@ -155,7 +165,7 @@ export class FakeHighlightMoneyDb {
         this.queue = run.catch(() => null);
         return run;
       },
-    } as unknown as PrismaService;
+    };
   }
 
   private async atomically<T>(work: () => Promise<T>): Promise<T> {
@@ -194,15 +204,10 @@ export class FakeHighlightMoneyDb {
       liveOwedCharge: this.owed.api(),
       highlightModelCall: this.modelCalls.api(),
       highlightProviderCost: this.providerCosts.api(),
-      highlightPickReplacement: {
-        ...this.pickReplacements.api(),
-        findMany: async ({ where }: { where: Row }) =>
-          this.pickReplacements.rows
-            .filter((row) => matches(row, where))
-            .map((row) => ({ ...row })),
-      },
+      highlightPickReplacement: this.pickReplacements.api(),
       highlightJob: {
         findUnique: async ({ where }: { where: Row }) => this.jobs.find(where),
+        findFirst: async ({ where }: { where: Row }) => this.jobs.find(where),
         update: async ({
           where,
           data,

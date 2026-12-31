@@ -2,10 +2,14 @@ import type { AiActionPolicyKind } from '../../../common/enums/ai-action-policy-
 import type { AiActionQueueStatus } from '../../../common/enums/ai-action-queue-status.enum';
 import type { AiActionRiskLabel } from '../../../common/enums/ai-action-risk-label.enum';
 import type { WorkspaceProvider } from '../../../common/enums/workspace-provider.enum';
-import type { AiActionApprovalQueue, AiActionPolicy, Prisma } from '../../../generated/prisma';
+import type { InputJsonValue } from '../../../common/types/database-json.types';
+import type { AiActionApprovalQueue, AiActionPolicy } from '../../../generated/prisma';
 import type { AutoDenyReason } from '../constants/ai-action-policy.constants';
 
-export type AiActionPolicyWriteInput = Omit<AiActionPolicy, 'id' | 'createdAt' | 'updatedAt'>;
+export type AiActionPolicyWriteInput = Omit<
+  AiActionPolicy,
+  'id' | 'createdAt' | 'updatedAt' | 'createdBy'
+> & { createdBy: string | null };
 export type AiActionPolicyMutableFields = Omit<AiActionPolicyWriteInput, 'name'>;
 
 export interface PreferenceOutcome {
@@ -105,13 +109,13 @@ export type CreateQueueRowInput = {
   actionKind: string;
   provider: WorkspaceProvider | null;
   status: AiActionQueueStatus;
-  draftPayload: Prisma.InputJsonValue;
+  draftPayload: InputJsonValue;
   riskLabel: AiActionApprovalQueue['riskLabel'];
   riskScore: number;
-  riskReasons: Prisma.InputJsonValue;
+  riskReasons: InputJsonValue;
   matchedPolicyId: string | null;
   matchedPolicyName: string | null;
-  generatedBy: Prisma.InputJsonValue | undefined;
+  generatedBy: InputJsonValue | undefined;
   sourceObjectId: string | null;
   expiresAt: Date | null;
   /**
@@ -134,7 +138,7 @@ export type ListQueueFilters = {
 };
 
 export type UpdateStatusExtra = {
-  editedPayload?: Prisma.InputJsonValue;
+  editedPayload?: InputJsonValue;
   rejectionReason?: string | null;
   errorMessage?: string | null;
   workspaceActionId?: string | null;

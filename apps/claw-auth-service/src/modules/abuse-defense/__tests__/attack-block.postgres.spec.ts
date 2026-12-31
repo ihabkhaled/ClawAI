@@ -2,11 +2,12 @@
 // Opt-in: ATTACK_BLOCK_PG_URL names a throwaway database with every auth migration applied.
 // Only the event bus and the revocation cache are replaced.
 import { randomUUID } from 'node:crypto';
-import { PrismaPg } from '@prisma/adapter-pg';
 import { UserRole } from '@claw/shared-types';
+import { requireRow } from '@claw/shared-utilities';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { PrismaClient, UserStatus } from '../../../generated/prisma';
+import { UserStatus } from '../../../generated/prisma';
+import { createPrismaDatabase, type PrismaDatabase } from '../../../generated/prisma/client';
 import { UserDeviceRepository } from '../../anti-abuse/repositories/user-device.repository';
 import { UsersRepository } from '../../users/repositories/users.repository';
 import { DeviceMarkReason } from '../enums/device-mark-reason.enum';
@@ -24,12 +25,12 @@ const RUN = randomUUID().slice(0, 4);
 const address = (host: number): string => `2001:db8:${RUN}::${String(host)}`;
 
 describe.skipIf(PG_URL === undefined)('attack block on a real PostgreSQL', () => {
-  let prisma: PrismaClient;
+  let prisma: PrismaDatabase;
   let service: AttackBlockService;
   let devices: BannedDeviceService;
 
   beforeAll(() => {
-    prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: PG_URL ?? '' }) });
+    prisma = createPrismaDatabase(PG_URL ?? '');
     const db = prisma as never;
     const users = new UsersRepository(db);
     const suspensions = new AbuseSuspensionRepository(db);
@@ -57,29 +58,25 @@ describe.skipIf(PG_URL === undefined)('attack block on a real PostgreSQL', () =>
   });
 
   afterAll(async () => {
-    await prisma.$disconnect();
+    await prisma.close();
   });
 
   const account = async (ip: string, role: UserRole = UserRole.USER): Promise<string> => {
     const id = `ab-${randomUUID()}`;
-    await prisma.user.create({
-      data: {
-        id,
-        email: `${id}@example.test`,
-        username: id,
-        passwordHash: 'x',
-        role,
-        status: UserStatus.ACTIVE,
-      },
+    await prisma.orm.public.User.create({
+      id,
+      email: `${id}@example.test`,
+      username: id,
+      passwordHash: 'x',
+      role,
+      status: UserStatus.ACTIVE,
     });
-    await prisma.userDevice.create({
-      data: {
-        userId: id,
-        fingerprintHash: `fp-${id}`,
-        deviceIdHash: `id-${id}`,
-        firstIp: ip,
-        lastIp: ip,
-      },
+    await prisma.orm.public.UserDevice.create({
+      userId: id,
+      fingerprintHash: `fp-${id}`,
+      deviceIdHash: `id-${id}`,
+      firstIp: ip,
+      lastIp: ip,
     });
     return id;
   };
@@ -90,7 +87,7 @@ describe.skipIf(PG_URL === undefined)('attack block on a real PostgreSQL', () =>
   const block = (ip: string, now: Date): ReturnType<AttackBlockService['blockByIp']> =>
     service.blockByIp({ ip, attackKind: 'sqli', blockDays: 7, lookbackDays: 30 }, now);
   const bannedAt = async (id: string): Promise<Date | null> =>
-    (await prisma.user.findUniqueOrThrow({ where: { id } })).bannedAt;
+    requireRow(await await prisma.orm.public.User.where({ id }).first(), 'User').bannedAt;
 
   it('bans the account, spares the administrator, and sees the device behind a request that names none', async () => {
     const [user, admin] = [await account(address(1)), await account(address(1), UserRole.ADMIN)];
@@ -131,17 +128,19 @@ describe.skipIf(PG_URL === undefined)('attack block on a real PostgreSQL', () =>
     const now = new Date();
     const user = await account(address(3));
     await block(address(3), now);
-    await prisma.user.update({
-      where: { id: user },
-      data: { bannedByUserId: 'admin', banReason: 'fraud', bannedUntil: null },
-    });
-    await prisma.bannedDeviceMark.create({
-      data: {
-        hashKind: 'FINGERPRINT',
-        hashValue: `fp-${user}`,
-        sourceUserId: user,
-        reasonCode: DeviceMarkReason.ADMIN_LIFETIME_BAN,
-      },
+    requireRow(
+      await prisma.orm.public.User.where({ id: user }).updateFirst({
+        bannedByUserId: 'admin',
+        banReason: 'fraud',
+        bannedUntil: null,
+      }),
+      'User',
+    );
+    await prisma.orm.public.BannedDeviceMark.create({
+      hashKind: 'FINGERPRINT',
+      hashValue: `fp-${user}`,
+      sourceUserId: user,
+      reasonCode: DeviceMarkReason.ADMIN_LIFETIME_BAN,
     });
     await service.unblock({
       ip: address(3),
@@ -150,9 +149,10 @@ describe.skipIf(PG_URL === undefined)('attack block on a real PostgreSQL', () =>
     });
 
     expect(await bannedAt(user)).not.toBeNull();
-    const active = await prisma.bannedDeviceMark.findMany({
-      where: { sourceUserId: user, liftedAt: null },
-    });
+    const active = await prisma.orm.public.BannedDeviceMark.where({
+      sourceUserId: user,
+      liftedAt: null,
+    }).all();
     expect(active.map((mark) => mark.reasonCode)).toEqual([DeviceMarkReason.ADMIN_LIFETIME_BAN]);
   });
 

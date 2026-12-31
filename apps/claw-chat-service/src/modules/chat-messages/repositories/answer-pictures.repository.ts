@@ -24,7 +24,8 @@ export class AnswerPicturesRepository {
       token,
       startedAtMs,
     };
-    const claimed = await this.prisma.$executeRaw`
+    const claimed = await this.prisma.execute(
+      this.prisma.raw.sql`
       UPDATE "chat_messages"
       SET "metadata" = "metadata" || jsonb_build_object(${KEY}::text, ${JSON.stringify(working)}::jsonb)
       WHERE "id" = ${messageId}
@@ -35,8 +36,11 @@ export class AnswerPicturesRepository {
             "metadata" -> ${KEY}::text ->> 'state' = ${AnswerPicturesState.WORKING}::text
             AND ("metadata" -> ${KEY}::text ->> 'startedAtMs')::bigint < ${staleBeforeMs}::bigint
           )
-        )`;
-    return claimed === 1;
+        )`
+        .affectedCount()
+        .build(),
+    );
+    return claimed.affectedRows === 1;
   }
 
   /**
@@ -44,7 +48,8 @@ export class AnswerPicturesRepository {
    * A claim that something else wiped from the metadata still ends here, so the answer is not paid for twice.
    */
   async finish(messageId: string, token: string, result: StoredAnswerPictures): Promise<boolean> {
-    const written = await this.prisma.$executeRaw`
+    const written = await this.prisma.execute(
+      this.prisma.raw.sql`
       UPDATE "chat_messages"
       SET "metadata" = "metadata" || jsonb_build_object(${KEY}::text, ${JSON.stringify(result)}::jsonb)
       WHERE "id" = ${messageId}
@@ -52,7 +57,10 @@ export class AnswerPicturesRepository {
         AND (
           NOT jsonb_exists("metadata", ${KEY}::text)
           OR "metadata" -> ${KEY}::text ->> 'token' = ${token}
-        )`;
-    return written === 1;
+        )`
+        .affectedCount()
+        .build(),
+    );
+    return written.affectedRows === 1;
   }
 }

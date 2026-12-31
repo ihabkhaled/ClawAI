@@ -1,7 +1,6 @@
 import { vi } from 'vitest';
 import { ZodValidationPipe } from '../../../app/pipes/zod-validation.pipe';
 import { type ModelCostVersion } from '../../../generated/prisma';
-import { type PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { ModelCostController } from '../controllers/model-cost.controller';
 import { publishModelCostSchema } from '../dto/publish-model-cost.dto';
 import { ModelCostRepository } from '../repositories/model-cost.repository';
@@ -11,6 +10,7 @@ import { toModelCostCatalogRow } from '../utilities/model-cost-catalog.utility';
 import { ratesAreUnchanged, toModelCostSnapshot } from '../utilities/model-cost-record.utility';
 import { buildSyncedPriceInput } from '../utilities/synced-model-price.utility';
 import { routingSettingsRegistry } from '../../tunable-settings/settings/routing.settings';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 // Google lists cached AUDIO apart from other cached input (2.5 Flash-Lite $0.03
 // against $0.01 per million), so the price book carries a rate for it. It follows
@@ -87,7 +87,7 @@ const buildStack = (seed: ModelCostVersion[]) => {
     modelCostVersion,
     $transaction: async (work: (tx: unknown) => Promise<unknown>) => work({ modelCostVersion }),
   };
-  const service = new ModelCostService(new ModelCostRepository(prisma as unknown as PrismaService));
+  const service = new ModelCostService(new ModelCostRepository(prismaDouble(prisma)));
   const controller = new ModelCostController(service, {} as ModelCostCatalogService);
   const publish = async (body: Record<string, unknown>) =>
     controller.publish(

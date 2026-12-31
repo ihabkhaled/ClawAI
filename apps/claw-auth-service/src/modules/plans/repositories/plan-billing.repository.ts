@@ -1,3 +1,4 @@
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import {
@@ -5,8 +6,8 @@ import {
   type PlanFeatureKey,
   type PlanFeatureRule,
   type PlanPriceVersion,
-  type Prisma,
 } from '../../../generated/prisma';
+import { type PrismaSession } from '../../../generated/prisma/client';
 import { upsertFeatureRuleOn } from '../utilities/feature-rule-write.utility';
 import { type FeatureRuleValues } from '../types/feature-rule-values.types';
 import {
@@ -15,6 +16,7 @@ import {
   type PriceSetParams,
   type PriceVersionTerms,
 } from '../types/plan-interval-pricing.types';
+import { toPlanMoneyColumns } from '../utilities/plan-money-columns.utility';
 
 @Injectable()
 export class PlanBillingRepository {
@@ -24,27 +26,25 @@ export class PlanBillingRepository {
     planId: string,
     billingInterval: BillingIntervalKind,
   ): Promise<PlanPriceVersion | null> {
-    return this.prisma.planPriceVersion.findUnique({
-      where: { activeKey: `${planId}:${billingInterval}` },
-    });
+    return this.prisma.orm.public.PlanPriceVersion.where({
+      activeKey: `${planId}:${billingInterval}`,
+    }).first();
   }
 
   async findPriceById(id: string): Promise<PlanPriceVersion | null> {
-    return this.prisma.planPriceVersion.findUnique({ where: { id } });
+    return this.prisma.orm.public.PlanPriceVersion.where({ id }).first();
   }
 
   async listActivePrices(): Promise<PlanPriceVersion[]> {
-    return this.prisma.planPriceVersion.findMany({
-      where: { isActive: true },
-      orderBy: [{ planId: 'asc' }, { billingInterval: 'asc' }],
-    });
+    return this.prisma.orm.public.PlanPriceVersion.where({ isActive: true })
+      .orderBy([(version) => version.planId.asc(), (version) => version.billingInterval.asc()])
+      .all();
   }
 
   async listPricesForPlan(planId: string): Promise<PlanPriceVersion[]> {
-    return this.prisma.planPriceVersion.findMany({
-      where: { planId },
-      orderBy: [{ billingInterval: 'asc' }, { version: 'desc' }],
-    });
+    return this.prisma.orm.public.PlanPriceVersion.where({ planId })
+      .orderBy([(version) => version.billingInterval.asc(), (version) => version.version.desc()])
+      .all();
   }
 
   // A price change RETIRES the previous version and inserts a new one. Historical subscriptions and invoices keep
@@ -54,12 +54,15 @@ export class PlanBillingRepository {
   // and currency already match is left alone (`force` false), so re-running a
   // sync never floods the history with identical versions.
   async publishPriceSet(params: PriceSetParams): Promise<PlanPriceVersion[]> {
-    return this.prisma.$transaction(async (tx) => {
+    return this.prisma.transaction(async (tx) => {
       if (params.discounts !== undefined || params.legacyDisplay !== undefined) {
-        await tx.plan.update({
-          where: { id: params.planId },
-          data: { ...params.discounts, ...params.legacyDisplay },
-        });
+        requireRow(
+          await tx.orm.public.Plan.where({ id: params.planId }).updateFirst({
+            ...params.discounts,
+            ...toPlanMoneyColumns(params.legacyDisplay ?? {}),
+          }),
+          'Plan',
+        );
       }
       return PlanBillingRepository.mint(tx, params);
     });
@@ -74,26 +77,25 @@ export class PlanBillingRepository {
     shares: PlanPriceShares,
     createdByUserId: string,
   ): Promise<PlanPriceVersion[]> {
-    return this.prisma.$transaction(async (tx) => {
-      await tx.plan.update({ where: { id: planId }, data: shares });
-      const prices = await tx.planPriceVersion.findMany({
-        where: { planId, isActive: true },
-        select: { billingInterval: true, currency: true, amountMinor: true },
-      });
+    return this.prisma.transaction(async (tx) => {
+      requireRow(await tx.orm.public.Plan.where({ id: planId }).updateFirst(shares), 'Plan');
+      const prices = await tx.orm.public.PlanPriceVersion.where({ planId, isActive: true })
+        .select('billingInterval', 'currency', 'amountMinor')
+        .all();
       const entries = prices.map((price) => ({ ...price, force: false }));
       return PlanBillingRepository.mint(tx, { planId, entries, createdByUserId });
     });
   }
 
   private static async mint(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     params: PriceMintParams,
   ): Promise<PlanPriceVersion[]> {
     const terms = await PlanBillingRepository.termsToPublish(tx, params);
     const minted: PlanPriceVersion[] = [];
     for (const entry of params.entries) {
       const activeKey = `${params.planId}:${entry.billingInterval}`;
-      const previous = await tx.planPriceVersion.findUnique({ where: { activeKey } });
+      const previous = await tx.orm.public.PlanPriceVersion.where({ activeKey }).first();
       if (
         !entry.force &&
         previous !== null &&
@@ -106,24 +108,26 @@ export class PlanBillingRepository {
         continue;
       }
       if (previous !== null) {
-        await tx.planPriceVersion.update({
-          where: { id: previous.id },
-          data: { isActive: false, activeKey: null, retiredAt: new Date() },
-        });
+        requireRow(
+          await tx.orm.public.PlanPriceVersion.where({ id: previous.id }).updateFirst({
+            isActive: false,
+            activeKey: null,
+            retiredAt: new Date(),
+          }),
+          'PlanPriceVersion',
+        );
       }
       minted.push(
-        await tx.planPriceVersion.create({
-          data: {
-            planId: params.planId,
-            billingInterval: entry.billingInterval,
-            currency: entry.currency,
-            amountMinor: entry.amountMinor,
-            ...terms,
-            version: (previous?.version ?? 0) + 1,
-            isActive: true,
-            activeKey,
-            createdByUserId: params.createdByUserId,
-          },
+        await tx.orm.public.PlanPriceVersion.create({
+          planId: params.planId,
+          billingInterval: entry.billingInterval,
+          currency: entry.currency,
+          amountMinor: entry.amountMinor,
+          ...terms,
+          version: (previous?.version ?? 0) + 1,
+          isActive: true,
+          activeKey,
+          createdByUserId: params.createdByUserId,
         }),
       );
     }
@@ -132,18 +136,20 @@ export class PlanBillingRepository {
 
   /** The shares and monthly price every version of this publication is frozen with. */
   private static async termsToPublish(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     { planId, entries }: PriceMintParams,
   ): Promise<PriceVersionTerms> {
-    const plan = await tx.plan.findUniqueOrThrow({
-      where: { id: planId },
-      select: { paygCreditPercentBps: true, costLimitPercentBps: true },
-    });
+    const plan = requireRow(
+      await tx.orm.public.Plan.where({ id: planId })
+        .select('paygCreditPercentBps', 'costLimitPercentBps')
+        .first(),
+      'Plan',
+    );
     const monthly =
       entries.find((entry) => entry.billingInterval === BillingIntervalKind.MONTHLY) ??
-      (await tx.planPriceVersion.findUnique({
-        where: { activeKey: `${planId}:${BillingIntervalKind.MONTHLY}` },
-      }));
+      (await tx.orm.public.PlanPriceVersion.where({
+        activeKey: `${planId}:${BillingIntervalKind.MONTHLY}`,
+      }).first());
     return {
       creditPercentBps: plan.paygCreditPercentBps,
       costLimitPercentBps: plan.costLimitPercentBps,
@@ -152,7 +158,7 @@ export class PlanBillingRepository {
   }
 
   async listFeatureRules(planId: string): Promise<PlanFeatureRule[]> {
-    return this.prisma.planFeatureRule.findMany({ where: { planId } });
+    return this.prisma.orm.public.PlanFeatureRule.where({ planId }).all();
   }
 
   async upsertFeatureRule(
@@ -164,8 +170,6 @@ export class PlanBillingRepository {
   }
 
   async findFeatureRule(planId: string, feature: PlanFeatureKey): Promise<PlanFeatureRule | null> {
-    return this.prisma.planFeatureRule.findUnique({
-      where: { planId_feature: { planId, feature } },
-    });
+    return this.prisma.orm.public.PlanFeatureRule.where({ planId, feature }).first();
   }
 }

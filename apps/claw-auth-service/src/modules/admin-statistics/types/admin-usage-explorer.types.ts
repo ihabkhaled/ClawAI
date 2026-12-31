@@ -64,7 +64,6 @@ export type ExplorerRequestRow = {
 };
 
 export type ExplorerOptionRow = { value: string };
-export type ExplorerCountRow = { total: number };
 
 export type ExplorerUserIdentityRow = {
   id: string;

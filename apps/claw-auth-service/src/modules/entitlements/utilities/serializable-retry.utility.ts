@@ -1,7 +1,8 @@
 import { setTimeout as delay } from 'node:timers/promises';
 
+import { findDatabaseError, isTransactionConflict } from '@claw/shared-utilities';
+
 import {
-  PRISMA_SERIALIZATION_FAILURE_CODE,
   THREAD_BUDGET_TX_BASE_DELAY_MS,
   THREAD_BUDGET_TX_MAX_ATTEMPTS,
   THREAD_BUDGET_TX_MAX_DELAY_MS,
@@ -19,21 +20,17 @@ export class SerializationRetryExhaustedError extends Error {
   }
 }
 
-function readCode(error: unknown): string | null {
-  if (typeof error !== 'object' || error === null || !('code' in error)) {
-    return null;
-  }
-  const { code } = error;
-  return typeof code === 'string' ? code : null;
-}
-
-/** True for a serialization failure (Prisma P2034) or one of the caller's extra codes. */
+/**
+ * True for a serialization failure or a deadlock, or for a database error whose PostgreSQL code is one
+ * of the caller's extra codes.
+ */
 export function isRetryableTransactionError(
   error: unknown,
   extraCodes: readonly string[] = [],
 ): boolean {
-  const code = readCode(error);
-  return code !== null && (code === PRISMA_SERIALIZATION_FAILURE_CODE || extraCodes.includes(code));
+  if (isTransactionConflict(error)) return true;
+  const state = findDatabaseError(error)?.sqlState;
+  return state !== undefined && extraCodes.includes(state);
 }
 
 /** Full-jitter delay: a random point in [1, min(max, base * 2^(attempt-1))] ms. */

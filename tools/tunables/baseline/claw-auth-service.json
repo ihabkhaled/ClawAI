@@ -48,7 +48,6 @@
     "apps/claw-auth-service/src/modules/admin-statistics/constants/admin-observability.constants.ts::OBS_PLAN_OPTIONS_LIMIT": "200",
     "apps/claw-auth-service/src/modules/admin-statistics/constants/admin-observability.constants.ts::OBS_STALE_RESERVED_MINUTES": "15",
     "apps/claw-auth-service/src/modules/admin-statistics/constants/admin-observability.constants.ts::OBS_STATEMENT_TIMEOUT_MS": "15000",
-    "apps/claw-auth-service/src/modules/admin-statistics/constants/admin-observability.constants.ts::OBS_TRANSACTION_MAX_WAIT_MS": "10000",
     "apps/claw-auth-service/src/modules/admin-statistics/constants/admin-observability.constants.ts::OBS_TRANSACTION_TIMEOUT_MS": "20000",
     "apps/claw-auth-service/src/modules/admin-statistics/constants/admin-usage-analytics.constants.ts::ADMIN_USAGE_DEFAULT_LIMIT": "10",
     "apps/claw-auth-service/src/modules/admin-statistics/constants/admin-usage-analytics.constants.ts::ADMIN_USAGE_HOURLY_MAX_DAYS": "7",

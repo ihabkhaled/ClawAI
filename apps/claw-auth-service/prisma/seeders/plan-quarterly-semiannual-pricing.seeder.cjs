@@ -17,7 +17,7 @@
 // administrator-edit logic in `run()`, which is unrelated risk this backfill
 // does not need to take on.
 //
-// This seeder reads plans LIVE (`prisma.plan.findMany()`), not the static
+// This seeder reads plans LIVE (`db.orm.public.Plan.all()`), not the static
 // `plan-catalog.json` — an operator may have added a plan since the JSON
 // catalog shipped, and it must get QUARTERLY/SEMIANNUAL prices too. The
 // "monthly price" input to the discount formula is each plan's own currently
@@ -43,10 +43,12 @@ const { computeDiscountedIntervalMinor } = require('./plan-catalog.seeder.cjs');
 const QUARTERLY_MONTHS = 3;
 const SEMIANNUAL_MONTHS = 6;
 
-async function backfillPlan(prisma, plan) {
-  const activeMonthly = await prisma.planPriceVersion.findFirst({
-    where: { planId: plan.id, billingInterval: 'MONTHLY', isActive: true },
-  });
+async function backfillPlan(db, plan) {
+  const activeMonthly = await db.orm.public.PlanPriceVersion.where({
+    planId: plan.id,
+    billingInterval: 'MONTHLY',
+    isActive: true,
+  }).first();
   if (!activeMonthly) {
     console.warn(
       `[seed] plan-quarterly-semiannual-pricing: skipping ${plan.slug} — no active MONTHLY price to derive a discount from`,
@@ -62,31 +64,29 @@ async function backfillPlan(prisma, plan) {
   const created = [];
   for (const [billingInterval, amountMinor] of intervals) {
     const activeKey = `${plan.id}:${billingInterval}`;
-    const existing = await prisma.planPriceVersion.findUnique({ where: { activeKey } });
+    const existing = await db.orm.public.PlanPriceVersion.where({ activeKey }).first();
     if (existing) {
       continue;
     }
-    await prisma.planPriceVersion.create({
-      data: {
-        planId: plan.id,
-        billingInterval,
-        currency: activeMonthly.currency,
-        amountMinor,
-        version: 1,
-        isActive: true,
-        activeKey,
-      },
+    await db.orm.public.PlanPriceVersion.create({
+      planId: plan.id,
+      billingInterval,
+      currency: activeMonthly.currency,
+      amountMinor,
+      version: 1,
+      isActive: true,
+      activeKey,
     });
     created.push(billingInterval);
   }
   return { slug: plan.slug, created };
 }
 
-async function run(prisma) {
-  const plans = await prisma.plan.findMany();
+async function run(db) {
+  const plans = await db.orm.public.Plan.all();
   const results = [];
   for (const plan of plans) {
-    results.push(await backfillPlan(prisma, plan));
+    results.push(await backfillPlan(db, plan));
   }
   const touched = results.filter((result) => result.created.length > 0);
   console.warn(

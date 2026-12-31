@@ -1,0 +1,206 @@
+// use prisma-8
+
+capabilities {
+  conn.interactiveTransactions
+  db.checkConstraint
+  db.defaultInInsert
+  db.distinctOn
+  db.forKeyShare
+  db.forNoKeyUpdate
+  db.forShare
+  db.forUpdate
+  db.fullJoin
+  db.indexNullsOrder
+  db.insertOnConflictSkip
+  db.insertOnConflictTarget
+  db.insertOnConflictWithoutTarget
+  db.jsonAgg
+  db.jsonAggWithoutTruncation
+  db.lateral
+  db.lockNowait
+  db.lockOf
+  db.lockSkipLocked
+  db.outerReferencesInDerivedTables
+  db.returning
+  db.rightJoin
+  db.scalarList
+}
+
+namespace public {
+  model BinaryRelease {
+    id            String                       @id @onCreate(uuid())
+    version       String
+    platform      String
+    archiveUrl    String
+    archiveSha256 String
+    binaryPath    String
+    installedAt   DateTime(storage: timestamp) @default(now()) @onCreate(now())
+    isActive      Boolean                      @default(false)
+
+    @@index([version, platform], map: "BinaryRelease_version_platform_key", unique: true)
+  }
+
+  model FrontierCatalogEntry {
+    id                   String                       @id @onCreate(uuid())
+    name                 String
+    tag                  String
+    displayName          String
+    category             pg.enum(ModelCategory)
+    description          String
+    parameterCount       String
+    totalParamsB         Int
+    activeParamsB        Int
+    contextLength        Int
+    capabilities         String[] @default([])
+    license              String
+    huggingfaceRepo      String
+    filePattern          String
+    manifestSha256       String?
+    fileSizeBytes        BigInt
+    requiredRamGb        Int
+    recommendedRamGb     Int
+    requiredDiskGb       Int
+    recommendedGpuVramGb Int
+    isRecommended        Boolean                      @default(false)
+    qualityTier          pg.enum(QualityTier)         @default("BALANCED")
+    sourceUrl            String
+    chatTemplate         String?
+    available            Boolean                      @default(true)
+    downloadStatus       pg.enum(DownloadStatus)      @default("AVAILABLE")
+    loadStatus           pg.enum(LoadStatus)          @default("UNLOADED")
+    createdAt            DateTime(storage: timestamp) @default(now()) @onCreate(now())
+    updatedAt            DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now())
+    loadEvents           ModelLoadEvent[]
+    pullJobs             PullJob[]
+    runtimeConfig        RuntimeConfig?
+
+    @@index([name, tag], map: "FrontierCatalogEntry_name_tag_key", unique: true)
+    @@index([category, isRecommended], map: "FrontierCatalogEntry_category_isRecommended_idx")
+  }
+
+  model HardwareSnapshot {
+    id          String                       @id @onCreate(uuid())
+    totalRamGb  Int
+    freeRamGb   Int
+    totalDiskGb Int
+    freeDiskGb  Int
+    cpuCores    Int
+    platform    String
+    gpus        Json(storage: jsonb)
+    gpuBackend  String
+    capturedAt  DateTime(storage: timestamp) @default(now()) @onCreate(now())
+
+    @@index([capturedAt], map: "HardwareSnapshot_capturedAt_idx")
+  }
+
+  model ModelLoadEvent {
+    id           String                       @id @onCreate(uuid())
+    modelId      String
+    eventType    String
+    pid          Int?
+    port         Int?
+    errorMessage String?
+    occurredAt   DateTime(storage: timestamp) @default(now()) @onCreate(now())
+    model        FrontierCatalogEntry         @relation(fields: [modelId], references: [id], onDelete: Restrict, onUpdate: Cascade, index: "ModelLoadEvent_modelId_occurredAt_idx")
+
+    @@index([modelId, occurredAt], map: "ModelLoadEvent_modelId_occurredAt_idx")
+  }
+
+  model PreflightOverrideAudit {
+    id               String                       @id @onCreate(uuid())
+    userId           String?
+    modelId          String
+    modelName        String
+    reasons          String[] @default([])
+    hardwareSnapshot Json(storage: jsonb)
+    occurredAt       DateTime(storage: timestamp) @default(now()) @onCreate(now())
+
+    @@index([modelId, occurredAt], map: "PreflightOverrideAudit_modelId_occurredAt_idx")
+  }
+
+  model PullJob {
+    id              String                        @id @onCreate(uuid())
+    modelId         String
+    status          pg.enum(PullJobStatus)        @default("PENDING")
+    phase           pg.enum(PullJobPhase)         @default("QUEUED")
+    totalBytes      BigInt
+    downloadedBytes BigInt                        @default(0)
+    totalFiles      Int
+    completedFiles  Int                           @default(0)
+    currentFile     String?
+    installStep     String?
+    installAttempts Int                           @default(0)
+    retryAttempts   Int                           @default(0)
+    resumedAt       DateTime(storage: timestamp)?
+    lastProgressAt  DateTime(storage: timestamp)?
+    reasonCode      String?
+    errorMessage    String?
+    startedAt       DateTime(storage: timestamp)  @default(now()) @onCreate(now())
+    completedAt     DateTime(storage: timestamp)?
+    initiatedByUser String?
+    model           FrontierCatalogEntry          @relation(fields: [modelId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+    @@index([status, startedAt], map: "PullJob_status_startedAt_idx")
+    @@index([modelId], map: "PullJob_modelId_idx")
+  }
+
+  model RuntimeConfig {
+    id         String                       @id @onCreate(uuid())
+    modelId    String
+    nGpuLayers Int?
+    ctxSize    Int                          @default(32768)
+    cpuMoe     Boolean                      @default(false)
+    threads    Int?
+    customArgs String?
+    updatedAt  DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now())
+    model      FrontierCatalogEntry         @relation(fields: [modelId], references: [id], onDelete: Restrict, onUpdate: Cascade)
+
+    @@index([modelId], map: "RuntimeConfig_modelId_key", unique: true)
+  }
+
+  native_enum ModelCategory {
+    CODING = "CODING"
+    REASONING = "REASONING"
+    THINKING = "THINKING"
+    GENERAL = "GENERAL"
+    FILE_GENERATION = "FILE_GENERATION"
+  }
+
+  native_enum DownloadStatus {
+    AVAILABLE = "AVAILABLE"
+    PULLING = "PULLING"
+    READY = "READY"
+    ERROR = "ERROR"
+  }
+
+  native_enum LoadStatus {
+    UNLOADED = "UNLOADED"
+    LOADING = "LOADING"
+    READY = "READY"
+    CRASHED = "CRASHED"
+    FAILED = "FAILED"
+  }
+
+  native_enum PullJobStatus {
+    PENDING = "PENDING"
+    RUNNING = "RUNNING"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
+    CANCELLED = "CANCELLED"
+    INSTALLING = "INSTALLING"
+  }
+
+  native_enum PullJobPhase {
+    QUEUED = "QUEUED"
+    DOWNLOADING = "DOWNLOADING"
+    INSTALLING = "INSTALLING"
+    FINALIZING = "FINALIZING"
+    DONE = "DONE"
+  }
+
+  native_enum QualityTier {
+    SURVIVAL = "SURVIVAL"
+    BALANCED = "BALANCED"
+    BEST = "BEST"
+  }
+}

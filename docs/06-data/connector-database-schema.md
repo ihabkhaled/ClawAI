@@ -10,7 +10,7 @@ PostgreSQL database for the connector service (port 5443). Manages cloud AI prov
 Database: claw_connectors
 Port: 5443 (host) / 5432 (container)
 URL: postgresql://claw:claw_secret@pg-connector:5432/claw_connectors?schema=public
-Prisma schema: apps/claw-connector-service/prisma/schema.prisma
+Prisma contract: apps/claw-connector-service/prisma/contract.prisma
 ```
 
 ---

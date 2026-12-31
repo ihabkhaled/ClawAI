@@ -1,7 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 
 import { toInputJson } from '../../../common/utilities/prisma-json.utility';
-import { Prisma } from '../../../generated/prisma';
 import { GOVERNANCE_CACHE_TTL_MS } from '../constants/research-governance.constants';
 import { ResearchGovernanceConfigRepository } from '../repositories/research-governance-config.repository';
 import { ResearchPlanLimitRepository } from '../repositories/research-plan-limit.repository';
@@ -63,7 +62,7 @@ export class ResearchGovernanceSettingsService {
       ...scalars,
       ...(levelBudgets === undefined
         ? {}
-        : { levelBudgets: levelBudgets === null ? Prisma.DbNull : toInputJson(levelBudgets) }),
+        : { levelBudgets: levelBudgets === null ? null : toInputJson(levelBudgets) }),
       ...(unitCosts === undefined ? {} : { unitCosts: toInputJson(unitCosts) }),
       updatedBy: adminId,
     });

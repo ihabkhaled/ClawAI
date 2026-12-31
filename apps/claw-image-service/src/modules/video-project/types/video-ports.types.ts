@@ -90,7 +90,7 @@ export interface FilmShotRequest {
   seconds: number;
   shape: '16:9' | '9:16' | '1:1';
   prompt: string;
-  referenceFileIds: string[];
+  referenceFileIds: readonly string[];
   sound: boolean;
   /** Set on a restart: the vendor already has the job, only wait for it. */
   resumeOperationId: string | null;

@@ -167,7 +167,7 @@ describe('EnhanceService', () => {
 
   it('returns the winner when a concurrent call saved first', async () => {
     const { service, repository } = build();
-    repository.save.mockRejectedValue({ code: 'P2002' });
+    repository.save.mockRejectedValue({ sqlState: '23505' });
     repository.findByRequestId.mockResolvedValueOnce(null).mockResolvedValueOnce(stored());
     const result = await service.enhance('u1', 'e1', body(true), undefined);
     expect(result).toMatchObject({ replayed: true });

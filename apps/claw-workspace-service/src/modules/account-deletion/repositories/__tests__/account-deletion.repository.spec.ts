@@ -1,5 +1,6 @@
 import { ACCOUNT_DELETION_BATCH_SIZE } from '../../constants/account-deletion.constants';
 import { AccountDeletionRepository } from '../account-deletion.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const DELETE_MODELS = [
   'webhookDelivery',
@@ -46,7 +47,7 @@ function buildPrisma() {
 
 function build() {
   const prisma = buildPrisma();
-  return { prisma, repository: new AccountDeletionRepository(prisma as never) };
+  return { prisma, repository: new AccountDeletionRepository(prismaDouble(prisma)) };
 }
 
 function rows(count: number, prefix: string) {

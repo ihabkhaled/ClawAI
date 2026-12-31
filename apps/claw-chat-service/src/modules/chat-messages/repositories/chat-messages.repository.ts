@@ -1,13 +1,13 @@
+import { and, or } from '@prisma/orm-postgres/orm-client';
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 import { CachedSettingsReader } from '@claw/shared-settings';
 import { withTurnEffortMetadata } from '../utilities/turn-effort.utility';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
-import {
-  ChatDailyUsageKind,
-  type ChatMessage,
-  type MessageRole,
-  type Prisma,
-} from '../../../generated/prisma';
+import { ChatDailyUsageKind, type ChatMessage, type MessageRole } from '../../../generated/prisma';
+import type { InputJsonValue } from '../../../common/types/database-json.types';
+import { takeAdvisoryLock } from '../../../common/utilities/advisory-lock.utility';
+import { metadataTextIs } from '../../../common/utilities/json-path-condition.utility';
 import { toPostgresSafeJson } from '../../../common/utilities/postgres-safe-text.utility';
 import { toPostgresSafeMessage } from '../utilities/postgres-safe-message.utility';
 import { type CreateMessageData } from '../types/chat-messages.types';
@@ -15,7 +15,7 @@ import type { RuntimeV2ToolRow } from '../types/runtime-v2-outside-rows.types';
 import { type QuotableMessage } from '../types/message-quote.types';
 import { DEEP_RESEARCH_SURFACE_METADATA_KEY } from '../constants/deep-research-surface.constants';
 import type { DeepResearchSurfaceScope } from '../types/deep-research-surface.types';
-import { withoutUnusedReplies } from '../utilities/reply-choice.utility';
+import { findUnusedReplyIds } from '../utilities/reply-choice.utility';
 import { takeUserMessageSlot } from '../utilities/deep-research-surface-scope.utility';
 import {
   isUnpublishedRuntimeStart,
@@ -38,24 +38,23 @@ export class ChatMessagesRepository {
    */
   async create(unsafeData: CreateMessageData): Promise<ChatMessage> {
     const data = toPostgresSafeMessage(withTurnEffortMetadata(unsafeData));
-    if (data.role !== 'USER') return this.prisma.chatMessage.create({ data });
+    if (data.role !== 'USER') return this.prisma.orm.public.ChatMessage.create(data);
     // The run of a Deep research job's sources (rule 59): its first user message is the one stored at the send.
     const slot = takeUserMessageSlot();
     if (slot !== undefined) return this.storeInDeepResearchSlot(data, slot);
-    return this.prisma.$transaction(async (transaction) => {
-      const thread = await transaction.chatThread.findUnique({
-        where: { id: data.threadId },
-        select: { userId: true },
-      });
+    return this.prisma.transaction(async (transaction) => {
+      const thread = await transaction.orm.public.ChatThread.where({ id: data.threadId })
+        .select('userId')
+        .first();
       if (thread !== null) {
-        await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`message:${thread.userId}`}, 0))`;
+        await takeAdvisoryLock(transaction, `message:${thread.userId}`);
         await takeDailyUsage(transaction, {
           userId: thread.userId,
           kind: ChatDailyUsageKind.MESSAGE,
           limit: null,
         });
       }
-      return transaction.chatMessage.create({ data });
+      return transaction.orm.public.ChatMessage.create(data);
     });
   }
 
@@ -79,14 +78,12 @@ export class ChatMessagesRepository {
     const existing =
       slot.adoptUserMessageId === undefined
         ? null
-        : await this.prisma.chatMessage.findUnique({ where: { id: slot.adoptUserMessageId } });
-    if (existing !== null && existing.threadId === data.threadId) {
-      return this.prisma.chatMessage.update({
-        where: { id: existing.id },
-        data: { content: data.content, metadata },
-      });
-    }
-    return this.prisma.chatMessage.create({ data: { ...data, metadata } });
+        : await this.prisma.orm.public.ChatMessage.where({ id: slot.adoptUserMessageId }).first();
+    return existing !== null && existing.threadId === data.threadId
+      ? this.prisma.orm.public.ChatMessage.where({ id: existing.id })
+          .updateFirst({ content: data.content, metadata })
+          .then((row) => requireRow(row, 'ChatMessage'))
+      : this.prisma.orm.public.ChatMessage.create({ ...data, metadata });
   }
 
   async createUserMessageWithinDailyLimit(
@@ -95,14 +92,14 @@ export class ChatMessagesRepository {
     limit: number | null,
   ): Promise<ChatMessage | null> {
     const data = toPostgresSafeMessage(withTurnEffortMetadata(unsafeData));
-    return this.prisma.$transaction(async (transaction) => {
-      await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`message:${userId}`}, 0))`;
+    return this.prisma.transaction(async (transaction) => {
+      await takeAdvisoryLock(transaction, `message:${userId}`);
       const counted = await takeDailyUsage(transaction, {
         userId,
         kind: ChatDailyUsageKind.MESSAGE,
         limit,
       });
-      return counted ? transaction.chatMessage.create({ data }) : null;
+      return counted ? transaction.orm.public.ChatMessage.create(data) : null;
     });
   }
 
@@ -112,20 +109,14 @@ export class ChatMessagesRepository {
   }
 
   async findById(id: string): Promise<ChatMessage | null> {
-    return this.prisma.chatMessage.findUnique({ where: { id } });
+    return this.prisma.orm.public.ChatMessage.where({ id }).first();
   }
 
-  /**
-   * `before`, when given, is the id of a message already seen — Prisma's
-   * native cursor pagination (`cursor: { id }, skip: 1`) locates that row
-   * within the `orderBy` order and returns what comes after it, rather than
-   * an offset that shifts when a row is inserted ahead of it.
-   */
   /** The message of this thread that carries a Deep research job, if there is one. */
   async findResearchMessage(threadId: string, jobId: string): Promise<ChatMessage | null> {
-    return this.prisma.chatMessage.findFirst({
-      where: { threadId, metadata: { path: ['deepResearch', 'jobId'], equals: jobId } },
-    });
+    return this.prisma.orm.public.ChatMessage.where({ threadId })
+      .where(metadataTextIs(['deepResearch', 'jobId'], jobId))
+      .first();
   }
 
   /**
@@ -137,27 +128,50 @@ export class ChatMessagesRepository {
     report: CreateMessageData,
     now: Date = new Date(),
   ): Promise<void> {
-    await this.prisma.$transaction([
-      this.prisma.chatMessage.create({
-        data: { ...toPostgresSafeMessage(question), createdAt: now },
-      }),
-      this.prisma.chatMessage.create({
-        data: { ...toPostgresSafeMessage(report), createdAt: new Date(now.getTime() + 1) },
-      }),
-    ]);
+    await this.prisma.transaction(async (transaction) => {
+      await transaction.orm.public.ChatMessage.create({
+        ...toPostgresSafeMessage(question),
+        createdAt: now,
+      });
+      await transaction.orm.public.ChatMessage.create({
+        ...toPostgresSafeMessage(report),
+        createdAt: new Date(now.getTime() + 1),
+      });
+    });
   }
 
+  /**
+   * A page of the thread, newest first. `before` is the id of a message already seen: the page holds what comes
+   * after it in (createdAt, id) order, so a row inserted ahead of it shifts nothing and messages that share a
+   * millisecond are neither skipped nor repeated. An id that no longer exists answers an empty page.
+   */
   async findByThreadId(
     threadId: string,
     before: string | undefined,
     limit: number,
   ): Promise<ChatMessage[]> {
-    return this.prisma.chatMessage.findMany({
-      where: { threadId },
-      ...(before === undefined ? {} : { cursor: { id: before }, skip: 1 }),
-      take: limit,
-      orderBy: { createdAt: 'desc' },
-    });
+    const seen =
+      before === undefined
+        ? undefined
+        : await this.prisma.orm.public.ChatMessage.where({ id: before })
+            .select('id', 'createdAt')
+            .first();
+    return seen === null
+      ? []
+      : this.prisma.orm.public.ChatMessage.where({ threadId })
+          .with(
+            (query) =>
+              seen !== undefined &&
+              query.where((message) =>
+                or(
+                  message.createdAt.lt(seen.createdAt),
+                  and(message.createdAt.eq(seen.createdAt), message.id.lt(seen.id)),
+                ),
+              ),
+          )
+          .orderBy([(message) => message.createdAt.desc(), (message) => message.id.desc()])
+          .limit(limit)
+          .all();
   }
 
   /**
@@ -177,12 +191,12 @@ export class ChatMessagesRepository {
     term: string,
     take: number,
   ): Promise<Array<{ id: string; role: MessageRole; content: string; createdAt: Date }>> {
-    return this.prisma.chatMessage.findMany({
-      where: { threadId, content: { contains: term, mode: 'insensitive' } },
-      select: { id: true, role: true, content: true, createdAt: true },
-      orderBy: { createdAt: 'desc' },
-      take,
-    });
+    return this.prisma.orm.public.ChatMessage.where({ threadId })
+      .where((message) => message.content.ilike(`%${term}%`))
+      .select('id', 'role', 'content', 'createdAt')
+      .orderBy((message) => message.createdAt.desc())
+      .limit(take)
+      .all();
   }
 
   /**
@@ -194,53 +208,51 @@ export class ChatMessagesRepository {
    * user did not pick in a comparison are left out (ADR-351).
    */
   async findAllByThreadIdAscending(threadId: string, take: number): Promise<ChatMessage[]> {
-    const used = await withoutUnusedReplies(this.prisma, this.settings, { threadId });
-    return this.prisma.chatMessage.findMany({
-      where: { threadId, ...used },
-      orderBy: { createdAt: 'asc' },
-      take,
-    });
+    const unused = await findUnusedReplyIds(this.prisma, this.settings, { threadIds: [threadId] });
+    return this.prisma.orm.public.ChatMessage.where({ threadId })
+      .with((query) => unused.length > 0 && query.where((message) => message.id.notIn(unused)))
+      .orderBy((message) => message.createdAt.asc())
+      .limit(take)
+      .all();
   }
 
   /** Every agent run record of a thread, oldest first: what the outside-text rule reads. */
   async findToolRowsByThreadId(threadId: string): Promise<RuntimeV2ToolRow[]> {
-    return this.prisma.chatMessage.findMany({
-      where: { threadId, role: 'TOOL' },
-      orderBy: { createdAt: 'asc' },
-      select: { content: true, metadata: true },
-    });
+    return this.prisma.orm.public.ChatMessage.where({ threadId, role: 'TOOL' })
+      .select('content', 'metadata')
+      .orderBy((message) => message.createdAt.asc())
+      .all();
   }
 
   /** `usedOnly` leaves out the replies the user did not pick, as a share does. */
   async countByThreadId(threadId: string, usedOnly = false): Promise<number> {
-    const used = usedOnly
-      ? await withoutUnusedReplies(this.prisma, this.settings, { threadId })
-      : {};
-    return this.prisma.chatMessage.count({ where: { threadId, ...used } });
+    const unused = usedOnly
+      ? await findUnusedReplyIds(this.prisma, this.settings, { threadIds: [threadId] })
+      : [];
+    const { total } = await this.prisma.orm.public.ChatMessage.where({ threadId })
+      .with((query) => unused.length > 0 && query.where((message) => message.id.notIn(unused)))
+      .aggregate((agg) => ({ total: agg.count() }));
+    return total;
   }
 
   /** Whether the user message `sourceMessageId` got an answer (or an error row) at or after `since`. */
   async hasAnswerSince(threadId: string, sourceMessageId: string, since: Date): Promise<boolean> {
-    const answer = await this.prisma.chatMessage.findFirst({
-      where: {
-        threadId,
-        role: 'ASSISTANT',
-        createdAt: { gte: since },
-        metadata: { path: ['sourceMessageId'], equals: sourceMessageId },
-      },
-      select: { id: true },
-    });
+    const answer = await this.prisma.orm.public.ChatMessage.where({ threadId, role: 'ASSISTANT' })
+      .where((message) => message.createdAt.gte(since))
+      .where(metadataTextIs(['sourceMessageId'], sourceMessageId))
+      .select('id')
+      .first();
     return answer !== null;
   }
 
   /** The history a model and the platform read, newest first, without the replies the user did not pick (ADR-351). */
   async findRecentByThreadId(threadId: string, limit: number): Promise<ChatMessage[]> {
-    const used = await withoutUnusedReplies(this.prisma, this.settings, { threadId });
-    return this.prisma.chatMessage.findMany({
-      where: { threadId, ...used },
-      take: limit,
-      orderBy: { createdAt: 'desc' },
-    });
+    const unused = await findUnusedReplyIds(this.prisma, this.settings, { threadIds: [threadId] });
+    return this.prisma.orm.public.ChatMessage.where({ threadId })
+      .with((query) => unused.length > 0 && query.where((message) => message.id.notIn(unused)))
+      .orderBy((message) => message.createdAt.desc())
+      .limit(limit)
+      .all();
   }
 
   /**
@@ -253,18 +265,16 @@ export class ChatMessagesRepository {
     minOutputTokens: number,
     take: number,
   ): Promise<Array<{ outputTokens: number; latencyMs: number }>> {
-    const rows = await this.prisma.chatMessage.findMany({
-      where: {
-        role: 'ASSISTANT',
-        provider,
-        model,
-        outputTokens: { gte: minOutputTokens },
-        latencyMs: { gt: 0 },
-      },
-      select: { outputTokens: true, latencyMs: true },
-      orderBy: { createdAt: 'desc' },
-      take,
-    });
+    const rows = await this.prisma.orm.public.ChatMessage.where({
+      role: 'ASSISTANT',
+      provider,
+      model,
+    })
+      .where((message) => and(message.outputTokens.gte(minOutputTokens), message.latencyMs.gt(0)))
+      .select('outputTokens', 'latencyMs')
+      .orderBy((message) => message.createdAt.desc())
+      .limit(take)
+      .all();
     return rows.flatMap((row) =>
       row.outputTokens === null || row.latencyMs === null
         ? []
@@ -277,17 +287,15 @@ export class ChatMessagesRepository {
     threadId: string,
     role: MessageRole,
   ): Promise<ChatMessage | null> {
-    return this.prisma.chatMessage.findFirst({
-      where: { threadId, role },
-      orderBy: { createdAt: 'desc' },
-    });
+    return this.prisma.orm.public.ChatMessage.where({ threadId, role })
+      .orderBy((message) => message.createdAt.desc())
+      .first();
   }
 
   async updateFeedback(id: string, feedback: string | null): Promise<ChatMessage> {
-    return this.prisma.chatMessage.update({
-      where: { id },
-      data: { feedback },
-    });
+    return this.prisma.orm.public.ChatMessage.where({ id })
+      .updateFirst({ feedback })
+      .then((row) => requireRow(row, 'ChatMessage'));
   }
 
   /**
@@ -302,10 +310,10 @@ export class ChatMessagesRepository {
    * happen — an assistant reply is seconds behind the prompt it answers.
    */
   async deleteCreatedAfter(threadId: string, createdAt: Date): Promise<number> {
-    const result = await this.prisma.chatMessage.deleteMany({
-      where: { threadId, createdAt: { gt: createdAt } },
-    });
-    return result.count;
+    const result = await this.prisma.orm.public.ChatMessage.where({ threadId })
+      .where((message) => message.createdAt.gt(createdAt))
+      .deleteAndCount();
+    return result;
   }
 
   /**
@@ -318,16 +326,15 @@ export class ChatMessagesRepository {
    * removed (attachments cascade with their message).
    */
   async deleteAfterMessage(threadId: string, messageId: string): Promise<number | null> {
-    return this.prisma.$transaction(async (transaction) => {
-      const pivot = await transaction.chatMessage.findFirst({
-        where: { id: messageId, threadId },
-        select: { createdAt: true },
-      });
+    return this.prisma.transaction(async (transaction) => {
+      const pivot = await transaction.orm.public.ChatMessage.where({ id: messageId, threadId })
+        .select('createdAt')
+        .first();
       if (!pivot) return null;
-      const result = await transaction.chatMessage.deleteMany({
-        where: { threadId, createdAt: { gt: pivot.createdAt } },
-      });
-      return result.count;
+      const result = await transaction.orm.public.ChatMessage.where({ threadId })
+        .where((message) => message.createdAt.gt(pivot.createdAt))
+        .deleteAndCount();
+      return result;
     });
   }
 
@@ -338,19 +345,19 @@ export class ChatMessagesRepository {
    * does not lose the text as first sent.
    */
   async replaceContent(id: string, content: string, originalContent: string | null): Promise<void> {
-    await this.prisma.chatMessage.update({
-      where: { id },
-      data: {
+    requireRow(
+      await this.prisma.orm.public.ChatMessage.where({ id }).updateFirst({
         content,
         editedAt: new Date(),
         ...(originalContent === null ? {} : { originalContent }),
-      },
-    });
+      }),
+      'ChatMessage',
+    );
   }
 
   async deleteByThreadId(threadId: string): Promise<number> {
-    const result = await this.prisma.chatMessage.deleteMany({ where: { threadId } });
-    return result.count;
+    const result = await this.prisma.orm.public.ChatMessage.where({ threadId }).deleteAndCount();
+    return result;
   }
 
   /**
@@ -360,32 +367,28 @@ export class ChatMessagesRepository {
    * back; deleting any delivered message never lowers the count.
    */
   async deleteById(id: string): Promise<void> {
-    await this.prisma.$transaction(async (transaction) => {
-      const message = await transaction.chatMessage.findUnique({
-        where: { id },
-        select: {
-          role: true,
-          createdAt: true,
-          metadata: true,
-          threadId: true,
-        },
-      });
+    await this.prisma.transaction(async (transaction) => {
+      const message = await transaction.orm.public.ChatMessage.where({ id })
+        .select('role', 'createdAt', 'metadata', 'threadId')
+        .first();
       const thread =
         message?.role === 'USER' && isUnpublishedRuntimeStart(message.metadata)
-          ? await transaction.chatThread.findUnique({
-              where: { id: message.threadId },
-              select: { userId: true },
-            })
+          ? await transaction.orm.public.ChatThread.where({ id: message.threadId })
+              .select('userId')
+              .first()
           : null;
       if (message !== null && thread !== null) {
-        await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`message:${thread.userId}`}, 0))`;
+        await takeAdvisoryLock(transaction, `message:${thread.userId}`);
         await returnDailyUsage(
           transaction,
           { userId: thread.userId, kind: ChatDailyUsageKind.MESSAGE },
           message.createdAt,
         );
       }
-      await transaction.chatMessage.delete({ where: { id } });
+      requireRow(
+        await transaction.orm.public.ChatMessage.where({ id }).deleteFirst(),
+        'ChatMessage',
+      );
     });
   }
 
@@ -395,10 +398,10 @@ export class ChatMessagesRepository {
    * simply absent from the result, never read.
    */
   async findQuotableInThread(threadId: string, ids: readonly string[]): Promise<QuotableMessage[]> {
-    return this.prisma.chatMessage.findMany({
-      where: { threadId, id: { in: [...ids] }, role: { in: ['USER', 'ASSISTANT'] } },
-      select: { id: true, role: true },
-    });
+    return this.prisma.orm.public.ChatMessage.where({ threadId })
+      .where((message) => and(message.id.in([...ids]), message.role.in(['USER', 'ASSISTANT'])))
+      .select('id', 'role')
+      .all();
   }
 
   /**
@@ -409,41 +412,43 @@ export class ChatMessagesRepository {
   async transitionContextSave(
     id: string,
     from: string,
-    metadata: Prisma.InputJsonValue,
+    metadata: InputJsonValue,
     savingSince?: string,
   ): Promise<boolean> {
-    const claim = [{ metadata: { path: ['contextSave', 'status'], equals: from } }];
     // An abandoned SAVING record is taken over only by the caller that saw THIS
     // claim time, so two tabs recovering it at once cannot both win.
-    if (savingSince !== undefined) {
-      claim.push({ metadata: { path: ['contextSave', 'savingSince'], equals: savingSince } });
-    }
-    const result = await this.prisma.chatMessage.updateMany({
-      where: { id, AND: claim },
-      data: { metadata: toPostgresSafeJson(metadata) },
-    });
-    return result.count === 1;
+    const claimed = await this.prisma.orm.public.ChatMessage.where({ id })
+      .where(metadataTextIs(['contextSave', 'status'], from))
+      .with(
+        (query) =>
+          savingSince !== undefined &&
+          query.where(metadataTextIs(['contextSave', 'savingSince'], savingSince)),
+      )
+      .updateAndCount({ metadata: toPostgresSafeJson(metadata) });
+    return claimed === 1;
   }
 
-  async updateMetadata(id: string, metadata: Prisma.InputJsonValue): Promise<void> {
-    await this.prisma.chatMessage.update({
-      where: { id },
-      data: { metadata: toPostgresSafeJson(metadata) },
-    });
+  async updateMetadata(id: string, metadata: InputJsonValue): Promise<void> {
+    requireRow(
+      await this.prisma.orm.public.ChatMessage.where({ id }).updateFirst({
+        metadata: toPostgresSafeJson(metadata),
+      }),
+      'ChatMessage',
+    );
   }
 
   /** Writes the end of a delete card only while it still waits, so a late click never hides a result. */
-  async closeFileDelete(id: string, metadata: Prisma.InputJsonValue): Promise<boolean> {
-    const { count } = await this.prisma.chatMessage.updateMany({
-      where: { id, metadata: { path: ['fileDelete', 'status'], equals: 'NEEDS_CONFIRM' } },
-      data: { metadata: toPostgresSafeJson(metadata) },
-    });
+  async closeFileDelete(id: string, metadata: InputJsonValue): Promise<boolean> {
+    const count = await this.prisma.orm.public.ChatMessage.where({ id })
+      .where(metadataTextIs(['fileDelete', 'status'], 'NEEDS_CONFIRM'))
+      .updateAndCount({ metadata: toPostgresSafeJson(metadata) });
     return count > 0;
   }
 
   /** One more run of this user turn: `metadata.fileRunCounter`, in one statement so none is lost. */
   async countFileRerun(id: string): Promise<void> {
-    await this.prisma.$executeRaw`
+    await this.prisma.execute(
+      this.prisma.raw.sql`
       UPDATE "chat_messages"
       SET "metadata" = jsonb_set(
         CASE WHEN jsonb_typeof("metadata") = 'object' THEN "metadata" ELSE '{}'::jsonb END,
@@ -451,7 +456,10 @@ export class ChatMessagesRepository {
         to_jsonb(CASE WHEN jsonb_typeof("metadata" -> 'fileRunCounter') = 'number'
           THEN ("metadata" ->> 'fileRunCounter')::numeric + 1 ELSE 1 END)
       )
-      WHERE "id" = ${id}`;
+      WHERE "id" = ${id}`
+        .affectedCount()
+        .build(),
+    );
   }
 
   /**
@@ -460,22 +468,22 @@ export class ChatMessagesRepository {
    */
   async updateAssistantContent(
     id: string,
-    patch: { content: string; metadata: Prisma.InputJsonValue; provider?: string; model?: string },
+    patch: { content: string; metadata: InputJsonValue; provider?: string; model?: string },
   ): Promise<boolean> {
     const safe = toPostgresSafeMessage({
       threadId: '',
       role: 'ASSISTANT',
       content: patch.content,
     });
-    const result = await this.prisma.chatMessage.updateMany({
-      where: { id, role: 'ASSISTANT' },
-      data: {
-        content: safe.content,
-        metadata: toPostgresSafeJson(patch.metadata),
-        ...(patch.provider === undefined ? {} : { provider: patch.provider }),
-        ...(patch.model === undefined ? {} : { model: patch.model }),
-      },
+    const result = await this.prisma.orm.public.ChatMessage.where({
+      id,
+      role: 'ASSISTANT',
+    }).updateAndCount({
+      content: safe.content,
+      metadata: toPostgresSafeJson(patch.metadata),
+      ...(patch.provider === undefined ? {} : { provider: patch.provider }),
+      ...(patch.model === undefined ? {} : { model: patch.model }),
     });
-    return result.count === 1;
+    return result === 1;
   }
 }

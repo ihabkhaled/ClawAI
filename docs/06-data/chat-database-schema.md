@@ -10,7 +10,7 @@ PostgreSQL database for the chat service (port 5442). Manages threads, messages,
 Database: claw_chat
 Port: 5442 (host) / 5432 (container)
 URL: postgresql://claw:claw_secret@pg-chat:5432/claw_chat?schema=public
-Prisma schema: apps/claw-chat-service/prisma/schema.prisma
+Prisma contract: apps/claw-chat-service/prisma/contract.prisma
 ```
 
 ---

@@ -1,0 +1,25 @@
+{
+  "prisma7Migrations": [
+    "20260414135123_init",
+    "20260421000000_phase_a_device_model_and_refresh",
+    "20260421120000_phase_b_access_policy_and_risk",
+    "20260421180000_phase_c_command_cancellation",
+    "20260421190000_phase_d_scheduled_commands_and_scopes",
+    "20260501053343_add_capability_invocation_unify_policy",
+    "20260501085620_add_recipes_and_runs",
+    "20260501093817_add_recipe_step_metadata",
+    "20260501095637_add_streams_40_41_42",
+    "20260524120000_add_recipe_run_dryrun",
+    "20260524123000_add_agent_suggestions",
+    "20260909090000_add_organization_policy",
+    "20260930120000_add_organization_policy_guardrails",
+    "20260930130000_add_prompt_routines_and_runner_credentials",
+    "20261001090000_add_org_policy_plugin_marketplaces",
+    "20261001100000_add_prompt_routine_cron",
+    "20261001110000_add_routine_webhook_trigger",
+    "20261001120000_add_device_token_class",
+    "20261001120000_add_runner_policy",
+    "20261001130000_add_routine_secrets",
+    "20261224120000_add_tunable_settings"
+  ]
+}

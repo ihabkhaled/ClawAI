@@ -6,6 +6,7 @@ import type { HighlightStageHandler } from '../../contracts/types/highlight-stag
 import { HighlightAbortReason } from '../enums/highlight-abort-reason.enum';
 import { HighlightLeaseKeeper } from '../managers/highlight-lease-keeper.manager';
 import {
+  closePrisma,
   createEngine,
   createPrisma,
   done,
@@ -40,7 +41,7 @@ afterEach(async () => {
   await Promise.all(engines.splice(0).map((engine) => engine.reconciler.onModuleDestroy()));
 });
 afterAll(async () => {
-  await prisma.$disconnect?.();
+  await closePrisma(prisma);
 });
 
 function claim(engine: Engine, owner: string) {
@@ -197,7 +198,7 @@ describe('stale generation', () => {
 
   it('lets only the current holder write, which resets the poison counter', async () => {
     const { engine, jobId, current } = await twoHolders();
-    await prisma.highlightJob.updateMany({ where: { id: jobId }, data: { status: 'RUNNING' } });
+    await prisma.orm.public.HighlightJob.where({ id: jobId }).updateAndCount({ status: 'RUNNING' });
 
     await engine.writer.commit(current, async () => {});
 
@@ -206,11 +207,11 @@ describe('stale generation', () => {
 
   it('rolls back everything the write did when it throws', async () => {
     const { engine, jobId, current } = await twoHolders();
-    await prisma.highlightJob.updateMany({ where: { id: jobId }, data: { status: 'RUNNING' } });
+    await prisma.orm.public.HighlightJob.where({ id: jobId }).updateAndCount({ status: 'RUNNING' });
 
     await expect(
       engine.writer.commit(current, async (tx) => {
-        await tx.highlightJob.update({ where: { id: jobId }, data: { progressPercent: 40 } });
+        await tx.orm.public.HighlightJob.where({ id: jobId }).updateFirst({ progressPercent: 40 });
         throw new Error('handler bug');
       }),
     ).rejects.toThrow('handler bug');
@@ -223,9 +224,11 @@ describe('stale generation', () => {
     await expect(engine.writer.commit(current, async () => {})).rejects.toBeInstanceOf(
       HighlightLeaseLostError,
     );
-    await prisma.highlightJob.updateMany({ where: { id: jobId }, data: { status: 'RUNNING' } });
-    await prisma.highlightTombstone.create({
-      data: { jobId, userId: 'user-1', jobCreatedAt: new Date() },
+    await prisma.orm.public.HighlightJob.where({ id: jobId }).updateAndCount({ status: 'RUNNING' });
+    await prisma.orm.public.HighlightTombstone.create({
+      jobId,
+      userId: 'user-1',
+      jobCreatedAt: new Date(),
     });
 
     await expect(engine.writer.commit(current, async () => {})).rejects.toBeInstanceOf(
@@ -244,14 +247,11 @@ describe('lease loss while a child process runs', () => {
     await waitFor(() => seen.pid > 0, 'the child to start');
 
     // Another worker takes the job.
-    await prisma.highlightJob.updateMany({
-      where: { id: jobId },
-      data: {
-        generation: { increment: 1 },
-        leaseOwner: 'thief',
-        leaseExpiresAt: new Date(Date.now() + 60_000),
-      },
-    });
+    await prisma.orm.public.HighlightJob.where({ id: jobId }).updateAndCount((job, { fns }) => ({
+      generation: fns.add(job.generation, 1),
+      leaseOwner: 'thief',
+      leaseExpiresAt: new Date(Date.now() + 60_000),
+    }));
 
     await waitFor(() => engine.reconciler.activeJobs === 0, 'the runner to let go');
     expect(seen.ended).toBe('PROCESS_ABORTED');
@@ -341,7 +341,9 @@ describe('cancel and delete mid-unit', () => {
     await engine.reconciler.tick();
     await waitFor(() => seen.pid > 0, 'the child to start');
 
-    await prisma.highlightJob.updateMany({ where: { id: jobId }, data: { status: 'CANCELLING' } });
+    await prisma.orm.public.HighlightJob.where({ id: jobId }).updateAndCount({
+      status: 'CANCELLING',
+    });
 
     await waitFor(() => engine.reconciler.activeJobs === 0, 'the cancel');
     expect(seen.signal?.reason).toBe(HighlightAbortReason.CANCEL);
@@ -361,14 +363,16 @@ describe('cancel and delete mid-unit', () => {
     await engine.reconciler.tick();
     await waitFor(() => seen.pid > 0, 'the child to start');
 
-    await prisma.highlightJob.updateMany({ where: { id: jobId }, data: { status: 'DELETING' } });
+    await prisma.orm.public.HighlightJob.where({ id: jobId }).updateAndCount({
+      status: 'DELETING',
+    });
     await waitFor(() => engine.reconciler.activeJobs === 0, 'the abort');
     await engine.pass();
 
     expect(seen.signal?.reason).toBe(HighlightAbortReason.DELETE);
     await waitFor(() => !isAlive(seen.pid), 'the child to die');
     expect(engine.deletion.purgeJob).toHaveBeenCalledWith(expect.objectContaining({ jobId }));
-    expect(await prisma.highlightJob.findUnique({ where: { id: jobId } })).toBeNull();
+    expect(await prisma.orm.public.HighlightJob.where({ id: jobId }).first()).toBeNull();
   });
 
   it('cancels a job that waits for a retry at once, even while the feature is off', async () => {
@@ -402,7 +406,9 @@ describe('cancel and delete mid-unit', () => {
     const engine = build();
     const jobId = await seedJob(prisma);
     const row = await claim(engine, 'me');
-    await prisma.highlightJob.updateMany({ where: { id: jobId }, data: { status: 'CANCELLING' } });
+    await prisma.orm.public.HighlightJob.where({ id: jobId }).updateAndCount({
+      status: 'CANCELLING',
+    });
 
     await expect(
       engine.lifecycle.pause(

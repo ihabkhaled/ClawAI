@@ -1,6 +1,6 @@
 import { Inject, Injectable, Logger, Optional } from '@nestjs/common';
 
-import { HighlightJobStatus, type Prisma } from '../../../../generated/prisma';
+import { HighlightJobStatus } from '../../../../generated/prisma';
 import {
   HIGHLIGHT_CLIP_STORE_PORT,
   HIGHLIGHT_EVENT_PORT,
@@ -20,7 +20,7 @@ import type { HighlightUploadPort } from '../../contracts/ports/highlight-upload
 import type { HighlightJobLease } from '../../contracts/types/highlight-job.types';
 import { HIGHLIGHT_CLIP_ASSET_KINDS } from '../../jobs/constants/highlight-job.constants';
 import { HighlightPurgeRepository } from '../repositories/highlight-purge.repository';
-import type { HighlightPurgeAsset } from '../types/highlight-retention.types';
+import type { HighlightPurgeAsset, HighlightPurgeFence } from '../types/highlight-retention.types';
 
 /**
  * Removes one job: cancels its uploads, writes the tombstone and deletes its rows, then removes its
@@ -64,7 +64,7 @@ export class HighlightJobPurgeService implements DeletionPort {
   }
 
   /** Erases the job when it still matches `fence`; false when it does not. */
-  async erase(jobId: string, fence: Prisma.HighlightJobWhereInput): Promise<boolean> {
+  async erase(jobId: string, fence: HighlightPurgeFence): Promise<boolean> {
     await this.attempt(jobId, 'upload cancel', () => this.publications?.cancelForJob(jobId));
     await this.attempt(jobId, 'tiktok cancel', () => this.tiktok?.cancelForJob(jobId));
     const assets = await this.repository.listAssets(jobId);

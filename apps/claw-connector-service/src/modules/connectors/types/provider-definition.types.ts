@@ -1,15 +1,9 @@
-import type {
-  ConnectorProviderDefinition,
-  Prisma,
-  ProviderAdapterFamily,
-} from '../../../generated/prisma';
+import type { ConnectorProviderDefinition, ProviderAdapterFamily } from '../../../generated/prisma';
 
-export type ProviderDefinitionRecord = Prisma.ConnectorProviderDefinitionGetPayload<{
-  include: {
-    connectors: { select: { _count: { select: { models: true } } } };
-    _count: { select: { connectors: true } };
-  };
-}>;
+/** A definition with its connectors, each with how many models it has. */
+export type ProviderDefinitionRecord = ConnectorProviderDefinition & {
+  connectors: Array<{ id: string; models: number }>;
+};
 
 export interface ProviderDefinitionFilters {
   search?: string;

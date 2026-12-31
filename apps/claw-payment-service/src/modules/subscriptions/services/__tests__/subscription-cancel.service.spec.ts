@@ -1,11 +1,11 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import { BillingErrorCode, EventPattern, SubscriptionStatus } from '@claw/shared-types';
 
 import { SubscriptionCancelService } from '../subscription-cancel.service';
 import type { OutboxRepository } from '../../../outbox/repositories/outbox.repository';
 import type { PlanCatalogClient } from '../../../plan-catalog/plan-catalog.client';
-import type { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import type { SubscriptionRepository } from '../../repositories/subscription.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 function makeSubscription(overrides: Record<string, unknown> = {}): Record<string, unknown> {
   return {
@@ -70,7 +70,7 @@ describe('SubscriptionCancelService', () => {
     catalog = { listCatalog: vi.fn().mockResolvedValue([{ id: 'plan-pro', name: 'Pro' }]) };
 
     service = new SubscriptionCancelService(
-      prisma as unknown as PrismaService,
+      prismaDouble(prisma),
       subscriptions as unknown as SubscriptionRepository,
       outbox as unknown as OutboxRepository,
       catalog as unknown as PlanCatalogClient,

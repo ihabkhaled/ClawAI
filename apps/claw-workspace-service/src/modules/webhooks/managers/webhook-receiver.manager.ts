@@ -4,7 +4,7 @@ import { EventPattern } from '@claw/shared-types';
 
 import { AppConfig } from '../../../app/config/app.config';
 import { WorkspaceProvider } from '../../../common/enums/workspace-provider.enum';
-import type { Prisma } from '../../../generated/prisma';
+import type { InputJsonValue } from '../../../common/types/database-json.types';
 import { WEBHOOK_REJECTION_CODES } from '../constants/webhook-receiver.constants';
 import { WebhookDeliveryRepository } from '../repositories/webhook-delivery.repository';
 import type { WebhookReceiveResult } from '../types/webhook-manager.types';
@@ -74,7 +74,7 @@ export class WebhookReceiverManager {
       eventType: verification.eventType,
       signatureValid: true,
       signature: verification.signature,
-      rawPayload: parsedBody as Prisma.InputJsonValue,
+      rawPayload: parsedBody as InputJsonValue,
       errorMessage: null,
       ipAddress,
       bodyBytes,
@@ -112,17 +112,16 @@ export class WebhookReceiverManager {
       );
     }
     const rateLimitKey = connectorId ?? `provider:${provider}`;
-    if (!this.rateLimiter.tryReserve(rateLimitKey)) {
-      return this.persistRejection(
-        provider,
-        connectorId,
-        rawBody,
-        bodyBytes,
-        ipAddress,
-        WEBHOOK_REJECTION_CODES.RATE_LIMITED,
-      );
-    }
-    return null;
+    return !this.rateLimiter.tryReserve(rateLimitKey)
+      ? this.persistRejection(
+          provider,
+          connectorId,
+          rawBody,
+          bodyBytes,
+          ipAddress,
+          WEBHOOK_REJECTION_CODES.RATE_LIMITED,
+        )
+      : null;
   }
 
   private async runVerification(
@@ -181,8 +180,7 @@ export class WebhookReceiverManager {
   ): Promise<WebhookReceiveResult | null> {
     if (externalDeliveryId === null) return null;
     const dup = await this.repo.findByExternalId(provider, externalDeliveryId);
-    if (dup === null) return null;
-    return { status: 'IDEMPOTENT', deliveryId: dup.id, signatureValid: true };
+    return dup === null ? null : { status: 'IDEMPOTENT', deliveryId: dup.id, signatureValid: true };
   }
 
   async replay(deliveryId: string): Promise<{ deliveryId: string }> {
@@ -225,7 +223,7 @@ export class WebhookReceiverManager {
       eventType: null,
       signatureValid: false,
       signature,
-      rawPayload: parsedBody as Prisma.InputJsonValue,
+      rawPayload: parsedBody as InputJsonValue,
       errorMessage: reasonCode,
       ipAddress,
       bodyBytes,
@@ -264,10 +262,9 @@ export class WebhookReceiverManager {
   private parseJson(buffer: Buffer): Record<string, unknown> | unknown[] | null {
     try {
       const parsed = JSON.parse(buffer.toString('utf-8')) as unknown;
-      if (parsed !== null && (Array.isArray(parsed) || typeof parsed === 'object')) {
-        return parsed as Record<string, unknown> | unknown[];
-      }
-      return null;
+      return parsed !== null && (Array.isArray(parsed) || typeof parsed === 'object')
+        ? (parsed as Record<string, unknown> | unknown[])
+        : null;
     } catch {
       return null;
     }
@@ -275,8 +272,7 @@ export class WebhookReceiverManager {
 
   private parseJsonOrSnippet(buffer: Buffer): Record<string, unknown> | unknown[] {
     const parsed = this.parseJson(buffer);
-    if (parsed !== null) return parsed;
-    return { snippet: buffer.subarray(0, 256).toString('utf-8') };
+    return parsed ?? { snippet: buffer.subarray(0, 256).toString('utf-8') };
   }
 
   private async publishReceived(

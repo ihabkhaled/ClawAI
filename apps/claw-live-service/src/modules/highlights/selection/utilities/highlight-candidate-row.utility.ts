@@ -3,7 +3,7 @@
 
 import { HighlightBoundaryQuality, HighlightCategory } from '@claw/shared-types';
 
-import { type Prisma } from '../../../../generated/prisma';
+import { type HighlightCandidateCreateInput } from '../../../../generated/prisma';
 import { HIGHLIGHT_CATEGORY_PACKS } from '../../contracts/constants/highlight-category.constants';
 import {
   highlightCandidateDetailsSchema,
@@ -48,7 +48,7 @@ export function toHighlightCandidateData(
   proposal: HighlightProposal,
   index: number,
   briefRevision: number | null,
-): Prisma.HighlightCandidateCreateManyInput {
+): HighlightCandidateCreateInput {
   return {
     jobId,
     candidateKey: highlightCandidateKey(index),

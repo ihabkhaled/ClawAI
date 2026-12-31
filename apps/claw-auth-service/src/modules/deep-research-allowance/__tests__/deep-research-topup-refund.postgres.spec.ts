@@ -9,6 +9,7 @@ import {
   DeepResearchAdmissionOutcome as Outcome,
   DeepResearchSettlement as Settle,
 } from '@claw/shared-types';
+import { requireRow } from '@claw/shared-utilities';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
@@ -76,9 +77,12 @@ describe.skipIf(!ENABLED)('the refund of a job with top-ups, on a real PostgreSQ
   }
 
   const rowOf = (job: { userId: string; requestId: string }): Promise<DeepResearchAdmission> =>
-    stack.prisma.deepResearchAdmission.findFirstOrThrow({
-      where: { userId: job.userId, requestId: job.requestId },
-    });
+    stack.prisma.orm.public.DeepResearchAdmission.where({
+      userId: job.userId,
+      requestId: job.requestId,
+    })
+      .first()
+      .then((row) => requireRow(row, 'DeepResearchAdmission'));
 
   /** What a top-up leaves behind: its charge in the ledger and its row. */
   async function extend(
@@ -95,17 +99,15 @@ describe.skipIf(!ENABLED)('the refund of a job with top-ups, on a real PostgreSQ
       since: job.row.createdAt,
     });
     expect(paid).toBe(TOP_UP);
-    await stack.prisma.deepResearchBudgetExtension.create({
-      data: {
-        admissionId: job.row.id,
-        attempt,
-        sequence,
-        approvalKey: `key-${String(sequence)}`,
-        addMicroUsd: TOP_UP,
-        expectedTotalMicroUsd: BUDGET + TOP_UP * BigInt(sequence),
-        creditRequestId,
-        state,
-      },
+    await stack.prisma.orm.public.DeepResearchBudgetExtension.create({
+      admissionId: job.row.id,
+      attempt,
+      sequence,
+      approvalKey: `key-${String(sequence)}`,
+      addMicroUsd: TOP_UP,
+      expectedTotalMicroUsd: BUDGET + TOP_UP * BigInt(sequence),
+      creditRequestId,
+      state,
     });
     return creditRequestId;
   }
@@ -122,10 +124,10 @@ describe.skipIf(!ENABLED)('the refund of a job with top-ups, on a real PostgreSQ
     });
 
   const refundRows = (job: Job) =>
-    stack.prisma.creditLedgerEntry.findMany({
-      where: { userId: job.userId, sourceEventId: { startsWith: 'job-refund:' } },
-      orderBy: { reservationId: 'asc' },
-    });
+    stack.prisma.orm.public.CreditLedgerEntry.where({ userId: job.userId })
+      .where((entry) => entry.sourceEventId.like('job-refund:%'))
+      .orderBy((entry) => entry.reservationId.asc())
+      .all();
 
   /** The ledger adds up to the wallet, no hold is open and the user is out exactly `drawn`. */
   async function expectPaid(job: Job, drawn: bigint): Promise<void> {
@@ -207,9 +209,12 @@ describe.skipIf(!ENABLED)('the refund of a job with top-ups, on a real PostgreSQ
     const later = new Date(Date.now() + 3_600_000);
     await Promise.all([sweeper.refundRefused(later), sweeper.refundRefused(later)]);
     await expectPaid(job, 0n);
-    const checked = await stack.prisma.deepResearchBudgetExtension.findFirstOrThrow({
-      where: { admissionId: job.row.id },
-    });
+    const checked = requireRow(
+      await stack.prisma.orm.public.DeepResearchBudgetExtension.where({
+        admissionId: job.row.id,
+      }).first(),
+      'DeepResearchBudgetExtension',
+    );
     expect(checked.refundCheckedAt).toEqual(later);
   });
 
@@ -306,10 +311,9 @@ describe.skipIf(!ENABLED)('the refund of a job with top-ups, on a real PostgreSQ
     expect(await refundRows(job)).toHaveLength(0);
 
     // The top-up finds the job over: refused, and its own charge goes back.
-    await stack.prisma.deepResearchBudgetExtension.updateMany({
-      where: { creditRequestId: undecided },
-      data: { state: Extension.REFUSED },
-    });
+    await stack.prisma.orm.public.DeepResearchBudgetExtension.where({
+      creditRequestId: undecided,
+    }).updateAndCount({ state: Extension.REFUSED });
     await stack.credit.refund({
       userId: job.userId,
       creditRequestId: undecided,
@@ -365,15 +369,20 @@ describe.skipIf(!ENABLED)('the refund of a job with top-ups, on a real PostgreSQ
   it('settles a job without top-ups under the key every earlier image uses, once', async () => {
     const job = await buyJob(20n * DOLLAR);
     // An earlier image ended the job and returned the rest, then stopped before it saved the amount.
-    await stack.prisma.deepResearchAdmission.update({
-      where: { id: job.row.id },
-      data: { state: 'CONSUMED', settledAt: new Date() },
-    });
+    requireRow(
+      await stack.prisma.orm.public.DeepResearchAdmission.where({ id: job.row.id }).updateFirst({
+        state: 'CONSUMED',
+        settledAt: new Date(),
+      }),
+      'DeepResearchAdmission',
+    );
     const before = await consume(job, 300_000n);
-    await stack.prisma.deepResearchAdmission.update({
-      where: { id: job.row.id },
-      data: { refundedMicroUsd: null },
-    });
+    requireRow(
+      await stack.prisma.orm.public.DeepResearchAdmission.where({ id: job.row.id }).updateFirst({
+        refundedMicroUsd: null,
+      }),
+      'DeepResearchAdmission',
+    );
 
     const again = await consume(job, 100_000n);
 

@@ -2,7 +2,7 @@
  * An in-memory stand-in for the two Threads budget tables that behaves like a
  * SERIALIZABLE Postgres where it matters: a transaction works on a snapshot,
  * and when it commits after another transaction committed first, it is aborted
- * with Prisma's serialization failure (P2034). Every operation yields to the
+ * with PostgreSQL's serialization failure (40001). Every operation yields to the
  * event loop, so `Promise.all` of several transactions really interleaves and
  * really conflicts, which a mock returning canned values never would.
  */
@@ -35,11 +35,11 @@ type CallRow = {
 type Data = Record<string, unknown>;
 
 export class SerializationFailure extends Error {
-  readonly code = 'P2034';
+  readonly sqlState = '40001';
 }
 
 export class UniqueViolation extends Error {
-  readonly code = 'P2002';
+  readonly sqlState = '23505';
 }
 
 type Counter = { increment?: bigint; decrement?: bigint };
@@ -186,12 +186,11 @@ export class FakeThreadBudgetDatabase {
       threadJobBudgetCall: {
         findUnique: async ({ where }: { where: Data }) => {
           await tick();
-          const composite = where['budgetId_requestId'] as
-            { budgetId: string; requestId: string } | undefined;
+          const requestId = where['requestId'];
           const found = [...calls.values()].find((row) =>
-            composite
-              ? row.budgetId === composite.budgetId && row.requestId === composite.requestId
-              : row.creditReservationId === where['creditReservationId'],
+            requestId === undefined
+              ? row.creditReservationId === where['creditReservationId']
+              : row.budgetId === where['budgetId'] && row.requestId === requestId,
           );
           return found ? { ...found } : null;
         },

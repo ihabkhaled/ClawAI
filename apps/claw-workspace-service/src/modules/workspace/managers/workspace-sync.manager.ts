@@ -110,7 +110,7 @@ export class WorkspaceSyncManager {
   ): Promise<{ id: string }> {
     const objectType = this.deriveDefaultObjectType(connector.provider as WorkspaceProvider);
     return this.repository.createSyncRun({
-      connector: { connect: { id: connector.id } },
+      connectorId: connector.id,
       status: WorkspaceSyncStatus.RUNNING,
       objectType,
       isDelta,

@@ -1,0 +1,1996 @@
+[
+  {
+    "id": "schema.public",
+    "label": "Create schema \"public\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Create schema \"public\"",
+        "sql": "CREATE SCHEMA IF NOT EXISTS \"public\"",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.FixRequestState",
+    "label": "Create enum type \"FixRequestState\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "FixRequestState"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"FixRequestState\"",
+        "sql": "CREATE TYPE \"public\".\"FixRequestState\" AS ENUM ('PROPOSED', 'CLAIMED', 'PREPARED', 'REVIEWED', 'REJECTED', 'FAILED')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.IncidentEventType",
+    "label": "Create enum type \"IncidentEventType\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "IncidentEventType"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"IncidentEventType\"",
+        "sql": "CREATE TYPE \"public\".\"IncidentEventType\" AS ENUM ('TOOL_CALL', 'MODEL_CALL', 'RUN', 'EXTENSION', 'RECOVERY')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.IncidentOsFamily",
+    "label": "Create enum type \"IncidentOsFamily\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "IncidentOsFamily"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"IncidentOsFamily\"",
+        "sql": "CREATE TYPE \"public\".\"IncidentOsFamily\" AS ENUM ('WINDOWS', 'MACOS', 'LINUX', 'OTHER')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.IncidentOutcome",
+    "label": "Create enum type \"IncidentOutcome\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "IncidentOutcome"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"IncidentOutcome\"",
+        "sql": "CREATE TYPE \"public\".\"IncidentOutcome\" AS ENUM ('SUCCESS', 'FAILURE', 'CANCELLED', 'TIMEOUT')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.IncidentQuarantineReason",
+    "label": "Create enum type \"IncidentQuarantineReason\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "IncidentQuarantineReason"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"IncidentQuarantineReason\"",
+        "sql": "CREATE TYPE \"public\".\"IncidentQuarantineReason\" AS ENUM ('SECRET_DETECTED', 'ENCODED_BLOB', 'CODE_OR_PROMPT_CONTENT', 'ACTION_REQUEST', 'HIDDEN_CONTENT', 'SANITIZER_FAILED', 'UNCORROBORATED')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.IncidentSeverity",
+    "label": "Create enum type \"IncidentSeverity\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "IncidentSeverity"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"IncidentSeverity\"",
+        "sql": "CREATE TYPE \"public\".\"IncidentSeverity\" AS ENUM ('LOW', 'MEDIUM', 'HIGH', 'CRITICAL')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.IncidentState",
+    "label": "Create enum type \"IncidentState\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "IncidentState"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"IncidentState\"",
+        "sql": "CREATE TYPE \"public\".\"IncidentState\" AS ENUM ('RECEIVED', 'VALIDATED', 'QUARANTINED', 'GROUPED')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.IncidentTrustStatus",
+    "label": "Create enum type \"IncidentTrustStatus\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "IncidentTrustStatus"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"IncidentTrustStatus\"",
+        "sql": "CREATE TYPE \"public\".\"IncidentTrustStatus\" AS ENUM ('VALIDATED', 'QUARANTINED')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.InstallationKeyStatus",
+    "label": "Create enum type \"InstallationKeyStatus\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "InstallationKeyStatus"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"InstallationKeyStatus\"",
+        "sql": "CREATE TYPE \"public\".\"InstallationKeyStatus\" AS ENUM ('ACTIVE', 'ROTATED', 'REVOKED')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "table.fix_requests",
+    "label": "Create table \"fix_requests\"",
+    "summary": "Creates table \"fix_requests\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "fix_requests"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"fix_requests\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"fix_requests\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"fix_requests\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"fix_requests\"",
+        "sql": "CREATE TABLE \"public\".\"fix_requests\" (\n  \"attempts\" int4 DEFAULT 0 NOT NULL,\n  \"changed_files\" text[] DEFAULT '{}',\n  \"claim_expires_at\" timestamp(3),\n  \"claim_token_hash\" character varying(64),\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"id\" text NOT NULL,\n  \"incident_id\" text NOT NULL,\n  \"runner_id\" character varying(64),\n  \"state\" \"FixRequestState\" DEFAULT 'PROPOSED'::\"FixRequestState\" NOT NULL,\n  \"summary\" character varying(4000),\n  \"summary_flagged\" bool DEFAULT false NOT NULL,\n  \"updated_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"fix_requests\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"fix_requests\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"fix_requests\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.fix_spend",
+    "label": "Create table \"fix_spend\"",
+    "summary": "Creates table \"fix_spend\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "fix_spend"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"fix_spend\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"fix_spend\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"fix_spend\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"fix_spend\"",
+        "sql": "CREATE TABLE \"public\".\"fix_spend\" (\n  \"day\" character varying(10) NOT NULL,\n  \"reserved_cents\" int4 DEFAULT 0 NOT NULL,\n  PRIMARY KEY (\"day\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"fix_spend\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"fix_spend\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"fix_spend\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.incident_audit",
+    "label": "Create table \"incident_audit\"",
+    "summary": "Creates table \"incident_audit\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "incident_audit"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"incident_audit\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_audit\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"incident_audit\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"incident_audit\"",
+        "sql": "CREATE TABLE \"public\".\"incident_audit\" (\n  \"action\" character varying(64) NOT NULL,\n  \"actor_id\" character varying(64),\n  \"after\" text,\n  \"at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"before\" text,\n  \"id\" text NOT NULL,\n  \"reason\" character varying(500),\n  \"target\" character varying(128) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"incident_audit\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"incident_audit\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"incident_audit\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.incident_config",
+    "label": "Create table \"incident_config\"",
+    "summary": "Creates table \"incident_config\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "incident_config"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"incident_config\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_config\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"incident_config\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"incident_config\"",
+        "sql": "CREATE TABLE \"public\".\"incident_config\" (\n  \"key\" character varying(64) NOT NULL,\n  \"updated_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"updated_by\" character varying(64),\n  \"value\" text NOT NULL,\n  \"version\" int4 DEFAULT 1 NOT NULL,\n  PRIMARY KEY (\"key\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"incident_config\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"incident_config\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"incident_config\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.incident_counters",
+    "label": "Create table \"incident_counters\"",
+    "summary": "Creates table \"incident_counters\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "incident_counters"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"incident_counters\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_counters\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"incident_counters\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"incident_counters\"",
+        "sql": "CREATE TABLE \"public\".\"incident_counters\" (\n  \"count\" int4 DEFAULT 0 NOT NULL,\n  \"day\" date NOT NULL,\n  \"fingerprint\" character varying(64) NOT NULL,\n  \"id\" text NOT NULL,\n  \"outcome\" \"IncidentOutcome\" NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"incident_counters\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"incident_counters\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"incident_counters\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.incident_events",
+    "label": "Create table \"incident_events\"",
+    "summary": "Creates table \"incident_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "incident_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"incident_events\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_events\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"incident_events\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"incident_events\"",
+        "sql": "CREATE TABLE \"public\".\"incident_events\" (\n  \"attempt\" int4 NOT NULL,\n  \"backend_version\" character varying(64),\n  \"batch_hash\" character varying(64) NOT NULL,\n  \"consent_category\" character varying(32) NOT NULL,\n  \"content_hash\" character varying(64) NOT NULL,\n  \"elapsed_bucket\" character varying(32),\n  \"error_code\" character varying(64),\n  \"event_id\" uuid NOT NULL,\n  \"event_type\" \"IncidentEventType\" NOT NULL,\n  \"evidence_ref\" character varying(64),\n  \"expires_at\" timestamp(3) NOT NULL,\n  \"extension_version\" character varying(64) NOT NULL,\n  \"grouped_at\" timestamp(3),\n  \"incident_id\" text,\n  \"installation_id\" uuid NOT NULL,\n  \"key_id\" character varying(64) NOT NULL,\n  \"log_tail\" character varying(8000),\n  \"mismatch_count\" int4 DEFAULT 0 NOT NULL,\n  \"model_id\" character varying(128),\n  \"observed_at\" timestamp(3) NOT NULL,\n  \"operation_class\" character varying(32),\n  \"os_family\" \"IncidentOsFamily\" NOT NULL,\n  \"outcome\" \"IncidentOutcome\" NOT NULL,\n  \"policy_version\" int4 NOT NULL,\n  \"provider_id\" character varying(64),\n  \"quarantine_reason\" \"IncidentQuarantineReason\",\n  \"received_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"recovery_result\" character varying(32),\n  \"retryable\" bool NOT NULL,\n  \"run_id\" character varying(64),\n  \"sanitized_message\" character varying(4000),\n  \"sanitizer_flags\" text[] DEFAULT '{}',\n  \"schema_version\" int4 NOT NULL,\n  \"sequence\" int4 NOT NULL,\n  \"session_id\" character varying(64),\n  \"severity_hint\" \"IncidentSeverity\",\n  \"span_id\" character varying(16),\n  \"stack_fingerprint\" character varying(64),\n  \"step_id\" character varying(64),\n  \"tool_call_id\" character varying(64),\n  \"tool_name\" character varying(128),\n  \"tool_version\" character varying(64),\n  \"trace_id\" character varying(32),\n  \"trust_status\" \"IncidentTrustStatus\" NOT NULL,\n  \"user_id\" character varying(64) NOT NULL,\n  PRIMARY KEY (\"event_id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"incident_events\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"incident_events\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"incident_events\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.incidents",
+    "label": "Create table \"incidents\"",
+    "summary": "Creates table \"incidents\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "incidents"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"incidents\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incidents\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"incidents\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"incidents\"",
+        "sql": "CREATE TABLE \"public\".\"incidents\" (\n  \"affected_versions\" text[] DEFAULT '{}',\n  \"component\" character varying(128) NOT NULL,\n  \"count\" int4 DEFAULT 0 NOT NULL,\n  \"fingerprint\" character varying(64) NOT NULL,\n  \"first_seen_at\" timestamp(3) NOT NULL,\n  \"id\" text NOT NULL,\n  \"last_seen_at\" timestamp(3) NOT NULL,\n  \"severity\" \"IncidentSeverity\" DEFAULT 'LOW'::\"IncidentSeverity\" NOT NULL,\n  \"state\" \"IncidentState\" DEFAULT 'GROUPED'::\"IncidentState\" NOT NULL,\n  \"version\" character varying(64) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"incidents\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"incidents\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"incidents\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.installation_keys",
+    "label": "Create table \"installation_keys\"",
+    "summary": "Creates table \"installation_keys\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "installation_keys"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"installation_keys\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"installation_keys\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"installation_keys\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"installation_keys\"",
+        "sql": "CREATE TABLE \"public\".\"installation_keys\" (\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"grace_ends_at\" timestamp(3),\n  \"id\" text NOT NULL,\n  \"installation_id\" uuid NOT NULL,\n  \"public_key\" character varying(64) NOT NULL,\n  \"revoked_at\" timestamp(3),\n  \"rotated_from_id\" text,\n  \"status\" \"InstallationKeyStatus\" DEFAULT 'ACTIVE'::\"InstallationKeyStatus\" NOT NULL,\n  \"user_id\" character varying(64) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"installation_keys\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"installation_keys\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"installation_keys\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.tunable_setting_history",
+    "label": "Create table \"tunable_setting_history\"",
+    "summary": "Creates table \"tunable_setting_history\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "tunable_setting_history"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"tunable_setting_history\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_setting_history\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"tunable_setting_history\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"tunable_setting_history\"",
+        "sql": "CREATE TABLE \"public\".\"tunable_setting_history\" (\n  \"action\" character varying(16) NOT NULL,\n  \"actor_user_id\" text,\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"id\" text NOT NULL,\n  \"key\" character varying(128) NOT NULL,\n  \"new_value\" text,\n  \"old_value\" text,\n  \"reason\" character varying(500) NOT NULL,\n  \"version\" int4 NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"tunable_setting_history\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_setting_history\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"tunable_setting_history\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.tunable_settings",
+    "label": "Create table \"tunable_settings\"",
+    "summary": "Creates table \"tunable_settings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "tunable_settings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"tunable_settings\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_settings\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"tunable_settings\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"tunable_settings\"",
+        "sql": "CREATE TABLE \"public\".\"tunable_settings\" (\n  \"default_hash\" character varying(64),\n  \"id\" text NOT NULL,\n  \"key\" character varying(128) NOT NULL,\n  \"updated_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"updated_by_user_id\" text,\n  \"value\" text NOT NULL,\n  \"version\" int4 DEFAULT 1 NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"tunable_settings\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_settings\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"tunable_settings\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "index.fix_requests.fix_requests_incident_id_key",
+    "label": "Create index \"fix_requests_incident_id_key\" on \"fix_requests\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "fix_requests_incident_id_key",
+        "table": "fix_requests"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"fix_requests_incident_id_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"fix_requests_incident_id_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"fix_requests_incident_id_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"fix_requests_incident_id_key\"",
+        "sql": "CREATE UNIQUE INDEX \"fix_requests_incident_id_key\" ON \"public\".\"fix_requests\" (\"incident_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"fix_requests_incident_id_key\" exists on \"fix_requests\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"fix_requests_incident_id_key\"",
+          "i",
+          "I",
+          "\"public\".\"fix_requests\"",
+          "btree",
+          "[\"incident_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.fix_requests.fix_requests_state_created_at_idx",
+    "label": "Create index \"fix_requests_state_created_at_idx\" on \"fix_requests\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "fix_requests_state_created_at_idx",
+        "table": "fix_requests"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"fix_requests_state_created_at_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"fix_requests_state_created_at_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"fix_requests_state_created_at_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"fix_requests_state_created_at_idx\"",
+        "sql": "CREATE INDEX \"fix_requests_state_created_at_idx\" ON \"public\".\"fix_requests\" (\"state\", \"created_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"fix_requests_state_created_at_idx\" exists on \"fix_requests\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"fix_requests_state_created_at_idx\"",
+          "i",
+          "I",
+          "\"public\".\"fix_requests\"",
+          "btree",
+          "[\"state\",\"created_at\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.incident_audit.incident_audit_action_at_idx",
+    "label": "Create index \"incident_audit_action_at_idx\" on \"incident_audit\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "incident_audit_action_at_idx",
+        "table": "incident_audit"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"incident_audit_action_at_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_audit_action_at_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"incident_audit_action_at_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"incident_audit_action_at_idx\"",
+        "sql": "CREATE INDEX \"incident_audit_action_at_idx\" ON \"public\".\"incident_audit\" (\"action\", \"at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"incident_audit_action_at_idx\" exists on \"incident_audit\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"incident_audit_action_at_idx\"",
+          "i",
+          "I",
+          "\"public\".\"incident_audit\"",
+          "btree",
+          "[\"action\",\"at\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.incident_audit.incident_audit_actor_id_idx",
+    "label": "Create index \"incident_audit_actor_id_idx\" on \"incident_audit\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "incident_audit_actor_id_idx",
+        "table": "incident_audit"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"incident_audit_actor_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_audit_actor_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"incident_audit_actor_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"incident_audit_actor_id_idx\"",
+        "sql": "CREATE INDEX \"incident_audit_actor_id_idx\" ON \"public\".\"incident_audit\" (\"actor_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"incident_audit_actor_id_idx\" exists on \"incident_audit\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"incident_audit_actor_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"incident_audit\"",
+          "btree",
+          "[\"actor_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.incident_audit.incident_audit_at_idx",
+    "label": "Create index \"incident_audit_at_idx\" on \"incident_audit\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "incident_audit_at_idx",
+        "table": "incident_audit"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"incident_audit_at_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_audit_at_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"incident_audit_at_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"incident_audit_at_idx\"",
+        "sql": "CREATE INDEX \"incident_audit_at_idx\" ON \"public\".\"incident_audit\" (\"at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"incident_audit_at_idx\" exists on \"incident_audit\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"incident_audit_at_idx\"",
+          "i",
+          "I",
+          "\"public\".\"incident_audit\"",
+          "btree",
+          "[\"at\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.incident_counters.incident_counters_day_fingerprint_outcome_key",
+    "label": "Create index \"incident_counters_day_fingerprint_outcome_key\" on \"incident_counters\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "incident_counters_day_fingerprint_outcome_key",
+        "table": "incident_counters"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"incident_counters_day_fingerprint_outcome_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_counters_day_fingerprint_outcome_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"incident_counters_day_fingerprint_outcome_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"incident_counters_day_fingerprint_outcome_key\"",
+        "sql": "CREATE UNIQUE INDEX \"incident_counters_day_fingerprint_outcome_key\" ON \"public\".\"incident_counters\" (\"day\", \"fingerprint\", \"outcome\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"incident_counters_day_fingerprint_outcome_key\" exists on \"incident_counters\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"incident_counters_day_fingerprint_outcome_key\"",
+          "i",
+          "I",
+          "\"public\".\"incident_counters\"",
+          "btree",
+          "[\"day\",\"fingerprint\",\"outcome\"]",
+          "[0,0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.incident_events.incident_events_expires_at_idx",
+    "label": "Create index \"incident_events_expires_at_idx\" on \"incident_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "incident_events_expires_at_idx",
+        "table": "incident_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"incident_events_expires_at_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_events_expires_at_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"incident_events_expires_at_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"incident_events_expires_at_idx\"",
+        "sql": "CREATE INDEX \"incident_events_expires_at_idx\" ON \"public\".\"incident_events\" (\"expires_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"incident_events_expires_at_idx\" exists on \"incident_events\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"incident_events_expires_at_idx\"",
+          "i",
+          "I",
+          "\"public\".\"incident_events\"",
+          "btree",
+          "[\"expires_at\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.incident_events.incident_events_grouped_at_received_at_idx",
+    "label": "Create index \"incident_events_grouped_at_received_at_idx\" on \"incident_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "incident_events_grouped_at_received_at_idx",
+        "table": "incident_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"incident_events_grouped_at_received_at_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_events_grouped_at_received_at_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"incident_events_grouped_at_received_at_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"incident_events_grouped_at_received_at_idx\"",
+        "sql": "CREATE INDEX \"incident_events_grouped_at_received_at_idx\" ON \"public\".\"incident_events\" (\"grouped_at\", \"received_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"incident_events_grouped_at_received_at_idx\" exists on \"incident_events\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"incident_events_grouped_at_received_at_idx\"",
+          "i",
+          "I",
+          "\"public\".\"incident_events\"",
+          "btree",
+          "[\"grouped_at\",\"received_at\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.incident_events.incident_events_incident_id_idx",
+    "label": "Create index \"incident_events_incident_id_idx\" on \"incident_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "incident_events_incident_id_idx",
+        "table": "incident_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"incident_events_incident_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_events_incident_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"incident_events_incident_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"incident_events_incident_id_idx\"",
+        "sql": "CREATE INDEX \"incident_events_incident_id_idx\" ON \"public\".\"incident_events\" (\"incident_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"incident_events_incident_id_idx\" exists on \"incident_events\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"incident_events_incident_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"incident_events\"",
+          "btree",
+          "[\"incident_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.incident_events.incident_events_trust_status_received_at_idx",
+    "label": "Create index \"incident_events_trust_status_received_at_idx\" on \"incident_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "incident_events_trust_status_received_at_idx",
+        "table": "incident_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"incident_events_trust_status_received_at_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_events_trust_status_received_at_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"incident_events_trust_status_received_at_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"incident_events_trust_status_received_at_idx\"",
+        "sql": "CREATE INDEX \"incident_events_trust_status_received_at_idx\" ON \"public\".\"incident_events\" (\"trust_status\", \"received_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"incident_events_trust_status_received_at_idx\" exists on \"incident_events\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"incident_events_trust_status_received_at_idx\"",
+          "i",
+          "I",
+          "\"public\".\"incident_events\"",
+          "btree",
+          "[\"trust_status\",\"received_at\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.incident_events.incident_events_user_id_received_at_idx",
+    "label": "Create index \"incident_events_user_id_received_at_idx\" on \"incident_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "incident_events_user_id_received_at_idx",
+        "table": "incident_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"incident_events_user_id_received_at_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incident_events_user_id_received_at_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"incident_events_user_id_received_at_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"incident_events_user_id_received_at_idx\"",
+        "sql": "CREATE INDEX \"incident_events_user_id_received_at_idx\" ON \"public\".\"incident_events\" (\"user_id\", \"received_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"incident_events_user_id_received_at_idx\" exists on \"incident_events\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"incident_events_user_id_received_at_idx\"",
+          "i",
+          "I",
+          "\"public\".\"incident_events\"",
+          "btree",
+          "[\"user_id\",\"received_at\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.incidents.incidents_fingerprint_component_version_key",
+    "label": "Create index \"incidents_fingerprint_component_version_key\" on \"incidents\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "incidents_fingerprint_component_version_key",
+        "table": "incidents"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"incidents_fingerprint_component_version_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incidents_fingerprint_component_version_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"incidents_fingerprint_component_version_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"incidents_fingerprint_component_version_key\"",
+        "sql": "CREATE UNIQUE INDEX \"incidents_fingerprint_component_version_key\" ON \"public\".\"incidents\" (\"fingerprint\", \"component\", \"version\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"incidents_fingerprint_component_version_key\" exists on \"incidents\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"incidents_fingerprint_component_version_key\"",
+          "i",
+          "I",
+          "\"public\".\"incidents\"",
+          "btree",
+          "[\"fingerprint\",\"component\",\"version\"]",
+          "[0,0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.incidents.incidents_last_seen_at_idx",
+    "label": "Create index \"incidents_last_seen_at_idx\" on \"incidents\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "incidents_last_seen_at_idx",
+        "table": "incidents"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"incidents_last_seen_at_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incidents_last_seen_at_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"incidents_last_seen_at_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"incidents_last_seen_at_idx\"",
+        "sql": "CREATE INDEX \"incidents_last_seen_at_idx\" ON \"public\".\"incidents\" (\"last_seen_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"incidents_last_seen_at_idx\" exists on \"incidents\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"incidents_last_seen_at_idx\"",
+          "i",
+          "I",
+          "\"public\".\"incidents\"",
+          "btree",
+          "[\"last_seen_at\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.incidents.incidents_state_last_seen_at_idx",
+    "label": "Create index \"incidents_state_last_seen_at_idx\" on \"incidents\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "incidents_state_last_seen_at_idx",
+        "table": "incidents"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"incidents_state_last_seen_at_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"incidents_state_last_seen_at_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"incidents_state_last_seen_at_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"incidents_state_last_seen_at_idx\"",
+        "sql": "CREATE INDEX \"incidents_state_last_seen_at_idx\" ON \"public\".\"incidents\" (\"state\", \"last_seen_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"incidents_state_last_seen_at_idx\" exists on \"incidents\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"incidents_state_last_seen_at_idx\"",
+          "i",
+          "I",
+          "\"public\".\"incidents\"",
+          "btree",
+          "[\"state\",\"last_seen_at\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.installation_keys.installation_keys_public_key_key",
+    "label": "Create index \"installation_keys_public_key_key\" on \"installation_keys\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "installation_keys_public_key_key",
+        "table": "installation_keys"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"installation_keys_public_key_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"installation_keys_public_key_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"installation_keys_public_key_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"installation_keys_public_key_key\"",
+        "sql": "CREATE UNIQUE INDEX \"installation_keys_public_key_key\" ON \"public\".\"installation_keys\" (\"public_key\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"installation_keys_public_key_key\" exists on \"installation_keys\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"installation_keys_public_key_key\"",
+          "i",
+          "I",
+          "\"public\".\"installation_keys\"",
+          "btree",
+          "[\"public_key\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.installation_keys.installation_keys_rotated_from_id_key",
+    "label": "Create index \"installation_keys_rotated_from_id_key\" on \"installation_keys\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "installation_keys_rotated_from_id_key",
+        "table": "installation_keys"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"installation_keys_rotated_from_id_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"installation_keys_rotated_from_id_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"installation_keys_rotated_from_id_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"installation_keys_rotated_from_id_key\"",
+        "sql": "CREATE UNIQUE INDEX \"installation_keys_rotated_from_id_key\" ON \"public\".\"installation_keys\" (\"rotated_from_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"installation_keys_rotated_from_id_key\" exists on \"installation_keys\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"installation_keys_rotated_from_id_key\"",
+          "i",
+          "I",
+          "\"public\".\"installation_keys\"",
+          "btree",
+          "[\"rotated_from_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.installation_keys.installation_keys_user_id_installation_id_idx",
+    "label": "Create index \"installation_keys_user_id_installation_id_idx\" on \"installation_keys\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "installation_keys_user_id_installation_id_idx",
+        "table": "installation_keys"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"installation_keys_user_id_installation_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"installation_keys_user_id_installation_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"installation_keys_user_id_installation_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"installation_keys_user_id_installation_id_idx\"",
+        "sql": "CREATE INDEX \"installation_keys_user_id_installation_id_idx\" ON \"public\".\"installation_keys\" (\"user_id\", \"installation_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"installation_keys_user_id_installation_id_idx\" exists on \"installation_keys\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"installation_keys_user_id_installation_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"installation_keys\"",
+          "btree",
+          "[\"user_id\",\"installation_id\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.installation_keys.installation_keys_user_id_status_idx",
+    "label": "Create index \"installation_keys_user_id_status_idx\" on \"installation_keys\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "installation_keys_user_id_status_idx",
+        "table": "installation_keys"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"installation_keys_user_id_status_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"installation_keys_user_id_status_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"installation_keys_user_id_status_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"installation_keys_user_id_status_idx\"",
+        "sql": "CREATE INDEX \"installation_keys_user_id_status_idx\" ON \"public\".\"installation_keys\" (\"user_id\", \"status\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"installation_keys_user_id_status_idx\" exists on \"installation_keys\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"installation_keys_user_id_status_idx\"",
+          "i",
+          "I",
+          "\"public\".\"installation_keys\"",
+          "btree",
+          "[\"user_id\",\"status\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.tunable_setting_history.tunable_setting_history_actor_user_id_idx",
+    "label": "Create index \"tunable_setting_history_actor_user_id_idx\" on \"tunable_setting_history\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "tunable_setting_history_actor_user_id_idx",
+        "table": "tunable_setting_history"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"tunable_setting_history_actor_user_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_setting_history_actor_user_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"tunable_setting_history_actor_user_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"tunable_setting_history_actor_user_id_idx\"",
+        "sql": "CREATE INDEX \"tunable_setting_history_actor_user_id_idx\" ON \"public\".\"tunable_setting_history\" (\"actor_user_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"tunable_setting_history_actor_user_id_idx\" exists on \"tunable_setting_history\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_setting_history_actor_user_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"tunable_setting_history\"",
+          "btree",
+          "[\"actor_user_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.tunable_setting_history.tunable_setting_history_key_created_at_idx",
+    "label": "Create index \"tunable_setting_history_key_created_at_idx\" on \"tunable_setting_history\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "tunable_setting_history_key_created_at_idx",
+        "table": "tunable_setting_history"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"tunable_setting_history_key_created_at_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_setting_history_key_created_at_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"tunable_setting_history_key_created_at_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"tunable_setting_history_key_created_at_idx\"",
+        "sql": "CREATE INDEX \"tunable_setting_history_key_created_at_idx\" ON \"public\".\"tunable_setting_history\" (\"key\", \"created_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"tunable_setting_history_key_created_at_idx\" exists on \"tunable_setting_history\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_setting_history_key_created_at_idx\"",
+          "i",
+          "I",
+          "\"public\".\"tunable_setting_history\"",
+          "btree",
+          "[\"key\",\"created_at\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.tunable_settings.tunable_settings_key_key",
+    "label": "Create index \"tunable_settings_key_key\" on \"tunable_settings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "tunable_settings_key_key",
+        "table": "tunable_settings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"tunable_settings_key_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_settings_key_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"tunable_settings_key_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"tunable_settings_key_key\"",
+        "sql": "CREATE UNIQUE INDEX \"tunable_settings_key_key\" ON \"public\".\"tunable_settings\" (\"key\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"tunable_settings_key_key\" exists on \"tunable_settings\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_settings_key_key\"",
+          "i",
+          "I",
+          "\"public\".\"tunable_settings\"",
+          "btree",
+          "[\"key\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.fix_requests.fix_requests_incident_id_fkey",
+    "label": "Add foreign key \"fix_requests_incident_id_fkey\" on \"fix_requests\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "fix_requests_incident_id_fkey",
+        "table": "fix_requests"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"fix_requests_incident_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "fix_requests_incident_id_fkey",
+          "public",
+          "\"public\".\"fix_requests\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"fix_requests_incident_id_fkey\" on \"fix_requests\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"fix_requests_incident_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"fix_requests\"\nADD CONSTRAINT \"fix_requests_incident_id_fkey\"\nFOREIGN KEY (\"incident_id\")\nREFERENCES \"public\".\"incidents\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"fix_requests_incident_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "fix_requests_incident_id_fkey",
+          "public",
+          "\"public\".\"fix_requests\"",
+          "f",
+          "[\"incident_id\"]",
+          "\"public\".\"incidents\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.incident_events.incident_events_incident_id_fkey",
+    "label": "Add foreign key \"incident_events_incident_id_fkey\" on \"incident_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "incident_events_incident_id_fkey",
+        "table": "incident_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"incident_events_incident_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "incident_events_incident_id_fkey",
+          "public",
+          "\"public\".\"incident_events\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"incident_events_incident_id_fkey\" on \"incident_events\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"incident_events_incident_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"incident_events\"\nADD CONSTRAINT \"incident_events_incident_id_fkey\"\nFOREIGN KEY (\"incident_id\")\nREFERENCES \"public\".\"incidents\" (\"id\")\nON DELETE SET NULL\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"incident_events_incident_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "incident_events_incident_id_fkey",
+          "public",
+          "\"public\".\"incident_events\"",
+          "f",
+          "[\"incident_id\"]",
+          "\"public\".\"incidents\"",
+          "[\"id\"]",
+          "n",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.installation_keys.installation_keys_rotated_from_id_fkey",
+    "label": "Add foreign key \"installation_keys_rotated_from_id_fkey\" on \"installation_keys\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "installation_keys_rotated_from_id_fkey",
+        "table": "installation_keys"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"installation_keys_rotated_from_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "installation_keys_rotated_from_id_fkey",
+          "public",
+          "\"public\".\"installation_keys\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"installation_keys_rotated_from_id_fkey\" on \"installation_keys\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"installation_keys_rotated_from_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"installation_keys\"\nADD CONSTRAINT \"installation_keys_rotated_from_id_fkey\"\nFOREIGN KEY (\"rotated_from_id\")\nREFERENCES \"public\".\"installation_keys\" (\"id\")\nON DELETE SET NULL\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"installation_keys_rotated_from_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "installation_keys_rotated_from_id_fkey",
+          "public",
+          "\"public\".\"installation_keys\"",
+          "f",
+          "[\"rotated_from_id\"]",
+          "\"public\".\"installation_keys\"",
+          "[\"id\"]",
+          "n",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "function incident_audit_append_only()",
+    "label": "Create function incident_audit_append_only()",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [
+      {
+        "description": "not there yet",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname = 'incident_audit_append_only')"
+      }
+    ],
+    "execute": [
+      {
+        "description": "create it",
+        "sql": "CREATE OR REPLACE FUNCTION public.incident_audit_append_only()\n RETURNS trigger\n LANGUAGE plpgsql\nAS $function$\nBEGIN\n    IF TG_OP = 'UPDATE' THEN\n        IF NEW.\"actor_id\" IS NULL\n           AND NEW.\"id\" = OLD.\"id\"\n           AND NEW.\"action\" = OLD.\"action\"\n           AND NEW.\"target\" = OLD.\"target\"\n           AND NEW.\"at\" = OLD.\"at\"\n           AND NEW.\"before\" IS NOT DISTINCT FROM OLD.\"before\"\n           AND NEW.\"after\" IS NOT DISTINCT FROM OLD.\"after\"\n           AND NEW.\"reason\" IS NOT DISTINCT FROM OLD.\"reason\" THEN\n            RETURN NEW;\n        END IF;\n    END IF;\n    RAISE EXCEPTION 'incident_audit is append-only';\nEND;\n$function$\n"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "now there",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pg_proc WHERE pronamespace = 'public'::regnamespace AND proname = 'incident_audit_append_only')"
+      }
+    ]
+  },
+  {
+    "id": "fix_requests_one_claimed_idx",
+    "label": "Create index \"fix_requests_one_claimed_idx\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [
+      {
+        "description": "not there yet",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'fix_requests_one_claimed_idx')"
+      }
+    ],
+    "execute": [
+      {
+        "description": "create it",
+        "sql": "CREATE UNIQUE INDEX fix_requests_one_claimed_idx ON fix_requests USING btree (state) WHERE (state = 'CLAIMED'::\"FixRequestState\")"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "now there",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pg_indexes WHERE schemaname = 'public' AND indexname = 'fix_requests_one_claimed_idx')"
+      }
+    ]
+  },
+  {
+    "id": "trigger incident_audit_append_only_row",
+    "label": "Create trigger incident_audit_append_only_row",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [
+      {
+        "description": "not there yet",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'incident_audit_append_only_row' AND NOT tgisinternal)"
+      }
+    ],
+    "execute": [
+      {
+        "description": "create it",
+        "sql": "CREATE TRIGGER incident_audit_append_only_row BEFORE DELETE OR UPDATE ON public.incident_audit FOR EACH ROW EXECUTE FUNCTION incident_audit_append_only()"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "now there",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'incident_audit_append_only_row' AND NOT tgisinternal)"
+      }
+    ]
+  },
+  {
+    "id": "trigger incident_audit_append_only_truncate",
+    "label": "Create trigger incident_audit_append_only_truncate",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [
+      {
+        "description": "not there yet",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'incident_audit_append_only_truncate' AND NOT tgisinternal)"
+      }
+    ],
+    "execute": [
+      {
+        "description": "create it",
+        "sql": "CREATE TRIGGER incident_audit_append_only_truncate BEFORE TRUNCATE ON public.incident_audit FOR EACH STATEMENT EXECUTE FUNCTION incident_audit_append_only()"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "now there",
+        "sql": "SELECT EXISTS (SELECT 1 FROM pg_trigger WHERE tgname = 'incident_audit_append_only_truncate' AND NOT tgisinternal)"
+      }
+    ]
+  }
+]

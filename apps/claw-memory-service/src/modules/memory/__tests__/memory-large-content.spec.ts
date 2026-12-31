@@ -1,12 +1,12 @@
 import { type Mock, vi } from 'vitest';
 import {
-  type MemoryRecord,
   MemoryRetention,
   MemoryScope,
   MemorySensitivity,
   MemorySource,
   MemoryType,
 } from '../../../generated/prisma';
+import type { MemoryRecord } from '../../../infrastructure/database/prisma/visible-columns.types';
 import { MemoryService } from '../services/memory.service';
 import { type MemoryRepository } from '../repositories/memory.repository';
 import { type MemoryEmbeddingManager } from '../managers/memory-embedding.manager';

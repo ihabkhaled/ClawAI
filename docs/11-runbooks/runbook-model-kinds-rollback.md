@@ -3,6 +3,9 @@
 **When:** connector-service is put back to an image from before 2026-12-24 (the release that added the model kinds `IMAGE`, `VIDEO`,
 `TRANSCRIPTION` and `DECISION`), and a model sync ran on the newer release.
 
+This SQL file is only for a database that Prisma 8 has not signed. Do not run it on a signed one
+([Prisma 8 runbook](runbook-prisma-8-migration.md#going-back)).
+
 **What you see:** the model lists fail, and the service log says `Value 'IMAGE' not found in enum 'ModelKind'`. The deployer prints
 `THE OLDER IMAGE CANNOT READ the rows` with the file's name. It never runs the file.
 

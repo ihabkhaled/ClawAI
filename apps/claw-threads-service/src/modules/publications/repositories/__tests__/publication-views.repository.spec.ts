@@ -1,4 +1,5 @@
 import { PublicationViewsRepository } from '../publication-views.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const WINDOW = new Date('2026-10-07T10:00:00.000Z');
 
@@ -27,7 +28,7 @@ function build(overrides: { repeat?: boolean; newReader?: boolean; found?: boole
     ...tx,
     $transaction: vi.fn(async (run: (client: typeof tx) => unknown) => run(tx)),
   };
-  return { tx, repository: new PublicationViewsRepository(prisma as never) };
+  return { tx, repository: new PublicationViewsRepository(prismaDouble(prisma)) };
 }
 
 const input = { slug: 'slug', viewerHash: 'v'.repeat(64), readerHash: null, windowStart: WINDOW };

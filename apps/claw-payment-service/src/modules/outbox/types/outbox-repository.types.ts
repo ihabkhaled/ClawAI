@@ -1,4 +1,4 @@
-import type { Prisma } from '../../../generated/prisma';
+import type { OutboxEventCreateInput } from '../../../generated/prisma';
 
 // One outbox row. `eventId` is the envelope id the consumer's inbox
 // de-duplicates on, so it must be generated once and never regenerated on a
@@ -8,5 +8,5 @@ export type EnqueueOutboxData = {
   eventId: string;
   aggregateType: string;
   aggregateId: string;
-  payloadJson: Prisma.InputJsonValue;
+  payloadJson: OutboxEventCreateInput['payloadJson'];
 };

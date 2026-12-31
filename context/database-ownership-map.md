@@ -11,7 +11,7 @@ and `mongodb` containers).
 ## Store types
 
 - **16 PostgreSQL instances** (one per Postgres-backed service, pgvector-capable)
-  via **Prisma 7.8**.
+  via **Prisma 8** (`prisma/contract.prisma` per service).
 - **1 MongoDB** serving three services (audit, client-logs, server-logs) via
   **Mongoose**.
 - **1 more MongoDB, `mongo-security-watchdog`**, owned only by `security-watchdog` (plain `mongodb` driver, own
@@ -59,9 +59,9 @@ compose files).
 Run inside the owning service directory:
 
 ```bash
-npm run migrate:dev      # prisma migrate dev --name <name>  (authoring)
-npm run migrate          # prisma migrate deploy             (entrypoint)
-npm run prisma:generate  # prisma generate
+npm run migrate:dev -- --name <name>  # plan from contract.prisma (authoring)
+npm run migrate                       # apply (entrypoint)
+npm run prisma:generate               # emit src/generated/prisma
 ```
 
 A schema change requires a **container rebuild** — the migration runs in the

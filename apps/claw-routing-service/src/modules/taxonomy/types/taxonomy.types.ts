@@ -6,7 +6,7 @@ export type TaxonomyRoleRecord = {
   displayName: string;
   industryKey: string;
   domainKey: DomainTag;
-  capabilities: string[];
+  capabilities: readonly string[];
   privacyDefault: PrivacyClass;
   createdAt: Date;
   updatedAt: Date;

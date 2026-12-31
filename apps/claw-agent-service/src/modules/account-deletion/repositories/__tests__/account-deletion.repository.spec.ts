@@ -1,5 +1,6 @@
 import { ACCOUNT_DELETION_BATCH_SIZE } from '../../constants/account-deletion.constants';
 import { AccountDeletionRepository } from '../account-deletion.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 type Row = { id: string; listingId?: string };
 type Table = {
@@ -57,7 +58,7 @@ function build(seed: Partial<Record<(typeof NAMES)[number], Row[]>> = {}) {
     (typeof NAMES)[number],
     Table
   >;
-  return { tables, repository: new AccountDeletionRepository(tables as never) };
+  return { tables, repository: new AccountDeletionRepository(prismaDouble(tables)) };
 }
 
 describe('Agent AccountDeletionRepository', () => {
