@@ -33,7 +33,7 @@ export default defineConfig({
     // Nest reads decorator metadata through reflect-metadata's global shim.
     // Loading it here rather than relying on some import pulling it in first is
     // what the old Jest setupFiles entry was for.
-    setupFiles: ['reflect-metadata'],
+    setupFiles: ['reflect-metadata', '../../tools/vitest/spec-database.file.mjs'],
     // What AppConfig requires; nothing here is reached by a unit test.
     env: {
       FILE_GENERATION_DATABASE_URL: 'postgresql://unit.invalid/tests',

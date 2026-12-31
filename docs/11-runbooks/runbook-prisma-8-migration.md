@@ -146,7 +146,7 @@ never-NULL lists with an empty default); four parallel starts are safe; a role w
 migration and an unknown database are each refused. Evidence:
 [2026-12-31-prisma-8-migration](../qa-evidence/2026-12-31-prisma-8-migration.md).
 
-The rewritten repositories run their real SQL in CI, on a database of their own per suite. Writing those specs found
+The rewritten repositories run their real SQL in CI, on a fresh database per spec file. Writing those specs found
 one serious bug, now fixed: file-service passed an option Prisma 8 refuses, so every upload would have failed.
 
 Default data was compared row by row and nothing is missing: see
