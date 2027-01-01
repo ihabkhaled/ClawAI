@@ -1,3 +1,4 @@
+import { isUniqueViolation } from '@claw/shared-utilities';
 import {
   BadGatewayException,
   BadRequestException,
@@ -13,7 +14,6 @@ import { HistoryRepository } from '../../history/repositories/history.repository
 import { LivePolicyService } from '../../policy/services/live-policy.service';
 import { EnhanceModelClient } from '../clients/enhance-model.client';
 import { ModelRateClient } from '../clients/model-rate.client';
-import { UNIQUE_VIOLATION } from '../constants/enhance.constants';
 import { type EnhanceBody, idempotencyKeySchema } from '../dto/enhance.dto';
 import { EnhanceRepository } from '../repositories/enhance.repository';
 import type {
@@ -141,7 +141,7 @@ export class EnhanceService {
       });
       return this.toResult(saved, false);
     } catch (error) {
-      if ((error as { code?: string }).code !== UNIQUE_VIOLATION) throw error;
+      if (!isUniqueViolation(error)) throw error;
       const winner = await this.repository.findByRequestId(requestId);
       if (winner === null) throw error;
       return this.replay(winner, event.id);

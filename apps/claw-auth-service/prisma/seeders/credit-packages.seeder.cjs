@@ -48,45 +48,39 @@ function creditForPrice(priceMinor) {
 // NULL once retired, emulating a partial unique index. findUnique-then-create
 // keeps this seeder from ever writing a SECOND active version, and keeps it
 // from touching a version an operator has since published by hand.
-async function ensureActiveVersion(prisma, pkg, priceMinor) {
-  const existing = await prisma.creditPackageVersion.findUnique({
-    where: { activeKey: pkg.id },
-  });
+async function ensureActiveVersion(db, pkg, priceMinor) {
+  const existing = await db.orm.public.CreditPackageVersion.where({ activeKey: pkg.id }).first();
   if (existing) {
     return { created: false };
   }
-  await prisma.creditPackageVersion.create({
-    data: {
-      packageId: pkg.id,
-      priceMinor,
-      currency: 'USD',
-      creditMicroUsd: creditForPrice(priceMinor),
-      version: 1,
-      isActive: true,
-      activeKey: pkg.id,
-    },
+  await db.orm.public.CreditPackageVersion.create({
+    packageId: pkg.id,
+    priceMinor,
+    currency: 'USD',
+    creditMicroUsd: creditForPrice(priceMinor),
+    version: 1,
+    isActive: true,
+    activeKey: pkg.id,
   });
   return { created: true };
 }
 
-async function run(prisma) {
+async function run(db) {
   const report = { createdPackages: [], createdVersions: [], preserved: [] };
 
   for (const definition of PACKAGES) {
-    const existing = await prisma.creditPackage.findUnique({ where: { slug: definition.slug } });
+    const existing = await db.orm.public.CreditPackage.where({ slug: definition.slug }).first();
     let pkg = existing;
     if (!pkg) {
-      pkg = await prisma.creditPackage.create({
-        data: {
-          slug: definition.slug,
-          displayOrder: definition.displayOrder,
-          isActive: true,
-        },
+      pkg = await db.orm.public.CreditPackage.create({
+        slug: definition.slug,
+        displayOrder: definition.displayOrder,
+        isActive: true,
       });
       report.createdPackages.push(definition.slug);
     }
 
-    const version = await ensureActiveVersion(prisma, pkg, definition.priceMinor);
+    const version = await ensureActiveVersion(db, pkg, definition.priceMinor);
     if (version.created) {
       report.createdVersions.push(definition.slug);
       console.warn(

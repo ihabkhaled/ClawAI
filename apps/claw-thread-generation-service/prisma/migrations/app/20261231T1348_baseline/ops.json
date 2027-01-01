@@ -1,0 +1,2054 @@
+[
+  {
+    "id": "schema.public",
+    "label": "Create schema \"public\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Create schema \"public\"",
+        "sql": "CREATE SCHEMA IF NOT EXISTS \"public\"",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.ThreadGenerationStage",
+    "label": "Create enum type \"ThreadGenerationStage\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "ThreadGenerationStage"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"ThreadGenerationStage\"",
+        "sql": "CREATE TYPE \"public\".\"ThreadGenerationStage\" AS ENUM ('SNAPSHOT', 'RESEARCH', 'AUTHOR_DRAFTS', 'CONSENSUS', 'JUDGE', 'CRITIC', 'REVISION', 'READY_FOR_REVIEW')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.ThreadGenerationStatus",
+    "label": "Create enum type \"ThreadGenerationStatus\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "ThreadGenerationStatus"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"ThreadGenerationStatus\"",
+        "sql": "CREATE TYPE \"public\".\"ThreadGenerationStatus\" AS ENUM ('QUEUED', 'RUNNING', 'WAITING_FOR_REVIEW', 'COMPLETED', 'FAILED', 'CANCELLED')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "table.thread_deleted_accounts",
+    "label": "Create table \"thread_deleted_accounts\"",
+    "summary": "Creates table \"thread_deleted_accounts\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "thread_deleted_accounts"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"thread_deleted_accounts\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"thread_deleted_accounts\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"thread_deleted_accounts\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"thread_deleted_accounts\"",
+        "sql": "CREATE TABLE \"public\".\"thread_deleted_accounts\" (\n  \"account_hash\" text NOT NULL,\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"deleted_at\" timestamp(3) NOT NULL,\n  \"event_id\" text NOT NULL,\n  PRIMARY KEY (\"account_hash\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"thread_deleted_accounts\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"thread_deleted_accounts\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"thread_deleted_accounts\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.thread_generation_attempts",
+    "label": "Create table \"thread_generation_attempts\"",
+    "summary": "Creates table \"thread_generation_attempts\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "thread_generation_attempts"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"thread_generation_attempts\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_attempts\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"thread_generation_attempts\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"thread_generation_attempts\"",
+        "sql": "CREATE TABLE \"public\".\"thread_generation_attempts\" (\n  \"attempt\" int4 NOT NULL,\n  \"finished_at\" timestamp(3),\n  \"heartbeat_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"id\" text NOT NULL,\n  \"job_id\" text NOT NULL,\n  \"outcome\" text,\n  \"safe_error_code\" text,\n  \"started_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"worker_id\" text NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"thread_generation_attempts\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_attempts\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"thread_generation_attempts\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.thread_generation_checkpoints",
+    "label": "Create table \"thread_generation_checkpoints\"",
+    "summary": "Creates table \"thread_generation_checkpoints\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "thread_generation_checkpoints"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"thread_generation_checkpoints\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_checkpoints\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"thread_generation_checkpoints\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"thread_generation_checkpoints\"",
+        "sql": "CREATE TABLE \"public\".\"thread_generation_checkpoints\" (\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"data\" jsonb NOT NULL,\n  \"data_hash\" text NOT NULL,\n  \"id\" text NOT NULL,\n  \"job_id\" text NOT NULL,\n  \"round\" int4 DEFAULT 0 NOT NULL,\n  \"stage\" \"ThreadGenerationStage\" NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"thread_generation_checkpoints\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_checkpoints\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"thread_generation_checkpoints\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.thread_generation_jobs",
+    "label": "Create table \"thread_generation_jobs\"",
+    "summary": "Creates table \"thread_generation_jobs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "thread_generation_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"thread_generation_jobs\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_jobs\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"thread_generation_jobs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"thread_generation_jobs\"",
+        "sql": "CREATE TABLE \"public\".\"thread_generation_jobs\" (\n  \"attempt_count\" int4 DEFAULT 0 NOT NULL,\n  \"budget_close_attempts\" int4 DEFAULT 0 NOT NULL,\n  \"budget_close_next_at\" timestamp(3),\n  \"budget_close_status\" text,\n  \"budget_closed_at\" timestamp(3),\n  \"budget_id\" text NOT NULL,\n  \"cancel_requested_at\" timestamp(3),\n  \"completed_at\" timestamp(3),\n  \"correlation_id\" text NOT NULL,\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"dispatch_lease_expires_at\" timestamp(3),\n  \"evidence_bundle\" jsonb,\n  \"evidence_bundle_hash\" text,\n  \"evidence_version\" int4,\n  \"failure_reported_at\" timestamp(3),\n  \"failure_summary\" character varying(400),\n  \"id\" text NOT NULL,\n  \"idempotency_key\" text NOT NULL,\n  \"lease_expires_at\" timestamp(3),\n  \"lease_owner\" text,\n  \"next_attempt_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"owner_id\" text NOT NULL,\n  \"public_intent_at\" timestamp(3) NOT NULL,\n  \"public_intent_version\" text NOT NULL,\n  \"request\" jsonb NOT NULL,\n  \"retried_from_job_id\" text,\n  \"round\" int4 DEFAULT 0 NOT NULL,\n  \"safe_error_code\" text,\n  \"source_snapshot\" jsonb NOT NULL,\n  \"source_snapshot_hash\" text NOT NULL,\n  \"source_thread_id\" text NOT NULL,\n  \"spend_cap_micro_usd\" int8 NOT NULL,\n  \"spent_micro_credits\" int8 DEFAULT '0'::int8 NOT NULL,\n  \"stage\" \"ThreadGenerationStage\" DEFAULT 'SNAPSHOT'::\"ThreadGenerationStage\" NOT NULL,\n  \"status\" \"ThreadGenerationStatus\" DEFAULT 'QUEUED'::\"ThreadGenerationStatus\" NOT NULL,\n  \"updated_at\" timestamp(3) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"thread_generation_jobs\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_jobs\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"thread_generation_jobs\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.thread_generation_steps",
+    "label": "Create table \"thread_generation_steps\"",
+    "summary": "Creates table \"thread_generation_steps\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "thread_generation_steps"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"thread_generation_steps\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_steps\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"thread_generation_steps\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"thread_generation_steps\"",
+        "sql": "CREATE TABLE \"public\".\"thread_generation_steps\" (\n  \"at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"code\" text,\n  \"duration_ms\" int4,\n  \"excerpt\" character varying(1200),\n  \"http_status\" int4,\n  \"id\" text NOT NULL,\n  \"input_tokens\" int4,\n  \"job_id\" text NOT NULL,\n  \"model\" text,\n  \"outcome\" text NOT NULL,\n  \"output_tokens\" int4,\n  \"provider\" text,\n  \"role_id\" text,\n  \"role_kind\" text NOT NULL,\n  \"round\" int4 DEFAULT 0 NOT NULL,\n  \"seq\" int4 NOT NULL,\n  \"stage\" text NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"thread_generation_steps\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_steps\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"thread_generation_steps\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.thread_generation_worker_slots",
+    "label": "Create table \"thread_generation_worker_slots\"",
+    "summary": "Creates table \"thread_generation_worker_slots\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "thread_generation_worker_slots"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"thread_generation_worker_slots\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_worker_slots\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"thread_generation_worker_slots\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"thread_generation_worker_slots\"",
+        "sql": "CREATE TABLE \"public\".\"thread_generation_worker_slots\" (\n  \"heartbeat_at\" timestamp(3),\n  \"job_id\" text,\n  \"lease_expires_at\" timestamp(3),\n  \"slot_id\" text NOT NULL,\n  \"worker_id\" text,\n  PRIMARY KEY (\"slot_id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"thread_generation_worker_slots\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_worker_slots\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"thread_generation_worker_slots\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.thread_model_communications",
+    "label": "Create table \"thread_model_communications\"",
+    "summary": "Creates table \"thread_model_communications\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "thread_model_communications"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"thread_model_communications\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"thread_model_communications\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"thread_model_communications\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"thread_model_communications\"",
+        "sql": "CREATE TABLE \"public\".\"thread_model_communications\" (\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"evidence_bundle_hash\" text NOT NULL,\n  \"id\" text NOT NULL,\n  \"input_hash\" text NOT NULL,\n  \"job_id\" text NOT NULL,\n  \"model_key\" text NOT NULL,\n  \"output\" jsonb NOT NULL,\n  \"output_hash\" text NOT NULL,\n  \"provider_key\" text NOT NULL,\n  \"role\" text NOT NULL,\n  \"round\" int4 NOT NULL,\n  \"usage\" jsonb,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"thread_model_communications\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"thread_model_communications\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"thread_model_communications\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.thread_revision_drafts",
+    "label": "Create table \"thread_revision_drafts\"",
+    "summary": "Creates table \"thread_revision_drafts\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "thread_revision_drafts"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"thread_revision_drafts\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"thread_revision_drafts\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"thread_revision_drafts\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"thread_revision_drafts\"",
+        "sql": "CREATE TABLE \"public\".\"thread_revision_drafts\" (\n  \"content\" jsonb NOT NULL,\n  \"content_hash\" text NOT NULL,\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"id\" text NOT NULL,\n  \"job_id\" text NOT NULL,\n  \"revision\" int4 NOT NULL,\n  \"round\" int4 NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"thread_revision_drafts\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"thread_revision_drafts\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"thread_revision_drafts\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.tunable_setting_history",
+    "label": "Create table \"tunable_setting_history\"",
+    "summary": "Creates table \"tunable_setting_history\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "tunable_setting_history"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"tunable_setting_history\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_setting_history\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"tunable_setting_history\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"tunable_setting_history\"",
+        "sql": "CREATE TABLE \"public\".\"tunable_setting_history\" (\n  \"action\" character varying(16) NOT NULL,\n  \"actor_user_id\" text,\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"id\" text NOT NULL,\n  \"key\" character varying(128) NOT NULL,\n  \"new_value\" text,\n  \"old_value\" text,\n  \"reason\" character varying(500) NOT NULL,\n  \"version\" int4 NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"tunable_setting_history\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_setting_history\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"tunable_setting_history\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.tunable_settings",
+    "label": "Create table \"tunable_settings\"",
+    "summary": "Creates table \"tunable_settings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "tunable_settings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"tunable_settings\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_settings\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"tunable_settings\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"tunable_settings\"",
+        "sql": "CREATE TABLE \"public\".\"tunable_settings\" (\n  \"default_hash\" character varying(64),\n  \"id\" text NOT NULL,\n  \"key\" character varying(128) NOT NULL,\n  \"updated_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"updated_by_user_id\" text,\n  \"value\" text NOT NULL,\n  \"version\" int4 DEFAULT 1 NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"tunable_settings\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_settings\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"tunable_settings\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "index.thread_deleted_accounts.thread_deleted_accounts_event_id_key",
+    "label": "Create index \"thread_deleted_accounts_event_id_key\" on \"thread_deleted_accounts\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "thread_deleted_accounts_event_id_key",
+        "table": "thread_deleted_accounts"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"thread_deleted_accounts_event_id_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"thread_deleted_accounts_event_id_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"thread_deleted_accounts_event_id_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"thread_deleted_accounts_event_id_key\"",
+        "sql": "CREATE UNIQUE INDEX \"thread_deleted_accounts_event_id_key\" ON \"public\".\"thread_deleted_accounts\" (\"event_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"thread_deleted_accounts_event_id_key\" exists on \"thread_deleted_accounts\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"thread_deleted_accounts_event_id_key\"",
+          "i",
+          "I",
+          "\"public\".\"thread_deleted_accounts\"",
+          "btree",
+          "[\"event_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.thread_generation_attempts.thread_generation_attempts_heartbeat_at_idx",
+    "label": "Create index \"thread_generation_attempts_heartbeat_at_idx\" on \"thread_generation_attempts\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "thread_generation_attempts_heartbeat_at_idx",
+        "table": "thread_generation_attempts"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"thread_generation_attempts_heartbeat_at_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_attempts_heartbeat_at_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"thread_generation_attempts_heartbeat_at_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"thread_generation_attempts_heartbeat_at_idx\"",
+        "sql": "CREATE INDEX \"thread_generation_attempts_heartbeat_at_idx\" ON \"public\".\"thread_generation_attempts\" (\"heartbeat_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"thread_generation_attempts_heartbeat_at_idx\" exists on \"thread_generation_attempts\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_attempts_heartbeat_at_idx\"",
+          "i",
+          "I",
+          "\"public\".\"thread_generation_attempts\"",
+          "btree",
+          "[\"heartbeat_at\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.thread_generation_attempts.thread_generation_attempts_job_id_attempt_key",
+    "label": "Create index \"thread_generation_attempts_job_id_attempt_key\" on \"thread_generation_attempts\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "thread_generation_attempts_job_id_attempt_key",
+        "table": "thread_generation_attempts"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"thread_generation_attempts_job_id_attempt_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_attempts_job_id_attempt_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"thread_generation_attempts_job_id_attempt_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"thread_generation_attempts_job_id_attempt_key\"",
+        "sql": "CREATE UNIQUE INDEX \"thread_generation_attempts_job_id_attempt_key\" ON \"public\".\"thread_generation_attempts\" (\"job_id\", \"attempt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"thread_generation_attempts_job_id_attempt_key\" exists on \"thread_generation_attempts\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_attempts_job_id_attempt_key\"",
+          "i",
+          "I",
+          "\"public\".\"thread_generation_attempts\"",
+          "btree",
+          "[\"job_id\",\"attempt\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.thread_generation_checkpoints.thread_generation_checkpoints_job_id_stage_round_key",
+    "label": "Create index \"thread_generation_checkpoints_job_id_stage_round_key\" on \"thread_generation_checkpoints\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "thread_generation_checkpoints_job_id_stage_round_key",
+        "table": "thread_generation_checkpoints"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"thread_generation_checkpoints_job_id_stage_round_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_checkpoints_job_id_stage_round_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"thread_generation_checkpoints_job_id_stage_round_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"thread_generation_checkpoints_job_id_stage_round_key\"",
+        "sql": "CREATE UNIQUE INDEX \"thread_generation_checkpoints_job_id_stage_round_key\" ON \"public\".\"thread_generation_checkpoints\" (\"job_id\", \"stage\", \"round\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"thread_generation_checkpoints_job_id_stage_round_key\" exists on \"thread_generation_checkpoints\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_checkpoints_job_id_stage_round_key\"",
+          "i",
+          "I",
+          "\"public\".\"thread_generation_checkpoints\"",
+          "btree",
+          "[\"job_id\",\"stage\",\"round\"]",
+          "[0,0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.thread_generation_jobs.thread_generation_jobs_budget_close_sweep_idx",
+    "label": "Create index \"thread_generation_jobs_budget_close_sweep_idx\" on \"thread_generation_jobs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "thread_generation_jobs_budget_close_sweep_idx",
+        "table": "thread_generation_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"thread_generation_jobs_budget_close_sweep_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_jobs_budget_close_sweep_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"thread_generation_jobs_budget_close_sweep_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"thread_generation_jobs_budget_close_sweep_idx\"",
+        "sql": "CREATE INDEX \"thread_generation_jobs_budget_close_sweep_idx\" ON \"public\".\"thread_generation_jobs\" (\"status\", \"budget_closed_at\", \"budget_close_next_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"thread_generation_jobs_budget_close_sweep_idx\" exists on \"thread_generation_jobs\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_jobs_budget_close_sweep_idx\"",
+          "i",
+          "I",
+          "\"public\".\"thread_generation_jobs\"",
+          "btree",
+          "[\"status\",\"budget_closed_at\",\"budget_close_next_at\"]",
+          "[0,0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.thread_generation_jobs.thread_generation_jobs_idempotency_key_key",
+    "label": "Create index \"thread_generation_jobs_idempotency_key_key\" on \"thread_generation_jobs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "thread_generation_jobs_idempotency_key_key",
+        "table": "thread_generation_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"thread_generation_jobs_idempotency_key_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_jobs_idempotency_key_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"thread_generation_jobs_idempotency_key_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"thread_generation_jobs_idempotency_key_key\"",
+        "sql": "CREATE UNIQUE INDEX \"thread_generation_jobs_idempotency_key_key\" ON \"public\".\"thread_generation_jobs\" (\"idempotency_key\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"thread_generation_jobs_idempotency_key_key\" exists on \"thread_generation_jobs\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_jobs_idempotency_key_key\"",
+          "i",
+          "I",
+          "\"public\".\"thread_generation_jobs\"",
+          "btree",
+          "[\"idempotency_key\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.thread_generation_jobs.thread_generation_jobs_owner_id_created_at_idx",
+    "label": "Create index \"thread_generation_jobs_owner_id_created_at_idx\" on \"thread_generation_jobs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "thread_generation_jobs_owner_id_created_at_idx",
+        "table": "thread_generation_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"thread_generation_jobs_owner_id_created_at_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_jobs_owner_id_created_at_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"thread_generation_jobs_owner_id_created_at_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"thread_generation_jobs_owner_id_created_at_idx\"",
+        "sql": "CREATE INDEX \"thread_generation_jobs_owner_id_created_at_idx\" ON \"public\".\"thread_generation_jobs\" (\"owner_id\", \"created_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"thread_generation_jobs_owner_id_created_at_idx\" exists on \"thread_generation_jobs\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_jobs_owner_id_created_at_idx\"",
+          "i",
+          "I",
+          "\"public\".\"thread_generation_jobs\"",
+          "btree",
+          "[\"owner_id\",\"created_at\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.thread_generation_jobs.thread_generation_jobs_owner_id_status_idx",
+    "label": "Create index \"thread_generation_jobs_owner_id_status_idx\" on \"thread_generation_jobs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "thread_generation_jobs_owner_id_status_idx",
+        "table": "thread_generation_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"thread_generation_jobs_owner_id_status_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_jobs_owner_id_status_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"thread_generation_jobs_owner_id_status_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"thread_generation_jobs_owner_id_status_idx\"",
+        "sql": "CREATE INDEX \"thread_generation_jobs_owner_id_status_idx\" ON \"public\".\"thread_generation_jobs\" (\"owner_id\", \"status\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"thread_generation_jobs_owner_id_status_idx\" exists on \"thread_generation_jobs\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_jobs_owner_id_status_idx\"",
+          "i",
+          "I",
+          "\"public\".\"thread_generation_jobs\"",
+          "btree",
+          "[\"owner_id\",\"status\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.thread_generation_jobs.thread_generation_jobs_retried_from_job_id_key",
+    "label": "Create index \"thread_generation_jobs_retried_from_job_id_key\" on \"thread_generation_jobs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "thread_generation_jobs_retried_from_job_id_key",
+        "table": "thread_generation_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"thread_generation_jobs_retried_from_job_id_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_jobs_retried_from_job_id_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"thread_generation_jobs_retried_from_job_id_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"thread_generation_jobs_retried_from_job_id_key\"",
+        "sql": "CREATE UNIQUE INDEX \"thread_generation_jobs_retried_from_job_id_key\" ON \"public\".\"thread_generation_jobs\" (\"retried_from_job_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"thread_generation_jobs_retried_from_job_id_key\" exists on \"thread_generation_jobs\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_jobs_retried_from_job_id_key\"",
+          "i",
+          "I",
+          "\"public\".\"thread_generation_jobs\"",
+          "btree",
+          "[\"retried_from_job_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.thread_generation_jobs.thread_generation_jobs_status_created_at_idx",
+    "label": "Create index \"thread_generation_jobs_status_created_at_idx\" on \"thread_generation_jobs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "thread_generation_jobs_status_created_at_idx",
+        "table": "thread_generation_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"thread_generation_jobs_status_created_at_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_jobs_status_created_at_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"thread_generation_jobs_status_created_at_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"thread_generation_jobs_status_created_at_idx\"",
+        "sql": "CREATE INDEX \"thread_generation_jobs_status_created_at_idx\" ON \"public\".\"thread_generation_jobs\" (\"status\", \"created_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"thread_generation_jobs_status_created_at_idx\" exists on \"thread_generation_jobs\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_jobs_status_created_at_idx\"",
+          "i",
+          "I",
+          "\"public\".\"thread_generation_jobs\"",
+          "btree",
+          "[\"status\",\"created_at\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.thread_generation_jobs.thread_generation_jobs_status_dispatch_lease_expires_at_idx",
+    "label": "Create index \"thread_generation_jobs_status_dispatch_lease_expires_at_idx\" on \"thread_generation_jobs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "thread_generation_jobs_status_dispatch_lease_expires_at_idx",
+        "table": "thread_generation_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"thread_generation_jobs_status_dispatch_lease_expires_at_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_jobs_status_dispatch_lease_expires_at_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"thread_generation_jobs_status_dispatch_lease_expires_at_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"thread_generation_jobs_status_dispatch_lease_expires_at_idx\"",
+        "sql": "CREATE INDEX \"thread_generation_jobs_status_dispatch_lease_expires_at_idx\" ON \"public\".\"thread_generation_jobs\" (\"status\", \"dispatch_lease_expires_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"thread_generation_jobs_status_dispatch_lease_expires_at_idx\" exists on \"thread_generation_jobs\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_jobs_status_dispatch_lease_expires_at_idx\"",
+          "i",
+          "I",
+          "\"public\".\"thread_generation_jobs\"",
+          "btree",
+          "[\"status\",\"dispatch_lease_expires_at\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.thread_generation_jobs.thread_generation_jobs_status_failure_reported_at_idx",
+    "label": "Create index \"thread_generation_jobs_status_failure_reported_at_idx\" on \"thread_generation_jobs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "thread_generation_jobs_status_failure_reported_at_idx",
+        "table": "thread_generation_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"thread_generation_jobs_status_failure_reported_at_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_jobs_status_failure_reported_at_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"thread_generation_jobs_status_failure_reported_at_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"thread_generation_jobs_status_failure_reported_at_idx\"",
+        "sql": "CREATE INDEX \"thread_generation_jobs_status_failure_reported_at_idx\" ON \"public\".\"thread_generation_jobs\" (\"status\", \"failure_reported_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"thread_generation_jobs_status_failure_reported_at_idx\" exists on \"thread_generation_jobs\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_jobs_status_failure_reported_at_idx\"",
+          "i",
+          "I",
+          "\"public\".\"thread_generation_jobs\"",
+          "btree",
+          "[\"status\",\"failure_reported_at\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.thread_generation_jobs.thread_generation_jobs_status_lease_expires_at_idx",
+    "label": "Create index \"thread_generation_jobs_status_lease_expires_at_idx\" on \"thread_generation_jobs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "thread_generation_jobs_status_lease_expires_at_idx",
+        "table": "thread_generation_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"thread_generation_jobs_status_lease_expires_at_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_jobs_status_lease_expires_at_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"thread_generation_jobs_status_lease_expires_at_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"thread_generation_jobs_status_lease_expires_at_idx\"",
+        "sql": "CREATE INDEX \"thread_generation_jobs_status_lease_expires_at_idx\" ON \"public\".\"thread_generation_jobs\" (\"status\", \"lease_expires_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"thread_generation_jobs_status_lease_expires_at_idx\" exists on \"thread_generation_jobs\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_jobs_status_lease_expires_at_idx\"",
+          "i",
+          "I",
+          "\"public\".\"thread_generation_jobs\"",
+          "btree",
+          "[\"status\",\"lease_expires_at\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.thread_generation_jobs.thread_generation_jobs_status_next_attempt_at_created_at_idx",
+    "label": "Create index \"thread_generation_jobs_status_next_attempt_at_created_at_idx\" on \"thread_generation_jobs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "thread_generation_jobs_status_next_attempt_at_created_at_idx",
+        "table": "thread_generation_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"thread_generation_jobs_status_next_attempt_at_created_at_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_jobs_status_next_attempt_at_created_at_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"thread_generation_jobs_status_next_attempt_at_created_at_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"thread_generation_jobs_status_next_attempt_at_created_at_idx\"",
+        "sql": "CREATE INDEX \"thread_generation_jobs_status_next_attempt_at_created_at_idx\" ON \"public\".\"thread_generation_jobs\" (\"status\", \"next_attempt_at\", \"created_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"thread_generation_jobs_status_next_attempt_at_created_at_idx\" exists on \"thread_generation_jobs\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_jobs_status_next_attempt_at_created_at_idx\"",
+          "i",
+          "I",
+          "\"public\".\"thread_generation_jobs\"",
+          "btree",
+          "[\"status\",\"next_attempt_at\",\"created_at\"]",
+          "[0,0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.thread_generation_steps.thread_generation_steps_job_id_idx",
+    "label": "Create index \"thread_generation_steps_job_id_idx\" on \"thread_generation_steps\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "thread_generation_steps_job_id_idx",
+        "table": "thread_generation_steps"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"thread_generation_steps_job_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_steps_job_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"thread_generation_steps_job_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"thread_generation_steps_job_id_idx\"",
+        "sql": "CREATE INDEX \"thread_generation_steps_job_id_idx\" ON \"public\".\"thread_generation_steps\" (\"job_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"thread_generation_steps_job_id_idx\" exists on \"thread_generation_steps\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_steps_job_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"thread_generation_steps\"",
+          "btree",
+          "[\"job_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.thread_generation_steps.thread_generation_steps_job_id_seq_key",
+    "label": "Create index \"thread_generation_steps_job_id_seq_key\" on \"thread_generation_steps\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "thread_generation_steps_job_id_seq_key",
+        "table": "thread_generation_steps"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"thread_generation_steps_job_id_seq_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_steps_job_id_seq_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"thread_generation_steps_job_id_seq_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"thread_generation_steps_job_id_seq_key\"",
+        "sql": "CREATE UNIQUE INDEX \"thread_generation_steps_job_id_seq_key\" ON \"public\".\"thread_generation_steps\" (\"job_id\", \"seq\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"thread_generation_steps_job_id_seq_key\" exists on \"thread_generation_steps\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_steps_job_id_seq_key\"",
+          "i",
+          "I",
+          "\"public\".\"thread_generation_steps\"",
+          "btree",
+          "[\"job_id\",\"seq\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.thread_generation_worker_slots.thread_generation_worker_slots_job_id_key",
+    "label": "Create index \"thread_generation_worker_slots_job_id_key\" on \"thread_generation_worker_slots\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "thread_generation_worker_slots_job_id_key",
+        "table": "thread_generation_worker_slots"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"thread_generation_worker_slots_job_id_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_worker_slots_job_id_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"thread_generation_worker_slots_job_id_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"thread_generation_worker_slots_job_id_key\"",
+        "sql": "CREATE UNIQUE INDEX \"thread_generation_worker_slots_job_id_key\" ON \"public\".\"thread_generation_worker_slots\" (\"job_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"thread_generation_worker_slots_job_id_key\" exists on \"thread_generation_worker_slots\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_worker_slots_job_id_key\"",
+          "i",
+          "I",
+          "\"public\".\"thread_generation_worker_slots\"",
+          "btree",
+          "[\"job_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.thread_generation_worker_slots.thread_generation_worker_slots_lease_expires_at_idx",
+    "label": "Create index \"thread_generation_worker_slots_lease_expires_at_idx\" on \"thread_generation_worker_slots\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "thread_generation_worker_slots_lease_expires_at_idx",
+        "table": "thread_generation_worker_slots"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"thread_generation_worker_slots_lease_expires_at_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_worker_slots_lease_expires_at_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"thread_generation_worker_slots_lease_expires_at_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"thread_generation_worker_slots_lease_expires_at_idx\"",
+        "sql": "CREATE INDEX \"thread_generation_worker_slots_lease_expires_at_idx\" ON \"public\".\"thread_generation_worker_slots\" (\"lease_expires_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"thread_generation_worker_slots_lease_expires_at_idx\" exists on \"thread_generation_worker_slots\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"thread_generation_worker_slots_lease_expires_at_idx\"",
+          "i",
+          "I",
+          "\"public\".\"thread_generation_worker_slots\"",
+          "btree",
+          "[\"lease_expires_at\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.thread_model_communications.thread_model_communications_job_id_role_round_key",
+    "label": "Create index \"thread_model_communications_job_id_role_round_key\" on \"thread_model_communications\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "thread_model_communications_job_id_role_round_key",
+        "table": "thread_model_communications"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"thread_model_communications_job_id_role_round_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"thread_model_communications_job_id_role_round_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"thread_model_communications_job_id_role_round_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"thread_model_communications_job_id_role_round_key\"",
+        "sql": "CREATE UNIQUE INDEX \"thread_model_communications_job_id_role_round_key\" ON \"public\".\"thread_model_communications\" (\"job_id\", \"role\", \"round\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"thread_model_communications_job_id_role_round_key\" exists on \"thread_model_communications\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"thread_model_communications_job_id_role_round_key\"",
+          "i",
+          "I",
+          "\"public\".\"thread_model_communications\"",
+          "btree",
+          "[\"job_id\",\"role\",\"round\"]",
+          "[0,0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.thread_model_communications.thread_model_communications_job_id_round_role_idx",
+    "label": "Create index \"thread_model_communications_job_id_round_role_idx\" on \"thread_model_communications\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "thread_model_communications_job_id_round_role_idx",
+        "table": "thread_model_communications"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"thread_model_communications_job_id_round_role_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"thread_model_communications_job_id_round_role_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"thread_model_communications_job_id_round_role_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"thread_model_communications_job_id_round_role_idx\"",
+        "sql": "CREATE INDEX \"thread_model_communications_job_id_round_role_idx\" ON \"public\".\"thread_model_communications\" (\"job_id\", \"round\", \"role\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"thread_model_communications_job_id_round_role_idx\" exists on \"thread_model_communications\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"thread_model_communications_job_id_round_role_idx\"",
+          "i",
+          "I",
+          "\"public\".\"thread_model_communications\"",
+          "btree",
+          "[\"job_id\",\"round\",\"role\"]",
+          "[0,0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.thread_revision_drafts.thread_revision_drafts_job_id_revision_key",
+    "label": "Create index \"thread_revision_drafts_job_id_revision_key\" on \"thread_revision_drafts\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "thread_revision_drafts_job_id_revision_key",
+        "table": "thread_revision_drafts"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"thread_revision_drafts_job_id_revision_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"thread_revision_drafts_job_id_revision_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"thread_revision_drafts_job_id_revision_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"thread_revision_drafts_job_id_revision_key\"",
+        "sql": "CREATE UNIQUE INDEX \"thread_revision_drafts_job_id_revision_key\" ON \"public\".\"thread_revision_drafts\" (\"job_id\", \"revision\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"thread_revision_drafts_job_id_revision_key\" exists on \"thread_revision_drafts\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"thread_revision_drafts_job_id_revision_key\"",
+          "i",
+          "I",
+          "\"public\".\"thread_revision_drafts\"",
+          "btree",
+          "[\"job_id\",\"revision\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.tunable_setting_history.tunable_setting_history_actor_user_id_idx",
+    "label": "Create index \"tunable_setting_history_actor_user_id_idx\" on \"tunable_setting_history\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "tunable_setting_history_actor_user_id_idx",
+        "table": "tunable_setting_history"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"tunable_setting_history_actor_user_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_setting_history_actor_user_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"tunable_setting_history_actor_user_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"tunable_setting_history_actor_user_id_idx\"",
+        "sql": "CREATE INDEX \"tunable_setting_history_actor_user_id_idx\" ON \"public\".\"tunable_setting_history\" (\"actor_user_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"tunable_setting_history_actor_user_id_idx\" exists on \"tunable_setting_history\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_setting_history_actor_user_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"tunable_setting_history\"",
+          "btree",
+          "[\"actor_user_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.tunable_setting_history.tunable_setting_history_key_created_at_idx",
+    "label": "Create index \"tunable_setting_history_key_created_at_idx\" on \"tunable_setting_history\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "tunable_setting_history_key_created_at_idx",
+        "table": "tunable_setting_history"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"tunable_setting_history_key_created_at_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_setting_history_key_created_at_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"tunable_setting_history_key_created_at_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"tunable_setting_history_key_created_at_idx\"",
+        "sql": "CREATE INDEX \"tunable_setting_history_key_created_at_idx\" ON \"public\".\"tunable_setting_history\" (\"key\", \"created_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"tunable_setting_history_key_created_at_idx\" exists on \"tunable_setting_history\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_setting_history_key_created_at_idx\"",
+          "i",
+          "I",
+          "\"public\".\"tunable_setting_history\"",
+          "btree",
+          "[\"key\",\"created_at\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.tunable_settings.tunable_settings_key_key",
+    "label": "Create index \"tunable_settings_key_key\" on \"tunable_settings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "tunable_settings_key_key",
+        "table": "tunable_settings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"tunable_settings_key_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_settings_key_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"tunable_settings_key_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"tunable_settings_key_key\"",
+        "sql": "CREATE UNIQUE INDEX \"tunable_settings_key_key\" ON \"public\".\"tunable_settings\" (\"key\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"tunable_settings_key_key\" exists on \"tunable_settings\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_settings_key_key\"",
+          "i",
+          "I",
+          "\"public\".\"tunable_settings\"",
+          "btree",
+          "[\"key\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.thread_generation_attempts.thread_generation_attempts_job_id_fkey",
+    "label": "Add foreign key \"thread_generation_attempts_job_id_fkey\" on \"thread_generation_attempts\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "thread_generation_attempts_job_id_fkey",
+        "table": "thread_generation_attempts"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"thread_generation_attempts_job_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "thread_generation_attempts_job_id_fkey",
+          "public",
+          "\"public\".\"thread_generation_attempts\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"thread_generation_attempts_job_id_fkey\" on \"thread_generation_attempts\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"thread_generation_attempts_job_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"thread_generation_attempts\"\nADD CONSTRAINT \"thread_generation_attempts_job_id_fkey\"\nFOREIGN KEY (\"job_id\")\nREFERENCES \"public\".\"thread_generation_jobs\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"thread_generation_attempts_job_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "thread_generation_attempts_job_id_fkey",
+          "public",
+          "\"public\".\"thread_generation_attempts\"",
+          "f",
+          "[\"job_id\"]",
+          "\"public\".\"thread_generation_jobs\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.thread_generation_checkpoints.thread_generation_checkpoints_job_id_fkey",
+    "label": "Add foreign key \"thread_generation_checkpoints_job_id_fkey\" on \"thread_generation_checkpoints\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "thread_generation_checkpoints_job_id_fkey",
+        "table": "thread_generation_checkpoints"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"thread_generation_checkpoints_job_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "thread_generation_checkpoints_job_id_fkey",
+          "public",
+          "\"public\".\"thread_generation_checkpoints\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"thread_generation_checkpoints_job_id_fkey\" on \"thread_generation_checkpoints\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"thread_generation_checkpoints_job_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"thread_generation_checkpoints\"\nADD CONSTRAINT \"thread_generation_checkpoints_job_id_fkey\"\nFOREIGN KEY (\"job_id\")\nREFERENCES \"public\".\"thread_generation_jobs\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"thread_generation_checkpoints_job_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "thread_generation_checkpoints_job_id_fkey",
+          "public",
+          "\"public\".\"thread_generation_checkpoints\"",
+          "f",
+          "[\"job_id\"]",
+          "\"public\".\"thread_generation_jobs\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.thread_generation_steps.thread_generation_steps_job_id_fkey",
+    "label": "Add foreign key \"thread_generation_steps_job_id_fkey\" on \"thread_generation_steps\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "thread_generation_steps_job_id_fkey",
+        "table": "thread_generation_steps"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"thread_generation_steps_job_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "thread_generation_steps_job_id_fkey",
+          "public",
+          "\"public\".\"thread_generation_steps\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"thread_generation_steps_job_id_fkey\" on \"thread_generation_steps\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"thread_generation_steps_job_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"thread_generation_steps\"\nADD CONSTRAINT \"thread_generation_steps_job_id_fkey\"\nFOREIGN KEY (\"job_id\")\nREFERENCES \"public\".\"thread_generation_jobs\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"thread_generation_steps_job_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "thread_generation_steps_job_id_fkey",
+          "public",
+          "\"public\".\"thread_generation_steps\"",
+          "f",
+          "[\"job_id\"]",
+          "\"public\".\"thread_generation_jobs\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.thread_model_communications.thread_model_communications_job_id_fkey",
+    "label": "Add foreign key \"thread_model_communications_job_id_fkey\" on \"thread_model_communications\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "thread_model_communications_job_id_fkey",
+        "table": "thread_model_communications"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"thread_model_communications_job_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "thread_model_communications_job_id_fkey",
+          "public",
+          "\"public\".\"thread_model_communications\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"thread_model_communications_job_id_fkey\" on \"thread_model_communications\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"thread_model_communications_job_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"thread_model_communications\"\nADD CONSTRAINT \"thread_model_communications_job_id_fkey\"\nFOREIGN KEY (\"job_id\")\nREFERENCES \"public\".\"thread_generation_jobs\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"thread_model_communications_job_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "thread_model_communications_job_id_fkey",
+          "public",
+          "\"public\".\"thread_model_communications\"",
+          "f",
+          "[\"job_id\"]",
+          "\"public\".\"thread_generation_jobs\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.thread_revision_drafts.thread_revision_drafts_job_id_fkey",
+    "label": "Add foreign key \"thread_revision_drafts_job_id_fkey\" on \"thread_revision_drafts\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "thread_revision_drafts_job_id_fkey",
+        "table": "thread_revision_drafts"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"thread_revision_drafts_job_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "thread_revision_drafts_job_id_fkey",
+          "public",
+          "\"public\".\"thread_revision_drafts\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"thread_revision_drafts_job_id_fkey\" on \"thread_revision_drafts\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"thread_revision_drafts_job_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"thread_revision_drafts\"\nADD CONSTRAINT \"thread_revision_drafts_job_id_fkey\"\nFOREIGN KEY (\"job_id\")\nREFERENCES \"public\".\"thread_generation_jobs\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"thread_revision_drafts_job_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "thread_revision_drafts_job_id_fkey",
+          "public",
+          "\"public\".\"thread_revision_drafts\"",
+          "f",
+          "[\"job_id\"]",
+          "\"public\".\"thread_generation_jobs\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "seed.thread_generation_worker_slots",
+    "label": "Insert the 12 built-in rows of \"thread_generation_worker_slots\"",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "row 1",
+        "sql": "INSERT INTO thread_generation_worker_slots (slot_id, job_id, worker_id, lease_expires_at, heartbeat_at) VALUES ('threads-worker-1', NULL, NULL, NULL, NULL) ON CONFLICT DO NOTHING"
+      },
+      {
+        "description": "row 2",
+        "sql": "INSERT INTO thread_generation_worker_slots (slot_id, job_id, worker_id, lease_expires_at, heartbeat_at) VALUES ('threads-worker-2', NULL, NULL, NULL, NULL) ON CONFLICT DO NOTHING"
+      },
+      {
+        "description": "row 3",
+        "sql": "INSERT INTO thread_generation_worker_slots (slot_id, job_id, worker_id, lease_expires_at, heartbeat_at) VALUES ('threads-worker-3', NULL, NULL, NULL, NULL) ON CONFLICT DO NOTHING"
+      },
+      {
+        "description": "row 4",
+        "sql": "INSERT INTO thread_generation_worker_slots (slot_id, job_id, worker_id, lease_expires_at, heartbeat_at) VALUES ('threads-worker-4', NULL, NULL, NULL, NULL) ON CONFLICT DO NOTHING"
+      },
+      {
+        "description": "row 5",
+        "sql": "INSERT INTO thread_generation_worker_slots (slot_id, job_id, worker_id, lease_expires_at, heartbeat_at) VALUES ('threads-worker-5', NULL, NULL, NULL, NULL) ON CONFLICT DO NOTHING"
+      },
+      {
+        "description": "row 6",
+        "sql": "INSERT INTO thread_generation_worker_slots (slot_id, job_id, worker_id, lease_expires_at, heartbeat_at) VALUES ('threads-worker-6', NULL, NULL, NULL, NULL) ON CONFLICT DO NOTHING"
+      },
+      {
+        "description": "row 7",
+        "sql": "INSERT INTO thread_generation_worker_slots (slot_id, job_id, worker_id, lease_expires_at, heartbeat_at) VALUES ('threads-worker-7', NULL, NULL, NULL, NULL) ON CONFLICT DO NOTHING"
+      },
+      {
+        "description": "row 8",
+        "sql": "INSERT INTO thread_generation_worker_slots (slot_id, job_id, worker_id, lease_expires_at, heartbeat_at) VALUES ('threads-worker-8', NULL, NULL, NULL, NULL) ON CONFLICT DO NOTHING"
+      },
+      {
+        "description": "row 9",
+        "sql": "INSERT INTO thread_generation_worker_slots (slot_id, job_id, worker_id, lease_expires_at, heartbeat_at) VALUES ('threads-worker-9', NULL, NULL, NULL, NULL) ON CONFLICT DO NOTHING"
+      },
+      {
+        "description": "row 10",
+        "sql": "INSERT INTO thread_generation_worker_slots (slot_id, job_id, worker_id, lease_expires_at, heartbeat_at) VALUES ('threads-worker-10', NULL, NULL, NULL, NULL) ON CONFLICT DO NOTHING"
+      },
+      {
+        "description": "row 11",
+        "sql": "INSERT INTO thread_generation_worker_slots (slot_id, job_id, worker_id, lease_expires_at, heartbeat_at) VALUES ('threads-worker-11', NULL, NULL, NULL, NULL) ON CONFLICT DO NOTHING"
+      },
+      {
+        "description": "row 12",
+        "sql": "INSERT INTO thread_generation_worker_slots (slot_id, job_id, worker_id, lease_expires_at, heartbeat_at) VALUES ('threads-worker-12', NULL, NULL, NULL, NULL) ON CONFLICT DO NOTHING"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "all rows there",
+        "sql": "SELECT count(*) >= 12 FROM \"thread_generation_worker_slots\""
+      }
+    ]
+  }
+]

@@ -1,7 +1,7 @@
 import { PaygSurface } from '@claw/shared-types';
 import { vi } from 'vitest';
 
-import type { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import { WeightedUsageState } from '../../../../generated/prisma';
 import { WeightedUsageRepository } from '../../../quota/repositories/weighted-usage.repository';
 import {
@@ -87,9 +87,9 @@ describe('the Highlight Studio surfaces', () => {
   // after finalize or release takes a new hold, so live-service checks its own ledger first.
   it('reuses a hold by requestId only while it is RESERVED', async () => {
     const findFirst = vi.fn().mockResolvedValue(null);
-    const repository = new WeightedUsageRepository({
-      weightedUsageRecord: { findFirst },
-    } as unknown as PrismaService);
+    const repository = new WeightedUsageRepository(
+      prismaDouble({ weightedUsageRecord: { findFirst } }),
+    );
 
     await repository.findOpenPaygReservation('user-1', studio.requestId);
 

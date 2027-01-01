@@ -1,4 +1,11 @@
-import { Prisma } from '../../../generated/prisma';
+import type { SqlQueryPlan } from '@prisma/orm-family-sql/relational-core/plan';
+import { EMPTY_SQL, sqlTag } from '../../../infrastructure/database/prisma/constants/sql.constants';
+import {
+  joinWithAnd,
+  sqlFragment,
+  textArray,
+} from '../../../infrastructure/database/prisma/sql.utility';
+import type { SqlFragment } from '../../../infrastructure/database/prisma/types/sql.types';
 import {
   BOARD_ALL,
   BOARD_DID_YOU_MEAN_MAX_WORD_LENGTH,
@@ -13,36 +20,45 @@ import {
   BOARD_TS_CONFIG,
   BOARD_WORD_SIMILARITY_THRESHOLD,
 } from '../constants/board.constants';
+import {
+  BOARD_ROW_COLUMNS,
+  BOARD_SUGGEST_COLUMNS,
+  TIE_BREAK,
+  VISIBLE_FROM,
+} from '../constants/board-sql.constants';
 import type {
+  BoardCountRow,
   BoardFilters,
+  BoardListDbRow,
   BoardListParams,
   BoardMatchMode,
   BoardSort,
+  BoardSuggestRow,
+  BoardTokenCorrection,
 } from '../types/board.types';
-import { TIE_BREAK, VISIBLE_FROM } from '../constants/board-sql.constants';
 import { charCount, escapeLike } from './board-text.utility';
 
 /**
  * plainto_tsquery, not websearch_to_tsquery: user text is words, never operators, so a leading '-',
  * quotes or the word OR cannot exclude or re-shape a search (B-05).
  */
-function tsQuery(q: string): Prisma.Sql {
-  return Prisma.sql`plainto_tsquery(${BOARD_TS_CONFIG}::regconfig, ${q})`;
+function tsQuery(q: string): SqlFragment {
+  return sqlFragment`plainto_tsquery(${BOARD_TS_CONFIG}::regconfig, ${q})`;
 }
 
-function titleScore(q: string): Prisma.Sql {
-  return Prisma.sql`GREATEST(similarity(d.title_norm, ${q}), word_similarity(${q}, d.title_norm))`;
+function titleScore(q: string): SqlFragment {
+  return sqlFragment`GREATEST(similarity(d.title_norm, ${q}), word_similarity(${q}, d.title_norm))`;
 }
 
 /** Relevance: full-text rank plus weighted trigram similarity of the title. */
-export function relevanceScore(q: string): Prisma.Sql {
-  return Prisma.sql`(ts_rank_cd(d.tsv, ${tsQuery(q)}) + ${BOARD_TRIGRAM_WEIGHT}::float8 * ${titleScore(q)})`;
+export function relevanceScore(q: string): SqlFragment {
+  return sqlFragment`(ts_rank_cd(d.tsv, ${tsQuery(q)}) + ${BOARD_TRIGRAM_WEIGHT}::float8 * ${titleScore(q)})`;
 }
 
-function filterClauses(filters: BoardFilters): Prisma.Sql[] {
-  const clauses: Prisma.Sql[] = [];
-  if (filters.lang !== BOARD_ALL) clauses.push(Prisma.sql`d.content_locale = ${filters.lang}`);
-  if (filters.type !== BOARD_ALL) clauses.push(Prisma.sql`d.publication_type = ${filters.type}`);
+function filterClauses(filters: BoardFilters): SqlFragment[] {
+  const clauses: SqlFragment[] = [];
+  if (filters.lang !== BOARD_ALL) clauses.push(sqlFragment`d.content_locale = ${filters.lang}`);
+  if (filters.type !== BOARD_ALL) clauses.push(sqlFragment`d.publication_type = ${filters.type}`);
   return clauses;
 }
 
@@ -57,17 +73,17 @@ export function isShortQuery(q: string): boolean {
  * A short text uses full-text plus prefix only; the list may also look inside the title because a
  * submitted search is rare and bounded, but a keystroke suggestion never scans.
  */
-function matchClause(q: string, mode: BoardMatchMode): Prisma.Sql {
+function matchClause(q: string, mode: BoardMatchMode): SqlFragment {
   const escaped = escapeLike(q);
   const prefix = `${escaped}%`;
   if (isShortQuery(q)) {
     const inside = mode === 'list' ? `%${escaped}%` : prefix;
-    return Prisma.sql`(
+    return sqlFragment`(
       d.tsv @@ ${tsQuery(q)}
       OR d.title_norm LIKE ${inside} ESCAPE '\\'
     )`;
   }
-  return Prisma.sql`(
+  return sqlFragment`(
     d.tsv @@ ${tsQuery(q)}
     OR d.title_norm LIKE ${`%${escaped}%`} ESCAPE '\\'
     OR d.title_norm % ${q}
@@ -75,43 +91,43 @@ function matchClause(q: string, mode: BoardMatchMode): Prisma.Sql {
   )`;
 }
 
-export function buildWhere(filters: BoardFilters, mode: BoardMatchMode = 'list'): Prisma.Sql {
+export function buildWhere(filters: BoardFilters, mode: BoardMatchMode = 'list'): SqlFragment {
   const clauses = filterClauses(filters);
   if (filters.q) clauses.push(matchClause(filters.q, mode));
-  return clauses.length > 0 ? Prisma.sql`WHERE ${Prisma.join(clauses, ' AND ')}` : Prisma.empty;
+  return clauses.length > 0 ? sqlFragment`WHERE ${joinWithAnd(clauses)}` : EMPTY_SQL;
 }
 
-export function buildOrderBy(sort: BoardSort, q: string): Prisma.Sql {
-  if (q && sort === 'latest') return Prisma.sql`ORDER BY ${relevanceScore(q)} DESC, ${TIE_BREAK}`;
+export function buildOrderBy(sort: BoardSort, q: string): SqlFragment {
+  if (q && sort === 'latest') return sqlFragment`ORDER BY ${relevanceScore(q)} DESC, ${TIE_BREAK}`;
   switch (sort) {
     case 'trending':
       // Stored score (BoardMaintenanceService) so a btree can serve the order.
-      return Prisma.sql`ORDER BY d.trending_score DESC, ${TIE_BREAK}`;
+      return sqlFragment`ORDER BY d.trending_score DESC, ${TIE_BREAK}`;
     case 'discussed':
-      return Prisma.sql`ORDER BY d.comment_count DESC, ${TIE_BREAK}`;
+      return sqlFragment`ORDER BY d.comment_count DESC, ${TIE_BREAK}`;
     case 'liked':
-      return Prisma.sql`ORDER BY d.like_count DESC, ${TIE_BREAK}`;
+      return sqlFragment`ORDER BY d.like_count DESC, ${TIE_BREAK}`;
     default:
-      return Prisma.sql`ORDER BY ${TIE_BREAK}`;
+      return sqlFragment`ORDER BY ${TIE_BREAK}`;
   }
 }
 
-function viewerReactionColumn(userId: string | null): Prisma.Sql {
+function viewerReactionColumn(userId: string | null): SqlFragment {
   return userId === null
-    ? Prisma.sql`NULL::text AS "viewerReaction"`
-    : Prisma.sql`rx.value::text AS "viewerReaction"`;
+    ? sqlFragment`NULL::text AS "viewerReaction"`
+    : sqlFragment`rx.value::text AS "viewerReaction"`;
 }
 
-function viewerReactionJoin(userId: string | null): Prisma.Sql {
+function viewerReactionJoin(userId: string | null): SqlFragment {
   return userId === null
-    ? Prisma.empty
-    : Prisma.sql`LEFT JOIN thread_publication_reactions rx
+    ? EMPTY_SQL
+    : sqlFragment`LEFT JOIN thread_publication_reactions rx
       ON rx.publication_id = d.publication_id AND rx.user_id = ${userId}`;
 }
 
-export function buildListQuery(params: BoardListParams): Prisma.Sql {
+export function buildListQuery(params: BoardListParams): SqlQueryPlan<BoardListDbRow> {
   const offset = (params.page - 1) * params.limit;
-  return Prisma.sql`
+  return sqlTag`
     SELECT d.slug, p.owner_id AS "ownerId", d.title, d.excerpt, d.content_locale AS "contentLocale",
       d.publication_type AS "publicationType", d.published_at AS "publishedAt",
       d.reading_minutes AS "readingMinutes", d.source_count AS "sourceCount",
@@ -121,52 +137,65 @@ export function buildListQuery(params: BoardListParams): Prisma.Sql {
     ${viewerReactionJoin(params.userId)}
     ${buildWhere(params)}
     ${buildOrderBy(params.sort, params.q)}
-    LIMIT ${params.limit} OFFSET ${offset}`;
+    LIMIT ${params.limit} OFFSET ${offset}`
+    .returnsRow(BOARD_ROW_COLUMNS)
+    .build();
 }
 
-export function buildCountQuery(filters: BoardFilters): Prisma.Sql {
-  return Prisma.sql`SELECT count(*)::int AS total FROM ${VISIBLE_FROM} ${buildWhere(filters)}`;
+export function buildCountQuery(filters: BoardFilters): SqlQueryPlan<BoardCountRow> {
+  return sqlTag`SELECT count(*)::int AS total FROM ${VISIBLE_FROM} ${buildWhere(filters)}`
+    .returnsRow({ total: 'pg/int4@1' })
+    .build();
 }
 
 /** Title-first candidates: word-start prefix, trigram and full-text matches, prefix hits first. */
-export function buildSuggestQuery(q: string, lang: string): Prisma.Sql {
+export function buildSuggestQuery(q: string, lang: string): SqlQueryPlan<BoardSuggestRow> {
   const filters: BoardFilters = { q, lang, type: BOARD_ALL };
   const escaped = escapeLike(q);
-  return Prisma.sql`
+  return sqlTag`
     SELECT d.slug, d.title, d.publication_type AS "publicationType",
       d.content_locale AS "contentLocale", d.published_at AS "publishedAt"
     FROM ${VISIBLE_FROM}
     ${buildWhere(filters, 'suggest')}
     ORDER BY (d.title_norm LIKE ${`${escaped}%`} ESCAPE '\\' OR d.title_norm LIKE ${`% ${escaped}%`} ESCAPE '\\') DESC,
       ${relevanceScore(q)} DESC, ${TIE_BREAK}
-    LIMIT ${BOARD_SUGGEST_LIMIT}`;
+    LIMIT ${BOARD_SUGGEST_LIMIT}`
+    .returnsRow(BOARD_SUGGEST_COLUMNS)
+    .build();
 }
 
 /** Counts matches but stops after the cap, so a broad query stays cheap. */
-export function buildSuggestCountQuery(q: string, lang: string): Prisma.Sql {
+export function buildSuggestCountQuery(q: string, lang: string): SqlQueryPlan<BoardCountRow> {
   const filters: BoardFilters = { q, lang, type: BOARD_ALL };
-  return Prisma.sql`
+  return sqlTag`
     SELECT count(*)::int AS total FROM (
       SELECT 1 FROM ${VISIBLE_FROM} ${buildWhere(filters, 'suggest')} LIMIT ${BOARD_SUGGEST_TOTAL_CAP + 1}
-    ) capped`;
+    ) capped`
+    .returnsRow({ total: 'pg/int4@1' })
+    .build();
 }
 
 /** Sets the trigram operator thresholds for the current transaction only. */
-export function buildThresholdQuery(): Prisma.Sql {
-  return Prisma.sql`SELECT
-    set_config('pg_trgm.similarity_threshold', ${String(BOARD_SIMILARITY_THRESHOLD)}, true),
-    set_config('pg_trgm.word_similarity_threshold', ${String(BOARD_WORD_SIMILARITY_THRESHOLD)}, true)`;
+export function buildThresholdQuery(): SqlQueryPlan<{ similarity: string; word: string }> {
+  return sqlTag`SELECT
+    set_config('pg_trgm.similarity_threshold', ${String(BOARD_SIMILARITY_THRESHOLD)}, true) AS similarity,
+    set_config('pg_trgm.word_similarity_threshold', ${String(BOARD_WORD_SIMILARITY_THRESHOLD)}, true) AS word`
+    .returnsRow({ similarity: 'pg/text@1', word: 'pg/text@1' })
+    .build();
 }
 
 /**
  * Closest dictionary word per query word. `%` lets the trigram GIN index pick candidates; the explicit
  * similarity floor keeps the result identical to the old per-request scan.
  */
-export function buildDidYouMeanQuery(tokens: readonly string[], lang: string): Prisma.Sql {
-  const langClause = lang !== BOARD_ALL ? Prisma.sql`AND w.lang = ${lang}` : Prisma.empty;
-  return Prisma.sql`
+export function buildDidYouMeanQuery(
+  tokens: readonly string[],
+  lang: string,
+): SqlQueryPlan<BoardTokenCorrection> {
+  const langClause = lang !== BOARD_ALL ? sqlFragment`AND w.lang = ${lang}` : EMPTY_SQL;
+  return sqlTag`
     SELECT t.token AS token, v.word AS word
-    FROM unnest(${[...tokens]}::text[]) AS t(token)
+    FROM unnest(${textArray(tokens)}::text[]) AS t(token)
     CROSS JOIN LATERAL (
       SELECT w.word
       FROM thread_board_words w
@@ -181,5 +210,7 @@ export function buildDidYouMeanQuery(tokens: readonly string[], lang: string): P
         ${langClause}
       ORDER BY similarity(w.word, t.token) DESC, w.freq DESC, w.word ASC
       LIMIT 1
-    ) v`;
+    ) v`
+    .returnsRow({ token: 'pg/text@1', word: 'pg/text@1' })
+    .build();
 }

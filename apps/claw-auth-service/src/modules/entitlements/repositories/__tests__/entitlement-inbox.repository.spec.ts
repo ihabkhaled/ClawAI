@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { EntitlementInboxRepository } from '../entitlement-inbox.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('EntitlementInboxRepository', () => {
   const entitlementInboxEvent = {
@@ -15,7 +16,7 @@ describe('EntitlementInboxRepository', () => {
     const module = await Test.createTestingModule({
       providers: [
         EntitlementInboxRepository,
-        { provide: PrismaService, useValue: { entitlementInboxEvent } },
+        { provide: PrismaService, useValue: prismaDouble({ entitlementInboxEvent }) },
       ],
     }).compile();
     repository = module.get(EntitlementInboxRepository);

@@ -1,6 +1,5 @@
 import { vi } from 'vitest';
 
-import { Prisma } from '../../../generated/prisma';
 import { ResearchCostGroupBy } from '../enums/research-cost-group-by.enum';
 import { PLAN_LIMIT_SEED } from '../constants/research-governance.constants';
 import { ResearchCostReportService } from '../services/research-cost-report.service';
@@ -154,7 +153,7 @@ describe('ResearchGovernanceSettingsService writes', () => {
     await service.update({ levelBudgets: null }, 'admin-1');
 
     expect(configs.upsert).toHaveBeenCalledWith({
-      levelBudgets: Prisma.DbNull,
+      levelBudgets: null,
       updatedBy: 'admin-1',
     });
   });

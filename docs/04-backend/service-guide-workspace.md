@@ -1,12 +1,15 @@
 # Service Guide: claw-workspace-service
 
+> Migrations named here with a 14-digit date are Prisma 7 history, in `apps/claw-workspace-service/deprecated-prisma7-migrations/`: reference
+> only, never run, edit or add to it. The schema is `prisma/contract.prisma` ([ADR-360](../13-adr/adr-360-every-service-runs-on-prisma-8.md)).
+
 ## Overview
 
 | Property             | Value                          |
 | -------------------- | ------------------------------ |
 | Port                 | 4014                           |
 | Database             | PostgreSQL `claw_workspace`    |
-| ORM                  | Prisma 5.x                     |
+| ORM                  | Prisma 8                       |
 | Env prefix           | `WORKSPACE_`                   |
 | Public route space   | `/api/v1/workspace/*`          |
 | Internal route space | `/api/v1/internal/workspace/*` |

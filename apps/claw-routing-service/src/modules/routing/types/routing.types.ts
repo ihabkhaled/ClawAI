@@ -6,7 +6,6 @@ import type {
   TurnIntentPayload,
 } from '@claw/shared-types';
 import {
-  type Prisma,
   type ComplexityClass as PrismaComplexityClass,
   type RoutingDecision,
   type RoutingMode,
@@ -14,6 +13,7 @@ import {
   type RoutingPolicy,
   type WorkflowKind,
 } from '../../../generated/prisma';
+import type { InputJsonValue } from '../../../common/types/database-json.types';
 import type { ComplexityClassification } from './complexity.types';
 import type { RoutingExplanation } from './explanation.types';
 import type { NamedModelSlot } from './named-model-request.types';
@@ -217,7 +217,7 @@ export interface CreatePolicyData {
   name: string;
   routingMode: RoutingMode;
   priority: number;
-  config: Prisma.InputJsonValue;
+  config: InputJsonValue;
   isActive?: boolean;
 }
 
@@ -225,7 +225,7 @@ export interface UpdatePolicyData {
   name?: string;
   routingMode?: RoutingMode;
   priority?: number;
-  config?: Prisma.InputJsonValue;
+  config?: InputJsonValue;
   isActive?: boolean;
 }
 
@@ -254,14 +254,14 @@ export interface CreateDecisionData {
   secondaryCategory?: string;
   matchCount?: number;
   selectedExecutionPath?: string;
-  routeRoadmap?: Prisma.InputJsonValue;
-  modelInventorySnapshot?: Prisma.InputJsonValue;
-  connectorHealthSnapshot?: Prisma.InputJsonValue;
+  routeRoadmap?: InputJsonValue;
+  modelInventorySnapshot?: InputJsonValue;
+  connectorHealthSnapshot?: InputJsonValue;
   capabilityMatchScore?: number;
   latencyScore?: number;
   riskScore?: number;
   uncertaintyScore?: number;
-  explanation?: Prisma.InputJsonValue;
+  explanation?: InputJsonValue;
   routingDurationMs?: number;
   // Phase 6 — workflow live wiring. Nullable; v1 hot path unaffected.
   selectedWorkflow?: WorkflowKind | null;

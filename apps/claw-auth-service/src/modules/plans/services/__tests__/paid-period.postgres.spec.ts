@@ -4,6 +4,7 @@
 import { randomUUID } from 'node:crypto';
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { EventPattern } from '@claw/shared-types';
+import { requireRow } from '@claw/shared-utilities';
 
 import { CreditLedgerKind } from '../../../../generated/prisma';
 import { CreditWalletRepository } from '../../../credit/repositories/credit-wallet.repository';
@@ -72,11 +73,14 @@ describe.skipIf(!ENABLED)('paid months, on a real PostgreSQL', () => {
     vi.setSystemTime(new Date(iso));
   };
   const planBySlug = async (slug: string) =>
-    stack.prisma.plan.findUniqueOrThrow({ where: { slug } });
+    requireRow(await stack.prisma.orm.public.Plan.where({ slug }).first(), 'Plan');
   const versionOf = async (slug: string, interval: 'MONTHLY' | 'YEARLY' = 'MONTHLY') =>
-    stack.prisma.planPriceVersion.findUniqueOrThrow({
-      where: { activeKey: `${(await planBySlug(slug)).id}:${interval}` },
-    });
+    requireRow(
+      await stack.prisma.orm.public.PlanPriceVersion.where({
+        activeKey: `${(await planBySlug(slug)).id}:${interval}`,
+      }).first(),
+      'PlanPriceVersion',
+    );
 
   /** A billing event as payment sends it now, with a month or a year of paid time and three grace days. */
   const send = async (
@@ -105,10 +109,29 @@ describe.skipIf(!ENABLED)('paid months, on a real PostgreSQL', () => {
   };
 
   const walletOf = async (userId: string) => (await grants.ensureCurrentPeriod(userId)).wallet;
-  const grantRows = async (userId: string) =>
-    stack.prisma.creditLedgerEntry.count({
-      where: { userId, kind: CreditLedgerKind.PLAN_GRANT, amountMicroUsd: { gt: 0n } },
-    });
+  const grantRows = async (userId: string) => {
+    const { total } = await stack.prisma.orm.public.CreditLedgerEntry.where({
+      userId,
+      kind: CreditLedgerKind.PLAN_GRANT,
+    })
+      .where((entry) => entry.amountMicroUsd.gt(0n))
+      .aggregate((agg) => ({ total: agg.count() }));
+    return total;
+  };
+  const activeAssignments = async (userId: string) => {
+    const { total } = await stack.prisma.orm.public.UserPlanAssignment.where({
+      userId,
+      status: 'ACTIVE',
+    }).aggregate((agg) => ({ total: agg.count() }));
+    return total;
+  };
+  const activeAssignment = async (userId: string) =>
+    requireRow(
+      await stack.prisma.orm.public.UserPlanAssignment.where({ userId, status: 'ACTIVE' })
+        .include('plan')
+        .first(),
+      'UserPlanAssignment',
+    );
   const spend = async (userId: string, amountMicroUsd: bigint): Promise<void> => {
     const wallet = await walletOf(userId);
     await stack.wallets.applyDebit({
@@ -228,22 +251,21 @@ describe.skipIf(!ENABLED)('paid months, on a real PostgreSQL', () => {
     await send(userId, 'starter', { sub: `old-${userId}` });
     clock('2027-05-21T08:00:00Z');
     await send(userId, 'pro', { sub: `new-${userId}` });
-    const held = async () =>
-      stack.prisma.userPlanAssignment.findFirstOrThrow({
-        where: { userId, status: 'ACTIVE' },
-        include: { plan: true },
-      });
     for (const pattern of [
       EventPattern.BILLING_PAYMENT_REFUNDED,
       EventPattern.BILLING_PAYMENT_CHARGEBACK,
     ]) {
       clock(new Date(Date.now() + 60_000).toISOString());
       await send(userId, 'starter', { sub: `old-${userId}`, pattern });
-      expect((await held()).sourceSubscriptionId).toBe(`new-${userId}`);
+      expect((await activeAssignment(userId)).sourceSubscriptionId).toBe(`new-${userId}`);
     }
-    const returned = await stack.prisma.userPlanAssignment.findFirstOrThrow({
-      where: { userId, sourceSubscriptionId: `old-${userId}` },
-    });
+    const returned = requireRow(
+      await stack.prisma.orm.public.UserPlanAssignment.where({
+        userId,
+        sourceSubscriptionId: `old-${userId}`,
+      }).first(),
+      'UserPlanAssignment',
+    );
     expect(returned.paidRefundedAt).not.toBeNull();
 
     clock(new Date(Date.now() + 60_000).toISOString());
@@ -251,7 +273,7 @@ describe.skipIf(!ENABLED)('paid months, on a real PostgreSQL', () => {
       sub: `new-${userId}`,
       pattern: EventPattern.BILLING_PAYMENT_REFUNDED,
     });
-    expect((await held()).plan.slug).toBe('free');
+    expect((await activeAssignment(userId)).plan?.slug).toBe('free');
   });
 
   it('grants once for a repeated event and many callers at the start of a month', async () => {
@@ -300,21 +322,18 @@ describe.skipIf(!ENABLED)('paid months, on a real PostgreSQL', () => {
     const userId = await createUser(stack);
     const plan = await planBySlug('pro');
     const sub = `old-${userId}`;
-    await stack.prisma.userPlanAssignment.updateMany({
-      where: { userId },
-      data: { status: 'EXPIRED' },
+    await stack.prisma.orm.public.UserPlanAssignment.where({ userId }).updateAndCount({
+      status: 'EXPIRED',
     });
-    await stack.prisma.userPlanAssignment.create({
-      data: {
-        userId,
-        planId: plan.id,
-        planPriceVersionId: (await versionOf('pro')).id,
-        status: 'ACTIVE',
-        grantType: 'PAID_SUBSCRIPTION',
-        sourceSubscriptionId: sub,
-        startsAt: new Date('2027-10-05T00:00:00Z'),
-        entitlementValidUntil: new Date('2027-11-08T00:00:00Z'),
-      },
+    await stack.prisma.orm.public.UserPlanAssignment.create({
+      userId,
+      planId: plan.id,
+      planPriceVersionId: (await versionOf('pro')).id,
+      status: 'ACTIVE',
+      grantType: 'PAID_SUBSCRIPTION',
+      sourceSubscriptionId: sub,
+      startsAt: new Date('2027-10-05T00:00:00Z'),
+      entitlementValidUntil: new Date('2027-11-08T00:00:00Z'),
     });
     const allowance = (await walletOf(userId)).periodGrantMicroUsd;
     await spend(userId, DOLLAR);
@@ -339,23 +358,18 @@ describe.skipIf(!ENABLED)('paid months, on a real PostgreSQL', () => {
     await send(userId, 'pro', { sub });
     await walletOf(userId);
     await platformCost(userId, 300n);
-    const current = await stack.prisma.userPlanAssignment.findFirstOrThrow({
-      where: { userId, status: 'ACTIVE' },
+    const current = await activeAssignment(userId);
+    await stack.prisma.orm.public.UserPlanAssignment.where({ id: current.id }).updateFirst({
+      status: 'EXPIRED',
     });
-    await stack.prisma.userPlanAssignment.update({
-      where: { id: current.id },
-      data: { status: 'EXPIRED' },
-    });
-    await stack.prisma.userPlanAssignment.create({
-      data: {
-        userId,
-        planId: current.planId,
-        planPriceVersionId: current.planPriceVersionId,
-        status: 'ACTIVE',
-        grantType: 'PAID_SUBSCRIPTION',
-        sourceSubscriptionId: sub,
-        entitlementValidUntil: current.entitlementValidUntil,
-      },
+    await stack.prisma.orm.public.UserPlanAssignment.create({
+      userId,
+      planId: current.planId,
+      planPriceVersionId: current.planPriceVersionId,
+      status: 'ACTIVE',
+      grantType: 'PAID_SUBSCRIPTION',
+      sourceSubscriptionId: sub,
+      entitlementValidUntil: current.entitlementValidUntil,
     });
     clock('2027-12-02T00:00:00Z');
     await walletOf(userId);
@@ -420,9 +434,10 @@ describe.skipIf(!ENABLED)('paid months, on a real PostgreSQL', () => {
       const sub = `p-${run}-${userId}`;
       const events = [EventPattern.BILLING_SUBSCRIPTION_ACTIVATED, undefined, undefined, undefined];
       await Promise.all(events.map(async (pattern) => send(userId, 'pro', { sub, pattern })));
-      const active = await stack.prisma.userPlanAssignment.findMany({
-        where: { userId, status: 'ACTIVE' },
-      });
+      const active = await stack.prisma.orm.public.UserPlanAssignment.where({
+        userId,
+        status: 'ACTIVE',
+      }).all();
       expect(active).toHaveLength(1);
       expect(active[0]?.paidPeriodAnchorAt).not.toBeNull();
     }
@@ -448,9 +463,7 @@ describe.skipIf(!ENABLED)('paid months, on a real PostgreSQL', () => {
           new Date(),
         ),
       ]);
-      await expect(
-        stack.prisma.userPlanAssignment.count({ where: { userId, status: 'ACTIVE' } }),
-      ).resolves.toBe(1);
+      await expect(activeAssignments(userId)).resolves.toBe(1);
     }
   });
 
@@ -459,9 +472,8 @@ describe.skipIf(!ENABLED)('paid months, on a real PostgreSQL', () => {
     const pro = await planBySlug('pro');
     const version = await versionOf('pro');
     const userId = await createUser(stack);
-    await stack.prisma.planPriceVersion.update({
-      where: { id: version.id },
-      data: { creditPercentBps: 0 },
+    await stack.prisma.orm.public.PlanPriceVersion.where({ id: version.id }).updateFirst({
+      creditPercentBps: 0,
     });
     try {
       await send(userId, 'pro', { sub: `z-${userId}`, until: '2027-12-15T00:00:00Z' });
@@ -470,9 +482,8 @@ describe.skipIf(!ENABLED)('paid months, on a real PostgreSQL', () => {
       expect(wallet.periodGrantMicroUsd).toBe(0n);
       expect(wallet.grantResetsAt.toISOString()).toBe('2027-12-12T00:00:00.000Z');
     } finally {
-      await stack.prisma.planPriceVersion.update({
-        where: { id: version.id },
-        data: { creditPercentBps: version.creditPercentBps },
+      await stack.prisma.orm.public.PlanPriceVersion.where({ id: version.id }).updateFirst({
+        creditPercentBps: version.creditPercentBps,
       });
     }
   });
@@ -502,25 +513,22 @@ describe.skipIf(!ENABLED)('paid months, on a real PostgreSQL', () => {
     broken.mockRestore();
     await expect(deliver()).resolves.toBe('APPLIED');
     await expect(deliver()).resolves.toBe('DUPLICATE');
-    await expect(
-      stack.prisma.userPlanAssignment.count({
-        where: { userId, sourceSubscriptionId: { not: null } },
-      }),
-    ).resolves.toBe(1);
+    const { total } = await stack.prisma.orm.public.UserPlanAssignment.where({ userId })
+      .where((row) => row.sourceSubscriptionId.isNotNull())
+      .aggregate((agg) => ({ total: agg.count() }));
+    expect(total).toBe(1);
   });
 
   it('leaves one active plan when a plan is retired while its events arrive', async () => {
     const plans = new PlansRepository(stack.prisma as never);
     const { id: _id, createdAt: _c, updatedAt: _u, ...base } = await planBySlug('pro');
-    const retiring = await stack.prisma.plan.create({
-      data: {
-        ...base,
-        slug: `retiring-${randomUUID()}`,
-        name: 'Retiring',
-        popularKey: null,
-        isPopular: false,
-      } as never,
-    });
+    const retiring = await stack.prisma.orm.public.Plan.create({
+      ...base,
+      slug: `retiring-${randomUUID()}`,
+      name: 'Retiring',
+      popularKey: null,
+      isPopular: false,
+    } as never);
     const pro = await planBySlug('pro');
     const users: string[] = [];
     const renew = async (userId: string) =>
@@ -542,9 +550,7 @@ describe.skipIf(!ENABLED)('paid months, on a real PostgreSQL', () => {
     clock('2028-05-02T00:00:00Z');
     await Promise.all([plans.retirePlan(retiring.id, pro.id, 5), ...users.map(renew)]);
     for (const userId of users) {
-      await expect(
-        stack.prisma.userPlanAssignment.count({ where: { userId, status: 'ACTIVE' } }),
-      ).resolves.toBe(1);
+      await expect(activeAssignments(userId)).resolves.toBe(1);
     }
   });
 

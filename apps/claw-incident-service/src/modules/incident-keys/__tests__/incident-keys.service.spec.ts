@@ -14,6 +14,7 @@ import {
   buildRegisterSigningText,
   buildRotateSigningText,
 } from '../../incidents/utilities/incident-signature.utility';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import { IncidentKeyGateManager } from '../managers/incident-key-gate.manager';
 import { IncidentKeyRepository } from '../repositories/incident-key.repository';
 import { IncidentKeyLookupService } from '../services/incident-key-lookup.service';
@@ -42,7 +43,7 @@ async function make(values: Record<string, number> = {}) {
       table.audits.push(entry);
     }),
   };
-  const repository = new IncidentKeyRepository(table as never, audit);
+  const repository = new IncidentKeyRepository(prismaDouble(table), audit);
   const gate = new IncidentKeyGateManager(
     config as never,
     new IncidentBudgetRepository(asRedis(redis), settings),

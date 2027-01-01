@@ -15,7 +15,11 @@ export class HealthService {
 
   async check(): Promise<HealthStatus> {
     const [database, redis] = await Promise.all([
-      this.probe(async () => this.prisma.$queryRaw`SELECT 1`),
+      this.probe(async () =>
+        this.prisma.query(
+          this.prisma.raw.sql`SELECT 1 AS ok`.returnsRow({ ok: 'pg/int4@1' }).build(),
+        ),
+      ),
       this.probe(async () => this.redis.ping()),
     ]);
     return {

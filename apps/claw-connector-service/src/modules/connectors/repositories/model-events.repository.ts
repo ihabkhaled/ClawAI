@@ -8,9 +8,9 @@ export class ModelEventsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async createMany(events: CreateModelEventData[]): Promise<number> {
-    if (events.length === 0) return 0;
-    const result = await this.prisma.connectorModelEvent.createMany({ data: events });
-    return result.count;
+    return events.length === 0
+      ? 0
+      : this.prisma.orm.public.ConnectorModelEvent.createAndCount(events);
   }
 
   // Newest first, for one model on the given connectors.
@@ -19,19 +19,19 @@ export class ModelEventsRepository {
     modelKey: string,
     limit: number,
   ): Promise<ModelVisibilityEvent[]> {
-    return this.prisma.connectorModelEvent.findMany({
-      where: { connectorId: { in: connectorIds }, modelKey },
-      orderBy: { createdAt: 'desc' },
-      take: limit,
-      select: {
-        type: true,
-        beforeKind: true,
-        afterKind: true,
-        beforeExposure: true,
-        afterExposure: true,
-        reason: true,
-        createdAt: true,
-      },
-    });
+    return this.prisma.orm.public.ConnectorModelEvent.where({ modelKey })
+      .where((event) => event.connectorId.in(connectorIds))
+      .orderBy((event) => event.createdAt.desc())
+      .limit(limit)
+      .select(
+        'type',
+        'beforeKind',
+        'afterKind',
+        'beforeExposure',
+        'afterExposure',
+        'reason',
+        'createdAt',
+      )
+      .all();
   }
 }

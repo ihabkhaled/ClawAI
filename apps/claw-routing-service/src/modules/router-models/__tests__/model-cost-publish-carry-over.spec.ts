@@ -1,13 +1,13 @@
 import { vi } from 'vitest';
 import { ZodValidationPipe } from '../../../app/pipes/zod-validation.pipe';
 import { type ModelCostVersion } from '../../../generated/prisma';
-import { type PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { ModelCostController } from '../controllers/model-cost.controller';
 import { publishModelCostSchema } from '../dto/publish-model-cost.dto';
 import { ModelCostRepository } from '../repositories/model-cost.repository';
 import { type ModelCostCatalogService } from '../services/model-cost-catalog.service';
 import { ModelCostService } from '../services/model-cost.service';
 import { routingSettingsRegistry } from '../../tunable-settings/settings/routing.settings';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 // A publish mints a whole new version. The admin Model Prices form sends only
 // four rates, so every rate it does not send has to be carried over from the
@@ -95,7 +95,7 @@ const buildStack = (seed: ModelCostVersion[]) => {
     modelCostVersion,
     $transaction: async (work: (tx: unknown) => Promise<unknown>) => work({ modelCostVersion }),
   };
-  const service = new ModelCostService(new ModelCostRepository(prisma as unknown as PrismaService));
+  const service = new ModelCostService(new ModelCostRepository(prismaDouble(prisma)));
   const controller = new ModelCostController(service, {} as ModelCostCatalogService);
   const publish = async (body: Record<string, unknown>) =>
     controller.publish(

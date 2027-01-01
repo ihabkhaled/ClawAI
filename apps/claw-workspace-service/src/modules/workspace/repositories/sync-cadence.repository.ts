@@ -8,7 +8,7 @@ export class SyncCadenceRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async findAll(): Promise<SyncCadenceConfig[]> {
-    const rows = await this.prisma.syncCadenceDefault.findMany();
+    const rows = await this.prisma.orm.public.SyncCadenceDefault.all();
     return rows.map((row) => ({
       provider: row.provider as WorkspaceProvider,
       intervalSeconds: row.intervalSeconds,
@@ -21,9 +21,9 @@ export class SyncCadenceRepository {
   }
 
   async findByProvider(provider: WorkspaceProvider): Promise<SyncCadenceConfig | null> {
-    const row = await this.prisma.syncCadenceDefault.findUnique({
-      where: { provider: provider as never },
-    });
+    const row = await this.prisma.orm.public.SyncCadenceDefault.where({
+      provider: provider as never,
+    }).first();
     if (row === null) {
       return null;
     }
@@ -54,8 +54,7 @@ export class SyncCadenceRepository {
   // are the admin-tunable override surface this table exists for, and
   // must never be silently stomped back to the fallback on a later boot.
   async upsertDefault(config: SyncCadenceConfig): Promise<void> {
-    await this.prisma.syncCadenceDefault.upsert({
-      where: { provider: config.provider as never },
+    await this.prisma.orm.public.SyncCadenceDefault.upsert({
       create: {
         provider: config.provider as never,
         intervalSeconds: config.intervalSeconds,
@@ -70,6 +69,7 @@ export class SyncCadenceRepository {
         supportsWebhookSync: config.supportsWebhookSync,
         nativeCursorKind: config.nativeCursorKind,
       },
+      conflictOn: ['provider'],
     });
   }
 }

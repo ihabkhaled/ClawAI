@@ -164,7 +164,7 @@ describe('speech cost of every billed call', () => {
 
   it('a cost row that cannot be written does not fail the unit, and persist books the transcript', async () => {
     answers({});
-    const table = (world.db.client as unknown as Record<string, CostTable>)[
+    const table = (world.db.delegates as unknown as Record<string, CostTable>)[
       'highlightProviderCost'
     ];
     const write = vi

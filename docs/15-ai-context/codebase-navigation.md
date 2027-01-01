@@ -37,8 +37,8 @@ Every NestJS service follows this identical layout:
 
 ```
 apps/claw-<service>/
-  prisma/                           # Prisma schema and migrations (PG services only)
-    schema.prisma
+  prisma/                           # Prisma contract and migrations (PG services only)
+    contract.prisma
     migrations/
   src/
     main.ts                         # Bootstrap, port binding, Swagger, global pipes/filters
@@ -69,7 +69,7 @@ apps/claw-<service>/
       prisma/                       # PrismaModule, PrismaService
       rabbitmq/                     # RabbitMQ consumer setup, event handlers
       mongoose/                     # Mongoose schemas (MongoDB services only)
-    generated/                      # Prisma client output (auto-generated, do not edit)
+    generated/                      # Emitted contract and client (auto-generated, do not edit)
     __tests__/                      # Test files
       <domain>/
         <name>.spec.ts
@@ -204,7 +204,7 @@ apps/claw-frontend/
 | Service constants     | `apps/claw-<service>/src/common/constants/<name>.constants.ts`                   |
 | Error classes         | `apps/claw-<service>/src/common/errors/`                                         |
 | Utility wrappers      | `apps/claw-<service>/src/common/utilities/<name>.utility.ts`                     |
-| Database schema       | `apps/claw-<service>/prisma/schema.prisma`                                       |
+| Database schema       | `apps/claw-<service>/prisma/contract.prisma`                                     |
 | RabbitMQ consumers    | `apps/claw-<service>/src/infrastructure/rabbitmq/`                               |
 | Tests                 | `apps/claw-<service>/src/__tests__/<domain>/`                                    |
 | Global filters/guards | `apps/claw-<service>/src/app/filters/` and `apps/claw-<service>/src/app/guards/` |

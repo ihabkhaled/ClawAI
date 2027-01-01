@@ -1,7 +1,7 @@
 # Testing Map
 
-Ground truth: `.ai/manifests/tests.json` (**<!-- count:specFiles -->5983<!-- /count --> test files** total),
-Ground truth: `.ai/manifests/tests.json` (**<!-- count:specFiles -->5983<!-- /count --> test files** total),
+Ground truth: `.ai/manifests/tests.json` (**<!-- count:specFiles -->6210<!-- /count --> test files** total),
+Ground truth: `.ai/manifests/tests.json` (**<!-- count:specFiles -->6210<!-- /count --> test files** total),
 `services.json` (`testRunner`/`testFiles` per service).
 
 ## Runners

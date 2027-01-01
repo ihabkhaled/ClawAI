@@ -1,3 +1,4 @@
+import { type JsonValue } from '@prisma/orm-postgres/contract-types';
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 
 import {
@@ -13,7 +14,6 @@ import { CapabilityApprovalManager } from '../../agent/managers/capability-appro
 import { BusinessException } from '../../../common/errors/business.exception';
 import { EntityNotFoundException } from '../../../common/errors/entity-not-found.exception';
 import {
-  Prisma,
   type Recipe,
   type RecipeRun,
   type RecipeRunStep,
@@ -79,11 +79,11 @@ export class RecipeRunnerManager {
     this.validateParams(dsl, dto.params);
 
     const run = await this.runRepo.createRun({
-      recipe: { connect: { id: recipeId } },
+      recipeId,
       userId,
       deviceId: dto.deviceId,
       status: 'RUNNING',
-      params: dto.params as Prisma.InputJsonValue,
+      params: dto.params as JsonValue,
       dryRun: dto.dryRun,
       startedAt: new Date(),
     });
@@ -138,7 +138,7 @@ export class RecipeRunnerManager {
     await (isSuccess
       ? this.runRepo.updateStep(step.id, {
           status: 'SUCCEEDED',
-          output: (output ?? {}) as Prisma.InputJsonValue,
+          output: (output ?? {}) as JsonValue,
           completedAt: new Date(),
         })
       : this.handleStepFailure(step, errorMessage ?? `invocation ${String(terminalStatus)}`));
@@ -289,7 +289,7 @@ export class RecipeRunnerManager {
     const dryOutput = { dryRun: true, target, payload };
     await this.runRepo.updateStep(stepRow.id, {
       status: 'SUCCEEDED',
-      output: dryOutput as Prisma.InputJsonValue,
+      output: dryOutput as JsonValue,
       startedAt: new Date(),
       completedAt: new Date(),
       errorMessage: null,

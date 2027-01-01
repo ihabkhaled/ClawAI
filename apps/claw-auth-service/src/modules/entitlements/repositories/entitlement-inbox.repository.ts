@@ -1,3 +1,4 @@
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
@@ -15,8 +16,8 @@ export class EntitlementInboxRepository {
   // replicas handed the same redelivery both call this, and the database — not
   // application logic — decides that exactly one of them proceeds.
   async claim(data: ClaimInboxEventData): Promise<boolean> {
-    const result = await this.prisma.entitlementInboxEvent.createMany({
-      data: [
+    const result = await this.prisma.orm.public.EntitlementInboxEvent.createAndCount(
+      [
         {
           eventId: data.eventId,
           eventType: data.eventType,
@@ -28,36 +29,44 @@ export class EntitlementInboxRepository {
           status: EntitlementInboxStatus.PENDING,
         },
       ],
-      skipDuplicates: true,
-    });
-    return result.count === 1;
+      { onConflict: 'skip' },
+    );
+    return result === 1;
   }
 
   async markProcessed(eventId: string): Promise<void> {
-    await this.prisma.entitlementInboxEvent.update({
-      where: { eventId },
-      data: { status: EntitlementInboxStatus.PROCESSED, processedAt: new Date() },
-    });
+    requireRow(
+      await this.prisma.orm.public.EntitlementInboxEvent.where({ eventId }).updateFirst({
+        status: EntitlementInboxStatus.PROCESSED,
+        processedAt: new Date(),
+      }),
+      'EntitlementInboxEvent',
+    );
   }
 
   // FAILED rather than deleted. The consumer throws after this, so the broker delivers the event again a bounded
   // number of times and then dead-letters it; the row stays FAILED, with its attempts and error, to be seen.
   async markFailed(eventId: string, lastError: string): Promise<void> {
-    await this.prisma.entitlementInboxEvent.update({
-      where: { eventId },
-      data: {
-        status: EntitlementInboxStatus.FAILED,
-        attempts: { increment: 1 },
-        lastError,
-      },
-    });
+    requireRow(
+      await this.prisma.orm.public.EntitlementInboxEvent.where({ eventId }).updateFirst(
+        (event, { fns }) => ({
+          status: EntitlementInboxStatus.FAILED,
+          attempts: fns.add(event.attempts, 1),
+          lastError,
+        }),
+      ),
+      'EntitlementInboxEvent',
+    );
   }
 
   async markSkipped(eventId: string): Promise<void> {
-    await this.prisma.entitlementInboxEvent.update({
-      where: { eventId },
-      data: { status: EntitlementInboxStatus.SKIPPED, processedAt: new Date() },
-    });
+    requireRow(
+      await this.prisma.orm.public.EntitlementInboxEvent.where({ eventId }).updateFirst({
+        status: EntitlementInboxStatus.SKIPPED,
+        processedAt: new Date(),
+      }),
+      'EntitlementInboxEvent',
+    );
   }
 
   /**
@@ -65,21 +74,20 @@ export class EntitlementInboxRepository {
    * database went away between the claim and the apply. Appliers are safe to run twice.
    */
   async reopenUnfinished(eventId: string): Promise<boolean> {
-    const result = await this.prisma.entitlementInboxEvent.updateMany({
-      where: {
-        eventId,
-        status: { in: [EntitlementInboxStatus.FAILED, EntitlementInboxStatus.PENDING] },
-      },
-      data: { status: EntitlementInboxStatus.PENDING },
-    });
-    return result.count === 1;
+    const result = await this.prisma.orm.public.EntitlementInboxEvent.where({ eventId })
+      .where((event) =>
+        event.status.in([EntitlementInboxStatus.FAILED, EntitlementInboxStatus.PENDING]),
+      )
+      .updateAndCount({ status: EntitlementInboxStatus.PENDING });
+    return result === 1;
   }
 
   async findRetryable(limit: number): Promise<EntitlementInboxEvent[]> {
-    return this.prisma.entitlementInboxEvent.findMany({
-      where: { status: EntitlementInboxStatus.FAILED },
-      orderBy: { createdAt: 'asc' },
-      take: limit,
-    });
+    return this.prisma.orm.public.EntitlementInboxEvent.where({
+      status: EntitlementInboxStatus.FAILED,
+    })
+      .orderBy((event) => event.createdAt.asc())
+      .limit(limit)
+      .all();
   }
 }

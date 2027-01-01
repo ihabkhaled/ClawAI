@@ -23,6 +23,7 @@ function computeDiscountedIntervalMinor(monthlyMinor, months) {
 // tokens: 1,000,000 weighted tokens == $1.00 of estimated provider cost.
 // monthlyCostCeilingMicroUsd is an internal profitability control and is NEVER
 // returned to a normal user.
+const { planColumnValues } = require('../seed-client.cjs');
 const catalogData = require('./plan-catalog.json');
 
 for (const plan of catalogData.plans) {
@@ -178,7 +179,7 @@ function creditAllowanceProjection(definition) {
 }
 
 // Mirrors POPULAR_PLAN_KEY in src/modules/plans/constants/popular-plan.constants.ts.
-// The seeder is plain JS run by `prisma db seed` and cannot import the TS source.
+// The seeder is plain JS run by the seed and cannot import the TS source.
 const POPULAR_PLAN_KEY = 'popular';
 
 function planColumns(definition) {
@@ -240,17 +241,17 @@ function planColumns(definition) {
 // A plan with a monthly price version is already in billing, so it is not the pre-billing baseline however its
 // quotas read. Without this, a catalog version bump wrote the catalog's prices and quotas over an edited plan
 // whose daily quota equalled the old seed figure.
-async function isPreBillingRow(prisma, plan) {
+async function isPreBillingRow(db, plan) {
   if (!matchesLegacyFingerprint(plan)) {
     return false;
   }
-  const monthly = await prisma.planPriceVersion.findUnique({
-    where: { activeKey: `${plan.id}:MONTHLY` },
-  });
+  const monthly = await db.orm.public.PlanPriceVersion.where({
+    activeKey: `${plan.id}:MONTHLY`,
+  }).first();
   return !monthly;
 }
 
-async function upsertPrices(prisma, planId, definition) {
+async function upsertPrices(db, planId, definition) {
   const intervals = [
     ['MONTHLY', definition.monthlyMinor],
     // QUARTERLY/SEMIANNUAL are derived from monthlyMinor, so they can only be
@@ -273,20 +274,18 @@ async function upsertPrices(prisma, planId, definition) {
       continue;
     }
     const activeKey = `${planId}:${billingInterval}`;
-    const existing = await prisma.planPriceVersion.findUnique({ where: { activeKey } });
+    const existing = await db.orm.public.PlanPriceVersion.where({ activeKey }).first();
     if (existing) {
       continue;
     }
-    await prisma.planPriceVersion.create({
-      data: {
-        planId,
-        billingInterval,
-        currency: 'USD',
-        amountMinor,
-        version: 1,
-        isActive: true,
-        activeKey,
-      },
+    await db.orm.public.PlanPriceVersion.create({
+      planId,
+      billingInterval,
+      currency: 'USD',
+      amountMinor,
+      version: 1,
+      isActive: true,
+      activeKey,
     });
   }
 }
@@ -295,39 +294,37 @@ async function upsertPrices(prisma, planId, definition) {
 // migrations 20260919200100 and 20261222100100 had already written one for every plan. It is never put back.
 const FILE_FEATURES = ['FILE_GENERATION', 'FILE_TRANSFORM'];
 
-async function upsertFeatureRules(prisma, planId, features) {
+async function upsertFeatureRules(db, planId, features) {
   // No rule at all: a new plan, or one whose first run stopped before its rules were written.
-  const isFirstFill = (await prisma.planFeatureRule.count({ where: { planId } })) === 0;
+  const { total } = await db.orm.public.PlanFeatureRule.where({ planId }).aggregate(
+    (aggregate) => ({
+      total: aggregate.count(),
+    }),
+  );
+  const isFirstFill = total === 0;
   for (const [feature, rule] of Object.entries(features)) {
     if (!isFirstFill && FILE_FEATURES.includes(feature)) continue;
-    await prisma.planFeatureRule.upsert({
-      where: { planId_feature: { planId, feature } },
-      update: {},
-      create: {
-        planId,
-        feature,
-        accessMode: rule.accessMode,
-        limit: rule.limit,
-        window: rule.window,
-      },
-    });
+    await db.orm.public.PlanFeatureRule.createAndCount(
+      [{ planId, feature, accessMode: rule.accessMode, limit: rule.limit, window: rule.window }],
+      { onConflict: 'skip' },
+    );
   }
 }
 
-async function run(prisma) {
+async function run(db) {
   const report = { created: [], upgraded: [], preserved: [] };
 
   for (const definition of PLAN_CATALOG) {
-    const existing = await prisma.plan.findUnique({ where: { slug: definition.slug } });
+    const existing = await db.orm.public.Plan.where({ slug: definition.slug }).first();
     let planId;
 
     if (!existing) {
-      const created = await prisma.plan.create({
-        data: { slug: definition.slug, ...planColumns(definition) },
-      });
+      const created = await db.orm.public.Plan.create(
+        planColumnValues({ slug: definition.slug, ...planColumns(definition) }),
+      );
       planId = created.id;
       report.created.push(definition.slug);
-    } else if (await isPreBillingRow(prisma, existing)) {
+    } else if (await isPreBillingRow(db, existing)) {
       // Still the untouched pre-billing baseline → safe to bring forward.
       // The length is the one column here an administrator may have changed
       // without moving the legacy fingerprint, so a stored value is kept.
@@ -335,10 +332,9 @@ async function run(prisma) {
         definition.isTrial && existing.isTrial && existing.trialDurationDays !== null
           ? existing.trialDurationDays
           : definition.trialDurationDays;
-      await prisma.plan.update({
-        where: { id: existing.id },
-        data: { ...planColumns(definition), trialDurationDays },
-      });
+      await db.orm.public.Plan.where({ id: existing.id }).updateFirst(
+        planColumnValues({ ...planColumns(definition), trialDurationDays }),
+      );
       planId = existing.id;
       report.upgraded.push(definition.slug);
     } else if (
@@ -346,48 +342,46 @@ async function run(prisma) {
       existing.modelAccessMode === 'ALLOW_ALL' &&
       Array.isArray(existing.allowedCostClasses) &&
       existing.allowedCostClasses.length === 0 &&
-      (await prisma.planModelAccess.count({ where: { planId: existing.id } })) === 0
+      (
+        await db.orm.public.PlanModelAccess.where({ planId: existing.id }).aggregate(
+          (aggregate) => ({
+            total: aggregate.count(),
+          }),
+        )
+      ).total === 0
     ) {
       // Migrate the known built-in unrestricted model policy. Operator-edited
       // class lists and every explicit mode stay intact.
-      await prisma.plan.update({
-        where: { id: existing.id },
-        data: {
-          modelAccessMode: definition.modelAccessMode,
-          allowedCostClasses: definition.allowedCostClasses,
-        },
+      await db.orm.public.Plan.where({ id: existing.id }).updateFirst({
+        modelAccessMode: definition.modelAccessMode,
+        allowedCostClasses: definition.allowedCostClasses,
       });
       planId = existing.id;
       report.upgraded.push(definition.slug);
     } else {
       // Administrator-edited. Add the billing columns it cannot have had before,
       // but leave every tunable value exactly as the administrator set it.
-      await prisma.plan.update({
-        where: { id: existing.id },
-        data: {
-          modelAccessMode: existing.modelAccessMode,
-          weeklyTokenQuota:
-            existing.weeklyTokenQuota === null
-              ? definition.weeklyTokens
-              : existing.weeklyTokenQuota,
-        },
+      await db.orm.public.Plan.where({ id: existing.id }).updateFirst({
+        modelAccessMode: existing.modelAccessMode,
+        weeklyTokenQuota:
+          existing.weeklyTokenQuota === null ? definition.weeklyTokens : existing.weeklyTokenQuota,
       });
       planId = existing.id;
       report.preserved.push(definition.slug);
     }
 
-    await upsertPrices(prisma, planId, definition);
-    await upsertFeatureRules(prisma, planId, definition.features);
+    await upsertPrices(db, planId, definition);
+    await upsertFeatureRules(db, planId, definition.features);
   }
 
   // Pre-billing manual assignments become MIGRATION grants. They are NOT
   // converted into paid subscriptions — fabricating a payment that never
   // happened would corrupt every revenue report downstream.
-  const backfilled = await prisma.userPlanAssignment.updateMany({
-    where: { grantType: 'FREE_DEFAULT', plan: { slug: { not: FREE } } },
-    data: { grantType: 'MIGRATION', grantReason: 'Pre-billing manual plan assignment' },
-  });
-  report.migratedAssignments = backfilled.count;
+  report.migratedAssignments = await db.orm.public.UserPlanAssignment.where({
+    grantType: 'FREE_DEFAULT',
+  })
+    .where((assignment) => assignment.plan.some((plan) => plan.slug.neq(FREE)))
+    .updateAndCount({ grantType: 'MIGRATION', grantReason: 'Pre-billing manual plan assignment' });
 
   console.warn(
     `[seed] plan-catalog: created=${report.created.length} upgraded=${report.upgraded.length} ` +

@@ -1,4 +1,5 @@
-import { vi, type Mock } from 'vitest';
+import { vi } from 'vitest';
+import { prismaDouble } from '../../../src/infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 const { run } = require('../plan-quarterly-semiannual-pricing.seeder.cjs');
 
 type PlanRow = { id: string; slug: string };
@@ -16,10 +17,7 @@ function makePrisma(options: {
   activeMonthlyByPlanId: Record<string, PriceVersionRow | undefined>;
   existingActiveKeys?: Set<string>;
 }): {
-  prisma: {
-    plan: { findMany: Mock };
-    planPriceVersion: { findFirst: Mock; findUnique: Mock; create: Mock };
-  };
+  prisma: ReturnType<typeof prismaDouble>;
   createCalls: Array<{ data: Record<string, unknown> }>;
 } {
   const existingActiveKeys = options.existingActiveKeys ?? new Set<string>();
@@ -43,7 +41,7 @@ function makePrisma(options: {
     },
   };
 
-  return { prisma, createCalls };
+  return { prisma: prismaDouble(prisma), createCalls };
 }
 
 describe('plan-quarterly-semiannual-pricing seeder', () => {

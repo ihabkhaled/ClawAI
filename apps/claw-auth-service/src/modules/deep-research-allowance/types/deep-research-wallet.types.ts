@@ -19,10 +19,8 @@ export type DeepResearchNewLine = {
 };
 
 /** The terms a wallet job keeps for its whole life, in the columns they are stored in. */
-export type DeepResearchFrozenColumns = Pick<
-  DeepResearchAdmission,
-  'budgetMicroUsd' | 'priceFormula'
-> & {
+export type DeepResearchFrozenColumns = {
+  priceFormula: string;
   budgetMicroUsd: bigint;
   grossMarginBps: number;
   maxCostMicroUsd: bigint;
@@ -59,8 +57,8 @@ export type DeepResearchWalletFacts = {
 
 export type DeepResearchStoredLine = Pick<
   DeepResearchAdmissionLine,
-  'lineKey' | 'priceMicroUsd' | 'plannedUnits' | 'usedMicroUsd' | 'doneUnits' | 'chargedMicroUsd'
->;
+  'priceMicroUsd' | 'plannedUnits' | 'usedMicroUsd' | 'doneUnits' | 'chargedMicroUsd'
+> & { lineKey: string };
 
 /** What one line came to, in the columns it is stored in. */
 export type DeepResearchLineEnd = {

@@ -71,7 +71,7 @@ function world() {
   const auth = new FakeAuthCredit();
   const sent: Array<Record<string, unknown>> = [];
   vi.stubGlobal('fetch', tokenPriced(auth, sent));
-  const prisma = db.asPrisma();
+  const prisma = db.asPrisma({ liveFeedEvent: { findUnique: async () => event } });
   const meter = testPaygMeter();
   const chat = { disclosesCost: false };
   // chat-service `generate`: hold, answer, finalize; the cost only when it settled and is shown.
@@ -115,9 +115,6 @@ function world() {
     { active: async () => ({ version: 7 }) } as never,
     { requireNewWork: async () => ({}) } as never,
   );
-  Object.assign(prisma, {
-    liveFeedEvent: { findUnique: async () => event },
-  });
   const owed = new LiveOwedChargeRepository(prisma);
   const debits = {
     debits: vi.fn(

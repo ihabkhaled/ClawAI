@@ -6,8 +6,8 @@ import { SpeechRefusal } from '../../enums/speech-refusal.enum';
 import { ResearchMediaTranscriptionRepository } from '../../repositories/research-media-transcription.repository';
 import { SpeechAdmissionService } from '../speech-admission.service';
 import type { EntitlementsAdapter } from '@claw/shared-entitlements';
-import type { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import type { ResearchGovernanceSettingsService } from '../../../governance/services/research-governance-settings.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const NOW = new Date('2026-12-01T12:00:00.000Z');
 
@@ -36,7 +36,14 @@ function fakePrisma(media: Sums[], ledger: Sums[]) {
     $transaction: vi.fn(async (work: (client: typeof tx) => unknown) => work(tx)),
     researchMediaTranscription: { update, deleteMany },
   };
-  return { prisma: prisma as unknown as PrismaService, created, locks, update, deleteMany };
+  return {
+    prisma: prismaDouble(prisma),
+    transaction: prisma.$transaction,
+    created,
+    locks,
+    update,
+    deleteMany,
+  };
 }
 
 function harness(
@@ -141,7 +148,7 @@ describe('SpeechAdmissionService with its record', () => {
 
   it('refuses when the record cannot be written: an unrecorded spend is never started', async () => {
     const h = harness();
-    vi.mocked(h.db.prisma.$transaction).mockRejectedValue(new Error('db down'));
+    h.db.transaction.mockRejectedValue(new Error('db down'));
     expect(await h.service.reserve('user-1', 'run-1', NOW)).toEqual({
       allowed: false,
       reason: SpeechRefusal.UNAVAILABLE,

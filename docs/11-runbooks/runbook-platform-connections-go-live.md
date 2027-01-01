@@ -55,7 +55,7 @@ The plugin-service certificate must be a SAN of `certs/claw.crt` (manifest rule 
 4. **Pre-release backup.** Three new `migration.sql` files are in the release, so the script takes a backup after the build and
    before any container moves, and **aborts the deploy if it fails** (a missing `/etc/claw-backup` only warns). See
    [runbook-backups](runbook-backups.md). `CLAW_DEPLOY_SKIP_BACKUP=1` is the emergency way past a broken tool, not for this release.
-5. Recreates services. The plugin-service entrypoint (`scripts/docker-entrypoint.prod.sh`) runs `prisma migrate deploy` first
+5. Recreates services. The plugin-service entrypoint (`scripts/docker-entrypoint.prod.sh`) runs the migrations first
    (retries 10 times, 3 seconds apart), then starts Node. So **migrations run at container start, forward only**.
 6. Reloads nginx (`reload_nginx`); if the bind mounts are stale it recreates nginx. The new config adds
    `location ^~ /api/v1/plugins/oauth/callback` with its own access log format `claw_plugin_oauth`: the log line has a fixed path with
@@ -71,7 +71,7 @@ that needs a platform just does not offer one.
 
 ## 4. Migrations and their way back
 
-All three are in `apps/claw-plugin-service/prisma/migrations/` and are **additive** (read from the files):
+All three shipped on Prisma 7 and are now part of the plugin-service baseline. They are **additive**:
 
 | Migration                                            | What it adds                                                                                                                                                                                                                             |
 | ---------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -79,7 +79,7 @@ All three are in `apps/claw-plugin-service/prisma/migrations/` and are **additiv
 | `20261223160000_run_ledger`                          | enum `RunClaimState`; table `plugin_run_claims`                                                                                                                                                                                          |
 | `20261223170000_plugin_tool_permission_granted_risk` | nullable column `granted_risk` on `plugin_tool_permissions`                                                                                                                                                                              |
 
-**Going back to the previous image needs no SQL.** The old Prisma client reads only the tables and columns it knows; new tables,
+**Going back to the previous image needs no SQL.** The old Prisma 7 client reads only the tables and columns it knows; new tables,
 enum types and nullable columns are invisible to it. This is read from the migration files, not run: prove it on a throwaway
 database before relying on it (restore tests use mock data only, never prod).
 
@@ -98,7 +98,7 @@ DELETE FROM "_prisma_migrations" WHERE "migration_name" IN
   ('20261223150000_platform_connections','20261223160000_run_ledger','20261223170000_plugin_tool_permission_granted_risk');
 ```
 
-(The SQL is a plan, NOT RUN. A foreign key from `plugin_tool_permissions` to the installs table is dropped with it; check with `\d` first.)
+(The SQL is a plan, NOT RUN, and only for a database that Prisma 8 has not signed. A foreign key from `plugin_tool_permissions` to the installs table is dropped with it; check with `\d` first.)
 Going back with this schema left in place is the normal path: `CLAW_DEPLOY_ALLOW_ROLLBACK=1 ./scripts/deploy-prod.sh <older sha>`.
 
 ## 5. Enter each OAuth app and publish

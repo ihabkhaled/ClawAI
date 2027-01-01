@@ -1,5 +1,8 @@
 # Service Guide: claw-live-service
 
+> Migrations named here with a 14-digit date are Prisma 7 history, in `apps/claw-live-service/deprecated-prisma7-migrations/`: reference
+> only, never run, edit or add to it. The schema is `prisma/contract.prisma` ([ADR-360](../13-adr/adr-360-every-service-runs-on-prisma-8.md)).
+
 ## Highlight jobs and bought credit (2026-12-25)
 
 With `boughtCreditContinues` in the quota a Highlight job starts, resumes and holds tokens past a short window;
@@ -426,7 +429,7 @@ The last two have not been applied to any shared database.
   the call returns; a repeated request id returns the stored record without calling chat, so a retried unit never pays
   twice.
 - The first two were applied on the dev database through the live container (a second deploy said "No pending
-  migrations", `prisma migrate diff` "No difference detected"). In production the API container runs `prisma migrate deploy` (the worker never does). Rollback is
+  migrations", `prisma migrate diff` "No difference detected"). In production the API container migrates on start (the worker never does). Rollback is
   `featureEnabled: false` or the kill switch; the schema is additive.
 
 ### Seeded policy (feature off)

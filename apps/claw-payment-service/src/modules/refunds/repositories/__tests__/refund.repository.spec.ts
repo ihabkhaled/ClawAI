@@ -13,6 +13,7 @@ import {
   storedRow,
 } from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { RefundRepository } from '../refund.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('RefundRepository', () => {
   const prisma = {
@@ -34,7 +35,7 @@ describe('RefundRepository', () => {
       work(prisma),
     ),
   };
-  const repository = new RefundRepository(prisma as never, createSettingsReader());
+  const repository = new RefundRepository(prismaDouble(prisma), createSettingsReader());
   const capturedCharge = {
     id: 'charge-1',
     userId: 'user-1',
@@ -82,12 +83,7 @@ describe('RefundRepository', () => {
 
     await expect(repository.findByIdempotencyKey('admin-1', 'request-1')).resolves.toBe(refund);
     expect(prisma.refund.findUnique).toHaveBeenCalledWith({
-      where: {
-        requestedByUserId_idempotencyKey: {
-          requestedByUserId: 'admin-1',
-          idempotencyKey: 'request-1',
-        },
-      },
+      where: { requestedByUserId: 'admin-1', idempotencyKey: 'request-1' },
     });
   });
 
@@ -98,12 +94,7 @@ describe('RefundRepository', () => {
       repository.findByProviderRefundId(BillingGateway.PAYPAL, 'provider-refund-1'),
     ).resolves.toBe(refund);
     expect(prisma.refund.findUnique).toHaveBeenCalledWith({
-      where: {
-        gateway_providerRefundId: {
-          gateway: BillingGateway.PAYPAL,
-          providerRefundId: 'provider-refund-1',
-        },
-      },
+      where: { gateway: BillingGateway.PAYPAL, providerRefundId: 'provider-refund-1' },
     });
   });
 
@@ -266,12 +257,12 @@ describe('RefundRepository', () => {
   });
 
   it('records provider acceptance and stable provider failure state', async () => {
-    prisma.refund.findUniqueOrThrow.mockResolvedValueOnce({
+    prisma.refund.findUnique.mockResolvedValueOnce({
       ...refund,
       providerRefundId: 'provider-refund-1',
     });
     await expect(
-      repository.markProviderAccepted(prisma as never, 'refund-1', 'provider-refund-1'),
+      repository.markProviderAccepted(prismaDouble(prisma), 'refund-1', 'provider-refund-1'),
     ).resolves.toEqual(expect.objectContaining({ providerRefundId: 'provider-refund-1' }));
     expect(prisma.refund.updateMany).toHaveBeenNthCalledWith(1, {
       where: { id: 'refund-1', status: { not: RefundStatus.SUCCEEDED } },
@@ -316,8 +307,10 @@ describe('RefundRepository', () => {
       },
     };
 
-    await expect(repository.findForCompletion(transaction as never, 'missing')).resolves.toBeNull();
-    await expect(repository.findForCompletion(transaction as never, 'refund-1')).resolves.toEqual({
+    const session = prismaDouble(transaction);
+
+    await expect(repository.findForCompletion(session, 'missing')).resolves.toBeNull();
+    await expect(repository.findForCompletion(session, 'refund-1')).resolves.toEqual({
       refund,
       charge: capturedCharge,
       subscription: { id: 'subscription-1', planId: 'plan-pro' },
@@ -345,8 +338,10 @@ describe('RefundRepository', () => {
       },
     };
 
+    const session = prismaDouble(transaction);
+
     await expect(
-      repository.markSucceeded(transaction as never, 'refund-1', 'provider-refund-1', completedAt),
+      repository.markSucceeded(session, 'refund-1', 'provider-refund-1', completedAt),
     ).resolves.toEqual(expect.objectContaining({ status: RefundStatus.SUCCEEDED }));
     expect(transaction.refund.update).toHaveBeenCalledWith({
       where: { id: 'refund-1' },
@@ -358,10 +353,8 @@ describe('RefundRepository', () => {
       },
     });
 
-    await expect(repository.sumSucceededAmount(transaction as never, 'charge-1')).resolves.toBe(
-      4_000,
-    );
-    await expect(repository.sumSucceededAmount(transaction as never, 'charge-2')).resolves.toBe(0);
+    await expect(repository.sumSucceededAmount(session, 'charge-1')).resolves.toBe(4_000);
+    await expect(repository.sumSucceededAmount(session, 'charge-2')).resolves.toBe(0);
     expect(transaction.refund.aggregate).toHaveBeenCalledWith({
       where: {
         paymentTransactionId: 'charge-1',
@@ -449,7 +442,7 @@ describe('RefundRepository', () => {
       ]);
 
       await expect(
-        nextAttemptAfter(new RefundRepository(prisma as never, settings), 2),
+        nextAttemptAfter(new RefundRepository(prismaDouble(prisma), settings), 2),
       ).resolves.toBe(300_000 * 4);
     });
 
@@ -459,7 +452,7 @@ describe('RefundRepository', () => {
       ]);
 
       await expect(
-        nextAttemptAfter(new RefundRepository(prisma as never, settings), 0),
+        nextAttemptAfter(new RefundRepository(prismaDouble(prisma), settings), 0),
       ).resolves.toBe(60_000);
     });
 
@@ -470,7 +463,7 @@ describe('RefundRepository', () => {
       await settings.refresh().catch(() => undefined);
 
       await expect(
-        nextAttemptAfter(new RefundRepository(prisma as never, settings), 0),
+        nextAttemptAfter(new RefundRepository(prismaDouble(prisma), settings), 0),
       ).resolves.toBe(60_000);
     });
   });

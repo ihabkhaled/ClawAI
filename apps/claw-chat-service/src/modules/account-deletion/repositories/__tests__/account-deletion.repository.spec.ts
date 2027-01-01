@@ -1,4 +1,5 @@
 import { AccountDeletionRepository } from '../account-deletion.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const count = (n: number) => vi.fn().mockResolvedValue({ count: n });
 
@@ -40,7 +41,7 @@ function buildRepository() {
     tunableSettingHistory: { updateMany: count(2) },
     tunableSetting: { updateMany: count(1) },
   };
-  return { prisma, repository: new AccountDeletionRepository(prisma as never) };
+  return { prisma, repository: new AccountDeletionRepository(prismaDouble(prisma)) };
 }
 
 describe('Chat AccountDeletionRepository', () => {

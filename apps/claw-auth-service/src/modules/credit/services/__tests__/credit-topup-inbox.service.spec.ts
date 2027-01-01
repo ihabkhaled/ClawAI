@@ -164,7 +164,9 @@ describe('CreditTopupInboxService', () => {
     });
 
     it('closes a redelivery whose credit is already in the ledger, without a second one', async () => {
-      wallets.applyCredit.mockRejectedValue(Object.assign(new Error('unique'), { code: 'P2002' }));
+      wallets.applyCredit.mockRejectedValue(
+        Object.assign(new Error('unique'), { sqlState: '23505' }),
+      );
 
       const outcome = await service.handle(EventPattern.BILLING_CREDIT_TOPUP_SUCCEEDED, SUCCEEDED);
 

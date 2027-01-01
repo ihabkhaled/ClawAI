@@ -182,7 +182,7 @@ Used for real-time streaming:
 | ----------------- | ------------------------------------------------------------ | ----------------- |
 | Frontend          | Next.js, React, TanStack Query, Zustand, Tailwind, shadcn/ui | 16, 19, 5, 4, 3.4 |
 | Backend           | NestJS, TypeScript                                           | 11.x, 5.6+        |
-| ORM               | Prisma (SQL), Mongoose (MongoDB)                             | 5.22+             |
+| ORM               | Prisma (SQL), Mongoose (MongoDB)                             | 8                 |
 | Validation        | Zod                                                          | 3.24              |
 | Message Broker    | RabbitMQ                                                     | 3.13+             |
 | SQL Database      | PostgreSQL + pgvector                                        | 16+               |

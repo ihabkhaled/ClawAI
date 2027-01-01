@@ -4,7 +4,7 @@
 // raw claim SQL. Transactions are serialized and roll back on a throw, like row-locked writes.
 import { randomUUID } from 'node:crypto';
 
-import { Prisma } from '../../../../../generated/prisma';
+import { prismaDouble } from '../../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 export type Row = Record<string, unknown>;
 type Where = Record<string, unknown>;
@@ -88,6 +88,7 @@ function matchesField(actual: unknown, wanted: unknown): boolean {
   if (!isOperator(wanted)) return comparable(actual) === comparable(wanted);
   return Object.entries(wanted).every(([operator, operand]) => {
     if (operator === 'in') return (operand as unknown[]).includes(actual);
+    if (operator === 'not') return comparable(actual) !== comparable(operand);
     if (actual === null || actual === undefined) return false;
     if (operator === 'notIn') return !(operand as unknown[]).includes(actual);
     const left = comparable(actual) as number;
@@ -100,15 +101,16 @@ function matchesField(actual: unknown, wanted: unknown): boolean {
 }
 
 function matches(row: Row, where: Where = {}): boolean {
-  return Object.entries(where).every(([field, wanted]) =>
-    field === 'jobId_stage'
-      ? matches(row, wanted as Where)
-      : matchesField(read(row, field), wanted),
-  );
+  return Object.entries(where).every(([field, wanted]) => {
+    if (field === 'OR') return (wanted as Where[]).some((part) => matches(row, part));
+    if (field === 'AND') return (wanted as Where[]).every((part) => matches(row, part));
+    return matchesField(read(row, field), wanted);
+  });
 }
 
 function nextValue(current: unknown, value: unknown): unknown {
-  if (value === Prisma.DbNull || value === Prisma.JsonNull) return null;
+  // `fns.raw`'null'::jsonb``: the JSON null a Json column holds.
+  if (isOperator(value) && value['raw'] === "'null'::jsonb") return null;
   if (isOperator(value) && 'increment' in value) {
     return (current as number) + (value['increment'] as number);
   }
@@ -138,20 +140,22 @@ export class FakeHighlightPrisma {
 
   /** The client engine code receives: every call waits its turn behind open transactions. */
   client(): unknown {
-    return this.build((work) => this.serialize(work), {
-      $transaction: (run: (tx: unknown) => Promise<unknown>) =>
-        this.serialize(async () => {
-          const before = this.snapshot();
-          try {
-            return await run(this.build((work) => work(), {}));
-          } catch (error: unknown) {
-            this.tables = before;
-            throw error;
-          }
-        }),
-      $queryRaw: (strings: TemplateStringsArray, ...values: unknown[]) =>
-        this.serialize(async () => this.claim(strings, values)),
-    });
+    return prismaDouble(
+      this.build((work) => this.serialize(work), {
+        $transaction: (run: (tx: unknown) => Promise<unknown>) =>
+          this.serialize(async () => {
+            const before = this.snapshot();
+            try {
+              return await run(this.build((work) => work(), {}));
+            } catch (error: unknown) {
+              this.tables = before;
+              throw error;
+            }
+          }),
+        $queryRaw: (strings: TemplateStringsArray, ...values: unknown[]) =>
+          this.serialize(async () => this.claim(strings, values)),
+      }) as object,
+    );
   }
 
   private serialize<TResult>(work: () => Promise<TResult>): Promise<TResult> {
@@ -167,10 +171,10 @@ export class FakeHighlightPrisma {
   /** The claim statement of HighlightLeaseRepository: the oldest claimable job. */
   private claim(strings: TemplateStringsArray, values: unknown[]): Row[] {
     if (!strings.join(' ').includes('SKIP LOCKED')) throw new Error('fake prisma: unknown SQL');
-    const [owner, leaseSeconds, statuses, ignoreResumeAt] = values as [
+    const [owner, leaseSeconds, { value: statuses }, ignoreResumeAt] = values as [
       string,
       number,
-      string[],
+      { value: string[] },
       boolean,
     ];
     const now = Date.now();

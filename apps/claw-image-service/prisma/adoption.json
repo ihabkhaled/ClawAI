@@ -1,0 +1,34 @@
+{
+  "prisma7Migrations": [
+    "20260409102253_init",
+    "20260925235000_add_image_supersession_and_reference_role",
+    "20260929100000_add_image_edit_mask_and_original_prompt",
+    "20260929120000_add_image_payg_reservation_id",
+    "20260930140000_add_video_generations",
+    "20261001100000_add_video_source_file_id",
+    "20261031100000_add_audio_generations",
+    "20261224120000_add_video_projects",
+    "20261224160000_image_tunable_settings",
+    "20261224170000_add_audio_answered_by_and_options",
+    "20261224180000_video_project_runner",
+    "20261224193000_video_generation_height",
+    "20261224213000_payg_pending_finalizes"
+  ],
+  "prisma7Files": {
+    "20260409102253_init/migration.sql": "792ff3641507ecfa01672a177ff4de4127df7920b14756501b58f3aa9bc9614f",
+    "20260925235000_add_image_supersession_and_reference_role/migration.sql": "bc7c81f2ea5e6c950c9832ddfdf5b87c10aaa85303367c26c0c32ebd20201e63",
+    "20260929100000_add_image_edit_mask_and_original_prompt/migration.sql": "29bbb497073e3d31c3f77755cc83f799fa8d4ddb59f220235c6f6bec4612b8fb",
+    "20260929120000_add_image_payg_reservation_id/migration.sql": "fa9f08c5c34a4bfaf8dda245ec9f24e47b142e74046e8f7ba7bfeae04c4c420d",
+    "20260930140000_add_video_generations/migration.sql": "da9a33c7dbe9869c45cff5bd20321bdcc678671fbf6c4e1603c43e02adfaf7eb",
+    "20261001100000_add_video_source_file_id/migration.sql": "42eaa8670a218654b3fe6ac6f15a81a9b9bc306a38cb9e5e1b1df7a0eff6be27",
+    "20261031100000_add_audio_generations/migration.sql": "91b00ea811bdc85f921021150107f8e68a1610a1a1beee5d9bc5ad8e117c71f5",
+    "20261224120000_add_video_projects/migration.sql": "00c2679bb719eb4466597c98561fc084db0125e9bf6b71f76fa3a700a1ca2563",
+    "20261224160000_image_tunable_settings/migration.sql": "0a59a4d1e366e62ca73cb18cdb6413fbc536be16098ad8b4626ad91854b9dbbf",
+    "20261224170000_add_audio_answered_by_and_options/migration.sql": "66d344415d00452c6bba89552847c706e1dc1ee20ab7a71a2f294e30decbb624",
+    "20261224180000_video_project_runner/migration.sql": "f777d1065bb152085a5054f93b799e1ffb58162390697192f2bfb51f31c5a687",
+    "20261224193000_video_generation_height/migration.sql": "c12a0dcd168c298cada8939715db6588e649cbce9efda742574cc6332506e97b",
+    "20261224213000_payg_pending_finalizes/migration.sql": "a412bd80b35c4faea34e5673c1c412cb02995714d65cdd035317a5e5535cee18",
+    "migration_lock.toml": "693566b52c49db47a2b0901d12400aa3d710d13a49f4a2a154b80c0505ed737c",
+    "schema.prisma": "151704bd52958dcd27692c17def8286df249dbd4ccee325b9fa14902337af79d"
+  }
+}

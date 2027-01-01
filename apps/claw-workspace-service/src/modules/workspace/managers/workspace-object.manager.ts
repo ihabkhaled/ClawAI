@@ -11,7 +11,8 @@ import {
 import { GITHUB_REFERENCE_LINK_TYPES } from '../constants/workspace-object-link-resolution.constants';
 import { WorkspaceObjectRepository } from '../repositories/workspace-object.repository';
 import { findSlackChannelReferences } from '../utilities/slack-channel-reference.utility';
-import type { Prisma, WorkspaceObject } from '../../../generated/prisma';
+import type { InputJsonValue } from '../../../common/types/database-json.types';
+import type { WorkspaceObject } from '../../../generated/prisma';
 import type { SyncedObject, WorkspaceObjectUpsertResult } from '../types/workspace.types';
 
 @Injectable()
@@ -33,7 +34,7 @@ export class WorkspaceObjectManager {
       const results = await Promise.allSettled(
         batch.map((obj) =>
           this.repository.upsert(connectorId, userId, provider, {
-            connector: { connect: { id: connectorId } },
+            connectorId,
             userId,
             externalId: obj.externalId,
             type: obj.type,
@@ -42,7 +43,7 @@ export class WorkspaceObjectManager {
             url: obj.url,
             authorId: obj.authorId,
             provider: provider as WorkspaceObject['provider'],
-            metadata: (obj.metadata ?? {}) as Prisma.InputJsonValue,
+            metadata: (obj.metadata ?? {}) as InputJsonValue,
             externalCreatedAt: obj.externalCreatedAt,
             externalUpdatedAt: obj.externalUpdatedAt,
           }),

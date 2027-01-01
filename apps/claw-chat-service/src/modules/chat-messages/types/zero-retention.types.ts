@@ -1,4 +1,5 @@
-import type { Prisma } from '../../../generated/prisma';
+import type { JsonValue } from '../../../common/types/database-json.types';
+import type { PrismaModels } from '../../../generated/prisma/client';
 
 /** Which messages belong to the turn being purged. Always scoped to one thread. */
 export type ZeroRetentionTurnFilter =
@@ -8,7 +9,7 @@ export type ZeroRetentionTurnFilter =
 /** The only columns a purge reads back. */
 export interface ZeroRetentionMessageRow {
   readonly id: string;
-  readonly metadata: Prisma.JsonValue | null;
+  readonly metadata: JsonValue | null;
 }
 
 /**
@@ -16,16 +17,7 @@ export interface ZeroRetentionMessageRow {
  * `PrismaService`; narrowed so the repository cannot reach any other table.
  */
 export interface ZeroRetentionPrismaPort {
-  readonly chatMessage: {
-    findMany(args: {
-      where: Prisma.ChatMessageWhereInput;
-      select: { id: true; metadata: true };
-    }): Promise<ZeroRetentionMessageRow[]>;
-    update(args: {
-      where: { id: string };
-      data: { content: string; originalContent: null; metadata: Prisma.InputJsonValue };
-    }): Promise<unknown>;
-  };
+  readonly orm: { readonly public: Pick<PrismaModels, 'ChatMessage'> };
 }
 
 /** The slice of `RedisService` the marker store uses. */

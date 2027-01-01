@@ -1,6 +1,7 @@
 import { PublicationsRepository } from '../publications.repository';
 import { RevisionReviewStatus } from '../../../../generated/prisma';
 import { Locale, ThreadPublicationType } from '@claw/shared-types';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('PublicationsRepository', () => {
   const readyRecord = {
@@ -31,7 +32,7 @@ describe('PublicationsRepository', () => {
     const prisma = {
       $transaction: vi.fn((callback: (tx: unknown) => unknown) => callback(transaction)),
     };
-    return { repository: new PublicationsRepository(prisma as never), transaction };
+    return { repository: new PublicationsRepository(prismaDouble(prisma)), transaction };
   }
 
   it('lists the owner publications with the latest title and the address slug', async () => {
@@ -60,7 +61,9 @@ describe('PublicationsRepository', () => {
         revisions: [],
       },
     ]);
-    const repository = new PublicationsRepository({ threadPublication: { findMany } } as never);
+    const repository = new PublicationsRepository(
+      prismaDouble({ threadPublication: { findMany } }),
+    );
 
     const owned = await repository.findOwnedPublications('owner-1');
 
@@ -92,7 +95,7 @@ describe('PublicationsRepository', () => {
     const prisma = {
       $transaction: vi.fn((callback: (tx: unknown) => unknown) => callback(transaction)),
     };
-    const repository = new PublicationsRepository(prisma as never);
+    const repository = new PublicationsRepository(prismaDouble(prisma));
 
     await expect(
       repository.createQueuedPublication('deleted-user', 'job-1', {
@@ -113,7 +116,7 @@ describe('PublicationsRepository', () => {
     const prisma = {
       $transaction: vi.fn((callback: (tx: unknown) => unknown) => callback(transaction)),
     };
-    const repository = new PublicationsRepository(prisma as never);
+    const repository = new PublicationsRepository(prismaDouble(prisma));
 
     await repository.createQueuedPublication('owner-1', 'job-1', {
       contentLocale: Locale.JA,
@@ -183,7 +186,7 @@ describe('PublicationsRepository', () => {
     const prisma = {
       $transaction: vi.fn((operation: (tx: unknown) => unknown) => operation(transaction)),
     };
-    const repository = new PublicationsRepository(prisma as never);
+    const repository = new PublicationsRepository(prismaDouble(prisma));
     const draft = {
       markdown: '# Private draft\n\nDraft text',
       citations: [{ evidenceId: 'source-1', url: 'https://example.test/source' }],
@@ -224,7 +227,7 @@ describe('PublicationsRepository', () => {
     const prisma = {
       $transaction: vi.fn((operation: (tx: unknown) => unknown) => operation(transaction)),
     };
-    const repository = new PublicationsRepository(prisma as never);
+    const repository = new PublicationsRepository(prismaDouble(prisma));
 
     await repository.savePrivateDraft('pub-1', {
       markdown: `# Private draft\n\napi_key=${'A'.repeat(20)}`,
@@ -267,7 +270,7 @@ describe('PublicationsRepository', () => {
         ],
       }),
     };
-    const repository = new PublicationsRepository({ threadPublication } as never);
+    const repository = new PublicationsRepository(prismaDouble({ threadPublication }));
 
     const publication = await repository.findPublic('opaque-slug');
 
@@ -322,7 +325,7 @@ describe('PublicationsRepository', () => {
     const threadPublication = {
       findMany: vi.fn().mockResolvedValue([row]),
     };
-    const repository = new PublicationsRepository({ threadPublication } as never);
+    const repository = new PublicationsRepository(prismaDouble({ threadPublication }));
 
     const publications = await repository.findPublicDiscoveries(Locale.AR, null, 10);
 
@@ -356,7 +359,7 @@ describe('PublicationsRepository', () => {
 
   it('unpublishes only an owned currently published record', async () => {
     const threadPublication = { updateMany: vi.fn().mockResolvedValue({ count: 1 }) };
-    const repository = new PublicationsRepository({ threadPublication } as never);
+    const repository = new PublicationsRepository(prismaDouble({ threadPublication }));
 
     await expect(repository.unpublishOwned('publication-1', 'owner-1')).resolves.toBe(true);
     expect(threadPublication.updateMany).toHaveBeenCalledWith({
@@ -367,7 +370,7 @@ describe('PublicationsRepository', () => {
 
   it('points only a still-draft owned publication at the retry job', async () => {
     const threadPublication = { updateMany: vi.fn().mockResolvedValue({ count: 1 }) };
-    const repository = new PublicationsRepository({ threadPublication } as never);
+    const repository = new PublicationsRepository(prismaDouble({ threadPublication }));
 
     await expect(repository.attachRetryJob('pub-1', 'owner-1', 'job-1', 'job-2')).resolves.toBe(
       true,
@@ -387,7 +390,7 @@ describe('PublicationsRepository', () => {
 
   it('reports false when the retry job could not be attached', async () => {
     const threadPublication = { updateMany: vi.fn().mockResolvedValue({ count: 0 }) };
-    const repository = new PublicationsRepository({ threadPublication } as never);
+    const repository = new PublicationsRepository(prismaDouble({ threadPublication }));
 
     await expect(repository.attachRetryJob('pub-1', 'owner-1', 'job-1', 'job-2')).resolves.toBe(
       false,
@@ -396,7 +399,7 @@ describe('PublicationsRepository', () => {
 
   it('deletes only an owned publication in a deletable status', async () => {
     const threadPublication = { deleteMany: vi.fn().mockResolvedValue({ count: 1 }) };
-    const repository = new PublicationsRepository({ threadPublication } as never);
+    const repository = new PublicationsRepository(prismaDouble({ threadPublication }));
 
     await expect(repository.deleteOwnedUnpublished('pub-1', 'owner-1')).resolves.toBe(true);
     expect(threadPublication.deleteMany).toHaveBeenCalledWith({
@@ -417,7 +420,7 @@ describe('PublicationsRepository', () => {
           return { count: 0 };
         }),
       };
-      const repository = new PublicationsRepository({ threadPublication } as never);
+      const repository = new PublicationsRepository(prismaDouble({ threadPublication }));
       await repository.deleteOwnedUnpublished('pub-1', 'owner-1');
       return sent;
     }
@@ -433,7 +436,7 @@ describe('PublicationsRepository', () => {
 
   it('reports false when nothing was deleted', async () => {
     const threadPublication = { deleteMany: vi.fn().mockResolvedValue({ count: 0 }) };
-    const repository = new PublicationsRepository({ threadPublication } as never);
+    const repository = new PublicationsRepository(prismaDouble({ threadPublication }));
 
     await expect(repository.deleteOwnedUnpublished('pub-1', 'other')).resolves.toBe(false);
   });
@@ -474,19 +477,19 @@ describe('PublicationsRepository', () => {
     }
 
     it('is not listed in discovery', async () => {
-      const repository = new PublicationsRepository(prismaOverRows([failedDraft]) as never);
+      const repository = new PublicationsRepository(prismaDouble(prismaOverRows([failedDraft])));
       await expect(repository.findPublicDiscoveries(Locale.EN, null, 10)).resolves.toEqual([]);
     });
 
     it('is not counted or listed in the sitemap', async () => {
-      const repository = new PublicationsRepository(prismaOverRows([failedDraft]) as never);
+      const repository = new PublicationsRepository(prismaDouble(prismaOverRows([failedDraft])));
       await expect(repository.countPublicDiscoveries(Locale.EN)).resolves.toBe(0);
       await expect(repository.findPublicSitemapItems(Locale.EN, 0, 10)).resolves.toEqual([]);
     });
 
     it('sends no content-locale filter when the locale is null (all-languages scope)', async () => {
       const prisma = prismaOverRows([failedDraft]);
-      const repository = new PublicationsRepository(prisma as never);
+      const repository = new PublicationsRepository(prismaDouble(prisma));
       await repository.countPublicDiscoveries(null);
       await repository.findPublicSitemapItems(null, 0, 10);
       const sentWhere = prisma.threadPublication.count.mock.calls[0]?.[0].where;
@@ -499,7 +502,7 @@ describe('PublicationsRepository', () => {
     });
 
     it('is not served by its public slug', async () => {
-      const repository = new PublicationsRepository(prismaOverRows([failedDraft]) as never);
+      const repository = new PublicationsRepository(prismaDouble(prismaOverRows([failedDraft])));
       await expect(repository.findPublic('failed-draft')).resolves.toBeNull();
     });
   });
@@ -527,9 +530,11 @@ describe('PublicationsRepository', () => {
         }),
       },
     };
-    const repository = new PublicationsRepository({
-      $transaction: vi.fn((operation: (tx: unknown) => unknown) => operation(transaction)),
-    } as never);
+    const repository = new PublicationsRepository(
+      prismaDouble({
+        $transaction: vi.fn((operation: (tx: unknown) => unknown) => operation(transaction)),
+      }),
+    );
     const input = {
       markdown: '# Updated article',
       citations: [{ evidenceId: 'evidence-1', url: 'https://example.test/source' }],
@@ -583,9 +588,11 @@ describe('PublicationsRepository', () => {
       },
       threadPublication: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
     };
-    const repository = new PublicationsRepository({
-      $transaction: vi.fn((operation: (tx: unknown) => unknown) => operation(transaction)),
-    } as never);
+    const repository = new PublicationsRepository(
+      prismaDouble({
+        $transaction: vi.fn((operation: (tx: unknown) => unknown) => operation(transaction)),
+      }),
+    );
 
     await repository.completeRevisionReview('publication-1', 'owner-1', 'revision-2', {
       contentHash: 'a'.repeat(64),
@@ -651,9 +658,11 @@ describe('PublicationsRepository', () => {
         }),
       },
     };
-    const repository = new PublicationsRepository({
-      $transaction: vi.fn((operation: (tx: unknown) => unknown) => operation(transaction)),
-    } as never);
+    const repository = new PublicationsRepository(
+      prismaDouble({
+        $transaction: vi.fn((operation: (tx: unknown) => unknown) => operation(transaction)),
+      }),
+    );
 
     await expect(
       repository.createEditedRevision(

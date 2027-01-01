@@ -1,3 +1,4 @@
+import { requireRow } from '@claw/shared-utilities';
 import { randomUUID } from 'node:crypto';
 
 import { Injectable, Logger } from '@nestjs/common';
@@ -141,23 +142,24 @@ export class TranscriptManager {
   ): Promise<TranscriptLine> {
     const runId = context.lease.runId;
     return this.writer.commit(context.lease, async (tx) => {
-      const run = await tx.liveProcessingRun.update({
-        where: { id: runId },
-        data: { nextSegmentSeq: { increment: 1 }, checkpointAt: BigInt(chunk.endAt) },
-        select: { nextSegmentSeq: true },
-      });
+      const run = requireRow(
+        await tx.orm.public.LiveProcessingRun.where({ id: runId })
+          .select('nextSegmentSeq')
+          .updateFirst((current, { fns }) => ({
+            nextSegmentSeq: fns.add(current.nextSegmentSeq, 1),
+            checkpointAt: BigInt(chunk.endAt),
+          })),
+        'LiveProcessingRun',
+      );
       const seq = run.nextSegmentSeq - 1;
-      const segment = await tx.liveTranscriptSegment.create({
-        data: {
-          runId,
-          seq,
-          startAt: BigInt(chunk.startAt),
-          endAt: BigInt(chunk.endAt),
-          text,
-          language: reply.language,
-          provider: reply.provider,
-        },
-        select: { id: true },
+      const segment = await tx.orm.public.LiveTranscriptSegment.select('id').create({
+        runId,
+        seq,
+        startAt: BigInt(chunk.startAt),
+        endAt: BigInt(chunk.endAt),
+        text,
+        language: reply.language,
+        provider: reply.provider,
       });
       await recordProviderCost(tx, cost);
       return {
@@ -178,10 +180,12 @@ export class TranscriptManager {
   ): Promise<void> {
     const runId = context.lease.runId;
     await this.writer.commit(context.lease, async (tx) => {
-      await tx.liveProcessingRun.update({
-        where: { id: runId },
-        data: { checkpointAt: BigInt(chunk.endAt) },
-      });
+      requireRow(
+        await tx.orm.public.LiveProcessingRun.where({ id: runId }).updateFirst({
+          checkpointAt: BigInt(chunk.endAt),
+        }),
+        'LiveProcessingRun',
+      );
       await recordProviderCost(tx, cost);
     });
   }
@@ -190,8 +194,7 @@ export class TranscriptManager {
     const runId = context.lease.runId;
     const eventKey = `gap:${String(chunk.startAt)}`;
     await this.writer.commit(context.lease, async (tx) => {
-      await tx.liveFeedEvent.upsert({
-        where: { runId_eventKey: { runId, eventKey } },
+      await tx.orm.public.LiveFeedEvent.upsert({
         create: {
           runId,
           eventKey,
@@ -203,6 +206,7 @@ export class TranscriptManager {
           isOpen: false,
         },
         update: {},
+        conflictOn: ['runId', 'eventKey'],
       });
     });
   }

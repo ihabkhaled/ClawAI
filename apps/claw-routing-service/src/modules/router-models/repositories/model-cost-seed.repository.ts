@@ -1,11 +1,14 @@
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable, Logger } from '@nestjs/common';
 import {
   type CostClass,
   CostConfidence,
   ModelCostSource,
   type ModelCostVersion,
-  Prisma,
+  type ModelCostVersionCreateInput,
 } from '../../../generated/prisma';
+import type { PrismaSession } from '../../../generated/prisma/client';
+import { acquireTransactionLock } from '../../../common/utilities/advisory-lock.utility';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { SeedApplyOutcome } from '../../../common/enums';
 import {
@@ -14,6 +17,7 @@ import {
 } from '../constants/model-cost-seed.constants';
 import { COST_CLASSES_CHEAPEST_FIRST } from '../constants/model-cost.constants';
 import { SEED_STATUS_COMPLETED, SEED_STATUS_RUNNING } from '../constants/router-models.constants';
+import { matchesKeys } from '../utilities/model-import.utility';
 import { ratesAreUnchanged, toBigInt } from '../utilities/model-cost-record.utility';
 import type {
   ModelCostSeedCacheWriteFill,
@@ -56,14 +60,13 @@ export class ModelCostSeedRepository {
       `applyOnce: name=${input.name} version=${String(input.version)} entries=${String(input.entries.length)}`,
     );
 
-    return this.prisma.$transaction(async (transaction) => {
-      await transaction.$queryRaw(
-        Prisma.sql`SELECT pg_advisory_xact_lock(${MODEL_COST_SEED_LOCK_ID})::text`,
-      );
+    return this.prisma.transaction(async (transaction) => {
+      await acquireTransactionLock(transaction, MODEL_COST_SEED_LOCK_ID);
 
-      const execution = await transaction.seedExecution.findUnique({
-        where: { name_version: { name: input.name, version: input.version } },
-      });
+      const execution = await transaction.orm.public.SeedExecution.where({
+        name: input.name,
+        version: input.version,
+      }).first();
 
       if (execution?.status === SEED_STATUS_COMPLETED) {
         const outcome =
@@ -74,8 +77,7 @@ export class ModelCostSeedRepository {
         return { outcome, inserted: 0, skipped: input.entries.length, repriced: [] };
       }
 
-      await transaction.seedExecution.upsert({
-        where: { name_version: { name: input.name, version: input.version } },
+      await transaction.orm.public.SeedExecution.upsert({
         create: {
           name: input.name,
           version: input.version,
@@ -83,12 +85,14 @@ export class ModelCostSeedRepository {
           status: SEED_STATUS_RUNNING,
         },
         update: { checksum: input.checksum, status: SEED_STATUS_RUNNING, error: null },
+        conflictOn: ['name', 'version'],
       });
 
-      const priced = await transaction.modelCostVersion.findMany({
-        where: { OR: input.entries.map(({ provider, modelKey }) => ({ provider, modelKey })) },
-        select: { provider: true, modelKey: true },
-      });
+      const priced = await transaction.orm.public.ModelCostVersion.where((version) =>
+        matchesKeys(version, input.entries),
+      )
+        .select('provider', 'modelKey')
+        .all();
       const alreadyPriced = new Set(
         priced.map(({ provider, modelKey }) => `${provider}:${modelKey}`),
       );
@@ -97,9 +101,9 @@ export class ModelCostSeedRepository {
       );
 
       if (missing.length > 0) {
-        await transaction.modelCostVersion.createMany({
-          data: missing.map((entry) => ModelCostSeedRepository.seededRow(entry, 1)),
-        });
+        await transaction.orm.public.ModelCostVersion.createAndCount(
+          missing.map((entry) => ModelCostSeedRepository.seededRow(entry, 1)),
+        );
       }
 
       const superseded = await ModelCostSeedRepository.supersedeSeededPrices(
@@ -127,10 +131,13 @@ export class ModelCostSeedRepository {
         .filter((entry) => entry.replacesFallbackRate === true)
         .map(({ provider, modelKey }) => ({ provider, modelKey, version: 1 }));
 
-      await transaction.seedExecution.update({
-        where: { name_version: { name: input.name, version: input.version } },
-        data: { status: SEED_STATUS_COMPLETED, completedAt: new Date(), error: null },
-      });
+      requireRow(
+        await transaction.orm.public.SeedExecution.where({
+          name: input.name,
+          version: input.version,
+        }).updateFirst({ status: SEED_STATUS_COMPLETED, completedAt: new Date(), error: null }),
+        'SeedExecution',
+      );
 
       this.logger.log(
         `applyOnce: inserted ${String(missing.length)} price(s) (${String(filledOverFallback.length)} over a fallback rate), superseded ${String(superseded.length)} seeded price(s), added ${String(cacheWritesAdded.length)} missing cache-write rate(s), left the rest of ${String(alreadyPriced.size)} already-priced model(s) untouched for ${input.name} v${String(input.version)}`,
@@ -156,32 +163,36 @@ export class ModelCostSeedRepository {
    * re-priced with the rates in force when it ran.
    */
   private static async supersedeSeededPrices(
-    transaction: Prisma.TransactionClient,
+    transaction: PrismaSession,
     entries: readonly ModelCostSeedEntry[],
   ): Promise<ModelCostSeedRepricedModel[]> {
     const repriced: ModelCostSeedRepricedModel[] = [];
     for (const entry of entries) {
-      const active = await transaction.modelCostVersion.findUnique({
-        where: { activeKey: `${entry.provider}:${entry.modelKey}` },
-      });
+      const active = await transaction.orm.public.ModelCostVersion.where({
+        activeKey: `${entry.provider}:${entry.modelKey}`,
+      }).first();
       if (!ModelCostSeedRepository.isSupersedable(active, entry)) {
         continue;
       }
-      const latest = await transaction.modelCostVersion.findFirst({
-        where: { provider: entry.provider, modelKey: entry.modelKey },
-        orderBy: { version: 'desc' },
-        select: { version: true },
-      });
+      const latest = await transaction.orm.public.ModelCostVersion.where({
+        provider: entry.provider,
+        modelKey: entry.modelKey,
+      })
+        .select('version')
+        .orderBy((version) => version.version.desc())
+        .first();
       const version = (latest?.version ?? 0) + 1;
-      await transaction.modelCostVersion.update({
-        where: { id: active.id },
-        data: { isActive: false, activeKey: null, retiredAt: new Date() },
-      });
-      await transaction.modelCostVersion.create({
-        data: {
-          ...ModelCostSeedRepository.seededRow(entry, version),
-          costClass: ModelCostSeedRepository.keptCostClass(active.costClass, entry.costClass),
-        },
+      requireRow(
+        await transaction.orm.public.ModelCostVersion.where({ id: active.id }).updateFirst({
+          isActive: false,
+          activeKey: null,
+          retiredAt: new Date(),
+        }),
+        'ModelCostVersion',
+      );
+      await transaction.orm.public.ModelCostVersion.create({
+        ...ModelCostSeedRepository.seededRow(entry, version),
+        costClass: ModelCostSeedRepository.keptCostClass(active.costClass, entry.costClass),
       });
       repriced.push({ provider: entry.provider, modelKey: entry.modelKey, version });
     }
@@ -196,15 +207,15 @@ export class ModelCostSeedRepository {
    * rate is not the one the new rate was derived from, is left alone.
    */
   private static async fillMissingCacheWriteRates(
-    transaction: Prisma.TransactionClient,
+    transaction: PrismaSession,
     fills: readonly ModelCostSeedCacheWriteFill[],
   ): Promise<ModelCostSeedRepricedModel[]> {
     const repriced: ModelCostSeedRepricedModel[] = [];
     for (const fill of fills) {
       const { provider, modelKey } = fill;
-      const active = await transaction.modelCostVersion.findUnique({
-        where: { activeKey: `${provider}:${modelKey}` },
-      });
+      const active = await transaction.orm.public.ModelCostVersion.where({
+        activeKey: `${provider}:${modelKey}`,
+      }).first();
       if (active?.inputPerMillionMicroUsd !== BigInt(fill.inputPerMillionMicroUsd)) {
         continue;
       }
@@ -212,20 +223,21 @@ export class ModelCostSeedRepository {
       if (Object.keys(changes).length === 0) {
         continue;
       }
-      const latest = await transaction.modelCostVersion.findFirst({
-        where: { provider, modelKey },
-        orderBy: { version: 'desc' },
-        select: { version: true },
-      });
+      const latest = await transaction.orm.public.ModelCostVersion.where({ provider, modelKey })
+        .select('version')
+        .orderBy((version) => version.version.desc())
+        .first();
       const version = (latest?.version ?? active.version) + 1;
-      await transaction.modelCostVersion.update({
-        where: { id: active.id },
-        data: { isActive: false, activeKey: null, retiredAt: new Date() },
-      });
+      requireRow(
+        await transaction.orm.public.ModelCostVersion.where({ id: active.id }).updateFirst({
+          isActive: false,
+          activeKey: null,
+          retiredAt: new Date(),
+        }),
+        'ModelCostVersion',
+      );
       const { id: _id, createdAt: _createdAt, effectiveFrom: _effectiveFrom, ...kept } = active;
-      await transaction.modelCostVersion.create({
-        data: { ...kept, ...changes, version },
-      });
+      await transaction.orm.public.ModelCostVersion.create({ ...kept, ...changes, version });
       repriced.push({ provider, modelKey, version });
     }
     return repriced;
@@ -235,7 +247,7 @@ export class ModelCostSeedRepository {
   private static missingFromRow(
     active: ModelCostVersion,
     fill: ModelCostSeedCacheWriteFill,
-  ): Partial<Prisma.ModelCostVersionCreateManyInput> {
+  ): Partial<ModelCostVersionCreateInput> {
     const costClass =
       fill.minimumCostClass === undefined
         ? active.costClass
@@ -259,15 +271,15 @@ export class ModelCostSeedRepository {
    * a token price.
    */
   private static async fillMissingToolRates(
-    transaction: Prisma.TransactionClient,
+    transaction: PrismaSession,
     fills: readonly ModelCostSeedToolRateFill[],
   ): Promise<ModelCostSeedRepricedModel[]> {
     const repriced: ModelCostSeedRepricedModel[] = [];
     for (const fill of fills) {
       const { provider, modelKey } = fill;
-      const active = await transaction.modelCostVersion.findUnique({
-        where: { activeKey: `${provider}:${modelKey}` },
-      });
+      const active = await transaction.orm.public.ModelCostVersion.where({
+        activeKey: `${provider}:${modelKey}`,
+      }).first();
       if (active === null) {
         continue;
       }
@@ -277,26 +289,27 @@ export class ModelCostSeedRepository {
       if (!needsSearch && !needsCode) {
         continue;
       }
-      const latest = await transaction.modelCostVersion.findFirst({
-        where: { provider, modelKey },
-        orderBy: { version: 'desc' },
-        select: { version: true },
-      });
+      const latest = await transaction.orm.public.ModelCostVersion.where({ provider, modelKey })
+        .select('version')
+        .orderBy((version) => version.version.desc())
+        .first();
       const version = (latest?.version ?? active.version) + 1;
-      await transaction.modelCostVersion.update({
-        where: { id: active.id },
-        data: { isActive: false, activeKey: null, retiredAt: new Date() },
-      });
+      requireRow(
+        await transaction.orm.public.ModelCostVersion.where({ id: active.id }).updateFirst({
+          isActive: false,
+          activeKey: null,
+          retiredAt: new Date(),
+        }),
+        'ModelCostVersion',
+      );
       const { id: _id, createdAt: _createdAt, effectiveFrom: _effectiveFrom, ...kept } = active;
-      await transaction.modelCostVersion.create({
-        data: {
-          ...kept,
-          version,
-          ...(needsSearch
-            ? { searchCallPerUnitMicroUsd: BigInt(fill.searchCallPerUnitMicroUsd) }
-            : {}),
-          ...(needsCode ? { codeRunPerUnitMicroUsd: BigInt(fill.codeRunPerUnitMicroUsd) } : {}),
-        },
+      await transaction.orm.public.ModelCostVersion.create({
+        ...kept,
+        version,
+        ...(needsSearch
+          ? { searchCallPerUnitMicroUsd: BigInt(fill.searchCallPerUnitMicroUsd) }
+          : {}),
+        ...(needsCode ? { codeRunPerUnitMicroUsd: BigInt(fill.codeRunPerUnitMicroUsd) } : {}),
       });
       repriced.push({ provider, modelKey, version });
     }
@@ -360,7 +373,7 @@ export class ModelCostSeedRepository {
   private static seededRow(
     entry: ModelCostSeedEntry,
     version: number,
-  ): Prisma.ModelCostVersionCreateManyInput {
+  ): ModelCostVersionCreateInput {
     return {
       provider: entry.provider,
       modelKey: entry.modelKey,

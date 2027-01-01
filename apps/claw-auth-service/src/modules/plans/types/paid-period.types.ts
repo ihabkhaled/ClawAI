@@ -1,4 +1,4 @@
-import { type Prisma } from '../../../generated/prisma';
+import { type PrismaSession } from '../../../generated/prisma/client';
 
 /** One paid month: `start` included, `end` the instant the next one begins or the paid time ends. */
 export type PaidPeriod = { start: Date; end: Date };
@@ -15,7 +15,7 @@ export type PaidAssignmentFields = {
   paidThroughAt: Date | null;
 };
 
-export type AssignmentReader = Pick<Prisma.TransactionClient, 'userPlanAssignment'>;
+export type AssignmentReader = Pick<PrismaSession, 'orm'>;
 
 /** The monthly credit a subscription's plan carries from `at` on. */
 export type AllowanceStep = { at: Date; allowance: bigint };

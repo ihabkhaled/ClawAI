@@ -439,41 +439,40 @@ afterAll(async () => {
 });
 
 async function seedJob(id: string, models: string[]): Promise<void> {
-  await prisma['highlightJob']?.['create']?.({
-    data: {
-      id,
-      userId: 'user-1',
-      planSlug: 'free',
-      idempotencyKey: id,
-      requestHash: 'hash',
-      sourceUrl: 'https://video.example.test/watch/1',
-      sourceIdentity: 'example:1',
-      platform: 'YOUTUBE',
-      sourceKind: 'LINK',
-      sourceUploadId: null,
-      watchUrl: 'https://video.example.test/watch/1',
-      title: 'Grand final',
-      durationMs: CHAIN_DURATION_MS,
-      outputLanguage: 'en',
-      aspect: 'PORTRAIT',
-      clipCount: 2,
-      clipMinMs: 20_000,
-      clipMaxMs: 60_000,
-      categories: ['FUNNY'],
-      policyVersion: 1,
-      estimateLowMicroUsd: 1n,
-      estimateHighMicroUsd: 2n,
-      approvedMaxMicroUsd: 0n,
-      queuedAt: new Date(),
-      models: {
-        create: models.map((model, position) => ({
+  await prisma.orm.public.HighlightJob.create({
+    id,
+    userId: 'user-1',
+    planSlug: 'free',
+    idempotencyKey: id,
+    requestHash: 'hash',
+    sourceUrl: 'https://video.example.test/watch/1',
+    sourceIdentity: 'example:1',
+    platform: 'YOUTUBE',
+    sourceKind: 'LINK',
+    sourceUploadId: null,
+    watchUrl: 'https://video.example.test/watch/1',
+    title: 'Grand final',
+    durationMs: CHAIN_DURATION_MS,
+    outputLanguage: 'en',
+    aspect: 'PORTRAIT',
+    clipCount: 2,
+    clipMinMs: 20_000,
+    clipMaxMs: 60_000,
+    categories: ['FUNNY'],
+    policyVersion: 1,
+    estimateLowMicroUsd: 1n,
+    estimateHighMicroUsd: 2n,
+    approvedMaxMicroUsd: 0n,
+    queuedAt: new Date(),
+    models: (nested) =>
+      nested.create(
+        models.map((model, position) => ({
           position,
           provider: 'prov',
           model,
           supportsVision: false,
         })),
-      },
-    },
+      ),
   });
 }
 

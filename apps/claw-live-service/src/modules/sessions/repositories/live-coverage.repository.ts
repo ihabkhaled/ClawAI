@@ -1,3 +1,4 @@
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 
 import { type LiveSessionCoverage } from '../../../generated/prisma';
@@ -10,26 +11,35 @@ export class LiveCoverageRepository {
 
   /** The session's current (most recent) interval on this run. */
   latest(sessionId: string, runId: string): Promise<LiveSessionCoverage | null> {
-    return this.prisma.liveSessionCoverage.findFirst({
-      where: { sessionId, runId },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-    });
+    return this.prisma.orm.public.LiveSessionCoverage.where({ sessionId, runId })
+      .orderBy([(coverage) => coverage.createdAt.desc(), (coverage) => coverage.id.desc()])
+      .first();
   }
 
   async extend(coverageId: string, toAt: bigint): Promise<void> {
-    await this.prisma.liveSessionCoverage.update({ where: { id: coverageId }, data: { toAt } });
+    requireRow(
+      await this.prisma.orm.public.LiveSessionCoverage.where({ id: coverageId }).updateFirst({
+        toAt,
+      }),
+      'LiveSessionCoverage',
+    );
   }
 
   async markGap(coverageId: string): Promise<void> {
-    await this.prisma.liveSessionCoverage.update({
-      where: { id: coverageId },
-      data: { endsInGap: true },
-    });
+    requireRow(
+      await this.prisma.orm.public.LiveSessionCoverage.where({ id: coverageId }).updateFirst({
+        endsInGap: true,
+      }),
+      'LiveSessionCoverage',
+    );
   }
 
   async open(sessionId: string, runId: string, at: bigint): Promise<void> {
-    await this.prisma.liveSessionCoverage.create({
-      data: { sessionId, runId, fromAt: at, toAt: at },
+    await this.prisma.orm.public.LiveSessionCoverage.create({
+      sessionId,
+      runId,
+      fromAt: at,
+      toAt: at,
     });
   }
 }

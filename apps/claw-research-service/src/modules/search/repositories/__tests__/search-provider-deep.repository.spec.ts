@@ -1,10 +1,11 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import { SearchProviderRepository } from '../search-provider.repository';
 
 function build() {
   const findMany = vi.fn(async () => []);
-  const repository = new SearchProviderRepository({ searchProvider: { findMany } } as never);
+  const repository = new SearchProviderRepository(prismaDouble({ searchProvider: { findMany } }));
   return { repository, findMany };
 }
 

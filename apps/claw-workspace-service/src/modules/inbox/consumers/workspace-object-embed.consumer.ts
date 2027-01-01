@@ -51,12 +51,13 @@ export class WorkspaceObjectEmbedConsumer implements OnModuleInit {
     this.logger.debug(
       `handle: connectorId=${event.connectorId} provider=${event.provider} objectCount=${String(event.objectCount)}`,
     );
-    const recent = await this.prisma.workspaceObject.findMany({
-      where: { connectorId: event.connectorId },
-      orderBy: { updatedAt: 'desc' },
-      take: Math.min(event.objectCount, EMBED_BATCH_SIZE),
-      select: { id: true, type: true, provider: true, title: true, content: true },
-    });
+    const recent = await this.prisma.orm.public.WorkspaceObject.where({
+      connectorId: event.connectorId,
+    })
+      .select('id', 'type', 'provider', 'title', 'content')
+      .orderBy((object) => object.updatedAt.desc())
+      .limit(Math.min(event.objectCount, EMBED_BATCH_SIZE))
+      .all();
     let upserted = 0;
     let skipped = 0;
     for (const obj of recent) {

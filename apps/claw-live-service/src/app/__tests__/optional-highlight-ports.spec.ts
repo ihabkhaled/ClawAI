@@ -10,6 +10,7 @@ import {
   HIGHLIGHT_USER_PURGE_PORT,
 } from '../../modules/highlights/contracts/constants/highlight-tokens.constants';
 import { HighlightEngineState } from '../../modules/highlights/contracts/enums/highlight-engine-state.enum';
+import { prismaDouble } from '../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 /** The Highlight ports Live reads are optional: Live must boot and work with no Highlight package installed. */
 describe('Live providers that read an optional Highlight port (real Nest injection)', () => {
@@ -22,7 +23,7 @@ describe('Live providers that read an optional Highlight port (real Nest injecti
     deleteOwnStreams: vi.fn().mockResolvedValue(0),
   };
   const baseProviders = [
-    { provide: PrismaService, useValue: prisma },
+    { provide: PrismaService, useValue: prismaDouble(prisma) },
     { provide: DeletionRepository, useValue: deletionRepository },
     { provide: LIVE_REDIS_CLIENT, useValue: { del: vi.fn() } },
   ];

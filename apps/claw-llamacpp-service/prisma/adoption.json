@@ -1,0 +1,14 @@
+{
+  "prisma7Migrations": [
+    "20260501000000_init",
+    "20260527000000_pull_job_resilience",
+    "20260531000000_raise_ctx_size_default_32k"
+  ],
+  "prisma7Files": {
+    "20260501000000_init/migration.sql": "fd3baf2ef7fa8e13fd07ccbe0f4a62fb4a17b0c75c072277d45f0e7056754a55",
+    "20260527000000_pull_job_resilience/migration.sql": "faefc82e2b555434c2a00e748e90c695ccca29b8e2806a0d41ecc6acb71e993e",
+    "20260531000000_raise_ctx_size_default_32k/migration.sql": "d95257058621cd80ae3491405f6789ab84de1c5e5223e25d3852067e7c268b59",
+    "migration_lock.toml": "d6bae7899f05da956e1070ba5703455503208ef79e161acb18c93bfe3c6cd236",
+    "schema.prisma": "9738dd3d66f9dfdf5343911e5e191ff36b88b139fdc86a2f410285af1c107172"
+  }
+}

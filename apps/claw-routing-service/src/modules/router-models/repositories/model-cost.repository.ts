@@ -1,5 +1,10 @@
+import { and } from '@prisma/orm-postgres/orm-client';
 import { Injectable } from '@nestjs/common';
-import { isMediaOutputModel, NON_CHAT_TOOL_MODEL_PATTERN } from '@claw/shared-utilities';
+import {
+  isMediaOutputModel,
+  NON_CHAT_TOOL_MODEL_PATTERN,
+  requireRow,
+} from '@claw/shared-utilities';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { type ModelCostVersion } from '../../../generated/prisma';
 import { type ModelCostPublishRequest } from '../types/model-cost.types';
@@ -16,9 +21,9 @@ export class ModelCostRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async findActive(provider: string, modelKey: string): Promise<ModelCostVersion | null> {
-    return this.prisma.modelCostVersion.findUnique({
-      where: { activeKey: `${provider}:${modelKey}` },
-    });
+    return this.prisma.orm.public.ModelCostVersion.where({
+      activeKey: `${provider}:${modelKey}`,
+    }).first();
   }
 
   /**
@@ -43,18 +48,18 @@ export class ModelCostRepository {
    * order by a sum, so the (small, per-provider) candidate set is ranked here.
    */
   async findMostExpensiveForProvider(provider: string): Promise<ModelCostVersion | null> {
-    const candidates = await this.prisma.modelCostVersion.findMany({
-      where: {
-        provider,
-        isActive: true,
-        inputPerMillionMicroUsd: { gt: 0n },
-        outputPerMillionMicroUsd: { gt: 0n },
-        imagePerUnitMicroUsd: null,
-        audioPerUnitMicroUsd: null,
-        videoPerUnitMicroUsd: null,
-        ttsPerCharacterMicroUsd: null,
-      },
-    });
+    const candidates = await this.prisma.orm.public.ModelCostVersion.where({
+      provider,
+      isActive: true,
+      imagePerUnitMicroUsd: null,
+      audioPerUnitMicroUsd: null,
+      videoPerUnitMicroUsd: null,
+      ttsPerCharacterMicroUsd: null,
+    })
+      .where((version) =>
+        and(version.inputPerMillionMicroUsd.gt(0n), version.outputPerMillionMicroUsd.gt(0n)),
+      )
+      .all();
     let dearest: ModelCostVersion | null = null;
     let dearestTotal = 0n;
     for (const candidate of candidates) {
@@ -76,21 +81,19 @@ export class ModelCostRepository {
 
   /** Every ACTIVE row of one provider (small set), for the media-family fallback. */
   async findActiveForProvider(provider: string): Promise<ModelCostVersion[]> {
-    return this.prisma.modelCostVersion.findMany({ where: { provider, isActive: true } });
+    return this.prisma.orm.public.ModelCostVersion.where({ provider, isActive: true }).all();
   }
 
   async listActive(): Promise<ModelCostVersion[]> {
-    return this.prisma.modelCostVersion.findMany({
-      where: { isActive: true },
-      orderBy: [{ provider: 'asc' }, { modelKey: 'asc' }],
-    });
+    return this.prisma.orm.public.ModelCostVersion.where({ isActive: true })
+      .orderBy([(version) => version.provider.asc(), (version) => version.modelKey.asc()])
+      .all();
   }
 
   async listVersions(provider: string, modelKey: string): Promise<ModelCostVersion[]> {
-    return this.prisma.modelCostVersion.findMany({
-      where: { provider, modelKey },
-      orderBy: { version: 'desc' },
-    });
+    return this.prisma.orm.public.ModelCostVersion.where({ provider, modelKey })
+      .orderBy((version) => version.version.desc())
+      .all();
   }
 
   // Retires the current active row and inserts the next version in ONE
@@ -106,39 +109,41 @@ export class ModelCostRepository {
     edges: AccessClassEdges = readAccessClassEdges(),
   ): Promise<ModelCostVersion> {
     const activeKey = `${input.provider}:${input.modelKey}`;
-    return this.prisma.$transaction(async (tx) => {
-      const previous = await tx.modelCostVersion.findUnique({ where: { activeKey } });
+    return this.prisma.transaction(async (tx) => {
+      const previous = await tx.orm.public.ModelCostVersion.where({ activeKey }).first();
       if (previous) {
-        await tx.modelCostVersion.update({
-          where: { id: previous.id },
-          data: { isActive: false, activeKey: null, retiredAt: new Date() },
-        });
+        requireRow(
+          await tx.orm.public.ModelCostVersion.where({ id: previous.id }).updateFirst({
+            isActive: false,
+            activeKey: null,
+            retiredAt: new Date(),
+          }),
+          'ModelCostVersion',
+        );
       }
       const replaced = previous ?? billedFrom;
       const rates = carryOverRates(input, replaced);
-      return tx.modelCostVersion.create({
-        data: {
-          provider: input.provider,
-          modelKey: input.modelKey,
-          version: (previous?.version ?? 0) + 1,
-          currency: input.currency,
-          ...rates,
-          // The operator's pick, else this model's own class, else its price: a first row
-          // never gets less than the class of the spelling it was billed from.
-          costClass:
-            input.costClass ??
-            previous?.costClass ??
-            dearerCostClass(billedFrom?.costClass, firstCostClass(rates, edges)),
-          confidence: input.confidence,
-          source: input.source,
-          isAdminOverride: input.isAdminOverride,
-          localComputeOwnership: input.localComputeOwnership,
-          createdByUserId: input.createdByUserId,
-          notes: input.notes,
-          isActive: true,
-          activeKey,
-          lastVerifiedAt: new Date(),
-        },
+      return tx.orm.public.ModelCostVersion.create({
+        provider: input.provider,
+        modelKey: input.modelKey,
+        version: (previous?.version ?? 0) + 1,
+        currency: input.currency,
+        ...rates,
+        // The operator's pick, else this model's own class, else its price: a first row
+        // never gets less than the class of the spelling it was billed from.
+        costClass:
+          input.costClass ??
+          previous?.costClass ??
+          dearerCostClass(billedFrom?.costClass, firstCostClass(rates, edges)),
+        confidence: input.confidence,
+        source: input.source,
+        isAdminOverride: input.isAdminOverride,
+        localComputeOwnership: input.localComputeOwnership,
+        createdByUserId: input.createdByUserId,
+        notes: input.notes,
+        isActive: true,
+        activeKey,
+        lastVerifiedAt: new Date(),
       });
     });
   }
@@ -146,9 +151,11 @@ export class ModelCostRepository {
   // Records that an existing rate was re-confirmed by a sync, without minting a
   // new version. Keeps `lastVerifiedAt` honest when nothing actually changed.
   async touchVerified(id: string): Promise<void> {
-    await this.prisma.modelCostVersion.update({
-      where: { id },
-      data: { lastVerifiedAt: new Date() },
-    });
+    requireRow(
+      await this.prisma.orm.public.ModelCostVersion.where({ id }).updateFirst({
+        lastVerifiedAt: new Date(),
+      }),
+      'ModelCostVersion',
+    );
   }
 }

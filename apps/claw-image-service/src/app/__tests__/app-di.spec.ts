@@ -26,13 +26,15 @@ describe('Image AppModule dependency injection', () => {
     vi.stubEnv('FILE_SERVICE_URL', 'https://localhost:1');
     vi.stubEnv('CONNECTOR_SERVICE_URL', 'https://localhost:1');
     const { AppModule } = await import('../app.module');
+    const { prismaDouble } =
+      await import('../../infrastructure/database/prisma/__tests__/support/prisma-double.helper');
     const { PrismaService } = await import('../../infrastructure/database/prisma/prisma.service');
     const { REDIS_CLIENT } = await import('../../infrastructure/redis/constants/redis.constants');
     const redis = { quit: vi.fn(), disconnect: vi.fn() };
 
     const moduleRef = await Test.createTestingModule({ imports: [AppModule] })
       .overrideProvider(PrismaService)
-      .useValue({})
+      .useValue(prismaDouble({}))
       .overrideProvider(REDIS_CLIENT)
       .useValue(redis)
       .compile();

@@ -198,20 +198,20 @@ Repositories are pure data access. Tests verify query shape and correct Prisma m
 describe('RoutingRepository', () => {
   describe('findRunById', () => {
     it('should return the run when found', async () => {
-      mockPrisma.replayRun.findUnique.mockResolvedValue(mockRun);
+      handlers.replayRun.findUnique.mockResolvedValue(mockRun);
       const result = await repo.findRunById('run-1');
       expect(result).toBe(mockRun);
     });
 
     it('should return null when not found — never throw', async () => {
-      mockPrisma.replayRun.findUnique.mockResolvedValue(null);
+      handlers.replayRun.findUnique.mockResolvedValue(null);
       const result = await repo.findRunById('run-1');
       expect(result).toBeNull();
     });
 
     it('should call prisma.findUnique with the correct id', async () => {
       await repo.findRunById('run-1');
-      expect(mockPrisma.replayRun.findUnique).toHaveBeenCalledWith({
+      expect(handlers.replayRun.findUnique).toHaveBeenCalledWith({
         where: { id: 'run-1' },
       });
     });
@@ -388,7 +388,7 @@ Every test suite MUST include these scenarios. Missing any of them requires expl
 | ---------------- | ------------------------------------- | -------------------------------------- |
 | Service tests    | Repository, Manager, RabbitMQService  | Service itself, Zod schemas            |
 | Manager tests    | HttpRequest, AppConfig, Logger        | Internal private methods               |
-| Repository tests | PrismaService (mockDeep)              | Repository itself                      |
+| Repository tests | PrismaService (prismaDouble)          | Repository itself                      |
 | Controller tests | Service                               | Guards, interceptors (test separately) |
 | Hook tests       | TanStack Query (msw or mock function) | React itself                           |
 
@@ -687,23 +687,22 @@ mockGet.mockResolvedValueOnce({ data: mockRunsList });
 
 ### 8.6 Prisma Mock Pattern (Backend)
 
-Use `vitest-mock-extended` with `mockDeep` for Prisma (not installed today — hand-built `vi.fn()` objects, as in `docs/09-testing/test-data-fixtures.md`, are the repo norm):
+Use `createPrismaDouble` from `@claw/shared-utilities/prisma-testing`, through the service's `prismaDouble` helper
+(`src/infrastructure/database/prisma/__tests__/support/`). Handlers are plain `vi.fn()` objects per model. The double
+checks each query against the real contract and runs no SQL:
 
 ```typescript
-import { mockDeep, DeepMockProxy } from 'vitest-mock-extended';
-import { PrismaClient } from '@prisma/client';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
-let mockPrisma: DeepMockProxy<PrismaClient>;
+const handlers = { replayRun: { findUnique: vi.fn(), findMany: vi.fn(), create: vi.fn() } };
 
 beforeEach(() => {
-  mockPrisma = mockDeep<PrismaClient>();
-  // Inject into repository
-  repo = new RoutingRepository(mockPrisma);
   vi.clearAllMocks();
+  repo = new RoutingRepository(prismaDouble(handlers));
 });
 
 // Use in tests
-mockPrisma.replayRun.findUnique.mockResolvedValue(mockRun);
-mockPrisma.replayRun.findMany.mockResolvedValue([mockRun]);
-mockPrisma.replayRun.create.mockResolvedValue(mockRun);
+handlers.replayRun.findUnique.mockResolvedValue(mockRun);
+handlers.replayRun.findMany.mockResolvedValue([mockRun]);
+handlers.replayRun.create.mockResolvedValue(mockRun);
 ```

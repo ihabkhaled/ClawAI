@@ -1,3 +1,4 @@
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import {
@@ -10,7 +11,8 @@ import {
 
 import { BillingException } from '../../../common/errors';
 import { assertTransition } from '../../../common/utilities/subscription-state-machine.utility';
-import { type Prisma, type Subscription } from '../../../generated/prisma';
+import { type PrismaSession } from '../../../generated/prisma/client';
+import { type Subscription } from '../../../generated/prisma';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { OutboxRepository } from '../../outbox/repositories/outbox.repository';
 import {
@@ -46,11 +48,17 @@ export class SubscriptionCancelService {
     const subscription = await this.requireCancellable(userId);
     const cancelledAt = new Date();
 
-    const updated = await this.prisma.$transaction(async (tx) => {
-      const row = await tx.subscription.update({
-        where: { id: subscription.id },
-        data: { cancelAtPeriodEnd: true, cancelledAt, version: { increment: 1 } },
-      });
+    const updated = await this.prisma.transaction(async (tx) => {
+      const row = requireRow(
+        await tx.orm.public.Subscription.where({ id: subscription.id }).updateFirst(
+          (current, { fns }) => ({
+            cancelAtPeriodEnd: true,
+            cancelledAt,
+            version: fns.add(current.version, 1),
+          }),
+        ),
+        'Subscription',
+      );
       // Auth is told when entitlement ENDS, not that it ended now: the payload
       // carries currentPeriodEnd, so the user keeps the plan for the period
       // they already bought and auth drops it exactly when that runs out.
@@ -81,31 +89,31 @@ export class SubscriptionCancelService {
     cancelledAt: Date,
     userId: string,
   ): Promise<Subscription> {
-    return this.prisma.$transaction(async (tx) => {
-      const result = await tx.subscription.updateMany({
-        where: { id: subscription.id, version: subscription.version },
-        data: {
-          status: SubscriptionStatus.CANCELLED,
-          cancelAtPeriodEnd: false,
-          cancelledAt,
-          entitlementValidUntil: cancelledAt,
-          gracePeriodEndsAt: null,
-          scheduledPlanId: null,
-          scheduledPlanSlug: null,
-          scheduledPlanPriceVersionId: null,
-          scheduledAmountMinor: null,
-          scheduledBillingInterval: null,
-          scheduledEffectiveAt: null,
-          scheduledChangeReason: null,
-          uniqueActiveKey: null,
-          version: { increment: 1 },
-        },
-      });
-      if (result.count === 0) {
+    return this.prisma.transaction(async (tx) => {
+      const result = await tx.orm.public.Subscription.where({
+        id: subscription.id,
+        version: subscription.version,
+      }).updateAndCount((row, { fns }) => ({
+        status: SubscriptionStatus.CANCELLED,
+        cancelAtPeriodEnd: false,
+        cancelledAt,
+        entitlementValidUntil: cancelledAt,
+        gracePeriodEndsAt: null,
+        scheduledPlanId: null,
+        scheduledPlanSlug: null,
+        scheduledPlanPriceVersionId: null,
+        scheduledAmountMinor: null,
+        scheduledBillingInterval: null,
+        scheduledEffectiveAt: null,
+        scheduledChangeReason: null,
+        uniqueActiveKey: null,
+        version: fns.add(row.version, 1),
+      }));
+      if (result === 0) {
         throw new BillingException(BillingErrorCode.SUBSCRIPTION_CHANGE_CONFLICT);
       }
 
-      const row = await tx.subscription.findUnique({ where: { id: subscription.id } });
+      const row = await tx.orm.public.Subscription.where({ id: subscription.id }).first();
       if (row === null) {
         throw new BillingException(BillingErrorCode.SUBSCRIPTION_CHANGE_CONFLICT);
       }
@@ -126,10 +134,16 @@ export class SubscriptionCancelService {
       throw new BillingException(BillingErrorCode.SUBSCRIPTION_CHANGE_CONFLICT);
     }
 
-    const updated = await this.prisma.subscription.update({
-      where: { id: subscription.id },
-      data: { cancelAtPeriodEnd: false, cancelledAt: null, version: { increment: 1 } },
-    });
+    const updated = requireRow(
+      await this.prisma.orm.public.Subscription.where({ id: subscription.id }).updateFirst(
+        (row, { fns }) => ({
+          cancelAtPeriodEnd: false,
+          cancelledAt: null,
+          version: fns.add(row.version, 1),
+        }),
+      ),
+      'Subscription',
+    );
 
     this.logger.log(`resume: subscription=${updated.id} will continue`);
     return toCurrentSubscriptionView(updated, await this.resolvePlanName(updated.planId));
@@ -164,7 +178,7 @@ export class SubscriptionCancelService {
   }
 
   private async enqueueCancellation(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     subscription: Subscription,
     userId: string,
     cancelledAt: Date,

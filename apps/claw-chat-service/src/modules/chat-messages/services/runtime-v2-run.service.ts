@@ -11,7 +11,7 @@ import { ResearchMode } from '../../../common/enums/research-mode.enum';
 import { BusinessException, EntityNotFoundException } from '../../../common/errors';
 import { chatSettingsRegistry } from '../../tunable-settings/settings/chat.settings';
 import { readChatSetting } from '../../tunable-settings/utilities/chat-setting-reader.utility';
-import { MessageRole, type Prisma } from '../../../generated/prisma';
+import { MessageRole } from '../../../generated/prisma';
 import { ChatThreadsRepository } from '../../chat-threads/repositories/chat-threads.repository';
 import { RUNTIME_V2_ACTIVE_TTL_SECONDS } from '../constants/runtime-v2-run.constants';
 import type { RuntimeStartDto } from '../dto/runtime-v2.dto';
@@ -32,6 +32,7 @@ import {
 } from '../utilities/runtime-v2-routing.utility';
 import { RuntimeV2AccessService } from './runtime-v2-access.service';
 import { ZeroRetentionService } from './zero-retention.service';
+import type { JsonObject } from '../../../common/types/database-json.types';
 
 @Injectable()
 export class RuntimeV2RunService {
@@ -334,7 +335,7 @@ export class RuntimeV2RunService {
     return this.messages.updateMetadata(acknowledgement.messageId, {
       ...base,
       ...this.runtimeMetadata(acknowledgement, request, true),
-    } as Prisma.InputJsonObject);
+    } as JsonObject);
   }
 
   private binding(

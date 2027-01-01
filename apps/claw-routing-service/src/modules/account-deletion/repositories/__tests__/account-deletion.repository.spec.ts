@@ -1,4 +1,5 @@
 import { AccountDeletionRepository } from '../account-deletion.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 function build(decisions: Array<{ id: string; threadId: string }>) {
   const tx = {
@@ -20,7 +21,7 @@ function build(decisions: Array<{ id: string; threadId: string }>) {
     tunableSetting: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
     tunableSettingHistory: { updateMany: vi.fn().mockResolvedValue({ count: 2 }) },
   };
-  return { tx, prisma, repository: new AccountDeletionRepository(prisma as never) };
+  return { tx, prisma, repository: new AccountDeletionRepository(prismaDouble(prisma)) };
 }
 
 describe('Routing AccountDeletionRepository', () => {

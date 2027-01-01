@@ -10,15 +10,22 @@ export class HighlightRightsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async has(userId: string, jobId: string, version: string): Promise<boolean> {
-    const count = await this.prisma.highlightRightsAttestation.count({
-      where: { userId, jobId, version },
-    });
+    const count = (
+      await this.prisma.orm.public.HighlightRightsAttestation.where({
+        userId,
+        jobId,
+        version,
+      }).aggregate((agg) => ({ total: agg.count() }))
+    ).total;
     return count > 0;
   }
 
   async record(userId: string, jobId: string, attestation: HighlightNewAttestation): Promise<void> {
-    await this.prisma.highlightRightsAttestation.create({
-      data: { ...attestation, userId, jobId, stage: HighlightRightsStage.PUBLISH },
+    await this.prisma.orm.public.HighlightRightsAttestation.create({
+      ...attestation,
+      userId,
+      jobId,
+      stage: HighlightRightsStage.PUBLISH,
     });
   }
 }

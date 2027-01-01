@@ -19,7 +19,7 @@ import { assertUploadDraftClean } from '../../../common/utilities/outbound-uploa
 import { WorkspaceActionStatus } from '../../../common/enums/workspace-action-status.enum';
 import { WorkspaceConnectorStatus } from '../../../common/enums/workspace-connector-status.enum';
 import { WorkspacePermissionLevel } from '../../../common/enums/workspace-permission-level.enum';
-import type { Prisma } from '../../../generated/prisma';
+import type { InputJsonValue } from '../../../common/types/database-json.types';
 import type { CreateActionDraftDto } from '../dto/create-action-draft.dto';
 import type { EditActionDto } from '../dto/edit-action.dto';
 import type { BulkApproveDto } from '../dto/bulk-approve.dto';
@@ -98,9 +98,9 @@ export class WorkspaceActionService {
     const expiresAt = new Date(Date.now() + dto.expiresInHours * 60 * 60 * 1000);
     const action = await this.repository.create({
       userId,
-      connector: { connect: { id: dto.connectorId } },
+      connectorId: dto.connectorId,
       actionType: dto.actionType,
-      payload: dto.payload as Prisma.InputJsonValue,
+      payload: dto.payload as InputJsonValue,
       expiresAt,
     });
 
@@ -194,9 +194,9 @@ export class WorkspaceActionService {
 
     const history = this.pushDraftRevision(action, userId, dto);
     const edited = await this.repository.update(id, {
-      payload: dto.payload as Prisma.InputJsonValue,
+      payload: dto.payload as InputJsonValue,
       status: WorkspaceActionStatus.EDITED,
-      draftHistory: history as Prisma.InputJsonValue,
+      draftHistory: history as InputJsonValue,
     });
 
     const payload: WorkspaceActionEditedPayload = {
@@ -370,7 +370,7 @@ export class WorkspaceActionService {
       await this.repository.update(action.id, {
         status: WorkspaceActionStatus.EXECUTED,
         executedAt: new Date(),
-        result: result as Prisma.InputJsonValue,
+        result: result as InputJsonValue,
       });
       void this.publishEvent(EventPattern.WORKSPACE_ACTION_EXECUTED, {
         actionId: action.id,

@@ -11,12 +11,8 @@
 // Runs under plain `node` (not ts-node) because the prod image doesn't ship
 // the src/ tree, and dev images may not always have ts-node loaded.
 
-const { PrismaPg } = require('@prisma/adapter-pg');
-const path = require('path');
 const { reconcileRolePermissions } = require('./role-permission-reconcile.cjs');
-
-const distPrismaPath = path.resolve(__dirname, '..', 'dist', 'generated', 'prisma');
-const { PrismaClient } = require(distPrismaPath);
+const { createSeedClient } = require('./seed-client.cjs');
 
 const ALL_PERMISSIONS = [
   'CHAT_USE',
@@ -195,16 +191,16 @@ if (!connectionString) {
 const reconcileEnabled =
   (process.env.SEED_RECONCILE_PERMISSIONS ?? 'false').toLowerCase() === 'true';
 
-const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+const db = createSeedClient(connectionString);
 
 async function reconcileRole(def) {
-  const role = await prisma.role.findUnique({ where: { slug: def.slug } });
+  const role = await db.orm.public.Role.where({ slug: def.slug }).first();
   if (!role) {
     console.warn(`seed-permissions: system role slug=${def.slug} not found, skipping`);
     return { slug: def.slug, added: 0, removed: 0 };
   }
 
-  const { added, removed } = await reconcileRolePermissions(prisma, {
+  const { added, removed } = await reconcileRolePermissions(db, {
     roleId: role.id,
     wanted: def.permissions,
     hardReconcile: reconcileEnabled,
@@ -234,5 +230,5 @@ run()
     process.exit(1);
   })
   .finally(() => {
-    void prisma.$disconnect();
+    void db.close();
   });

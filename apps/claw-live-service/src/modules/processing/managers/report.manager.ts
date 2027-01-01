@@ -78,11 +78,11 @@ export class ReportManager {
 
   async writeReport(context: WorkerContext, memory: RunMemory): Promise<void> {
     const runId = context.lease.runId;
-    const run = await this.prisma.liveProcessingRun.findUnique({
-      where: { id: runId },
-      select: { startedAt: true, stream: { select: { accessScope: true } } },
-    });
-    if (!run?.stream.accessScope.startsWith(SUMMARY_ACCESS_SCOPE_PREFIX)) return;
+    const run = await this.prisma.orm.public.LiveProcessingRun.where({ id: runId })
+      .select('startedAt')
+      .include('stream', (stream) => stream.select('accessScope'))
+      .first();
+    if (!run?.stream?.accessScope.startsWith(SUMMARY_ACCESS_SCOPE_PREFIX)) return;
     const lines = await this.transcript(runId);
     const first = lines[0];
     const last = lines.at(-1);
@@ -216,8 +216,7 @@ export class ReportManager {
   ): Promise<void> {
     const runId = context.lease.runId;
     const row = await this.writer.commit(context.lease, (tx) =>
-      tx.liveFeedEvent.upsert({
-        where: { runId_eventKey: { runId, eventKey: REPORT_EVENT_KEY } },
+      tx.orm.public.LiveFeedEvent.upsert({
         create: {
           runId,
           eventKey: REPORT_EVENT_KEY,
@@ -230,6 +229,7 @@ export class ReportManager {
           isOpen: false,
         },
         update: { title: report.title, body: report.body },
+        conflictOn: ['runId', 'eventKey'],
       }),
     );
     const target = {
@@ -250,23 +250,24 @@ export class ReportManager {
   }
 
   private async transcript(runId: string): Promise<TranscriptLine[]> {
-    const rows = await this.prisma.liveTranscriptSegment.findMany({
-      where: { runId },
-      orderBy: { startAt: 'asc' },
-      take: REPORT_MAX_SEGMENTS,
-      select: { id: true, seq: true, startAt: true, endAt: true, text: true, language: true },
-    });
+    const rows = await this.prisma.orm.public.LiveTranscriptSegment.where({ runId })
+      .select('id', 'seq', 'startAt', 'endAt', 'text', 'language')
+      .orderBy((segment) => segment.startAt.asc())
+      .limit(REPORT_MAX_SEGMENTS)
+      .all();
     return rows.map((row) => ({ ...row, startAt: Number(row.startAt), endAt: Number(row.endAt) }));
   }
 
   /** Every on-screen note, in video seconds. */
   private async visualNotes(runId: string, origin: number): Promise<ReportVisualNote[]> {
-    const rows = await this.prisma.liveFeedEvent.findMany({
-      where: { runId, kind: LiveFeedEventKind.VISUAL },
-      orderBy: { startAt: 'asc' },
-      take: REPORT_MAX_VISUAL_NOTES,
-      select: { startAt: true, body: true },
-    });
+    const rows = await this.prisma.orm.public.LiveFeedEvent.where({
+      runId,
+      kind: LiveFeedEventKind.VISUAL,
+    })
+      .select('startAt', 'body')
+      .orderBy((event) => event.startAt.asc())
+      .limit(REPORT_MAX_VISUAL_NOTES)
+      .all();
     return rows.map((row) => ({
       atSeconds: videoSeconds(Number(row.startAt), origin),
       text: sanitizeStreamText(row.body),
@@ -283,11 +284,10 @@ export class ReportManager {
 
   /** The report is written in the language of the viewer who asked for it (no translation lag). */
   private async viewerLanguage(runId: string, spoken: string | null): Promise<string> {
-    const session = await this.prisma.liveViewerSession.findFirst({
-      where: { runId },
-      orderBy: { createdAt: 'desc' },
-      select: { language: true },
-    });
+    const session = await this.prisma.orm.public.LiveViewerSession.where({ runId })
+      .select('language')
+      .orderBy((viewer) => viewer.createdAt.desc())
+      .first();
     return session?.language ?? spoken ?? 'auto';
   }
 }

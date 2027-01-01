@@ -1,11 +1,15 @@
+import { or } from '@prisma/orm-postgres/orm-client';
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
+import { containsPattern } from '../../../common/utilities/like-pattern.utility';
 import type {
   MarketplaceListing,
+  MarketplaceListingCreateInput,
   MarketplaceListingStatus,
-  Prisma,
 } from '../../../generated/prisma';
+import type { PrismaModels } from '../../../generated/prisma/client';
 import type { ListListingsQueryDto } from '../dto/publish-listing.dto';
 import type { PaginatedListings } from '../types/marketplace.types';
 
@@ -13,46 +17,43 @@ import type { PaginatedListings } from '../types/marketplace.types';
 export class MarketplaceRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async createListing(data: Prisma.MarketplaceListingCreateInput): Promise<MarketplaceListing> {
-    return this.prisma.marketplaceListing.create({ data });
+  async createListing(data: MarketplaceListingCreateInput): Promise<MarketplaceListing> {
+    return this.prisma.orm.public.MarketplaceListing.create(data);
   }
 
   async findListingById(id: string): Promise<MarketplaceListing | null> {
-    return this.prisma.marketplaceListing.findUnique({ where: { id } });
+    return this.prisma.orm.public.MarketplaceListing.where({ id }).first();
   }
 
   async listPublishedListings(query: ListListingsQueryDto): Promise<PaginatedListings> {
-    const where: Prisma.MarketplaceListingWhereInput = { status: 'PUBLISHED' };
-    if (query.search !== undefined && query.search.length > 0) {
-      where.OR = [
-        { name: { contains: query.search, mode: 'insensitive' } },
-        { description: { contains: query.search, mode: 'insensitive' } },
-      ];
-    }
-    const [data, total] = await Promise.all([
-      this.prisma.marketplaceListing.findMany({
-        where,
-        orderBy: [{ installs: 'desc' }, { createdAt: 'desc' }],
-        skip: (query.page - 1) * query.pageSize,
-        take: query.pageSize,
-      }),
-      this.prisma.marketplaceListing.count({ where }),
+    const matching = this.published(query.search);
+    const [data, count] = await Promise.all([
+      matching
+        .orderBy([(listing) => listing.installs.desc(), (listing) => listing.createdAt.desc()])
+        .offset((query.page - 1) * query.pageSize)
+        .limit(query.pageSize)
+        .all(),
+      matching.aggregate((agg) => ({ total: agg.count() })),
     ]);
-    return { data, total, page: query.page, pageSize: query.pageSize };
+    return { data, total: count.total, page: query.page, pageSize: query.pageSize };
   }
 
   async incrementInstalls(id: string): Promise<void> {
-    await this.prisma.marketplaceListing.update({
-      where: { id },
-      data: { installs: { increment: 1 } },
-    });
+    requireRow(
+      await this.prisma.orm.public.MarketplaceListing.where({ id }).updateFirst(
+        (listing, { fns }) => ({
+          installs: fns.add(listing.installs, 1),
+        }),
+      ),
+      'MarketplaceListing',
+    );
   }
 
   async recordInstall(listingId: string, userId: string, recipeId: string | null): Promise<void> {
-    await this.prisma.marketplaceInstall.upsert({
-      where: { listingId_userId: { listingId, userId } },
+    await this.prisma.orm.public.MarketplaceInstall.upsert({
       create: { listingId, userId, recipeId },
       update: { recipeId },
+      conflictOn: ['listingId', 'userId'],
     });
   }
 
@@ -62,17 +63,16 @@ export class MarketplaceRepository {
     page: number,
     pageSize: number,
   ): Promise<{ data: MarketplaceListing[]; total: number }> {
-    const where: Prisma.MarketplaceListingWhereInput = { publisherUserId };
-    const [data, total] = await Promise.all([
-      this.prisma.marketplaceListing.findMany({
-        where,
-        orderBy: { createdAt: 'desc' },
-        skip: (page - 1) * pageSize,
-        take: pageSize,
-      }),
-      this.prisma.marketplaceListing.count({ where }),
+    const matching = this.prisma.orm.public.MarketplaceListing.where({ publisherUserId });
+    const [data, count] = await Promise.all([
+      matching
+        .orderBy((listing) => listing.createdAt.desc())
+        .offset((page - 1) * pageSize)
+        .limit(pageSize)
+        .all(),
+      matching.aggregate((agg) => ({ total: agg.count() })),
     ]);
-    return { data, total };
+    return { data, total: count.total };
   }
 
   // V2 Stream 06 — publisher unpublish (sets status=HIDDEN, keeps installs intact).
@@ -81,11 +81,20 @@ export class MarketplaceRepository {
     publisherUserId: string,
     status: MarketplaceListingStatus,
   ): Promise<MarketplaceListing | null> {
-    const row = await this.prisma.marketplaceListing.updateMany({
-      where: { id, publisherUserId },
-      data: { status },
-    });
-    if (row.count === 0) return null;
-    return this.findListingById(id);
+    const row = await this.prisma.orm.public.MarketplaceListing.where({
+      id,
+      publisherUserId,
+    }).updateAndCount({ status });
+    return row === 0 ? null : this.findListingById(id);
+  }
+
+  private published(search: string | undefined): PrismaModels['MarketplaceListing'] {
+    const published = this.prisma.orm.public.MarketplaceListing.where({ status: 'PUBLISHED' });
+    const pattern = search === undefined || search.length === 0 ? null : containsPattern(search);
+    return pattern === null
+      ? published
+      : published.where((listing) =>
+          or(listing.name.ilike(pattern), listing.description.ilike(pattern)),
+        );
   }
 }

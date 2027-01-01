@@ -24,6 +24,7 @@ import { HealRunnerTokenGuard } from '../guards/heal-runner-token.guard';
 import { FixRequestRepository } from '../repositories/fix-request.repository';
 import { FixReviewService } from '../services/fix-review.service';
 import { FixRunnerService } from '../services/fix-runner.service';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import { createFixPrisma, fakeIncident, fakeReport } from './support/in-memory-fix-prisma.helper';
 
 const RUNNER_SECRET = 'r'.repeat(40);
@@ -52,7 +53,7 @@ describe('fix requests under abuse', () => {
         IncidentAuditRepository,
         HealRunnerTokenGuard,
         { provide: APP_FILTER, useClass: IncidentErrorFilter },
-        { provide: PrismaService, useValue: store.prisma },
+        { provide: PrismaService, useValue: prismaDouble(store.prisma) },
         { provide: INCIDENT_AUDIT, useExisting: IncidentAuditRepository },
         { provide: INCIDENT_SANITIZER, useClass: IncidentSanitizerService },
         {

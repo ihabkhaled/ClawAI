@@ -7,6 +7,7 @@ import {
   SubscriptionStatus,
 } from '@claw/shared-types';
 
+import { prismaDouble } from '../../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import { CheckoutSessionRepository } from '../../../../billing/repositories/checkout-session.repository';
 import { PaymentTransactionRepository } from '../../../../billing/repositories/payment-transaction.repository';
 import { SubscriptionLifecycleService } from '../../../../billing/services/subscription-lifecycle.service';
@@ -199,7 +200,7 @@ export async function buildWorld(): Promise<World> {
       }
     },
   };
-  const db = prisma as never;
+  const db = prismaDouble(prisma);
 
   const settings = await createLoadedSettingsReader();
   const paypal = {

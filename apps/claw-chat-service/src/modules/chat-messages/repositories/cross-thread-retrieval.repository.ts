@@ -1,4 +1,6 @@
+import { and, or } from '@prisma/orm-postgres/orm-client';
 import { Injectable, Logger } from '@nestjs/common';
+import { withRelation } from '@claw/shared-utilities';
 import { CachedSettingsReader } from '@claw/shared-settings';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import {
@@ -13,7 +15,7 @@ import {
   type TermHit,
 } from '../types/cross-thread-retrieval.types';
 import { escapeLikePattern } from '../../../common/utilities/like-pattern.utility';
-import { withoutUnusedReplies } from '../utilities/reply-choice.utility';
+import { findUnusedReplyIds } from '../utilities/reply-choice.utility';
 
 /**
  * Reads a user's OTHER conversations.
@@ -39,10 +41,9 @@ export class CrossThreadRetrievalRepository {
    * not a branch. Null when the thread is not this user's.
    */
   async findBranchRoot(userId: string, threadId: string): Promise<string | null> {
-    const row = await this.prisma.chatThread.findFirst({
-      where: { id: threadId, userId },
-      select: { id: true, branchRootThreadId: true },
-    });
+    const row = await this.prisma.orm.public.ChatThread.where({ id: threadId, userId })
+      .select('id', 'branchRootThreadId')
+      .first();
     return row === null ? null : (row.branchRootThreadId ?? row.id);
   }
 
@@ -53,10 +54,10 @@ export class CrossThreadRetrievalRepository {
    * its source would read what was said there AFTER the fork.
    */
   async findBranchFamilyIds(userId: string, rootThreadId: string): Promise<string[]> {
-    const rows = await this.prisma.chatThread.findMany({
-      where: { userId, OR: [{ id: rootThreadId }, { branchRootThreadId: rootThreadId }] },
-      select: { id: true },
-    });
+    const rows = await this.prisma.orm.public.ChatThread.where({ userId })
+      .where((thread) => or(thread.id.eq(rootThreadId), thread.branchRootThreadId.eq(rootThreadId)))
+      .select('id')
+      .all();
     return rows.map((row) => row.id);
   }
 
@@ -88,28 +89,29 @@ export class CrossThreadRetrievalRepository {
     // ordered by recency and recency has nothing to do with relevance.
     const slices = await Promise.all(
       terms.map(async (term) =>
-        this.prisma.chatMessage.findMany({
-          where: {
+        this.prisma.orm.public.ChatMessage.where((message) =>
+          and(
             // A chat that turned memory or "use relevant previous chats" off
             // is not a SOURCE for other chats either (SEC-006) — the switch
             // used to guard only what the chat itself read.
-            thread: {
-              userId,
-              isArchived: false,
-              useMemory: true,
-              useCrossThreadContext: true,
-              id: { notIn: [...excludeThreadIds] },
-            },
-            role: { in: ['USER', 'ASSISTANT'] },
-            content: { contains: escapeLikePattern(term), mode: 'insensitive' as const },
-          },
-          orderBy: { createdAt: 'desc' },
-          take: CROSS_THREAD_SCAN_PER_TERM,
-          select: {
-            threadId: true,
-            thread: { select: { title: true, updatedAt: true } },
-          },
-        }),
+            message.thread.some((thread) =>
+              and(
+                thread.userId.eq(userId),
+                thread.isArchived.eq(false),
+                thread.useMemory.eq(true),
+                thread.useCrossThreadContext.eq(true),
+                thread.id.notIn([...excludeThreadIds]),
+              ),
+            ),
+            message.role.in(['USER', 'ASSISTANT']),
+            message.content.ilike(`%${escapeLikePattern(term)}%`),
+          ),
+        )
+          .select('threadId')
+          .include('thread', (thread) => thread.select('title', 'updatedAt'))
+          .orderBy((message) => message.createdAt.desc())
+          .limit(CROSS_THREAD_SCAN_PER_TERM)
+          .all(),
       ),
     );
 
@@ -121,7 +123,7 @@ export class CrossThreadRetrievalRepository {
 
     const byThread = new Map<string, { row: TermHit; best: number; total: number }>();
     let scanned = 0;
-    for (const slice of slices) {
+    for (const slice of slices.map((hits) => hits.map((hit) => withRelation(hit, 'thread')))) {
       scanned += slice.length;
       const weight = weightOf(slice.length);
       for (const threadId of new Set(slice.map((hit) => hit.threadId))) {
@@ -178,28 +180,34 @@ export class CrossThreadRetrievalRepository {
       CROSS_THREAD_MIN_MESSAGES_PER_THREAD,
       Math.floor(CROSS_THREAD_MESSAGE_SCAN_LIMIT / threadIds.length),
     );
-    const used = await withoutUnusedReplies(this.prisma, this.settings, {
-      threadId: { in: [...threadIds] },
-      thread: { userId },
+    const unused = await findUnusedReplyIds(this.prisma, this.settings, {
+      threadIds,
+      ownerUserId: userId,
     });
     const slices = await Promise.all(
       threadIds.map(async (threadId) =>
-        this.prisma.chatMessage.findMany({
-          where: { threadId, thread: { userId }, role: { in: ['USER', 'ASSISTANT'] }, ...used },
-          orderBy: { createdAt: 'desc' },
-          take: perThread,
-          include: { thread: { select: { title: true } } },
-        }),
+        this.prisma.orm.public.ChatMessage.where({ threadId })
+          .where((message) =>
+            and(message.thread.some({ userId }), message.role.in(['USER', 'ASSISTANT'])),
+          )
+          .with((query) => unused.length > 0 && query.where((message) => message.id.notIn(unused)))
+          .include('thread', (thread) => thread.select('title'))
+          .orderBy((message) => message.createdAt.desc())
+          .limit(perThread)
+          .all(),
       ),
     );
-    return slices.flat().map(({ thread, ...stored }) => ({
-      messageId: stored.id,
-      threadId: stored.threadId,
-      threadTitle: thread.title,
-      role: stored.role,
-      content: stored.content,
-      createdAt: stored.createdAt,
-      stored,
-    }));
+    return slices.flat().map((row) => {
+      const { thread, ...stored } = withRelation(row, 'thread');
+      return {
+        messageId: stored.id,
+        threadId: stored.threadId,
+        threadTitle: thread.title,
+        role: stored.role,
+        content: stored.content,
+        createdAt: stored.createdAt,
+        stored,
+      };
+    });
   }
 }

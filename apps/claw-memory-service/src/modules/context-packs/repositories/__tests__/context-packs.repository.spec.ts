@@ -2,6 +2,7 @@ import { type Mock, vi } from 'vitest';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { ContextPacksRepository } from '../context-packs.repository';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('ContextPacksRepository', () => {
   let repository: ContextPacksRepository;
@@ -37,11 +38,14 @@ describe('ContextPacksRepository', () => {
         delete: vi.fn().mockResolvedValue({ id: 'item-1' }),
         update: vi.fn().mockResolvedValue({ id: 'item-1' }),
       },
-      $transaction: vi.fn().mockResolvedValue([]),
+      $transaction: vi.fn((work: () => Promise<unknown>) => work()),
     };
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [ContextPacksRepository, { provide: PrismaService, useValue: prismaMock }],
+      providers: [
+        ContextPacksRepository,
+        { provide: PrismaService, useValue: prismaDouble(prismaMock) },
+      ],
     }).compile();
 
     repository = module.get<ContextPacksRepository>(ContextPacksRepository);

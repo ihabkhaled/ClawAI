@@ -10,27 +10,26 @@ export class ContextReceiptRepository {
 
   async upsert(input: WriteContextReceiptInput): Promise<ChatMessageContextReceipt> {
     const payloadJson = bundleToInputJson(input.bundle);
-    return this.prisma.chatMessageContextReceipt.upsert({
-      where: { messageId: input.messageId },
-      update: { payloadJson, threadId: input.threadId, userId: input.userId },
+    return this.prisma.orm.public.ChatMessageContextReceipt.upsert({
       create: {
         messageId: input.messageId,
         threadId: input.threadId,
         userId: input.userId,
         payloadJson,
       },
+      update: { payloadJson, threadId: input.threadId, userId: input.userId },
+      conflictOn: ['messageId'],
     });
   }
 
   async findByMessageId(messageId: string): Promise<ChatMessageContextReceipt | null> {
-    return this.prisma.chatMessageContextReceipt.findUnique({ where: { messageId } });
+    return this.prisma.orm.public.ChatMessageContextReceipt.where({ messageId }).first();
   }
 
   async findByThreadId(threadId: string, limit = 50): Promise<ChatMessageContextReceipt[]> {
-    return this.prisma.chatMessageContextReceipt.findMany({
-      where: { threadId },
-      orderBy: { createdAt: 'desc' },
-      take: limit,
-    });
+    return this.prisma.orm.public.ChatMessageContextReceipt.where({ threadId })
+      .orderBy((receipt) => receipt.createdAt.desc())
+      .limit(limit)
+      .all();
   }
 }

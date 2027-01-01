@@ -113,7 +113,7 @@ describe('ScheduledCommandService.create', () => {
     await service.create('user-1', dto);
     expect(devices.findByIdForUser).toHaveBeenCalledWith('dev-1', 'user-1');
     expect(repo.create).toHaveBeenCalledWith(
-      expect.objectContaining({ kind: 'COMMAND', device: { connect: { id: 'dev-1' } } }),
+      expect.objectContaining({ kind: 'COMMAND', deviceId: 'dev-1' }),
     );
   });
 

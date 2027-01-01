@@ -1,3 +1,4 @@
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 
 import { type LiveRunStatus } from '../../../generated/prisma';
@@ -18,18 +19,19 @@ export class FencedRunWriter {
   constructor(private readonly prisma: PrismaService) {}
 
   commit<T>(lease: RunLease, write: (tx: FencedTx) => Promise<T>): Promise<T> {
-    return this.prisma.$transaction(async (tx) => {
+    return this.prisma.transaction(async (tx) => {
       const now = new Date();
-      const renewed = await tx.liveProcessingRun.updateMany({
-        where: {
-          id: lease.runId,
-          generation: lease.generation,
-          status: { in: [...FENCED_RUN_STATUSES] },
-        },
-        data: { leaseExpiresAt: new Date(now.getTime() + RUN_LEASE_MS), lastCommitAt: now },
-      });
-      if (renewed.count === 0) throw new LeaseLostError();
-      const tombstone = await tx.liveRunTombstone.findUnique({ where: { runId: lease.runId } });
+      const renewed = await tx.orm.public.LiveProcessingRun.where({
+        id: lease.runId,
+        generation: lease.generation,
+      })
+        .where((run) => run.status.in([...FENCED_RUN_STATUSES]))
+        .updateAndCount({
+          leaseExpiresAt: new Date(now.getTime() + RUN_LEASE_MS),
+          lastCommitAt: now,
+        });
+      if (renewed === 0) throw new LeaseLostError();
+      const tombstone = await tx.orm.public.LiveRunTombstone.where({ runId: lease.runId }).first();
       if (tombstone) throw new LeaseLostError();
       return write(tx);
     });
@@ -38,10 +40,9 @@ export class FencedRunWriter {
   /** Records how many seconds of a recorded video the run has transcribed (summary billing reads it). */
   async recordMediaProgress(lease: RunLease, seconds: number): Promise<void> {
     await this.commit(lease, (tx) =>
-      tx.liveProcessingRun.update({
-        where: { id: lease.runId },
-        data: { processedMediaSeconds: Math.floor(seconds) },
-      }),
+      tx.orm.public.LiveProcessingRun.where({ id: lease.runId })
+        .updateFirst({ processedMediaSeconds: Math.floor(seconds) })
+        .then((row) => requireRow(row, 'LiveProcessingRun')),
     );
   }
 
@@ -52,26 +53,27 @@ export class FencedRunWriter {
   async recordWork(lease: RunLease): Promise<void> {
     await this.commit(lease, async (tx) => {
       const now = new Date();
-      const run = await tx.liveProcessingRun.findUnique({
-        where: { id: lease.runId },
-        select: { lastWorkAt: true, workingSince: true },
-      });
+      const run = await tx.orm.public.LiveProcessingRun.where({ id: lease.runId })
+        .select('lastWorkAt', 'workingSince')
+        .first();
       const last = run?.lastWorkAt?.getTime() ?? null;
       const unbroken = last !== null && now.getTime() - last <= LIVE_DELAYED_TOLERANCE_MS;
-      await tx.liveProcessingRun.update({
-        where: { id: lease.runId },
-        data: { lastWorkAt: now, workingSince: unbroken ? (run?.workingSince ?? now) : now },
-      });
+      requireRow(
+        await tx.orm.public.LiveProcessingRun.where({ id: lease.runId }).updateFirst({
+          lastWorkAt: now,
+          workingSince: unbroken ? (run?.workingSince ?? now) : now,
+        }),
+        'LiveProcessingRun',
+      );
     });
   }
 
   /** Renews the lease and returns the run's current status (one fenced round trip). */
   async renew(lease: RunLease): Promise<LiveRunStatus> {
     return this.commit(lease, async (tx) => {
-      const run = await tx.liveProcessingRun.findUnique({
-        where: { id: lease.runId },
-        select: { status: true },
-      });
+      const run = await tx.orm.public.LiveProcessingRun.where({ id: lease.runId })
+        .select('status')
+        .first();
       if (!run) throw new LeaseLostError();
       return run.status;
     });

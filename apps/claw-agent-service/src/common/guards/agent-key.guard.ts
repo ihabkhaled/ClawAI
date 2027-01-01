@@ -15,10 +15,9 @@ export class AgentKeyGuard implements CanActivate {
       throw new UnauthorizedException('Missing agent session key');
     }
     const sessionKey = authHeader.slice(7);
-    const session = await this.prisma.agentSession.findUnique({
-      where: { sessionKey },
-      select: { id: true, userId: true, status: true },
-    });
+    const session = await this.prisma.orm.public.AgentSession.where({ sessionKey })
+      .select('id', 'userId', 'status')
+      .first();
     if (session?.status !== AgentSessionStatus.CONNECTED) {
       throw new UnauthorizedException('Invalid or expired agent session');
     }

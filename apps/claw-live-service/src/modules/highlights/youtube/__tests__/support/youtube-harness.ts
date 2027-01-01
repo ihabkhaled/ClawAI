@@ -25,6 +25,7 @@ import type { Request } from 'express';
 import { highlightWorkerTestEnv } from '../../../../../common/utilities/__tests__/highlight-worker-env.helper';
 import { AppConfig } from '../../../../../app/config/app.config';
 import { PrismaService } from '../../../../../infrastructure/database/prisma/prisma.service';
+import { prismaDouble } from '../../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import {
   HIGHLIGHT_CLIP_STORE_PORT,
   HIGHLIGHT_EVENT_PORT,
@@ -347,7 +348,7 @@ export class YoutubeHarness {
       },
     };
     const outside = [
-      { provide: PrismaService, useValue: this.database ?? this.db },
+      { provide: PrismaService, useValue: this.database ?? prismaDouble(this.db) },
       { provide: RabbitMQService, useValue: { publishConfirmed: this.published } },
       {
         provide: ENTITLEMENTS_ADAPTER,

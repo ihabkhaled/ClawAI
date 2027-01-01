@@ -1,0 +1,18 @@
+{
+  "prisma7Migrations": [
+    "20260919140000_init",
+    "20260919180000_add_xlsx_pptx_zip_formats",
+    "20260919190000_add_file_title_description",
+    "20261222110000_file_studio_formats_and_kinds",
+    "20261222120000_file_studio_kinds_and_settings"
+  ],
+  "prisma7Files": {
+    "20260919140000_init/migration.sql": "108bc7b6df31345d6f86569675739b6cf9f7cd8f4de9d3f07c23446c7543e4ad",
+    "20260919180000_add_xlsx_pptx_zip_formats/migration.sql": "1afb779fe35dcfde0832c2dc88981fd056d856ade27325749df59808ef245e77",
+    "20260919190000_add_file_title_description/migration.sql": "f74da6f8e0eb9fd5c048f5328d0ad5f61538fa65ac9a4807b3456cca65f106d7",
+    "20261222110000_file_studio_formats_and_kinds/migration.sql": "4e45a64cf63f65f4d84f12e61c9830fc86181c37e178651eecc8b720d6a90f18",
+    "20261222120000_file_studio_kinds_and_settings/migration.sql": "20381f33acb581b11d0f197e7e39869ab36a3fa95a3477a946bc537c8815bd85",
+    "migration_lock.toml": "99836963713b4f5b269ad49af0ed3d7b0b2e336115c2f92dc9ac683d139d0900",
+    "schema.prisma": "35e7739e793d62a8048613ee2658fb8160d09e40d021ff9e174cb9ed06578809"
+  }
+}

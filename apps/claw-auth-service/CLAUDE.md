@@ -2,6 +2,10 @@
 
 > **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../rules/65-akinator-runs-on-every-change.md)).**
 
+> **Migrations, VERY STRICT:** `deprecated-prisma7-migrations/` is REFERENCE ONLY: never used, run, edited, added to,
+> copied or named by a script (old migration names below are that history). Change `prisma/contract.prisma`, then
+> `npm run migrate:dev -- --name x` (`prisma/migrations/app`). [Rule 52](../../rules/52-every-schema-ships-a-migration.md), [ADR-360](../../docs/13-adr/adr-360-every-service-runs-on-prisma-8.md).
+
 ## Service Overview
 
 This is the Auth microservice for the Claw platform. It owns all authentication, user management, and session handling.
@@ -329,7 +333,7 @@ Operators can run the reconciler standalone (no full deploy) via `npm run seed:p
 ## Super-Administrator Authority (2026-08-27)
 
 One account carries `User.isSuperAdmin`, guaranteed unique by a **raw-SQL partial
-index** that `schema.prisma` cannot express — never accept a migration diff that
+index** that `contract.prisma` cannot express (it lives in the baseline migration) — never accept a migration diff that
 proposes dropping `users_single_super_admin_idx`.
 
 Authority is two questions, deliberately answered in two places:
@@ -669,17 +673,17 @@ Free = 2 only when it creates the column.
 `POST /auth/register` never answers an expected failure with a raw 500. The web
 client maps each code to translated copy (`utilities/signup-failure.utility.ts`).
 
-| Failure                                                          | Status  | Code                                                                 |
-| ---------------------------------------------------------------- | ------- | -------------------------------------------------------------------- |
-| Field format (email, password rules, names, phone E.164)         | 400     | `VALIDATION_FAILED` + `errors: { field: [RegisterValidationIssue] }` |
-| Weak password (manager defence in depth)                         | 400     | `WEAK_PASSWORD`                                                      |
-| Address already registered (incl. a concurrent P2002 on `email`) | 409     | `DUPLICATE_ENTITY`                                                   |
-| Throttled (route budget or global throttler)                     | 429     | `RATE_LIMITED` + `Retry-After` header (rules/58)                     |
-| Bot check missing / failed (anti-abuse, 2026-11-27)              | 428/403 | `BOT_CHECK_REQUIRED` / `BOT_CHECK_FAILED`                            |
-| Disposable or undeliverable email domain                         | 400     | `DISPOSABLE_EMAIL` / `EMAIL_DOMAIN_UNDELIVERABLE` + `field: "email"` |
-| Sign-up velocity exceeded                                        | 429     | `SIGNUP_TEMPORARILY_LIMITED` + `Retry-After` header                  |
-| Default plan could not be assigned                               | 503     | `SIGNUP_PLAN_ASSIGNMENT_FAILED`                                      |
-| Anything else                                                    | 500     | none (client shows the generic copy + `x-request-id`)                |
+| Failure                                                                     | Status  | Code                                                                 |
+| --------------------------------------------------------------------------- | ------- | -------------------------------------------------------------------- |
+| Field format (email, password rules, names, phone E.164)                    | 400     | `VALIDATION_FAILED` + `errors: { field: [RegisterValidationIssue] }` |
+| Weak password (manager defence in depth)                                    | 400     | `WEAK_PASSWORD`                                                      |
+| Address already registered (incl. a concurrent unique violation on `email`) | 409     | `DUPLICATE_ENTITY`                                                   |
+| Throttled (route budget or global throttler)                                | 429     | `RATE_LIMITED` + `Retry-After` header (rules/58)                     |
+| Bot check missing / failed (anti-abuse, 2026-11-27)                         | 428/403 | `BOT_CHECK_REQUIRED` / `BOT_CHECK_FAILED`                            |
+| Disposable or undeliverable email domain                                    | 400     | `DISPOSABLE_EMAIL` / `EMAIL_DOMAIN_UNDELIVERABLE` + `field: "email"` |
+| Sign-up velocity exceeded                                                   | 429     | `SIGNUP_TEMPORARILY_LIMITED` + `Retry-After` header                  |
+| Default plan could not be assigned                                          | 503     | `SIGNUP_PLAN_ASSIGNMENT_FAILED`                                      |
+| Anything else                                                               | 500     | none (client shows the generic copy + `x-request-id`)                |
 
 - **Duplicate email stays `DUPLICATE_ENTITY`.** It is the one enumeration surface
   ADR-096 / rules/43 §1 keep on purpose. Do not add a second.
@@ -728,7 +732,7 @@ If the limiter cannot count (Redis error, 250 ms timeout, malformed reply via
 
 The email-change API comprises authenticated `/api/v1/users/me/email-change` request, verify-current, resend, status, and cancel operations plus the public `/api/v1/auth/email-change/confirm` token endpoint. Authenticated handlers must derive ownership from the current principal; never accept a user ID for these routes. Keep mutation throttles at five requests per minute and preserve generic request/resend responses so account or delivery state cannot be enumerated.
 
-Persist only OTP and confirmation-token hashes. Enforce expiry, resend cooldown, attempt ceilings, single-use transitions, and a transactional final email swap. Operational delivery requires applying the Prisma migration, regenerating the Prisma client, rebuilding the auth-service through the supported repository lifecycle command, and verifying service health plus the workflow against the rebuilt container.
+Persist only OTP and confirmation-token hashes. Enforce expiry, resend cooldown, attempt ceilings, single-use transitions, and a transactional final email swap. Operational delivery requires applying the Prisma migration (`npm run migrate`), regenerating the Prisma client, rebuilding the auth-service through the supported repository lifecycle command, and verifying service health plus the workflow against the rebuilt container.
 
 **Batch deviation:** inline English SMTP templates intentionally follow the existing auth email adapter because this repository has no email-template or email-i18n layer. Do not invent a parallel template system as part of this batch.
 
@@ -814,7 +818,7 @@ settled vs released holds, NOT an HTTP success rate. Only the health queries rea
 
 `modules/entitlements/repositories/thread-job-budget.repository.ts` is the aggregate spend cap of one Threads job; every transaction is SERIALIZABLE on one budget row, so parallel authors of the same job conflict by design.
 
-- **Every transaction is wrapped in `retryOnSerializationFailure`** (bounded 8 attempts, full-jitter backoff, `P2034`; `reserveCall` also retries `P2002`). Only a transaction that still conflicts surfaces, as a `503 THREAD_BUDGET_BUSY`. Never map a conflict to a refusal: it used to reach the user as "credit checks unavailable".
+- **Every transaction is wrapped in `retryOnSerializationFailure`** (bounded 8 attempts, full-jitter backoff, `isTransactionConflict`; `reserveCall` also retries `isUniqueViolation`). Only a transaction that still conflicts surfaces, as a `503 THREAD_BUDGET_BUSY`. Never map a conflict to a refusal: it used to reach the user as "credit checks unavailable".
 - **`reserveCall` answers an outcome, not a boolean** (`ThreadCallReserveOutcome`): `RESERVED`, `ALREADY_RESERVED` proceed; `CAP_EXCEEDED` (with `remainingMicroUsd`), `BUDGET_CLOSED`, `BUDGET_NOT_FOUND`, `ALREADY_FINALIZED`, `ALREADY_RELEASED` do not. The wire stays `true`/`false` unless the body sets `detailed: true`, so an older meter keeps working. Money is integer micro-USD end to end.
 - **A request id is idempotent.** Same id and same credit hold: answered from the row. A FINALIZED/RELEASED row asked for again with a NEW hold is a genuine retry and is reopened; what it already spent stays counted (`settledMicroUsd` accumulates). A RESERVED row asked for with a new hold follows it and the old hold is released by `ThreadJobBudgetService`.
 - **The budget counts what was CHARGED.** `CreditReservationManager.finalize` calls `ThreadJobBudgetCreditLinkService.settleForReservation(hold, chargedMicroUsd)` (0 for a free-allowance call), because the finalize reply withholds the cost from non-PAYG billing modes. The meter's own `calls/finalize` is only the fallback, at the hold. Do not read the budget's spend from the finalize reply.
@@ -909,7 +913,7 @@ settled vs released holds, NOT an HTTP success rate. Only the health queries rea
 
 ## Credit fallback mode is a PREFERENCE (ADR-161 amendment, 2026-11-02)
 
-- `User.creditFallbackMode` (enum `CreditFallbackMode`, `@claw/shared-types`): `ASK` (default for new accounts since 2026-12-12), `FALLBACK` (shown as Auto-free; every account that existed before keeps it) or `STOP`. Column added by `20261102100000_add_user_credit_fallback_mode`; `ASK` by `20261212100000_credit_fallback_mode_add_ask` and the new default by `20261212100100_credit_fallback_mode_new_accounts_ask` (two files on purpose: a value added in a transaction cannot be used in it). A dev database whose types are owned by the old superuser needs the `ALTER TYPE` run as the owner, then `prisma migrate resolve --applied`.
+- `User.creditFallbackMode` (enum `CreditFallbackMode`, `@claw/shared-types`): `ASK` (default for new accounts since 2026-12-12), `FALLBACK` (shown as Auto-free; every account that existed before keeps it) or `STOP`. Column, value and default are part of the Prisma 8 baseline. A later enum value used as a default goes in its own migration: a value added in a transaction cannot be used in it.
 - Written through `PATCH /users/me/preferences` (`creditFallbackMode`, validated in `update-preferences.dto.ts`), returned on `/auth/me` and in `GET /internal/users/:id/entitlements` as the optional `UserEntitlements.creditFallbackMode`. Absent means `FALLBACK`, so an old caller keeps today's behaviour.
 - Entitlements are read fresh per call; nothing caches the mode. chat-service reads it only after the first 402 of a turn.
 - `STOP` ends the turn with the original credit refusal; `FALLBACK` answers from an included model with a notice; `ASK` does the same swap and tells the user. The payload also carries `paygWallet` (`grantAvailableMicroUsd` = grant bucket net of holds, `purchasedMicroUsd`; null for an admin, with metering off or unreadable) for chat-service's AUTO credit guard (`utilities/payg-wallet-figures.utility.ts`). See [ADR-161](../../docs/13-adr/adr-161-used-up-credit-falls-back-to-an-included-model.md).
@@ -1194,7 +1198,7 @@ and the expiry month of plan credit have no writer yet.
 ## Deep research budget purchase (ADR-311, 2026-12-18)
 
 1. **The money cap is a plan column** (`deepResearchMaxCostMicroUsdPerJob`, CHECK 100000..50000000, migration `20261218100000`). It is internal (2026-12-30): never put it in the entitlements projection, the plan catalogue or a budget term. Admit returns it as `maxCostMicroUsd` and research-service uses it as the job's cap; the research bounds row is the fallback only.
-2. **A budget is an admit with `budgetMicroUsd`.** Range-checked first (`BUDGET_OUT_OF_RANGE`), never takes an included slot, charged at start through the same reserve+finalize call, stored with the margin in force on `deep_research_admissions`. Settle CONSUME carries `spentMicroUsd`; `refundUnused` (own P2002 retry, not `refund`) gives back `budget - keep` once through `CreditJobRefundService`, whose `keepMicroUsd` takes the kept part from the grant bucket first. RELEASE refunds all. The keep is stored when the job ends (`keep_micro_usd`) and all charges (budget and top-ups) go back in one batch under `settleBatchKeyFor`; a single charge keeps the `job-refund:<reservationId>` key, because an older image writes it too.
+2. **A budget is an admit with `budgetMicroUsd`.** Range-checked first (`BUDGET_OUT_OF_RANGE`), never takes an included slot, charged at start through the same reserve+finalize call, stored with the margin in force on `deep_research_admissions`. Settle CONSUME carries `spentMicroUsd`; `refundUnused` (own unique-violation retry, not `refund`) gives back `budget - keep` once through `CreditJobRefundService`, whose `keepMicroUsd` takes the kept part from the grant bucket first. RELEASE refunds all. The keep is stored when the job ends (`keep_micro_usd`) and all charges (budget and top-ups) go back in one batch under `settleBatchKeyFor`; a single charge keeps the `job-refund:<reservationId>` key, because an older image writes it too.
 3. **Three settings:** `auth.deepResearchBudgetMinMicroUsd`, `...MaxMicroUsd`, `...MarginBps` (default 1060). They are the only places these numbers live; `auth.settings.spec.ts` counts them.
 4. **Never compute the cap or the keep outside `deep-research-decision.utility.ts`** (`budgetSpendCap`, `budgetKeep`): one formula for the hold, the cap and the refund.
 5. **The second price policy is built but nothing calls it.** `deep-research-price-policy.utility.ts` owns its cap, charge and

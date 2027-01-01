@@ -812,7 +812,7 @@ export class RouterEducationManager {
     }
   }
 
-  private hasHallucinationMarker(issueTags: string[]): boolean {
+  private hasHallucinationMarker(issueTags: readonly string[]): boolean {
     return issueTags.some((tag) =>
       [
         'hallucination',

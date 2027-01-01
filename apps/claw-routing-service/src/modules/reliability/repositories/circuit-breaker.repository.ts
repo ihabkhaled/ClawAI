@@ -10,14 +10,14 @@ export class CircuitBreakerRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async findByScope(scope: string): Promise<CircuitBreakerRecord | null> {
-    const row = await this.prisma.routerCircuitBreaker.findUnique({ where: { scope } });
+    const row = await this.prisma.orm.public.RouterCircuitBreaker.where({ scope }).first();
     return row === null ? null : this.toRecord(row);
   }
 
   async listAll(): Promise<CircuitBreakerRecord[]> {
-    const rows = await this.prisma.routerCircuitBreaker.findMany({
-      orderBy: { scope: 'asc' },
-    });
+    const rows = await this.prisma.orm.public.RouterCircuitBreaker.orderBy((breaker) =>
+      breaker.scope.asc(),
+    ).all();
     return rows.map((r) => this.toRecord(r));
   }
 
@@ -28,8 +28,7 @@ export class CircuitBreakerRepository {
     openedAt: Date | null,
   ): Promise<CircuitBreakerRecord> {
     this.logger.log(`upsert scope=${scope} state=${state} failures=${failureCount}`);
-    const row = await this.prisma.routerCircuitBreaker.upsert({
-      where: { scope },
+    const row = await this.prisma.orm.public.RouterCircuitBreaker.upsert({
       create: {
         scope,
         state,
@@ -43,6 +42,7 @@ export class CircuitBreakerRepository {
         openedAt,
         lastTransitionAt: new Date(),
       },
+      conflictOn: ['scope'],
     });
     return this.toRecord(row);
   }

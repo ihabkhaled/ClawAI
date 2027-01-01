@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { Prisma } from '../../../generated/prisma';
+import { toDecimal } from '../../../common/utilities/decimal.utility';
+import { JSON_NULL } from '../../../common/constants/database-json.constants';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import type { CandidateScoreRecord, ProviderAttemptRecord } from '../types/router-attempt.types';
 
@@ -26,8 +27,8 @@ export class RouterAttemptRepository {
     }
 
     try {
-      const result = await this.prisma.routerProviderAttempt.createMany({
-        data: attempts.map((attempt) => ({
+      const result = await this.prisma.orm.public.RouterProviderAttempt.createAndCount(
+        attempts.map((attempt) => ({
           traceId: attempt.traceId,
           decisionId: attempt.decisionId,
           attemptOrder: attempt.attemptOrder,
@@ -44,12 +45,12 @@ export class RouterAttemptRepository {
           inputTokens: attempt.inputTokens,
           outputTokens: attempt.outputTokens,
         })),
-        skipDuplicates: true,
-      });
-      this.logger.debug(
-        `recordAttempts: wrote ${String(result.count)} of ${String(attempts.length)} for trace=${attempts[0]?.traceId ?? 'unknown'}`,
+        { onConflict: 'skip' },
       );
-      return result.count;
+      this.logger.debug(
+        `recordAttempts: wrote ${String(result)} of ${String(attempts.length)} for trace=${attempts[0]?.traceId ?? 'unknown'}`,
+      );
+      return result;
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'unknown';
       this.logger.warn(
@@ -66,8 +67,8 @@ export class RouterAttemptRepository {
     }
 
     try {
-      const result = await this.prisma.routingCandidateScore.createMany({
-        data: scores.map((score) => ({
+      const result = await this.prisma.orm.public.RoutingCandidateScore.createAndCount(
+        scores.map((score) => ({
           traceId: score.traceId,
           decisionId: score.decisionId,
           deploymentId: score.deploymentId,
@@ -75,15 +76,15 @@ export class RouterAttemptRepository {
           providerModelId: score.providerModelId,
           eligible: score.eligible,
           exclusionReason: score.exclusionReason,
-          score: score.score === null ? null : new Prisma.Decimal(score.score),
-          uncertainty: score.uncertainty === null ? null : new Prisma.Decimal(score.uncertainty),
-          factors: score.factors ?? Prisma.JsonNull,
+          score: toDecimal(score.score),
+          uncertainty: toDecimal(score.uncertainty),
+          factors: score.factors ?? JSON_NULL,
           rank: score.rank,
         })),
-        skipDuplicates: true,
-      });
-      this.logger.debug(`recordCandidateScores: wrote ${String(result.count)} rows`);
-      return result.count;
+        { onConflict: 'skip' },
+      );
+      this.logger.debug(`recordCandidateScores: wrote ${String(result)} rows`);
+      return result;
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'unknown';
       this.logger.warn(`recordCandidateScores: failed - ${message}`);
@@ -100,16 +101,16 @@ export class RouterAttemptRepository {
    */
   async attachDecision(traceId: string, decisionId: string): Promise<void> {
     try {
-      await this.prisma.$transaction([
-        this.prisma.routerProviderAttempt.updateMany({
-          where: { traceId, decisionId: null },
-          data: { decisionId },
-        }),
-        this.prisma.routingCandidateScore.updateMany({
-          where: { traceId, decisionId: null },
-          data: { decisionId },
-        }),
-      ]);
+      await this.prisma.transaction(async (tx) => {
+        await tx.orm.public.RouterProviderAttempt.where({
+          traceId,
+          decisionId: null,
+        }).updateAndCount({ decisionId });
+        await tx.orm.public.RoutingCandidateScore.where({
+          traceId,
+          decisionId: null,
+        }).updateAndCount({ decisionId });
+      });
     } catch (error: unknown) {
       const message = error instanceof Error ? error.message : 'unknown';
       this.logger.warn(`attachDecision: failed for trace=${traceId} - ${message}`);
@@ -118,10 +119,9 @@ export class RouterAttemptRepository {
 
   /** Every attempt of one trace, in the order they were made. */
   async findAttemptsByTrace(traceId: string): Promise<ProviderAttemptRecord[]> {
-    const rows = await this.prisma.routerProviderAttempt.findMany({
-      where: { traceId },
-      orderBy: { attemptOrder: 'asc' },
-    });
+    const rows = await this.prisma.orm.public.RouterProviderAttempt.where({ traceId })
+      .orderBy((attempt) => attempt.attemptOrder.asc())
+      .all();
 
     return rows.map((row) => ({
       traceId: row.traceId,

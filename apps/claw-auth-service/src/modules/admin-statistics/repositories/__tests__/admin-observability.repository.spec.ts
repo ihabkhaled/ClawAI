@@ -1,6 +1,5 @@
 import { vi } from 'vitest';
 
-import { Prisma } from '../../../../generated/prisma';
 import {
   ObservabilityEntity,
   ObservabilitySortField,
@@ -8,6 +7,8 @@ import {
 } from '../../enums/usage-cost-kind.enum';
 import { type ObservabilityScope } from '../../types/admin-observability.types';
 import { AdminObservabilityRepository } from '../admin-observability.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
+import { renderCall } from './support/render-sql.helper';
 
 const scope: ObservabilityScope = {
   userId: null,
@@ -20,19 +21,6 @@ const scope: ObservabilityScope = {
   plan: null,
 };
 
-type Call = [TemplateStringsArray | Prisma.Sql, ...unknown[]];
-
-function flatten(call: Call | undefined): { text: string; values: unknown[] } {
-  if (call === undefined) {
-    throw new Error('no query recorded');
-  }
-  const [first, ...parts] = call;
-  const sql = Array.isArray(first)
-    ? Prisma.sql(first as TemplateStringsArray, ...parts)
-    : (first as Prisma.Sql);
-  return { text: sql.sql, values: sql.values };
-}
-
 function build() {
   const queryRaw = vi.fn().mockResolvedValue([]);
   const executeRaw = vi.fn().mockResolvedValue(0);
@@ -44,11 +32,15 @@ function build() {
     ),
     plan: { findMany: vi.fn().mockResolvedValue([{ id: 'p1', name: 'Pro' }]) },
   };
-  return { prisma, queryRaw, executeRaw, repo: new AdminObservabilityRepository(prisma as never) };
+  return {
+    prisma,
+    queryRaw,
+    executeRaw,
+    repo: new AdminObservabilityRepository(prismaDouble(prisma)),
+  };
 }
 
-const lastQuery = (queryRaw: ReturnType<typeof vi.fn>) =>
-  flatten(queryRaw.mock.calls.at(-1) as Call | undefined);
+const lastQuery = (queryRaw: ReturnType<typeof vi.fn>) => renderCall(queryRaw.mock.calls.at(-1));
 
 describe('AdminObservabilityRepository', () => {
   it('gives Prisma a transaction timeout longer than the statement timeout', async () => {
@@ -56,7 +48,6 @@ describe('AdminObservabilityRepository', () => {
     await repo.totals(scope);
     expect(prisma.$transaction).toHaveBeenCalledWith(expect.any(Function), {
       timeout: 20_000,
-      maxWait: 10_000,
     });
   });
 
@@ -203,7 +194,7 @@ describe('AdminObservabilityRepository', () => {
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
     expect(lastQuery(queryRaw).values).toContain(5001);
     expect(lastQuery(queryRaw).values).toContain(0);
-    expect(flatten(executeRaw.mock.calls[0] as Call).text).toContain(
+    expect(renderCall(executeRaw.mock.calls[0]).text).toContain(
       'SET LOCAL statement_timeout = 15000',
     );
   });
@@ -302,7 +293,7 @@ describe('AdminObservabilityRepository', () => {
     }
     expect(prisma.$transaction).toHaveBeenCalledTimes(reads.length);
     expect(executeRaw).toHaveBeenCalledTimes(reads.length);
-    expect(flatten(executeRaw.mock.calls[0] as Call).text).toContain(
+    expect(renderCall(executeRaw.mock.calls[0]).text).toContain(
       'SET LOCAL statement_timeout = 15000',
     );
   });

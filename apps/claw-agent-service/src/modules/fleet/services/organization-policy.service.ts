@@ -1,8 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { CachedSettingsReader } from '@claw/shared-settings';
 
-import { Prisma } from '../../../generated/prisma';
-
 import { UNCONSTRAINED_POLICY } from '../constants/organization-policy.constants';
 import { OrganizationRepository } from '../repositories/organization.repository';
 import { OrganizationAccessService } from './organization-access.service';
@@ -102,9 +100,9 @@ export class OrganizationPolicyService {
       rules: dto.rules,
       trust: dto.trust,
       mcpServers: dto.mcpServers,
-      allowedPluginMarketplaces: dto.allowedPluginMarketplaces ?? Prisma.DbNull,
+      allowedPluginMarketplaces: dto.allowedPluginMarketplaces ?? null,
       minRunnerVersion: dto.minRunnerVersion,
-      allowedRunnerPlatforms: dto.allowedRunnerPlatforms ?? Prisma.DbNull,
+      allowedRunnerPlatforms: dto.allowedRunnerPlatforms ?? null,
       runnerPolicyMode: dto.runnerPolicyMode,
       requireVersionReport: dto.requireVersionReport,
     });

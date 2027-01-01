@@ -4,13 +4,15 @@
 import { randomUUID } from 'node:crypto';
 
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
+import { all } from '@prisma/orm-postgres/orm-client';
 
 import {
-  type Prisma,
-  type PrismaClient,
   type ResearchJob,
+  type ResearchJobCreateInput,
   ResearchJobStatus,
+  type ResearchJobUpdateInput,
 } from '../../../generated/prisma';
+import type { PrismaDatabase } from '../../../generated/prisma/client';
 import { DeepJobHoldResult } from '../enums/deep-job-hold-result.enum';
 import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 import { DeepAllowanceUnavailableError } from '../errors/deep-allowance-unavailable.error';
@@ -29,7 +31,7 @@ import { DeepJobSettlementService } from '../services/deep-job-settlement.servic
 import { DeepPlannerLimitsService } from '../services/deep-planner-limits.service';
 import { DeepResearchJobsService } from '../services/deep-research-jobs.service';
 import { emptyPlanState } from '../utilities/deep-job-plan-state.utility';
-import { addJob, connect, emptyJobs, NEWER } from './deep-price-policy-pg-harness';
+import { addJob, connect, emptyJobs, jobById, NEWER } from './deep-price-policy-pg-harness';
 
 vi.mock('../constants/deep-price-policy.constants', async (original) => ({
   ...(await original<object>()),
@@ -55,7 +57,7 @@ const together = (actions: Array<() => Promise<unknown>>): Promise<unknown[]> =>
   );
 
 describe.skipIf(URL === undefined)('a paused job on a real PostgreSQL', () => {
-  let prisma: PrismaClient;
+  let prisma: PrismaDatabase;
   const settle = vi.fn(async (_input: { requestId: string; settlement: string }) => {});
   const extend = vi.fn();
 
@@ -115,9 +117,7 @@ describe.skipIf(URL === undefined)('a paused job on a real PostgreSQL', () => {
     return { jobs, pauseRows, pauses, finalizer, views, decisions, writeback, events };
   };
 
-  const limitJob = (
-    over: Partial<Prisma.ResearchJobUncheckedCreateInput> = {},
-  ): Promise<ResearchJob> =>
+  const limitJob = (over: Partial<ResearchJobCreateInput> = {}): Promise<ResearchJob> =>
     addJob(prisma, {
       pricePolicyVersion: NEWER,
       priceMicroUsd: 1_000n,
@@ -142,13 +142,12 @@ describe.skipIf(URL === undefined)('a paused job on a real PostgreSQL', () => {
       decisionDeadlineAt: later(deadlineInMs),
     });
 
-  const read = (id: string): Promise<ResearchJob> =>
-    prisma.researchJob.findUniqueOrThrow({ where: { id } });
+  const read = (id: string): Promise<ResearchJob> => jobById(prisma, id);
   const settledTimes = (job: ResearchJob): number =>
     settle.mock.calls.filter(([input]) => input.requestId === job.requestKey).length;
 
   const empty = async (): Promise<void> => {
-    await prisma.researchJobCharge.deleteMany({});
+    await prisma.orm.public.ResearchJobCharge.where(all()).deleteAndCount();
     await emptyJobs(prisma);
   };
 
@@ -168,7 +167,7 @@ describe.skipIf(URL === undefined)('a paused job on a real PostgreSQL', () => {
     });
     await empty();
   });
-  afterAll(() => prisma.$disconnect());
+  afterAll(() => prisma.close());
 
   it('approve, finish, cancel and the deadline together: one decision, one settlement (DR-210)', async () => {
     const seen = new Set<string>();
@@ -304,7 +303,7 @@ describe.skipIf(URL === undefined)('a paused job on a real PostgreSQL', () => {
 
   it('pauses only a job its worker still holds, that nobody cancelled or finished', async () => {
     const { pauseRows } = rig();
-    const stop = async (over: Partial<Prisma.ResearchJobUncheckedCreateInput>, token = 'mine') => {
+    const stop = async (over: Partial<ResearchJobCreateInput>, token = 'mine') => {
       const job = await limitJob({
         status: RUNNING,
         leaseToken: 'mine',
@@ -434,11 +433,11 @@ describe.skipIf(URL === undefined)('a paused job on a real PostgreSQL', () => {
   it('raises the money kept for the report by the same share as the limit', async () => {
     const { pauseRows } = rig();
     const raised = async (
-      over: Partial<Prisma.ResearchJobUncheckedCreateInput>,
+      over: Partial<ResearchJobUpdateInput>,
       optionCaps: Array<{ key: never; maxCostMicroUsd: number }> | null = null,
     ): Promise<bigint> => {
       const job = await extendingJob(HOUR);
-      await prisma.researchJob.update({ where: { id: job.id }, data: over });
+      await prisma.orm.public.ResearchJob.where({ id: job.id }).updateFirst(over);
       await pauseRows.resume(
         { jobId: job.id, pauseId: job.pauseId as string, revision: job.pauseRevision },
         { totalMicroUsd: 2_000, maxCostMicroUsd: 1_000, optionCaps },
@@ -514,7 +513,9 @@ describe.skipIf(URL === undefined)('a paused job on a real PostgreSQL', () => {
   it('does not touch a pause of a price rule this image does not run', async () => {
     const { pauses } = rig();
     const job = await pausedJob(-1_000);
-    await prisma.researchJob.update({ where: { id: job.id }, data: { pricePolicyVersion: 3 } });
+    await prisma.orm.public.ResearchJob.where({ id: job.id }).updateFirst({
+      pricePolicyVersion: 3,
+    });
     const before = await read(job.id);
     await pauses.sweep();
     expect(await read(job.id)).toEqual(before);

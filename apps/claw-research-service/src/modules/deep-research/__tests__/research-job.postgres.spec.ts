@@ -4,7 +4,7 @@
 // module is tested in memory.
 import { randomUUID } from 'node:crypto';
 
-import { PrismaPg } from '@prisma/adapter-pg';
+import { requireRow } from '@claw/shared-utilities';
 import {
   DeepResearchBillingKind,
   DeepResearchJobOrigin,
@@ -12,7 +12,8 @@ import {
 } from '@claw/shared-types';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { PrismaClient, ResearchJobStatus } from '../../../generated/prisma';
+import { ResearchJobStatus, type ResearchJobUpdateInput } from '../../../generated/prisma';
+import { createPrismaDatabase, type PrismaDatabase } from '../../../generated/prisma/client';
 import {
   DEEP_JOB_ADMITTING_STAGE,
   DEEP_JOB_RELEASING_STAGE,
@@ -27,7 +28,7 @@ const LATER = new Date('2026-12-20T13:00:00.000Z');
 const CAPS = { maxQueries: 10, maxPages: 10, maxMinutes: 10, maxCostMicroUsd: null };
 
 describe.skipIf(URL === undefined)('Deep research job repository on a real PostgreSQL', () => {
-  let prisma: PrismaClient;
+  let prisma: PrismaDatabase;
   let repo: ResearchJobRepository;
 
   const input = (userId: string, requestKey: string): DeepJobOpenInput => ({
@@ -85,12 +86,23 @@ describe.skipIf(URL === undefined)('Deep research job repository on a real Postg
   const newKey = (): string => `page:pg:${randomUUID()}`;
   const newUser = (): string => `pg-user-${randomUUID()}`;
 
+  const jobWhere = async (match: { id?: string; requestKey?: string }) =>
+    requireRow(await prisma.orm.public.ResearchJob.where(match).first(), 'ResearchJob');
+  const updateJob = async (id: string, data: ResearchJobUpdateInput) =>
+    requireRow(await prisma.orm.public.ResearchJob.where({ id }).updateFirst(data), 'ResearchJob');
+  const countJobs = async (match: { requestKey: string }): Promise<number> =>
+    (await prisma.orm.public.ResearchJob.where(match).aggregate((agg) => ({ total: agg.count() })))
+      .total;
+  const countRuns = async (match: { id?: string; userId?: string }): Promise<number> =>
+    (await prisma.orm.public.ResearchRun.where(match).aggregate((agg) => ({ total: agg.count() })))
+      .total;
+
   beforeAll(() => {
-    prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: URL as string }) });
+    prisma = createPrismaDatabase(URL as string);
     repo = new ResearchJobRepository(prisma as never);
   });
   afterAll(async () => {
-    await prisma.$disconnect();
+    await prisma.close();
   });
 
   it('creates one pending row for one key, also when eight starts race', async () => {
@@ -101,9 +113,9 @@ describe.skipIf(URL === undefined)('Deep research job repository on a real Postg
 
     expect(results.filter((r) => r.refusal === null && !r.existing)).toHaveLength(1);
     expect(results.filter((r) => r.refusal === null && r.existing)).toHaveLength(7);
-    expect(await prisma.researchJob.count({ where: { requestKey: key } })).toBe(1);
-    expect(await prisma.researchRun.count({ where: { userId } })).toBe(1);
-    const row = await prisma.researchJob.findUniqueOrThrow({ where: { requestKey: key } });
+    expect(await countJobs({ requestKey: key })).toBe(1);
+    expect(await countRuns({ userId })).toBe(1);
+    const row = await jobWhere({ requestKey: key });
     expect(row.stage).toBe(DEEP_JOB_ADMITTING_STAGE);
     expect(row.nextRunAt.getFullYear()).toBe(2999);
   });
@@ -120,7 +132,7 @@ describe.skipIf(URL === undefined)('Deep research job repository on a real Postg
     ]);
 
     expect(won.filter(Boolean)).toHaveLength(1);
-    const row = await prisma.researchJob.findUniqueOrThrow({ where: { id: jobId } });
+    const row = await jobWhere({ id: jobId });
     expect(row.stage).toBeNull();
     expect(row.status).toBe(ResearchJobStatus.QUEUED);
     expect(row.nextRunAt.getFullYear()).toBe(2026);
@@ -138,7 +150,7 @@ describe.skipIf(URL === undefined)('Deep research job repository on a real Postg
     expect(await repo.discardPending(jobId)).toBe(false);
 
     expect((await repo.usage(window(userId))).userStartsToday).toBe(0);
-    expect(await prisma.researchRun.count({ where: { userId } })).toBe(0);
+    expect(await countRuns({ userId })).toBe(0);
   });
 
   it('never activates a row after the sweep claimed it', async () => {
@@ -148,9 +160,7 @@ describe.skipIf(URL === undefined)('Deep research job repository on a real Postg
     const claimed = await repo.claimStalePending(LATER, 100);
 
     expect(claimed.filter((row) => row.userId === userId).map((row) => row.id)).toContain(stale.id);
-    expect((await prisma.researchJob.findUniqueOrThrow({ where: { id: stale.id } })).stage).toBe(
-      DEEP_JOB_RELEASING_STAGE,
-    );
+    expect((await jobWhere({ id: stale.id })).stage).toBe(DEEP_JOB_RELEASING_STAGE);
     expect(await repo.activate(activation(stale.id))).toBe(false);
   });
 
@@ -191,20 +201,17 @@ describe.skipIf(URL === undefined)('Deep research job repository on a real Postg
     await repo.activate(activation(id));
     expect(await repo.softDelete(id, userId, LATER)).toBe(false);
 
-    await prisma.researchJob.update({
-      where: { id },
-      data: {
-        status: ResearchJobStatus.COMPLETED,
-        queriesUsed: 7,
-        sourcesFound: 3,
-        settledAt: NOW,
-      },
+    await updateJob(id, {
+      status: ResearchJobStatus.COMPLETED,
+      queriesUsed: 7,
+      sourcesFound: 3,
+      settledAt: NOW,
     });
     expect(await repo.softDelete(id, newUser(), LATER)).toBe(false);
     expect(await repo.softDelete(id, userId, LATER)).toBe(true);
     expect(await repo.softDelete(id, userId, LATER)).toBe(false);
 
-    const row = await prisma.researchJob.findUniqueOrThrow({ where: { id } });
+    const row = await jobWhere({ id });
     expect(row.topic).toBe('');
     expect(row.deletedAt).not.toBeNull();
     expect(row.queriesUsed).toBe(7);
@@ -216,10 +223,7 @@ describe.skipIf(URL === undefined)('Deep research job repository on a real Postg
     const userId = newUser();
     const id = ((await open(userId, newKey())).job as { id: string }).id;
     await repo.activate(activation(id));
-    await prisma.researchJob.update({
-      where: { id },
-      data: { status: ResearchJobStatus.FAILED, finishedAt: NOW },
-    });
+    await updateJob(id, { status: ResearchJobStatus.FAILED, finishedAt: NOW });
 
     expect((await repo.unsettled(1000)).map((row) => row.id)).toContain(id);
     const both = await Promise.all([repo.markSettled(id, NOW), repo.markSettled(id, NOW)]);
@@ -233,7 +237,7 @@ describe.skipIf(URL === undefined)('Deep research job repository on a real Postg
     const id = ((await open(userId, newKey())).job as { id: string }).id;
     await repo.activate(activation(id));
 
-    await prisma.researchJob.update({ where: { id }, data: { stage: 'SEARCHING' } });
+    await updateJob(id, { stage: 'SEARCHING' });
 
     expect((await repo.findOwned(id, userId))?.id).toBe(id);
     expect((await repo.usage(window(userId))).userStartsToday).toBe(1);
@@ -245,9 +249,9 @@ describe.skipIf(URL === undefined)('Deep research job repository on a real Postg
     for (let index = 0; index < 3; index += 1) {
       const id = ((await open(userId, newKey())).job as { id: string }).id;
       await repo.activate(activation(id));
-      await prisma.researchJob.update({
-        where: { id },
-        data: { status: ResearchJobStatus.FAILED, finishedAt: new Date(NOW.getTime() + index) },
+      await updateJob(id, {
+        status: ResearchJobStatus.FAILED,
+        finishedAt: new Date(NOW.getTime() + index),
       });
       ids.push(id);
     }
@@ -261,7 +265,7 @@ describe.skipIf(URL === undefined)('Deep research job repository on a real Postg
     expect((await repo.oldestUnsettledSince())?.getTime()).toBeLessThanOrEqual(NOW.getTime());
     await repo.markSettled(ids[0] as string, NOW);
     await repo.noteSettleTry(ids[0] as string, new Date(LATER.getTime() + 3_600_000));
-    const after = await prisma.researchJob.findUniqueOrThrow({ where: { id: ids[0] as string } });
+    const after = await jobWhere({ id: ids[0] as string });
     expect(after.leaseUntil?.getTime()).toBe(LATER.getTime());
   });
 
@@ -271,10 +275,7 @@ describe.skipIf(URL === undefined)('Deep research job repository on a real Postg
     async function finished(finishedAt: Date, settledAt: Date | null) {
       const id = ((await open(newUser(), newKey())).job as { id: string }).id;
       await repo.activate(activation(id));
-      return prisma.researchJob.update({
-        where: { id },
-        data: { status: ResearchJobStatus.COMPLETED, finishedAt, settledAt },
-      });
+      return updateJob(id, { status: ResearchJobStatus.COMPLETED, finishedAt, settledAt });
     }
     const old = await finished(before, NOW);
     const owed = await finished(before, null);
@@ -282,13 +283,13 @@ describe.skipIf(URL === undefined)('Deep research job repository on a real Postg
 
     while ((await repo.emptyExpired(cutoff, NOW, 200)) > 0);
 
-    const rows = await prisma.researchJob.findMany({
-      where: { id: { in: [old.id, owed.id, edge.id] } },
-    });
+    const rows = await prisma.orm.public.ResearchJob.where((job) =>
+      job.id.in([old.id, owed.id, edge.id]),
+    ).all();
     expect(rows).toHaveLength(3);
     expect(rows.filter((job) => job.deletedAt !== null).map((job) => job.id)).toEqual([old.id]);
     // The sweep empties the job only: the run that holds the evidence is not part of it.
-    await expect(prisma.researchRun.count({ where: { id: old.runId } })).resolves.toBe(1);
+    await expect(countRuns({ id: old.runId })).resolves.toBe(1);
   });
 
   describe('the order jobs are claimed in (made-up rows)', () => {
@@ -297,16 +298,15 @@ describe.skipIf(URL === undefined)('Deep research job repository on a real Postg
     async function queueJob(planSlug: string | null, createdAt: Date): Promise<string> {
       const id = ((await open(newUser(), newKey())).job as { id: string }).id;
       await repo.activate({ ...activation(id), planSlug });
-      await prisma.researchJob.update({ where: { id }, data: { createdAt } });
+      await updateJob(id, { createdAt });
       return id;
     }
 
     beforeAll(async () => {
       // A throwaway database: nothing else may be waiting, or it would join the order under test.
-      await prisma.researchJob.updateMany({
-        where: { status: { in: [ResearchJobStatus.QUEUED, ResearchJobStatus.RUNNING] } },
-        data: { status: ResearchJobStatus.CANCELLED },
-      });
+      await prisma.orm.public.ResearchJob.where((job) =>
+        job.status.in([ResearchJobStatus.QUEUED, ResearchJobStatus.RUNNING]),
+      ).updateAndCount({ status: ResearchJobStatus.CANCELLED });
     });
 
     it('claims first come, first served whatever the plan, and shows the same order as the place in line', async () => {
@@ -348,10 +348,9 @@ describe.skipIf(URL === undefined)('Deep research job repository on a real Postg
 
     it('keeps a second worker away while the lease is renewed, and refuses the renewal of a lost one', async () => {
       // Only this job may be due: the ones above were left with leases that run out.
-      await prisma.researchJob.updateMany({
-        where: { status: ResearchJobStatus.RUNNING },
-        data: { status: ResearchJobStatus.CANCELLED },
-      });
+      await prisma.orm.public.ResearchJob.where({
+        status: ResearchJobStatus.RUNNING,
+      }).updateAndCount({ status: ResearchJobStatus.CANCELLED });
       const id = await queueJob('pro', minutesBefore(4));
       const at = (seconds: number): Date => new Date(LATER.getTime() + seconds * 1000);
       const claimAt = (token: string, seconds: number) =>

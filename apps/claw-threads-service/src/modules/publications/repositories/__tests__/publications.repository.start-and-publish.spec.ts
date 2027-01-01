@@ -1,15 +1,16 @@
-import { Prisma } from '../../../../generated/prisma';
 import { Locale, ThreadPublicationType } from '@claw/shared-types';
 
 import { PublicationsRepository } from '../publications.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const metadata = {
   contentLocale: Locale.EN,
   publicationType: ThreadPublicationType.ARTICLE,
 };
 
-function conflict(code: string): Prisma.PrismaClientKnownRequestError {
-  return new Prisma.PrismaClientKnownRequestError('conflict', { code, clientVersion: 'test' });
+/** 40001 is a serialization failure, 23505 a unique violation. */
+function conflict(sqlState: string): Error {
+  return Object.assign(new Error('conflict'), { sqlState });
 }
 
 describe('PublicationsRepository.createQueuedPublication under write conflicts (D-02)', () => {
@@ -21,7 +22,7 @@ describe('PublicationsRepository.createQueuedPublication under write conflicts (
     const prisma = {
       $transaction: vi.fn((callback: (tx: unknown) => unknown) => callback(transaction)),
     };
-    return { repository: new PublicationsRepository(prisma as never), prisma };
+    return { repository: new PublicationsRepository(prismaDouble(prisma)), prisma };
   }
 
   const saved = { id: 'pub-1', slug: 'slug-1', ownerId: 'owner-1' };
@@ -29,8 +30,8 @@ describe('PublicationsRepository.createQueuedPublication under write conflicts (
   it('tries again after a serialization failure and then succeeds', async () => {
     const upsert = vi
       .fn()
-      .mockRejectedValueOnce(conflict('P2034'))
-      .mockRejectedValueOnce(conflict('P2034'))
+      .mockRejectedValueOnce(conflict('40001'))
+      .mockRejectedValueOnce(conflict('40001'))
       .mockResolvedValue(saved);
     const { repository, prisma } = build(upsert);
 
@@ -41,7 +42,7 @@ describe('PublicationsRepository.createQueuedPublication under write conflicts (
   });
 
   it('tries again after a unique-key race between two upserts of the same job', async () => {
-    const upsert = vi.fn().mockRejectedValueOnce(conflict('P2002')).mockResolvedValue(saved);
+    const upsert = vi.fn().mockRejectedValueOnce(conflict('23505')).mockResolvedValue(saved);
     const { repository } = build(upsert);
 
     await expect(repository.createQueuedPublication('owner-1', 'job-1', metadata)).resolves.toEqual(
@@ -50,7 +51,7 @@ describe('PublicationsRepository.createQueuedPublication under write conflicts (
   });
 
   it('gives up with a retryable 503, never a 500, when every attempt conflicts', async () => {
-    const upsert = vi.fn().mockRejectedValue(conflict('P2034'));
+    const upsert = vi.fn().mockRejectedValue(conflict('40001'));
     const { repository, prisma } = build(upsert);
 
     await expect(
@@ -92,7 +93,7 @@ describe('PublicationsRepository.createQueuedPublication under write conflicts (
     let call = 0;
     const upsert = vi.fn().mockImplementation(async () => {
       call += 1;
-      if (call <= 8) throw conflict('P2034');
+      if (call <= 8) throw conflict('40001');
       return saved;
     });
     const { repository } = build(upsert);
@@ -112,7 +113,9 @@ describe('PublicationsRepository start lookups', () => {
     const findFirst = vi
       .fn()
       .mockResolvedValue({ id: 'pub-1', generationJobId: 'job-1', startRequestHash: 'r' });
-    const repository = new PublicationsRepository({ threadPublication: { findFirst } } as never);
+    const repository = new PublicationsRepository(
+      prismaDouble({ threadPublication: { findFirst } }),
+    );
 
     await expect(repository.findStartByKey('owner-1', 'key-hash')).resolves.toEqual({
       id: 'pub-1',
@@ -127,9 +130,11 @@ describe('PublicationsRepository start lookups', () => {
   });
 
   it('answers null when there is none', async () => {
-    const repository = new PublicationsRepository({
-      threadPublication: { findFirst: vi.fn().mockResolvedValue(null) },
-    } as never);
+    const repository = new PublicationsRepository(
+      prismaDouble({
+        threadPublication: { findFirst: vi.fn().mockResolvedValue(null) },
+      }),
+    );
 
     await expect(repository.findStartByKey('owner-1', 'key-hash')).resolves.toBeNull();
   });
@@ -139,7 +144,9 @@ describe('PublicationsRepository start lookups', () => {
       { id: 'pub-2', generationJobId: 'job-2' },
       { id: 'pub-1', generationJobId: null },
     ]);
-    const repository = new PublicationsRepository({ threadPublication: { findMany } } as never);
+    const repository = new PublicationsRepository(
+      prismaDouble({ threadPublication: { findMany } }),
+    );
 
     await expect(repository.findDraftJobs('owner-1', 25)).resolves.toEqual([
       { publicationId: 'pub-2', jobId: 'job-2' },
@@ -158,10 +165,12 @@ describe('PublicationsRepository start lookups', () => {
     ['an edit review', null, { id: 'rev-1' }, true],
     ['nothing', null, null, false],
   ])('knows a job is in use when %s points at it', async (_name, publication, revision, used) => {
-    const repository = new PublicationsRepository({
-      threadPublication: { findUnique: vi.fn().mockResolvedValue(publication) },
-      threadPublicationRevision: { findFirst: vi.fn().mockResolvedValue(revision) },
-    } as never);
+    const repository = new PublicationsRepository(
+      prismaDouble({
+        threadPublication: { findUnique: vi.fn().mockResolvedValue(publication) },
+        threadPublicationRevision: { findFirst: vi.fn().mockResolvedValue(revision) },
+      }),
+    );
 
     await expect(repository.isJobReferenced('job-1')).resolves.toBe(used);
   });
@@ -262,7 +271,7 @@ function raceDatabase(initial: Partial<Fake>) {
       }
     },
   };
-  return { db, repository: new PublicationsRepository(prisma as never) };
+  return { db, repository: new PublicationsRepository(prismaDouble(prisma)) };
 }
 
 describe('PublicationsRepository.publishReadyRevision (D7, D8)', () => {
@@ -382,10 +391,10 @@ describe('PublicationsRepository.publishReadyRevision (D7, D8)', () => {
     const original = db;
     // Revoked between the read and the write.
     const prismaLike = repository as unknown as {
-      prisma: { $transaction: (cb: (tx: unknown) => Promise<unknown>) => Promise<unknown> };
+      prisma: { transaction: (cb: (tx: unknown) => Promise<unknown>) => Promise<unknown> };
     };
-    const realTransaction = prismaLike.prisma.$transaction.bind(prismaLike.prisma);
-    prismaLike.prisma.$transaction = (callback) =>
+    const realTransaction = prismaLike.prisma.transaction.bind(prismaLike.prisma);
+    prismaLike.prisma.transaction = (callback) =>
       realTransaction(async (tx) => {
         const result = callback(tx);
         original.pubStatus = 'REVOKED';

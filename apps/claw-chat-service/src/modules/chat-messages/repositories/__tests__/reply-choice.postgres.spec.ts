@@ -1,11 +1,11 @@
 // The JSON filter, the one UPDATE and the send lock on a real PostgreSQL. Opt-in: REPLY_CHOICE_PG_URL=<url of a
-// migrated throwaway database> runs it; without it the file is skipped.
+// migrated throwaway database> runs it, else the run's spec database; without both it is skipped.
 import { randomUUID } from 'node:crypto';
 
-import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { PrismaClient } from '../../../../generated/prisma';
+import { createPrismaDatabase, type PrismaDatabase } from '../../../../generated/prisma/client';
+import { metadataTextIs } from '../../../../common/utilities/json-path-condition.utility';
 import { ChatThreadsRepository } from '../../../chat-threads/repositories/chat-threads.repository';
 import {
   createLoadedSettingsReader,
@@ -16,36 +16,36 @@ import { ChatMessagesRepository } from '../chat-messages.repository';
 import { CrossThreadRetrievalRepository } from '../cross-thread-retrieval.repository';
 import { ReplyChoiceRepository } from '../reply-choice.repository';
 
-const URL = process.env['REPLY_CHOICE_PG_URL'];
+const URL = process.env['REPLY_CHOICE_PG_URL'] ?? process.env['CLAW_SPEC_DATABASE_URL'];
 
 describe.skipIf(URL === undefined)('reply choice on PostgreSQL', () => {
-  let prisma: PrismaClient;
+  let prisma: PrismaDatabase;
   beforeAll(() => {
-    prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: URL ?? '' }) });
+    prisma = createPrismaDatabase(URL ?? '');
   });
   afterAll(async () => {
-    await prisma.$disconnect();
+    await prisma.close();
   });
 
   async function seed() {
     const userId = `u-${randomUUID()}`;
-    const thread = await prisma.chatThread.create({ data: { userId } });
-    const question = await prisma.chatMessage.create({
-      data: { threadId: thread.id, role: 'USER', content: 'question' },
+    const thread = await prisma.orm.public.ChatThread.create({ userId });
+    const question = await prisma.orm.public.ChatMessage.create({
+      threadId: thread.id,
+      role: 'USER',
+      content: 'question',
     });
     const lanes = await Promise.all(
       ['a', 'b', 'c'].map(async (content) =>
-        prisma.chatMessage.create({
-          data: {
-            threadId: thread.id,
-            role: 'ASSISTANT',
-            content,
-            metadata: {
-              parallelExecution: true,
-              parallelGroupId: question.id,
-              status: 'completed',
-              nested: { keep: content },
-            },
+        prisma.orm.public.ChatMessage.create({
+          threadId: thread.id,
+          role: 'ASSISTANT',
+          content,
+          metadata: {
+            parallelExecution: true,
+            parallelGroupId: question.id,
+            status: 'completed',
+            nested: { keep: content },
           },
         }),
       ),
@@ -80,8 +80,8 @@ describe.skipIf(URL === undefined)('reply choice on PostgreSQL', () => {
       expect(texts(await other.findMessagesForThreads(userId, [threadId]))).toEqual(expected);
     }
     expect(texts(await messages.findByThreadId(threadId, undefined, 50))).toHaveLength(4);
-    const stored = await prisma.chatMessage.findUniqueOrThrow({ where: { id: ids[2]! } });
-    expect(stored.metadata).toMatchObject({ replyChoice: 'NOT_CHOSEN', nested: { keep: 'c' } });
+    const stored = await prisma.orm.public.ChatMessage.where({ id: ids[2]! }).first();
+    expect(stored?.metadata).toMatchObject({ replyChoice: 'NOT_CHOSEN', nested: { keep: 'c' } });
   });
 
   it('two picks at once end with exactly one chosen reply', async () => {
@@ -92,9 +92,9 @@ describe.skipIf(URL === undefined)('reply choice on PostgreSQL', () => {
         choices.choose({ userId, threadId, messageId: ids[i % 3]! }),
       ),
     );
-    const chosen = await prisma.chatMessage.count({
-      where: { threadId, metadata: { path: ['replyChoice'], equals: 'CHOSEN' } },
-    });
+    const { chosen } = await prisma.orm.public.ChatMessage.where({ threadId })
+      .where(metadataTextIs(['replyChoice'], 'CHOSEN'))
+      .aggregate((agg) => ({ chosen: agg.count() }));
     expect(chosen).toBe(1);
   });
 

@@ -2,7 +2,7 @@ import type { PaygFinalizeCalls, PaygFinalizeUsage, PaygHold } from '@claw/share
 import type { SpeechUnavailableReason } from '@claw/shared-types';
 
 import type { SpeechAttemptOutcome, SpeechJobStatus, SpeechProvider } from '../../../common/enums';
-import type { Prisma } from '../../../generated/prisma';
+import type { JsonValue } from '../../../common/types/database-json.types';
 
 /** routing-service's `GET internal/assistant-models/TTS_VOICE/candidates` row. */
 export type TtsVoiceCandidateWire = {
@@ -198,7 +198,7 @@ export type SpeechAvailability = {
 export type SpeechSourceMessage = {
   id: string;
   content: string;
-  metadata: Prisma.JsonValue | null;
+  metadata: JsonValue | null;
 };
 
 /** Gemini `generateContent` response, only the fields TTS reads. */

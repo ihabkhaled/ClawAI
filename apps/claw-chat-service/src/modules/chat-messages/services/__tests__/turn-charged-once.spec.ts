@@ -18,6 +18,7 @@ import {
 } from '../../utilities/turn-charge.utility';
 import { AccessControlService } from '../access-control.service';
 import { ChatMessagesService } from '../chat-messages.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 /**
  * A restart after the model was paid for but before the answer was stored delivers `message.routed`
@@ -53,8 +54,8 @@ const createMany = vi.fn(async ({ data }: { data: TurnChargeClaim[] }) => {
 const prisma = {
   turnCharge: {
     createMany,
-    findUnique: async ({ where }: { where: { turnKey_slot: TurnChargeClaim } }) => {
-      const runId = claimed.get(keyOf(where.turnKey_slot));
+    findUnique: async ({ where }: { where: TurnChargeClaim }) => {
+      const runId = claimed.get(keyOf(where));
       return runId === undefined ? null : { runId };
     },
   },
@@ -79,7 +80,7 @@ describe('a turn that is run again after a restart', () => {
       providers: [
         ChatMessagesService,
         TurnChargeRepository,
-        { provide: PrismaService, useValue: prisma },
+        { provide: PrismaService, useValue: prismaDouble(prisma) },
         {
           provide: ChatMessagesRepository,
           // Nothing was stored: the process died first.

@@ -1,3 +1,4 @@
+import { and } from '@prisma/orm-postgres/orm-client';
 import { Injectable } from '@nestjs/common';
 
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
@@ -21,31 +22,34 @@ export class HighlightAdminUserRepository {
   async counts(userId: string, now: Date, monthStart: Date): Promise<HighlightAdminUserCounts> {
     const dayAgo = new Date(now.getTime() - HIGHLIGHT_ADMIN_DAY_MS);
     const [jobsLast24Hours, activeJobs, stored, jobs, recentJobs] = await Promise.all([
-      this.prisma.highlightJob.count({ where: { userId, createdAt: { gte: dayAgo } } }),
-      this.prisma.highlightJob.count({
-        where: { userId, status: { in: [...HIGHLIGHT_ACTIVE_JOB_STATUSES] } },
-      }),
-      this.prisma.highlightAsset.aggregate({
-        where: { job: { userId }, kind: { in: [...HIGHLIGHT_CLIP_ASSET_KINDS] }, deletedAt: null },
-        _sum: { bytes: true },
-      }),
-      this.prisma.highlightJob.findMany({
-        where: { userId },
-        orderBy: { createdAt: 'desc' },
-        take: HIGHLIGHT_ADMIN_USER_COSTED_JOBS_MAX,
-        select: { id: true },
-      }),
-      this.prisma.highlightJob.findMany({
-        where: { userId },
-        orderBy: { createdAt: 'desc' },
-        take: HIGHLIGHT_ADMIN_USER_RECENT_JOBS,
-        select: HIGHLIGHT_ADMIN_JOB_SELECT,
-      }),
+      this.prisma.orm.public.HighlightJob.where({ userId })
+        .where((job) => job.createdAt.gte(dayAgo))
+        .aggregate((agg) => ({ total: agg.count() }))
+        .then(({ total }) => total),
+      this.prisma.orm.public.HighlightJob.where({ userId })
+        .where((job) => job.status.in([...HIGHLIGHT_ACTIVE_JOB_STATUSES]))
+        .aggregate((agg) => ({ total: agg.count() }))
+        .then(({ total }) => total),
+      this.prisma.orm.public.HighlightAsset.where({ deletedAt: null })
+        .where((asset) =>
+          and(asset.job.some({ userId }), asset.kind.in([...HIGHLIGHT_CLIP_ASSET_KINDS])),
+        )
+        .aggregate((agg) => ({ sumBytes: agg.sumBigInt('bytes') })),
+      this.prisma.orm.public.HighlightJob.where({ userId })
+        .select('id')
+        .orderBy((job) => job.createdAt.desc())
+        .limit(HIGHLIGHT_ADMIN_USER_COSTED_JOBS_MAX)
+        .all(),
+      this.prisma.orm.public.HighlightJob.where({ userId })
+        .select(...HIGHLIGHT_ADMIN_JOB_SELECT)
+        .orderBy((job) => job.createdAt.desc())
+        .limit(HIGHLIGHT_ADMIN_USER_RECENT_JOBS)
+        .all(),
     ]);
     return {
       jobsLast24Hours,
       activeJobs,
-      storedClipBytes: stored._sum.bytes ?? 0n,
+      storedClipBytes: stored.sumBytes ?? 0n,
       platformCostThisMonthMicroUsd: await this.platformCost(
         jobs.map((job) => job.id),
         monthStart,
@@ -56,10 +60,9 @@ export class HighlightAdminUserRepository {
 
   private async platformCost(jobIds: string[], since: Date): Promise<bigint> {
     if (jobIds.length === 0) return 0n;
-    const sum = await this.prisma.highlightProviderCost.aggregate({
-      where: { jobId: { in: jobIds }, createdAt: { gte: since } },
-      _sum: { costMicroUsd: true },
-    });
-    return sum._sum.costMicroUsd ?? 0n;
+    const sum = await this.prisma.orm.public.HighlightProviderCost.where((cost) =>
+      and(cost.jobId.in(jobIds), cost.createdAt.gte(since)),
+    ).aggregate((agg) => ({ sumCostMicroUsd: agg.sumBigInt('costMicroUsd') }));
+    return sum.sumCostMicroUsd ?? 0n;
   }
 }

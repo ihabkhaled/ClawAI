@@ -1,6 +1,7 @@
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
-import { Prisma, Session, User } from '../../../generated/prisma';
+import { type Session, type User, type UserCreateInput } from '../../../generated/prisma';
 import { SessionTerminationReason } from '../../sessions/enums/session-termination-reason.enum';
 import { buildTerminationData } from '../../sessions/utilities/termination-data.utility';
 import type { CreateSessionInput, RotateSessionInput } from '../types/session.types';
@@ -10,61 +11,52 @@ export class AuthRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async findUserByEmail(email: string): Promise<User | null> {
-    return this.prisma.user.findUnique({ where: { email } });
+    return this.prisma.orm.public.User.where({ email }).first();
   }
 
   async findUserByUsername(username: string): Promise<User | null> {
-    return this.prisma.user.findUnique({ where: { username } });
+    return this.prisma.orm.public.User.where({ username }).first();
   }
 
   async findUserById(id: string): Promise<User | null> {
-    return this.prisma.user.findUnique({ where: { id } });
+    return this.prisma.orm.public.User.where({ id }).first();
   }
 
-  async createUser(data: Prisma.UserCreateInput): Promise<User> {
-    return this.prisma.user.create({ data });
+  async createUser(data: UserCreateInput): Promise<User> {
+    return this.prisma.orm.public.User.create(data);
   }
 
   // Compensation for a sign-up that could not finish. Every relation a fresh
   // account can have by then (plan trial redemption, verification token)
   // cascades on the user row, so one delete removes the whole attempt.
   async deleteUserById(id: string): Promise<void> {
-    await this.prisma.user.delete({ where: { id } });
+    requireRow(await this.prisma.orm.public.User.where({ id }).deleteFirst(), 'User');
   }
 
   async createSession(data: CreateSessionInput): Promise<Session> {
-    return this.prisma.session.create({ data });
+    return this.prisma.orm.public.Session.create(data);
   }
 
   async findSessionByRefreshTokenHash(refreshTokenHash: string): Promise<Session | null> {
-    return this.prisma.session.findUnique({ where: { refreshTokenHash } });
+    return this.prisma.orm.public.Session.where({ refreshTokenHash }).first();
   }
 
   async findSessionById(id: string): Promise<Session | null> {
-    return this.prisma.session.findUnique({ where: { id } });
+    return this.prisma.orm.public.Session.where({ id }).first();
   }
 
   async rotateSession(input: RotateSessionInput): Promise<Session | null> {
-    return this.prisma.$transaction(async (transaction) => {
-      const updateResult = await transaction.session.updateMany({
-        where: {
-          id: input.currentSessionId,
-          revokedAt: null,
-          usedAt: null,
-        },
-        data: {
-          replacedBySessionId: input.replacement.id,
-          usedAt: input.usedAt,
-        },
+    return this.prisma.transaction(async (transaction) => {
+      const updateResult = await transaction.orm.public.Session.where({
+        id: input.currentSessionId,
+        revokedAt: null,
+        usedAt: null,
+      }).updateAndCount({
+        replacedBySessionId: input.replacement.id,
+        usedAt: input.usedAt,
       });
 
-      if (updateResult.count !== 1) {
-        return null;
-      }
-
-      return transaction.session.create({
-        data: input.replacement,
-      });
+      return updateResult === 1 ? transaction.orm.public.Session.create(input.replacement) : null;
     });
   }
 
@@ -94,29 +86,27 @@ export class AuthRepository {
     reason: SessionTerminationReason,
     revokedAt: Date,
   ): Promise<string[]> {
-    const open = await this.prisma.session.findMany({
-      where: { familyId, revokedAt: null },
-      select: { id: true },
-    });
+    const open = await this.prisma.orm.public.Session.where({ familyId, revokedAt: null })
+      .select('id')
+      .all();
     if (open.length === 0) {
       return [];
     }
-    await this.prisma.session.updateMany({
-      where: { familyId, revokedAt: null },
-      data: buildTerminationData(reason, revokedAt),
-    });
+    await this.prisma.orm.public.Session.where({ familyId, revokedAt: null }).updateAndCount(
+      buildTerminationData(reason, revokedAt),
+    );
 
     return open.map((session) => session.id);
   }
 
   async deleteSession(id: string): Promise<void> {
-    await this.prisma.session.delete({ where: { id } });
+    requireRow(await this.prisma.orm.public.Session.where({ id }).deleteFirst(), 'Session');
   }
 
   async deleteExpiredSessions(): Promise<number> {
-    const result = await this.prisma.session.deleteMany({
-      where: { expiresAt: { lt: new Date() } },
-    });
-    return result.count;
+    const result = await this.prisma.orm.public.Session.where((session) =>
+      session.expiresAt.lt(new Date()),
+    ).deleteAndCount();
+    return result;
   }
 }

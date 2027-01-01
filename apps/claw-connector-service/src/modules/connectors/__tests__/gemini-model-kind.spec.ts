@@ -1,8 +1,8 @@
 import { vi } from 'vitest';
 import { GeminiAdapter } from '../managers/adapters/gemini.adapter';
 import { ConnectorModelsRepository } from '../repositories/connector-models.repository';
-import type { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import type { NormalizedModel } from '../types/connectors.types';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 vi.mock('../../../app/config/app.config', () => ({
   AppConfig: { get: vi.fn().mockReturnValue({ ENCRYPTION_KEY: 'a'.repeat(64) }) },
@@ -88,9 +88,8 @@ describe('ConnectorModelsRepository adapter-supplied kind', () => {
         updateMany: vi.fn().mockReturnValue({}),
         findMany: vi.fn().mockResolvedValue([]),
       },
-      $transaction: vi.fn().mockResolvedValue([{ count: 0 }, {}]),
     };
-    const repository = new ConnectorModelsRepository(prisma as unknown as PrismaService);
+    const repository = new ConnectorModelsRepository(prismaDouble(prisma));
     await repository.replaceMany('c1', 'GEMINI' as never, [model]);
     return upsert.mock.calls[0]?.[0] as {
       create: Record<string, unknown>;

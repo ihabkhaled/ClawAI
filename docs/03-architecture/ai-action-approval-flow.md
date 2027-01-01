@@ -174,4 +174,4 @@ All consumed by `claw-audit-service`:
 - Source PLAN: `.claude/Integrations/stream-10-approval-engine__PLAN.md` (a local planning file, not in the repository)
 - Pattern source: [`apps/claw-agent-service/src/common/constants/policy.constants.ts`](../../apps/claw-agent-service/src/common/constants/policy.constants.ts)
 - UAT stories 10.1–10.8: [`docs/10-uat-acceptance/workspace-automation-uat.md`](../10-uat-acceptance/workspace-automation-uat.md)
-- Migration: [`prisma/migrations/20260427000000_ai_action_approval_engine/`](../../apps/claw-workspace-service/prisma/migrations/20260427000000_ai_action_approval_engine/migration.sql)
+- Migration: part of the workspace baseline (`apps/claw-workspace-service/prisma/migrations/app/`); the tables are in [`contract.prisma`](../../apps/claw-workspace-service/prisma/contract.prisma)

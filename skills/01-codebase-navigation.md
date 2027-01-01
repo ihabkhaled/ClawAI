@@ -51,10 +51,10 @@ apps/claw-<name>-service/
         constants/           — Domain-specific constants
         <domain>.module.ts   — Feature module (registers providers)
     generated/
-      prisma/                — Auto-generated Prisma client
+      prisma/                — Generated Prisma client (git-ignored)
   prisma/
-    schema.prisma            — Database schema
-    migrations/              — Migration history
+    contract.prisma          — Database contract
+    migrations/app/          — Migration history
     seed*.ts                 — Seed scripts
 ```
 

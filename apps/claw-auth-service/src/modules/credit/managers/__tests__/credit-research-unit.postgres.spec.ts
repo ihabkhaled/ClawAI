@@ -4,6 +4,7 @@
 import { randomUUID } from 'node:crypto';
 import { RESEARCH_UNPRICED_MODEL } from '@claw/shared-constants';
 import { BillingErrorCode, PaygSurface, UserRole } from '@claw/shared-types';
+import { requireRow } from '@claw/shared-utilities';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { RedisService } from '../../../../infrastructure/redis/redis.service';
@@ -59,38 +60,41 @@ describe.skipIf(!ENABLED)('one search held as money on real databases', () => {
 
   const credits = async (on: boolean): Promise<void> => {
     const key = 'payg.credit.enabled';
-    await stack.prisma.systemSetting.deleteMany({ where: { key } });
-    if (on) await stack.prisma.systemSetting.create({ data: { key, value: 'true' } });
+    await stack.prisma.orm.public.SystemSetting.where({ key }).deleteAndCount();
+    if (on) await stack.prisma.orm.public.SystemSetting.create({ key, value: 'true' });
     (Reflect.get(settings, 'cache') as Map<string, unknown>).clear();
   };
 
   const user = async (bought: bigint, atLimit = true, grant = 0n): Promise<string> => {
     const userId = await createUser(stack);
     const planId = await assignPlan(stack, userId, 'pro');
-    const plan = await stack.prisma.plan.findUniqueOrThrow({ where: { id: planId } });
+    const plan = requireRow(
+      await stack.prisma.orm.public.Plan.where({ id: planId }).first(),
+      'Plan',
+    );
     if (atLimit) {
       const month = new Date().toISOString().slice(0, 7);
       const id = randomUUID();
-      await stack.prisma.weightedUsageRecord.create({
-        data: {
-          userId,
-          reservationId: id,
-          requestId: id,
-          provider: 'OLLAMA',
-          model: 'm',
-          actualCostMicroUsd: plan.monthlyProviderCostCeilingMicroUsd ?? 0n,
-          state: 'FINALIZED',
-          dayKey: `${month}-01`,
-          weekKey: '2026-W52',
-          monthKey: month,
-        },
+      await stack.prisma.orm.public.WeightedUsageRecord.create({
+        userId,
+        reservationId: id,
+        requestId: id,
+        provider: 'OLLAMA',
+        model: 'm',
+        actualCostMicroUsd: plan.monthlyProviderCostCeilingMicroUsd ?? 0n,
+        state: 'FINALIZED',
+        dayKey: `${month}-01`,
+        weekKey: '2026-W52',
+        monthKey: month,
       });
     }
     await stack.grants.ensureCurrentPeriod(userId);
-    await stack.prisma.userCreditWallet.update({
-      where: { userId },
-      data: { grantMicroUsd: grant },
-    });
+    requireRow(
+      await stack.prisma.orm.public.UserCreditWallet.where({ userId }).updateFirst({
+        grantMicroUsd: grant,
+      }),
+      'UserCreditWallet',
+    );
     if (bought > 0n) await topUp(stack, userId, bought);
     return userId;
   };
@@ -220,7 +224,12 @@ describe.skipIf(!ENABLED)('one search held as money on real databases', () => {
 
   it('never holds for an administrator', async () => {
     const userId = await user(0n);
-    await stack.prisma.user.update({ where: { id: userId }, data: { role: UserRole.ADMIN } });
+    requireRow(
+      await stack.prisma.orm.public.User.where({ id: userId }).updateFirst({
+        role: UserRole.ADMIN,
+      }),
+      'User',
+    );
     await expect(manager.reserve(search(userId))).resolves.toMatchObject({
       reason: 'ADMIN_BYPASS',
     });

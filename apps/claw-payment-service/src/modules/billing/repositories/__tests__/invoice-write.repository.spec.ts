@@ -2,6 +2,7 @@ import { vi } from 'vitest';
 import { InvoiceLineKind } from '@claw/shared-types';
 
 import { InvoiceWriteRepository } from '../invoice-write.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('InvoiceWriteRepository', () => {
   it('creates the immutable invoice and durable delivery intent atomically', async () => {
@@ -14,7 +15,7 @@ describe('InvoiceWriteRepository', () => {
     };
     const repository = new InvoiceWriteRepository();
 
-    await repository.create(tx as never, {
+    await repository.create(prismaDouble(tx), {
       userId: 'user-1',
       subscriptionId: 'subscription-1',
       recipientEmail: 'buyer@example.com',

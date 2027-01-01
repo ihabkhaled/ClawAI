@@ -1,20 +1,23 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { ZERO_RETENTION_REDACTED_CONTENT } from '../../constants/zero-retention.constants';
-import type {
-  ZeroRetentionMessageRow,
-  ZeroRetentionPrismaPort,
-} from '../../types/zero-retention.types';
+import type { ZeroRetentionMessageRow } from '../../types/zero-retention.types';
+import { metadataIs } from '../../../../common/utilities/__tests__/support/metadata-condition.helper';
+import {
+  type FindTurnMessages,
+  type RedactMessage,
+  zeroRetentionPrisma,
+} from './support-zero-retention-prisma.helper';
 import { ZeroRetentionRepository } from '../zero-retention.repository';
 
 function build(rows: ZeroRetentionMessageRow[]): {
   repository: ZeroRetentionRepository;
-  findMany: ReturnType<typeof vi.fn<ZeroRetentionPrismaPort['chatMessage']['findMany']>>;
-  update: ReturnType<typeof vi.fn<ZeroRetentionPrismaPort['chatMessage']['update']>>;
+  findMany: ReturnType<typeof vi.fn<FindTurnMessages>>;
+  update: ReturnType<typeof vi.fn<RedactMessage>>;
 } {
-  const findMany = vi.fn<ZeroRetentionPrismaPort['chatMessage']['findMany']>(async () => rows);
-  const update = vi.fn<ZeroRetentionPrismaPort['chatMessage']['update']>(async () => ({}));
-  const prisma: ZeroRetentionPrismaPort = { chatMessage: { findMany, update } };
+  const findMany = vi.fn<FindTurnMessages>(async () => rows);
+  const update = vi.fn<RedactMessage>(async () => ({}));
+  const prisma = zeroRetentionPrisma(findMany, update);
   return { repository: new ZeroRetentionRepository(prisma), findMany, update };
 }
 
@@ -24,10 +27,7 @@ describe('ZeroRetentionRepository.redactTurn', () => {
 
     await expect(repository.redactTurn({ threadId: 'thread-1', runId: 'run-1' })).resolves.toBe(0);
     expect(findMany).toHaveBeenCalledWith({
-      where: {
-        threadId: 'thread-1',
-        metadata: { path: ['runtimeV2', 'runId'], equals: 'run-1' },
-      },
+      where: { threadId: 'thread-1', ...metadataIs(['runtimeV2', 'runId'], 'run-1') },
       select: { id: true, metadata: true },
     });
   });
@@ -39,7 +39,7 @@ describe('ZeroRetentionRepository.redactTurn', () => {
     expect(findMany).toHaveBeenCalledWith({
       where: {
         threadId: 'thread-1',
-        OR: [{ id: 'msg-1' }, { metadata: { path: ['sourceMessageId'], equals: 'msg-1' } }],
+        OR: [{ id: 'msg-1' }, metadataIs(['sourceMessageId'], 'msg-1')],
       },
       select: { id: true, metadata: true },
     });

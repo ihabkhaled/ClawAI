@@ -1,7 +1,8 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { RouterAdminOverrideRepository } from '../repositories/router-admin-override.repository';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const fakeRow = {
   id: 'o1',
@@ -28,7 +29,10 @@ describe('RouterAdminOverrideRepository', () => {
     };
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [RouterAdminOverrideRepository, { provide: PrismaService, useValue: prisma }],
+      providers: [
+        RouterAdminOverrideRepository,
+        { provide: PrismaService, useValue: prismaDouble(prisma) },
+      ],
     }).compile();
 
     repo = module.get<RouterAdminOverrideRepository>(RouterAdminOverrideRepository);
@@ -61,7 +65,7 @@ describe('RouterAdminOverrideRepository', () => {
         setBy: 'user-1',
       });
       const call = prisma.routerAdminOverride.upsert!.mock.calls[0]![0];
-      expect(call.where.profileId_fieldName).toEqual({
+      expect(call.where).toEqual({
         profileId: 'r1',
         fieldName: 'outputCostPer1M',
       });

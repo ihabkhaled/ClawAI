@@ -1,4 +1,5 @@
 import { PlatformConnectionsRepository } from '../platform-connections.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 function buildRepository(installExists = true) {
   const prisma = {
@@ -11,7 +12,7 @@ function buildRepository(installExists = true) {
     $transaction: undefined as unknown,
   };
   prisma.$transaction = async (work: (tx: typeof prisma) => Promise<unknown>) => work(prisma);
-  return { prisma, repository: new PlatformConnectionsRepository(prisma as never) };
+  return { prisma, repository: new PlatformConnectionsRepository(prismaDouble(prisma)) };
 }
 
 describe('PlatformConnectionsRepository.deleteInstall', () => {

@@ -8,6 +8,7 @@ import { ROLES_KEY, RolesGuard } from '@claw/shared-auth';
 import { REQUIRE_PERMISSIONS_KEY } from '@claw/shared-entitlements';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
 import { CachedSettingsReader } from '@claw/shared-settings';
+import { InMemorySettingsDatabase } from '@claw/shared-settings-nest/testing';
 import { Permission, UserRole } from '@claw/shared-types';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
@@ -16,7 +17,6 @@ import { ThreadsMetricsService } from '../../metrics/services/threads-metrics.se
 import { TUNABLE_SETTINGS_ROUTE_PREFIX } from '../constants/tunable-settings.constants';
 import { threadsSettingsRegistry } from '../settings/threads.settings';
 import { TunableSettingsModule } from '../tunable-settings.module';
-import { InMemorySettingsPrisma } from './support/in-memory-settings-prisma.helper';
 
 const BASE = TUNABLE_SETTINGS_ROUTE_PREFIX;
 
@@ -26,10 +26,10 @@ class FeatureModule {}
 
 async function boot(): Promise<{
   app: INestApplication;
-  prisma: InMemorySettingsPrisma;
+  prisma: InMemorySettingsDatabase;
   url: string;
 }> {
-  const prisma = new InMemorySettingsPrisma();
+  const prisma = new InMemorySettingsDatabase();
   @Global()
   @Module({
     // RabbitMQModule is global in the real app; the default audit publisher logs through its service.

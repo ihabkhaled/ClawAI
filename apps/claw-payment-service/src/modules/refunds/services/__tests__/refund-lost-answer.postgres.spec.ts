@@ -11,6 +11,7 @@ import {
   DAY_MS,
   insertSession,
   insertSubscription,
+  must,
   newUser,
   payment,
   PRICE_MINOR,
@@ -34,7 +35,7 @@ describe.skipIf(URL === undefined)('a lost gateway answer', () => {
     world = await buildRealWorld(URL as string);
   }, 60_000);
 
-  afterAll(async () => world.prisma.$disconnect());
+  afterAll(async () => world.prisma.close());
 
   beforeEach(() => {
     world.paypal.refundCapture.mockReset().mockImplementation(async () => ({
@@ -50,7 +51,7 @@ describe.skipIf(URL === undefined)('a lost gateway answer', () => {
     const userId = newUser();
     const session = await insertSession(world, userId, { gateway });
     await world.activation.activate(payment(session.id, `cap-${session.id}`));
-    const row = await world.prisma.paymentTransaction.findFirstOrThrow({ where: { userId } });
+    const row = await must(world.prisma.orm.public.PaymentTransaction.where({ userId }).first());
     return row.id;
   };
 
@@ -94,7 +95,7 @@ describe.skipIf(URL === undefined)('a lost gateway answer', () => {
     });
 
   const rows = async (chargeId: string): Promise<string[]> =>
-    (await world.prisma.refund.findMany({ where: { paymentTransactionId: chargeId } }))
+    (await world.prisma.orm.public.Refund.where({ paymentTransactionId: chargeId }).all())
       .map((row) => row.status)
       .sort();
 
@@ -163,7 +164,7 @@ describe.skipIf(URL === undefined)('a lost gateway answer', () => {
     const { userId, sessionId } = await refusedPaymob();
     world.paymob.refund.mockRejectedValue(new Error('timeout'));
     await compensatePaymob(userId, sessionId).catch(() => undefined);
-    const charge = await world.prisma.paymentTransaction.findFirstOrThrow({ where: { userId } });
+    const charge = await must(world.prisma.orm.public.PaymentTransaction.where({ userId }).first());
 
     await compensatePaymob(userId, sessionId);
     const due = await world.refunds.listRetryableAutomaticCompensations(
@@ -191,7 +192,9 @@ describe.skipIf(URL === undefined)('a lost gateway answer', () => {
       `third-${session.id}`,
     ]);
     await expect(
-      world.prisma.refund.count({ where: { userId, status: 'SUCCEEDED' } }),
+      world.prisma.orm.public.Refund.where({ userId, status: 'SUCCEEDED' })
+        .aggregate((found) => ({ total: found.count() }))
+        .then((found) => found.total),
     ).resolves.toBe(2);
   });
 
@@ -205,9 +208,13 @@ describe.skipIf(URL === undefined)('a lost gateway answer', () => {
     await world.lifecycle.markPastDue(id, userId, 'late-event');
 
     await expect(
-      world.prisma.subscription.findUniqueOrThrow({ where: { id } }),
+      must(world.prisma.orm.public.Subscription.where({ id }).first()),
     ).resolves.toMatchObject({ status: 'CANCELLED', uniqueActiveKey: null });
-    await expect(world.prisma.outboxEvent.count({ where: { aggregateId: id } })).resolves.toBe(0);
+    await expect(
+      world.prisma.orm.public.OutboxEvent.where({ aggregateId: id })
+        .aggregate((found) => ({ total: found.count() }))
+        .then((found) => found.total),
+    ).resolves.toBe(0);
   });
 
   it('answers a double click with the first refund', async () => {

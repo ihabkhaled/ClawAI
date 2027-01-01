@@ -1,0 +1,908 @@
+[
+  {
+    "id": "clean.workspace_provider_definitions.auth_modes",
+    "label": "Turn a NULL list in \"workspace_provider_definitions\".\"auth_modes\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"workspace_provider_definitions\" SET \"auth_modes\" = COALESCE(array_remove(\"auth_modes\", NULL), '{}') WHERE \"auth_modes\" IS NULL OR array_position(\"auth_modes\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"workspace_provider_definitions\" WHERE \"auth_modes\" IS NULL OR array_position(\"auth_modes\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.workspace_provider_definitions.supported_objects",
+    "label": "Turn a NULL list in \"workspace_provider_definitions\".\"supported_objects\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"workspace_provider_definitions\" SET \"supported_objects\" = COALESCE(array_remove(\"supported_objects\", NULL), '{}') WHERE \"supported_objects\" IS NULL OR array_position(\"supported_objects\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"workspace_provider_definitions\" WHERE \"supported_objects\" IS NULL OR array_position(\"supported_objects\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.workspace_provider_definitions.supported_actions",
+    "label": "Turn a NULL list in \"workspace_provider_definitions\".\"supported_actions\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"workspace_provider_definitions\" SET \"supported_actions\" = COALESCE(array_remove(\"supported_actions\", NULL), '{}') WHERE \"supported_actions\" IS NULL OR array_position(\"supported_actions\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"workspace_provider_definitions\" WHERE \"supported_actions\" IS NULL OR array_position(\"supported_actions\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.workspace_provider_app_configs.scopes",
+    "label": "Turn a NULL list in \"workspace_provider_app_configs\".\"scopes\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"workspace_provider_app_configs\" SET \"scopes\" = COALESCE(array_remove(\"scopes\", NULL), '{}') WHERE \"scopes\" IS NULL OR array_position(\"scopes\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"workspace_provider_app_configs\" WHERE \"scopes\" IS NULL OR array_position(\"scopes\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.workspace_connectors.scopes",
+    "label": "Turn a NULL list in \"workspace_connectors\".\"scopes\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"workspace_connectors\" SET \"scopes\" = COALESCE(array_remove(\"scopes\", NULL), '{}') WHERE \"scopes\" IS NULL OR array_position(\"scopes\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"workspace_connectors\" WHERE \"scopes\" IS NULL OR array_position(\"scopes\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.workspace_chain_templates.required_providers",
+    "label": "Turn a NULL list in \"workspace_chain_templates\".\"required_providers\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"workspace_chain_templates\" SET \"required_providers\" = COALESCE(array_remove(\"required_providers\", NULL), '{}') WHERE \"required_providers\" IS NULL OR array_position(\"required_providers\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"workspace_chain_templates\" WHERE \"required_providers\" IS NULL OR array_position(\"required_providers\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.workspace_chain_templates.required_providers",
+    "label": "Set NOT NULL on \"workspace_chain_templates\".\"required_providers\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "required_providers",
+        "table": "workspace_chain_templates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"required_providers\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "workspace_chain_templates",
+          "required_providers"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"required_providers\" on \"workspace_chain_templates\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"required_providers\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"workspace_chain_templates\" WHERE \"required_providers\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "workspace_chain_templates",
+            "column": "required_providers",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"required_providers\"",
+        "sql": "ALTER TABLE \"public\".\"workspace_chain_templates\" ALTER COLUMN \"required_providers\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"required_providers\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "workspace_chain_templates",
+          "required_providers",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "setDefault.workspace_chain_templates.required_providers",
+    "label": "Set default on \"workspace_chain_templates\".\"required_providers\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "required_providers",
+        "table": "workspace_chain_templates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"required_providers\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "workspace_chain_templates",
+          "required_providers"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"required_providers\" on \"workspace_chain_templates\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set default on \"required_providers\"",
+        "sql": "ALTER TABLE \"public\".\"workspace_chain_templates\" ALTER COLUMN \"required_providers\" SET DEFAULT '{}'"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "alterNullability.setNotNull.workspace_connectors.scopes",
+    "label": "Set NOT NULL on \"workspace_connectors\".\"scopes\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "scopes",
+        "table": "workspace_connectors"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"scopes\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "workspace_connectors",
+          "scopes"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"scopes\" on \"workspace_connectors\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"scopes\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"workspace_connectors\" WHERE \"scopes\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "workspace_connectors",
+            "column": "scopes",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"scopes\"",
+        "sql": "ALTER TABLE \"public\".\"workspace_connectors\" ALTER COLUMN \"scopes\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"scopes\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "workspace_connectors",
+          "scopes",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.workspace_provider_app_configs.scopes",
+    "label": "Set NOT NULL on \"workspace_provider_app_configs\".\"scopes\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "scopes",
+        "table": "workspace_provider_app_configs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"scopes\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "workspace_provider_app_configs",
+          "scopes"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"scopes\" on \"workspace_provider_app_configs\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"scopes\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"workspace_provider_app_configs\" WHERE \"scopes\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "workspace_provider_app_configs",
+            "column": "scopes",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"scopes\"",
+        "sql": "ALTER TABLE \"public\".\"workspace_provider_app_configs\" ALTER COLUMN \"scopes\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"scopes\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "workspace_provider_app_configs",
+          "scopes",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.workspace_provider_definitions.auth_modes",
+    "label": "Set NOT NULL on \"workspace_provider_definitions\".\"auth_modes\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "auth_modes",
+        "table": "workspace_provider_definitions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"auth_modes\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "workspace_provider_definitions",
+          "auth_modes"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"auth_modes\" on \"workspace_provider_definitions\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"auth_modes\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"workspace_provider_definitions\" WHERE \"auth_modes\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "workspace_provider_definitions",
+            "column": "auth_modes",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"auth_modes\"",
+        "sql": "ALTER TABLE \"public\".\"workspace_provider_definitions\" ALTER COLUMN \"auth_modes\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"auth_modes\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "workspace_provider_definitions",
+          "auth_modes",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "setDefault.workspace_provider_definitions.auth_modes",
+    "label": "Set default on \"workspace_provider_definitions\".\"auth_modes\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "auth_modes",
+        "table": "workspace_provider_definitions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"auth_modes\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "workspace_provider_definitions",
+          "auth_modes"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"auth_modes\" on \"workspace_provider_definitions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set default on \"auth_modes\"",
+        "sql": "ALTER TABLE \"public\".\"workspace_provider_definitions\" ALTER COLUMN \"auth_modes\" SET DEFAULT '{}'"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "alterNullability.setNotNull.workspace_provider_definitions.supported_actions",
+    "label": "Set NOT NULL on \"workspace_provider_definitions\".\"supported_actions\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "supported_actions",
+        "table": "workspace_provider_definitions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"supported_actions\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "workspace_provider_definitions",
+          "supported_actions"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"supported_actions\" on \"workspace_provider_definitions\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"supported_actions\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"workspace_provider_definitions\" WHERE \"supported_actions\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "workspace_provider_definitions",
+            "column": "supported_actions",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"supported_actions\"",
+        "sql": "ALTER TABLE \"public\".\"workspace_provider_definitions\" ALTER COLUMN \"supported_actions\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"supported_actions\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "workspace_provider_definitions",
+          "supported_actions",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "setDefault.workspace_provider_definitions.supported_actions",
+    "label": "Set default on \"workspace_provider_definitions\".\"supported_actions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "supported_actions",
+        "table": "workspace_provider_definitions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"supported_actions\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "workspace_provider_definitions",
+          "supported_actions"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"supported_actions\" on \"workspace_provider_definitions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set default on \"supported_actions\"",
+        "sql": "ALTER TABLE \"public\".\"workspace_provider_definitions\" ALTER COLUMN \"supported_actions\" SET DEFAULT '{}'"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "alterNullability.setNotNull.workspace_provider_definitions.supported_objects",
+    "label": "Set NOT NULL on \"workspace_provider_definitions\".\"supported_objects\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "supported_objects",
+        "table": "workspace_provider_definitions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"supported_objects\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "workspace_provider_definitions",
+          "supported_objects"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"supported_objects\" on \"workspace_provider_definitions\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"supported_objects\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"workspace_provider_definitions\" WHERE \"supported_objects\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "workspace_provider_definitions",
+            "column": "supported_objects",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"supported_objects\"",
+        "sql": "ALTER TABLE \"public\".\"workspace_provider_definitions\" ALTER COLUMN \"supported_objects\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"supported_objects\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "workspace_provider_definitions",
+          "supported_objects",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "setDefault.workspace_provider_definitions.supported_objects",
+    "label": "Set default on \"workspace_provider_definitions\".\"supported_objects\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "supported_objects",
+        "table": "workspace_provider_definitions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"supported_objects\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "workspace_provider_definitions",
+          "supported_objects"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"supported_objects\" on \"workspace_provider_definitions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set default on \"supported_objects\"",
+        "sql": "ALTER TABLE \"public\".\"workspace_provider_definitions\" ALTER COLUMN \"supported_objects\" SET DEFAULT '{}'"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "checkConstraint.workspace_chain_templates.workspace_chain_templates_required_providers_elem_not__d7e5e3f4",
+    "label": "Add check constraint \"workspace_chain_templates_required_providers_elem_not__d7e5e3f4\" on \"workspace_chain_templates\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "workspace_chain_templates_required_providers_elem_not__d7e5e3f4",
+        "table": "workspace_chain_templates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"workspace_chain_templates_required_providers_elem_not__d7e5e3f4\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "workspace_chain_templates_required_providers_elem_not__d7e5e3f4",
+          "public",
+          "\"public\".\"workspace_chain_templates\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"workspace_chain_templates_required_providers_elem_not__d7e5e3f4\" on \"workspace_chain_templates\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"workspace_chain_templates_required_providers_elem_not__d7e5e3f4\"",
+        "sql": "ALTER TABLE \"public\".\"workspace_chain_templates\" ADD CONSTRAINT \"workspace_chain_templates_required_providers_elem_not__d7e5e3f4\" CHECK (array_position(\"required_providers\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"workspace_chain_templates_required_providers_elem_not__d7e5e3f4\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "workspace_chain_templates_required_providers_elem_not__d7e5e3f4",
+          "public",
+          "\"public\".\"workspace_chain_templates\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.workspace_connectors.workspace_connectors_scopes_elem_not_null_de6fcc8e",
+    "label": "Add check constraint \"workspace_connectors_scopes_elem_not_null_de6fcc8e\" on \"workspace_connectors\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "workspace_connectors_scopes_elem_not_null_de6fcc8e",
+        "table": "workspace_connectors"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"workspace_connectors_scopes_elem_not_null_de6fcc8e\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "workspace_connectors_scopes_elem_not_null_de6fcc8e",
+          "public",
+          "\"public\".\"workspace_connectors\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"workspace_connectors_scopes_elem_not_null_de6fcc8e\" on \"workspace_connectors\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"workspace_connectors_scopes_elem_not_null_de6fcc8e\"",
+        "sql": "ALTER TABLE \"public\".\"workspace_connectors\" ADD CONSTRAINT \"workspace_connectors_scopes_elem_not_null_de6fcc8e\" CHECK (array_position(\"scopes\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"workspace_connectors_scopes_elem_not_null_de6fcc8e\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "workspace_connectors_scopes_elem_not_null_de6fcc8e",
+          "public",
+          "\"public\".\"workspace_connectors\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.workspace_provider_app_configs.workspace_provider_app_configs_scopes_elem_not_null_de6fcc8e",
+    "label": "Add check constraint \"workspace_provider_app_configs_scopes_elem_not_null_de6fcc8e\" on \"workspace_provider_app_configs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "workspace_provider_app_configs_scopes_elem_not_null_de6fcc8e",
+        "table": "workspace_provider_app_configs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"workspace_provider_app_configs_scopes_elem_not_null_de6fcc8e\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "workspace_provider_app_configs_scopes_elem_not_null_de6fcc8e",
+          "public",
+          "\"public\".\"workspace_provider_app_configs\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"workspace_provider_app_configs_scopes_elem_not_null_de6fcc8e\" on \"workspace_provider_app_configs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"workspace_provider_app_configs_scopes_elem_not_null_de6fcc8e\"",
+        "sql": "ALTER TABLE \"public\".\"workspace_provider_app_configs\" ADD CONSTRAINT \"workspace_provider_app_configs_scopes_elem_not_null_de6fcc8e\" CHECK (array_position(\"scopes\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"workspace_provider_app_configs_scopes_elem_not_null_de6fcc8e\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "workspace_provider_app_configs_scopes_elem_not_null_de6fcc8e",
+          "public",
+          "\"public\".\"workspace_provider_app_configs\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.workspace_provider_definitions.workspace_provider_definitions_auth_modes_elem_not_nul_73524520",
+    "label": "Add check constraint \"workspace_provider_definitions_auth_modes_elem_not_nul_73524520\" on \"workspace_provider_definitions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "workspace_provider_definitions_auth_modes_elem_not_nul_73524520",
+        "table": "workspace_provider_definitions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"workspace_provider_definitions_auth_modes_elem_not_nul_73524520\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "workspace_provider_definitions_auth_modes_elem_not_nul_73524520",
+          "public",
+          "\"public\".\"workspace_provider_definitions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"workspace_provider_definitions_auth_modes_elem_not_nul_73524520\" on \"workspace_provider_definitions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"workspace_provider_definitions_auth_modes_elem_not_nul_73524520\"",
+        "sql": "ALTER TABLE \"public\".\"workspace_provider_definitions\" ADD CONSTRAINT \"workspace_provider_definitions_auth_modes_elem_not_nul_73524520\" CHECK (array_position(\"auth_modes\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"workspace_provider_definitions_auth_modes_elem_not_nul_73524520\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "workspace_provider_definitions_auth_modes_elem_not_nul_73524520",
+          "public",
+          "\"public\".\"workspace_provider_definitions\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.workspace_provider_definitions.workspace_provider_definitions_supported_actions_elem__a6a3089e",
+    "label": "Add check constraint \"workspace_provider_definitions_supported_actions_elem__a6a3089e\" on \"workspace_provider_definitions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "workspace_provider_definitions_supported_actions_elem__a6a3089e",
+        "table": "workspace_provider_definitions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"workspace_provider_definitions_supported_actions_elem__a6a3089e\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "workspace_provider_definitions_supported_actions_elem__a6a3089e",
+          "public",
+          "\"public\".\"workspace_provider_definitions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"workspace_provider_definitions_supported_actions_elem__a6a3089e\" on \"workspace_provider_definitions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"workspace_provider_definitions_supported_actions_elem__a6a3089e\"",
+        "sql": "ALTER TABLE \"public\".\"workspace_provider_definitions\" ADD CONSTRAINT \"workspace_provider_definitions_supported_actions_elem__a6a3089e\" CHECK (array_position(\"supported_actions\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"workspace_provider_definitions_supported_actions_elem__a6a3089e\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "workspace_provider_definitions_supported_actions_elem__a6a3089e",
+          "public",
+          "\"public\".\"workspace_provider_definitions\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.workspace_provider_definitions.workspace_provider_definitions_supported_objects_elem__289fd7c3",
+    "label": "Add check constraint \"workspace_provider_definitions_supported_objects_elem__289fd7c3\" on \"workspace_provider_definitions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "workspace_provider_definitions_supported_objects_elem__289fd7c3",
+        "table": "workspace_provider_definitions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"workspace_provider_definitions_supported_objects_elem__289fd7c3\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "workspace_provider_definitions_supported_objects_elem__289fd7c3",
+          "public",
+          "\"public\".\"workspace_provider_definitions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"workspace_provider_definitions_supported_objects_elem__289fd7c3\" on \"workspace_provider_definitions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"workspace_provider_definitions_supported_objects_elem__289fd7c3\"",
+        "sql": "ALTER TABLE \"public\".\"workspace_provider_definitions\" ADD CONSTRAINT \"workspace_provider_definitions_supported_objects_elem__289fd7c3\" CHECK (array_position(\"supported_objects\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"workspace_provider_definitions_supported_objects_elem__289fd7c3\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "workspace_provider_definitions_supported_objects_elem__289fd7c3",
+          "public",
+          "\"public\".\"workspace_provider_definitions\"",
+          "c"
+        ]
+      }
+    ]
+  }
+]

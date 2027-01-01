@@ -1,3 +1,4 @@
+import { and, or } from '@prisma/orm-postgres/orm-client';
 import { Injectable } from '@nestjs/common';
 import { Cron } from '@nestjs/schedule';
 
@@ -107,25 +108,24 @@ export class AutoSuggestSchedulerManager {
   private async collectInboxReplyCandidates(): Promise<CandidateSuggestion[]> {
     const lookbackHours = AppConfig.get().AUTO_SUGGEST_INBOX_REPLY_LOOKBACK_HOURS;
     const cutoff = new Date(Date.now() - lookbackHours * 60 * 60 * 1000);
-    const messages = await this.prisma.workspaceObject.findMany({
-      where: {
-        provider: WorkspaceProvider.GMAIL,
-        type: 'MESSAGE',
-        externalUpdatedAt: { gte: cutoff },
-      },
-      take: AUTO_SUGGEST_CANDIDATE_BATCH_SIZE,
-      select: {
-        id: true,
-        userId: true,
-        connectorId: true,
-        externalId: true,
-        title: true,
-        provider: true,
-        metadata: true,
-        externalUpdatedAt: true,
-      },
-      orderBy: { externalUpdatedAt: 'desc' },
-    });
+    const messages = await this.prisma.orm.public.WorkspaceObject.where({
+      provider: WorkspaceProvider.GMAIL,
+      type: 'MESSAGE',
+    })
+      .where((object) => object.externalUpdatedAt.gte(cutoff))
+      .select(
+        'id',
+        'userId',
+        'connectorId',
+        'externalId',
+        'title',
+        'provider',
+        'metadata',
+        'externalUpdatedAt',
+      )
+      .orderBy((object) => object.externalUpdatedAt.desc())
+      .limit(AUTO_SUGGEST_CANDIDATE_BATCH_SIZE)
+      .all();
     if (messages.length === 0) return [];
     const candidates: CandidateSuggestion[] = [];
     for (const msg of messages) {
@@ -165,42 +165,30 @@ export class AutoSuggestSchedulerManager {
   private async collectMeetingNotesCandidates(): Promise<CandidateSuggestion[]> {
     const now = Date.now();
     const lookbackCutoff = new Date(now - MEETING_NOTES_SCAN_LOOKBACK_HOURS * 60 * 60 * 1000);
-    const meetings = await this.prisma.workspaceObject.findMany({
-      where: {
-        type: 'MEETING',
-        externalUpdatedAt: { gte: lookbackCutoff },
-      },
-      take: AUTO_SUGGEST_CANDIDATE_BATCH_SIZE,
-      select: {
-        id: true,
-        userId: true,
-        connectorId: true,
-        externalId: true,
-        title: true,
-        provider: true,
-        externalUpdatedAt: true,
-      },
-    });
+    const meetings = await this.prisma.orm.public.WorkspaceObject.where({ type: 'MEETING' })
+      .where((object) => object.externalUpdatedAt.gte(lookbackCutoff))
+      .select('id', 'userId', 'connectorId', 'externalId', 'title', 'provider', 'externalUpdatedAt')
+      .limit(AUTO_SUGGEST_CANDIDATE_BATCH_SIZE)
+      .all();
     if (meetings.length === 0) return [];
     const candidates: CandidateSuggestion[] = [];
     const transcriptWindowMs = MEETING_NOTES_TRANSCRIPT_WINDOW_HOURS * 60 * 60 * 1000;
     for (const meeting of meetings) {
       const endTs = meeting.externalUpdatedAt?.getTime() ?? now;
-      const transcriptCandidate = await this.prisma.workspaceObject.findFirst({
-        where: {
-          userId: meeting.userId,
-          type: { in: ['DOCUMENT', 'FILE'] },
-          externalUpdatedAt: {
-            gte: new Date(endTs - transcriptWindowMs),
-            lte: new Date(endTs + transcriptWindowMs),
-          },
-          OR: MEETING_NOTES_TRANSCRIPT_KEYWORDS.map((kw) => ({
-            title: { contains: kw, mode: 'insensitive' as const },
-          })),
-        },
-        orderBy: { externalUpdatedAt: 'desc' },
-        select: { id: true, title: true, externalId: true },
-      });
+      const transcriptCandidate = await this.prisma.orm.public.WorkspaceObject.where({
+        userId: meeting.userId,
+      })
+        .where((object) =>
+          and(
+            object.type.in(['DOCUMENT', 'FILE']),
+            object.externalUpdatedAt.gte(new Date(endTs - transcriptWindowMs)),
+            object.externalUpdatedAt.lte(new Date(endTs + transcriptWindowMs)),
+            or(...MEETING_NOTES_TRANSCRIPT_KEYWORDS.map((kw) => object.title.ilike(`%${kw}%`))),
+          ),
+        )
+        .select('id', 'title', 'externalId')
+        .orderBy((object) => object.externalUpdatedAt.desc())
+        .first();
       if (transcriptCandidate === null) continue;
       candidates.push({
         userId: meeting.userId,
@@ -230,21 +218,14 @@ export class AutoSuggestSchedulerManager {
     const cutoff = new Date(
       Date.now() - AUTO_SUGGEST_RECENT_TICKET_LOOKBACK_DAYS * 24 * 60 * 60 * 1000,
     );
-    const objects = await this.prisma.workspaceObject.findMany({
-      where: {
-        provider: 'JIRA',
-        type: 'TICKET',
-        updatedAt: { gt: cutoff },
-      },
-      take: AUTO_SUGGEST_CANDIDATE_BATCH_SIZE,
-      select: {
-        id: true,
-        userId: true,
-        connectorId: true,
-        externalId: true,
-        title: true,
-      },
-    });
+    const objects = await this.prisma.orm.public.WorkspaceObject.where({
+      provider: 'JIRA',
+      type: 'TICKET',
+    })
+      .where((object) => object.updatedAt.gt(cutoff))
+      .select('id', 'userId', 'connectorId', 'externalId', 'title')
+      .limit(AUTO_SUGGEST_CANDIDATE_BATCH_SIZE)
+      .all();
     return objects.map((o) => ({
       userId: o.userId,
       connectorId: o.connectorId,
@@ -259,21 +240,14 @@ export class AutoSuggestSchedulerManager {
   // Stale-PR nudge candidates: GitHub PRs with no activity for AUTO_SUGGEST_STALE_PR_AGE_DAYS+ days.
   private async collectStalePrCandidates(): Promise<CandidateSuggestion[]> {
     const cutoff = new Date(Date.now() - AUTO_SUGGEST_STALE_PR_AGE_DAYS * 24 * 60 * 60 * 1000);
-    const objects = await this.prisma.workspaceObject.findMany({
-      where: {
-        provider: 'GITHUB',
-        type: 'PULL_REQUEST',
-        updatedAt: { lt: cutoff },
-      },
-      take: AUTO_SUGGEST_CANDIDATE_BATCH_SIZE,
-      select: {
-        id: true,
-        userId: true,
-        connectorId: true,
-        externalId: true,
-        title: true,
-      },
-    });
+    const objects = await this.prisma.orm.public.WorkspaceObject.where({
+      provider: 'GITHUB',
+      type: 'PULL_REQUEST',
+    })
+      .where((object) => object.updatedAt.lt(cutoff))
+      .select('id', 'userId', 'connectorId', 'externalId', 'title')
+      .limit(AUTO_SUGGEST_CANDIDATE_BATCH_SIZE)
+      .all();
     return objects.map((o) => ({
       userId: o.userId,
       connectorId: o.connectorId,

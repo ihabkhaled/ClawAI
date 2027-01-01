@@ -3,7 +3,6 @@ import { SeedApplyOutcome } from '../../../common/enums';
 import { CostClass, CostConfidence, ModelCostSource } from '../../../generated/prisma';
 import { ModelCostSeedRepository } from '../repositories/model-cost-seed.repository';
 import { ModelCostSeedService } from '../services/model-cost-seed.service';
-import { type PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import {
   MODEL_COST_SEED_ENTRIES,
   MODEL_COST_SEED_LOCK_ID,
@@ -14,6 +13,7 @@ import { AGGREGATOR_COST_ROWS } from '../constants/model-cost-seed-aggregators.c
 import { LOCAL_COST_PROVIDERS } from '../constants/model-cost.constants';
 import { costClassForRates } from '../utilities/aggregator-cost-seed.utility';
 import type { ModelCostSeedEntry, ModelCostSeedInput } from '../types/model-cost-seed.types';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const seedInput = (overrides: Partial<ModelCostSeedInput> = {}): ModelCostSeedInput => ({
   name: MODEL_COST_SEED_NAME,
@@ -62,14 +62,14 @@ const buildTransaction = (): TransactionMock => ({
   seedExecution: {
     findUnique: vi.fn().mockResolvedValue(null),
     upsert: vi.fn().mockResolvedValue(undefined),
-    update: vi.fn().mockResolvedValue(undefined),
+    update: vi.fn().mockResolvedValue({}),
   },
   modelCostVersion: {
     findMany: vi.fn().mockResolvedValue([]),
     createMany: vi.fn().mockResolvedValue({ count: 2 }),
     findUnique: vi.fn().mockResolvedValue(null),
     findFirst: vi.fn().mockResolvedValue(null),
-    update: vi.fn().mockResolvedValue(undefined),
+    update: vi.fn().mockResolvedValue({}),
     create: vi.fn().mockResolvedValue(undefined),
   },
 });
@@ -731,7 +731,7 @@ describe('ModelCostSeedRepository', () => {
     prisma = {
       $transaction: vi.fn((callback: (tx: TransactionMock) => unknown) => callback(transaction)),
     };
-    repository = new ModelCostSeedRepository(prisma as unknown as PrismaService);
+    repository = new ModelCostSeedRepository(prismaDouble(prisma));
   });
 
   // Booting replicas must serialise here rather than race to insert the same
@@ -740,8 +740,8 @@ describe('ModelCostSeedRepository', () => {
     await repository.applyOnce(seedInput());
 
     expect(transaction.$queryRaw).toHaveBeenCalledTimes(1);
-    const [statement] = transaction.$queryRaw.mock.calls[0] as [{ values: unknown[] }];
-    expect(statement.values).toContain(MODEL_COST_SEED_LOCK_ID);
+    const [, ...values] = transaction.$queryRaw.mock.calls[0] as unknown[];
+    expect(values).toContain(MODEL_COST_SEED_LOCK_ID);
   });
 
   it('inserts every missing price and completes the ledger row', async () => {

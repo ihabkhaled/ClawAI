@@ -1,6 +1,7 @@
+import { optionalFilters, or } from '@prisma/orm-postgres/orm-client';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
-import type { Prisma, WorkspaceObject } from '../../../generated/prisma';
+import type { WorkspaceObject, WorkspaceObjectCreateInput } from '../../../generated/prisma';
 import type { PaginatedWorkspaceObjects, WorkspaceSearchFilters } from '../types/workspace.types';
 
 @Injectable()
@@ -11,11 +12,10 @@ export class WorkspaceObjectRepository {
     connectorId: string,
     _userId: string,
     _provider: string,
-    data: Prisma.WorkspaceObjectCreateInput,
+    data: WorkspaceObjectCreateInput,
   ): Promise<WorkspaceObject> {
-    return this.prisma.workspaceObject.upsert({
-      where: { connectorId_externalId: { connectorId, externalId: data.externalId } },
-      create: data,
+    return this.prisma.orm.public.WorkspaceObject.upsert({
+      create: { ...data, connectorId },
       update: {
         title: data.title,
         content: data.content,
@@ -25,6 +25,7 @@ export class WorkspaceObjectRepository {
         externalUpdatedAt: data.externalUpdatedAt,
         updatedAt: new Date(),
       },
+      conflictOn: ['connectorId', 'externalId'],
     });
   }
 
@@ -35,20 +36,7 @@ export class WorkspaceObjectRepository {
     pageSize: number,
     type?: string,
   ): Promise<PaginatedWorkspaceObjects> {
-    const where: Prisma.WorkspaceObjectWhereInput = { connectorId, userId };
-    if (type !== undefined) {
-      where.type = type as WorkspaceObject['type'];
-    }
-    const [data, total] = await this.prisma.$transaction([
-      this.prisma.workspaceObject.findMany({
-        where,
-        orderBy: { externalUpdatedAt: 'desc' },
-        skip: (page - 1) * pageSize,
-        take: pageSize,
-      }),
-      this.prisma.workspaceObject.count({ where }),
-    ]);
-    return { data, total, page, pageSize };
+    return this.findPage({ connectorId, userId }, page, pageSize, type);
   }
 
   // v3 round 8 — connector-only filter (no userId scoping). For grantee
@@ -61,20 +49,7 @@ export class WorkspaceObjectRepository {
     pageSize: number,
     type?: string,
   ): Promise<PaginatedWorkspaceObjects> {
-    const where: Prisma.WorkspaceObjectWhereInput = { connectorId };
-    if (type !== undefined) {
-      where.type = type as WorkspaceObject['type'];
-    }
-    const [data, total] = await this.prisma.$transaction([
-      this.prisma.workspaceObject.findMany({
-        where,
-        orderBy: { externalUpdatedAt: 'desc' },
-        skip: (page - 1) * pageSize,
-        take: pageSize,
-      }),
-      this.prisma.workspaceObject.count({ where }),
-    ]);
-    return { data, total, page, pageSize };
+    return this.findPage({ connectorId }, page, pageSize, type);
   }
 
   async findAllByUserId(
@@ -83,37 +58,46 @@ export class WorkspaceObjectRepository {
     pageSize: number,
     type?: string,
   ): Promise<PaginatedWorkspaceObjects> {
-    const where: Prisma.WorkspaceObjectWhereInput = { userId };
-    if (type !== undefined) {
-      where.type = type as WorkspaceObject['type'];
-    }
-    const [data, total] = await this.prisma.$transaction([
-      this.prisma.workspaceObject.findMany({
-        where,
-        orderBy: { externalUpdatedAt: 'desc' },
-        skip: (page - 1) * pageSize,
-        take: pageSize,
-      }),
-      this.prisma.workspaceObject.count({ where }),
-    ]);
+    return this.findPage({ userId }, page, pageSize, type);
+  }
+
+  // The page and its total come from one transaction, so they describe the same rows.
+  private async findPage(
+    scope: { userId: string } | { connectorId: string; userId?: string },
+    page: number,
+    pageSize: number,
+    type?: string,
+  ): Promise<PaginatedWorkspaceObjects> {
+    const [data, total] = await this.prisma.transaction(async (transaction) => {
+      const filtered = transaction.orm.public.WorkspaceObject.where(scope).with(
+        optionalFilters({ type: type as WorkspaceObject['type'] | undefined }),
+      );
+      const rows = await filtered
+        .orderBy((object) => object.externalUpdatedAt.desc())
+        .offset((page - 1) * pageSize)
+        .limit(pageSize)
+        .all();
+      const counted = await filtered.aggregate((agg) => ({ total: agg.count() }));
+      return [rows, counted.total] as const;
+    });
     return { data, total, page, pageSize };
   }
 
   async findById(id: string, userId: string): Promise<WorkspaceObject | null> {
-    return this.prisma.workspaceObject.findFirst({
-      where: { id, userId },
-      include: { sourceLinks: true, targetLinks: true },
-    });
+    return this.prisma.orm.public.WorkspaceObject.where({ id, userId })
+      .include('sourceLinks')
+      .include('targetLinks')
+      .first();
   }
 
   // v3 round 11 — id-only lookup (no userId filter). For grantee callers
   // where ConnectorAccessService has already authorized access to the
   // object's connector. Caller MUST run the access check first.
   async findByIdForAuthorizedUser(id: string): Promise<WorkspaceObject | null> {
-    return this.prisma.workspaceObject.findUnique({
-      where: { id },
-      include: { sourceLinks: true, targetLinks: true },
-    });
+    return this.prisma.orm.public.WorkspaceObject.where({ id })
+      .include('sourceLinks')
+      .include('targetLinks')
+      .first();
   }
 
   // Phase 10 — resolves any not-yet-resolved links whose externalRef points
@@ -126,19 +110,23 @@ export class WorkspaceObjectRepository {
     linkTypes: string[],
     targetObjectId: string,
   ): Promise<number> {
-    const result = await this.prisma.workspaceObjectLink.updateMany({
-      where: { externalRef, linkType: { in: linkTypes }, targetObjectId: null },
-      data: { targetObjectId },
-    });
-    return result.count;
+    const result = await this.prisma.orm.public.WorkspaceObjectLink.where({
+      externalRef,
+      targetObjectId: null,
+    })
+      .where((link) => link.linkType.in(linkTypes))
+      .updateAndCount({ targetObjectId });
+    return result;
   }
 
   async countByConnectorId(connectorId: string): Promise<number> {
-    return this.prisma.workspaceObject.count({ where: { connectorId } });
+    return this.prisma.orm.public.WorkspaceObject.where({ connectorId })
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 
   async deleteByConnectorId(connectorId: string): Promise<void> {
-    await this.prisma.workspaceObject.deleteMany({ where: { connectorId } });
+    await this.prisma.orm.public.WorkspaceObject.where({ connectorId }).deleteAndCount();
   }
 
   async search(
@@ -147,24 +135,21 @@ export class WorkspaceObjectRepository {
     limit: number,
     filters?: WorkspaceSearchFilters,
   ): Promise<WorkspaceObject[]> {
-    const where: Prisma.WorkspaceObjectWhereInput = {
-      userId,
-      OR: [
-        { title: { contains: query, mode: 'insensitive' } },
-        { content: { contains: query, mode: 'insensitive' } },
-      ],
-    };
-    if (filters?.types !== undefined && filters.types.length > 0) {
-      where.type = { in: filters.types as WorkspaceObject['type'][] };
-    }
-    if (filters?.providers !== undefined && filters.providers.length > 0) {
-      where.provider = { in: filters.providers as WorkspaceObject['provider'][] };
-    }
-    return this.prisma.workspaceObject.findMany({
-      where,
-      orderBy: { externalUpdatedAt: 'desc' },
-      take: limit,
-    });
+    const types = filters?.types as WorkspaceObject['type'][] | undefined;
+    const providers = filters?.providers as WorkspaceObject['provider'][] | undefined;
+    return this.prisma.orm.public.WorkspaceObject.where({ userId })
+      .where((object) => or(object.title.ilike(`%${query}%`), object.content.ilike(`%${query}%`)))
+      .with((q) =>
+        types !== undefined && types.length > 0 ? q.where((object) => object.type.in(types)) : q,
+      )
+      .with((q) =>
+        providers !== undefined && providers.length > 0
+          ? q.where((object) => object.provider.in(providers))
+          : q,
+      )
+      .orderBy((object) => object.externalUpdatedAt.desc())
+      .limit(limit)
+      .all();
   }
 
   async createLink(
@@ -174,14 +159,12 @@ export class WorkspaceObjectRepository {
     targetObjectId?: string,
     confidence?: number,
   ): Promise<void> {
-    await this.prisma.workspaceObjectLink.create({
-      data: {
-        sourceObjectId,
-        targetObjectId,
-        externalRef,
-        linkType,
-        confidence: confidence ?? 1.0,
-      },
+    await this.prisma.orm.public.WorkspaceObjectLink.create({
+      sourceObjectId,
+      targetObjectId,
+      externalRef,
+      linkType,
+      confidence: confidence ?? 1.0,
     });
   }
 }

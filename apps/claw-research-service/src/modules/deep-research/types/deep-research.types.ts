@@ -245,6 +245,9 @@ export type DeepJobReadPage = {
   readRoute: ResearchReadRoute;
 };
 
+/** The counters stored as 8-byte integers. */
+export type DeepJobBigintCounter = 'costMicroUsd' | 'vendorCostMicroUsd';
+
 /** The counters a checkpoint adds to (never sets), so a stale value cannot overwrite one. */
 export type DeepJobCounter =
   | 'queriesUsed'
@@ -655,7 +658,6 @@ export type DeepJobAdminView = {
 };
 
 /** One row of the id-and-total query behind the jobs list. */
-export type DeepJobListRow = { id: string; total: bigint };
 
 /** A page of the caller's jobs and how many match in all. */
 export type DeepJobListPage = { rows: ResearchJob[]; total: number };

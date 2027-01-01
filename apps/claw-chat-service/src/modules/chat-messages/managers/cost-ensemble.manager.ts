@@ -43,7 +43,7 @@ import type {
   RawClassification,
 } from '../types/cost-ensemble.types';
 import type { ResearchTranscript } from '../types/research-transcript.types';
-import { type Prisma, RoutingMode } from '../../../generated/prisma';
+import { RoutingMode } from '../../../generated/prisma';
 import {
   PAYG_WORKFLOW_COST_ENSEMBLE,
   PAYG_WORKFLOW_COST_ENSEMBLE_CLASSIFY,
@@ -53,6 +53,7 @@ import { resolveOrchestrationThread } from '../utilities/orchestration-thread.ut
 import { resolveLabCallTarget } from '../utilities/lab-model-target.utility';
 import { userFacingErrorText } from '../utilities/provider-http-failure.utility';
 import { PROVIDER_REQUEST_FAILED_MESSAGE } from '../constants/provider-credit.constants';
+import type { InputJsonValue } from '../../../common/types/database-json.types';
 
 /**
  * Classifies the request (complexity/risk/ambiguity), picks an ensemble tier
@@ -293,7 +294,7 @@ export class CostEnsembleManager {
         selection.modelSelectionMode === 'MANUAL_MODEL'
           ? RoutingMode.MANUAL_MODEL
           : RoutingMode.AUTO,
-      metadata: { ...metadata, ...labToolMetaPart(final ?? {}, context) } as Prisma.InputJsonValue,
+      metadata: { ...metadata, ...labToolMetaPart(final ?? {}, context) } as InputJsonValue,
     });
     void this.mediaFinalStep?.linkSaved(final, threadId, saved.id);
   }

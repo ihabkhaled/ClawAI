@@ -1,5 +1,8 @@
 # Connector Database Schema (claw_connectors)
 
+> Migrations named here with a 14-digit date are Prisma 7 history, in `apps/claw-connector-service/deprecated-prisma7-migrations/`: reference
+> only, never run, edit or add to it. The schema is `prisma/contract.prisma` ([ADR-360](../13-adr/adr-360-every-service-runs-on-prisma-8.md)).
+
 PostgreSQL database for the connector service (port 5443). Manages cloud AI provider connections, models, health, and sync.
 
 ---
@@ -10,7 +13,7 @@ PostgreSQL database for the connector service (port 5443). Manages cloud AI prov
 Database: claw_connectors
 Port: 5443 (host) / 5432 (container)
 URL: postgresql://claw:claw_secret@pg-connector:5432/claw_connectors?schema=public
-Prisma schema: apps/claw-connector-service/prisma/schema.prisma
+Prisma contract: apps/claw-connector-service/prisma/contract.prisma
 ```
 
 ---

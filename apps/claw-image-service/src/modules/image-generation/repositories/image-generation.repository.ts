@@ -1,8 +1,15 @@
+import { and } from '@prisma/orm-postgres/orm-client';
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
-import { ImageAssetRole, ImageGenerationStatus, type Prisma } from '../../../generated/prisma';
+import {
+  ImageAssetRole,
+  type ImageGenerationCreateInput,
+  ImageGenerationStatus,
+} from '../../../generated/prisma';
+import type { InputJsonValue } from '../../../common/types/database-json.types';
 import { IMAGE_ACTIVE_STATUSES } from '../constants/image-cancel.constants';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
-import { IMAGE_OUTPUT_ASSETS_INCLUDE } from '../constants/image-supersession.constants';
+import { IMAGE_OUTPUT_ASSETS_WHERE } from '../constants/image-supersession.constants';
 import {
   type CreateImageGenerationData,
   type ImageGenerationAssetRecord,
@@ -14,13 +21,17 @@ import { IMAGE_STALE_JOB_SELECT } from '../constants/image-stale-recovery.consta
 
 @Injectable()
 export class ImageGenerationRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  /** Generations as every response reads them: with the pictures they produced. */
+  private readonly generations;
+
+  constructor(private readonly prisma: PrismaService) {
+    this.generations = prisma.orm.public.ImageGeneration.include('assets', (assets) =>
+      assets.where(IMAGE_OUTPUT_ASSETS_WHERE),
+    );
+  }
 
   async create(data: CreateImageGenerationData): Promise<ImageGenerationRecord> {
-    return this.prisma.imageGeneration.create({
-      data: this.toCreateInput(data),
-      include: IMAGE_OUTPUT_ASSETS_INCLUDE,
-    });
+    return this.generations.create(this.toCreateInput(data));
   }
 
   /**
@@ -36,35 +47,30 @@ export class ImageGenerationRepository {
     predecessorId: string,
     data: CreateImageGenerationData,
   ): Promise<ImageGenerationRecord> {
-    return this.prisma.$transaction(async (tx) => {
-      const successor = await tx.imageGeneration.create({
-        data: this.toCreateInput(data),
-        include: IMAGE_OUTPUT_ASSETS_INCLUDE,
-      });
-      await tx.imageGeneration.update({
-        where: { id: predecessorId },
-        data: { supersededById: successor.id },
-      });
+    return this.prisma.transaction(async (tx) => {
+      const successor = await tx.orm.public.ImageGeneration.include('assets', (assets) =>
+        assets.where(IMAGE_OUTPUT_ASSETS_WHERE),
+      ).create(this.toCreateInput(data));
+      requireRow(
+        await tx.orm.public.ImageGeneration.where({ id: predecessorId }).updateFirst({
+          supersededById: successor.id,
+        }),
+        'ImageGeneration',
+      );
       // The reference AND its mask travel together: an edit retried without
       // its mask would change pixels the user had protected.
-      const inputs = await tx.imageGenerationAsset.findMany({
-        where: {
-          generationId: predecessorId,
-          role: { in: [ImageAssetRole.REFERENCE, ImageAssetRole.MASK] },
-        },
-        // Oldest first, so the main reference is still the first one on the successor.
-        orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      });
+      const inputs = await tx.orm.public.ImageGenerationAsset.where({ generationId: predecessorId })
+        .where((asset) => asset.role.in([ImageAssetRole.REFERENCE, ImageAssetRole.MASK]))
+        .orderBy([(asset) => asset.createdAt.asc(), (asset) => asset.id.asc()])
+        .all();
       for (const input of inputs) {
-        await tx.imageGenerationAsset.create({
-          data: {
-            generationId: successor.id,
-            role: input.role,
-            storageKey: input.storageKey,
-            url: input.url,
-            downloadUrl: input.downloadUrl,
-            mimeType: input.mimeType,
-          },
+        await tx.orm.public.ImageGenerationAsset.create({
+          generationId: successor.id,
+          role: input.role,
+          storageKey: input.storageKey,
+          url: input.url,
+          downloadUrl: input.downloadUrl,
+          mimeType: input.mimeType,
         });
       }
       return successor;
@@ -72,10 +78,7 @@ export class ImageGenerationRepository {
   }
 
   async findById(id: string): Promise<ImageGenerationRecord | null> {
-    return this.prisma.imageGeneration.findUnique({
-      where: { id },
-      include: IMAGE_OUTPUT_ASSETS_INCLUDE,
-    });
+    return this.generations.where({ id }).first();
   }
 
   async findByUserId(
@@ -83,22 +86,23 @@ export class ImageGenerationRepository {
     page: number,
     limit: number,
   ): Promise<ImageGenerationRecord[]> {
-    return this.prisma.imageGeneration.findMany({
-      where: { userId },
-      skip: (page - 1) * limit,
-      take: limit,
-      orderBy: { createdAt: 'desc' },
-      include: IMAGE_OUTPUT_ASSETS_INCLUDE,
-    });
+    return this.generations
+      .where({ userId })
+      .orderBy((generation) => generation.createdAt.desc())
+      .offset((page - 1) * limit)
+      .limit(limit)
+      .all();
   }
 
   async countByUserId(userId: string): Promise<number> {
-    return this.prisma.imageGeneration.count({ where: { userId } });
+    return this.prisma.orm.public.ImageGeneration.where({ userId })
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 
   /**
    * Moves a row to `status` — unless the user CANCELLED it. CANCELLED is
-   * absorbing: the conditional `updateMany` never matches a cancelled row, so a
+   * absorbing: the conditional update never matches a cancelled row, so a
    * provider call that returns after the cancel cannot overwrite it with
    * FINALIZING / COMPLETED / FAILED, on this replica or any other. Returns null
    * when nothing was written (cancelled or missing). A retry of a CANCELLED
@@ -116,10 +120,9 @@ export class ImageGenerationRepository {
       latencyMs?: number;
     },
   ): Promise<ImageGenerationRecord | null> {
-    const { count } = await this.prisma.imageGeneration.updateMany({
-      where: { id, status: { not: ImageGenerationStatus.CANCELLED } },
-      data: { status, ...extra },
-    });
+    const count = await this.prisma.orm.public.ImageGeneration.where({ id })
+      .where((generation) => generation.status.neq(ImageGenerationStatus.CANCELLED))
+      .updateAndCount({ status, ...extra });
     return count === 0 ? null : this.findById(id);
   }
 
@@ -130,10 +133,9 @@ export class ImageGenerationRepository {
    * row, or null when it had already finished (or does not exist).
    */
   async cancelIfActive(id: string): Promise<ImageGenerationRecord | null> {
-    const { count } = await this.prisma.imageGeneration.updateMany({
-      where: { id, status: { in: [...IMAGE_ACTIVE_STATUSES] } },
-      data: { status: ImageGenerationStatus.CANCELLED, completedAt: new Date() },
-    });
+    const count = await this.prisma.orm.public.ImageGeneration.where({ id })
+      .where((generation) => generation.status.in([...IMAGE_ACTIVE_STATUSES]))
+      .updateAndCount({ status: ImageGenerationStatus.CANCELLED, completedAt: new Date() });
     return count === 0 ? null : this.findById(id);
   }
 
@@ -143,10 +145,9 @@ export class ImageGenerationRepository {
    * while the row is still running; a row that already finished keeps its state.
    */
   async recordPaygReservation(id: string, reservationId: string): Promise<void> {
-    await this.prisma.imageGeneration.updateMany({
-      where: { id, status: { in: [...IMAGE_ACTIVE_STATUSES] } },
-      data: { paygReservationId: reservationId },
-    });
+    await this.prisma.orm.public.ImageGeneration.where({ id })
+      .where((generation) => generation.status.in([...IMAGE_ACTIVE_STATUSES]))
+      .updateAndCount({ paygReservationId: reservationId });
   }
 
   /**
@@ -154,12 +155,13 @@ export class ImageGenerationRepository {
    * stale-job recovery times out. Oldest first, bounded by `limit`.
    */
   async findStaleActive(cutoff: Date, limit: number): Promise<ImageStaleJobRecord[]> {
-    return this.prisma.imageGeneration.findMany({
-      where: { status: { in: [...IMAGE_ACTIVE_STATUSES] }, updatedAt: { lt: cutoff } },
-      select: IMAGE_STALE_JOB_SELECT,
-      orderBy: { updatedAt: 'asc' },
-      take: limit,
-    });
+    return this.prisma.orm.public.ImageGeneration.where((generation) =>
+      and(generation.status.in([...IMAGE_ACTIVE_STATUSES]), generation.updatedAt.lt(cutoff)),
+    )
+      .select(...IMAGE_STALE_JOB_SELECT)
+      .orderBy((generation) => generation.updatedAt.asc())
+      .limit(limit)
+      .all();
   }
 
   /**
@@ -173,38 +175,36 @@ export class ImageGenerationRepository {
     cutoff: Date,
     failure: { errorCode: string; errorMessage: string },
   ): Promise<ImageGenerationRecord | null> {
-    const { count } = await this.prisma.imageGeneration.updateMany({
-      where: { id, status: { in: [...IMAGE_ACTIVE_STATUSES] }, updatedAt: { lt: cutoff } },
-      data: {
+    const count = await this.prisma.orm.public.ImageGeneration.where({ id })
+      .where((generation) =>
+        and(generation.status.in([...IMAGE_ACTIVE_STATUSES]), generation.updatedAt.lt(cutoff)),
+      )
+      .updateAndCount({
         status: ImageGenerationStatus.TIMED_OUT,
         errorCode: failure.errorCode,
         errorMessage: failure.errorMessage,
         completedAt: new Date(),
-      },
-    });
+      });
     return count === 0 ? null : this.findById(id);
   }
 
   /** Current status only — the cheap read the execution path polls for a cancel. */
   async findStatus(id: string): Promise<ImageGenerationStatus | null> {
-    const row = await this.prisma.imageGeneration.findUnique({
-      where: { id },
-      select: { status: true },
-    });
+    const row = await this.prisma.orm.public.ImageGeneration.where({ id }).select('status').first();
     return row?.status ?? null;
   }
 
   /** Removes an OUTPUT asset written just before the row was found CANCELLED. */
   async deleteAsset(id: string): Promise<void> {
-    await this.prisma.imageGenerationAsset.deleteMany({ where: { id } });
+    await this.prisma.orm.public.ImageGenerationAsset.where({ id }).deleteAndCount();
   }
 
   async createEvent(data: {
     generationId: string;
     status: ImageGenerationStatus;
-    payloadJson?: Prisma.InputJsonValue;
+    payloadJson?: InputJsonValue;
   }): Promise<void> {
-    await this.prisma.imageGenerationEvent.create({ data });
+    await this.prisma.orm.public.ImageGenerationEvent.create(data);
   }
 
   async createAsset(data: {
@@ -217,23 +217,22 @@ export class ImageGenerationRepository {
     height?: number;
     sizeBytes?: number;
   }): Promise<ImageGenerationAssetRecord> {
-    return this.prisma.imageGenerationAsset.create({
-      data: { ...data, role: ImageAssetRole.OUTPUT },
+    return this.prisma.orm.public.ImageGenerationAsset.create({
+      ...data,
+      role: ImageAssetRole.OUTPUT,
     });
   }
 
   /** Stores the user's reference image as a file-service id — never the bytes. */
   async createReferenceAsset(input: ImageReferenceAssetInput): Promise<ImageGenerationAssetRecord> {
     const url = `/api/v1/files/download/${input.fileId}`;
-    return this.prisma.imageGenerationAsset.create({
-      data: {
-        generationId: input.generationId,
-        role: input.role ?? ImageAssetRole.REFERENCE,
-        storageKey: input.fileId,
-        url,
-        downloadUrl: url,
-        mimeType: input.mimeType,
-      },
+    return this.prisma.orm.public.ImageGenerationAsset.create({
+      generationId: input.generationId,
+      role: input.role ?? ImageAssetRole.REFERENCE,
+      storageKey: input.fileId,
+      url,
+      downloadUrl: url,
+      mimeType: input.mimeType,
     });
   }
 
@@ -246,19 +245,22 @@ export class ImageGenerationRepository {
     userId: string,
     assistantMessageId: string,
   ): Promise<number> {
-    const result = await this.prisma.imageGeneration.updateMany({
-      where: { id, userId, assistantMessageId: null },
-      data: { assistantMessageId },
-    });
-    return result.count;
+    const result = await this.prisma.orm.public.ImageGeneration.where({
+      id,
+      userId,
+      assistantMessageId: null,
+    }).updateAndCount({ assistantMessageId });
+    return result;
   }
 
   /** The main reference: the first REFERENCE row the send stored. */
   async findReferenceAsset(generationId: string): Promise<ImageGenerationAssetRecord | null> {
-    return this.prisma.imageGenerationAsset.findFirst({
-      where: { generationId, role: ImageAssetRole.REFERENCE },
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-    });
+    return this.prisma.orm.public.ImageGenerationAsset.where({
+      generationId,
+      role: ImageAssetRole.REFERENCE,
+    })
+      .orderBy([(asset) => asset.createdAt.asc(), (asset) => asset.id.asc()])
+      .first();
   }
 
   /** The extra reference pictures, in the order they were stored; the main one is left out. */
@@ -266,30 +268,31 @@ export class ImageGenerationRepository {
     generationId: string,
     mainAssetId: string,
   ): Promise<ImageGenerationAssetRecord[]> {
-    return this.prisma.imageGenerationAsset.findMany({
-      where: { generationId, role: ImageAssetRole.REFERENCE, id: { not: mainAssetId } },
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-    });
+    return this.prisma.orm.public.ImageGenerationAsset.where({
+      generationId,
+      role: ImageAssetRole.REFERENCE,
+    })
+      .where((asset) => asset.id.neq(mainAssetId))
+      .orderBy([(asset) => asset.createdAt.asc(), (asset) => asset.id.asc()])
+      .all();
   }
 
   async findMaskAsset(generationId: string): Promise<ImageGenerationAssetRecord | null> {
-    return this.prisma.imageGenerationAsset.findFirst({
-      where: { generationId, role: ImageAssetRole.MASK },
-    });
+    return this.prisma.orm.public.ImageGenerationAsset.where({
+      generationId,
+      role: ImageAssetRole.MASK,
+    }).first();
   }
 
   async findActiveByThreadId(threadId: string): Promise<ImageGenerationRecord[]> {
-    return this.prisma.imageGeneration.findMany({
-      where: {
-        threadId,
-        status: { in: ['QUEUED', 'STARTING', 'GENERATING', 'FINALIZING'] },
-      },
-      include: IMAGE_OUTPUT_ASSETS_INCLUDE,
-      orderBy: { createdAt: 'asc' },
-    });
+    return this.generations
+      .where({ threadId })
+      .where((generation) => generation.status.in([...IMAGE_ACTIVE_STATUSES]))
+      .orderBy((generation) => generation.createdAt.asc())
+      .all();
   }
 
-  private toCreateInput(data: CreateImageGenerationData): Prisma.ImageGenerationCreateInput {
+  private toCreateInput(data: CreateImageGenerationData): ImageGenerationCreateInput {
     return {
       userId: data.userId,
       threadId: data.threadId,

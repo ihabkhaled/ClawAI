@@ -1,7 +1,8 @@
 /* eslint-disable no-console */
-import { PrismaClient, WorkflowKind } from '../src/generated/prisma';
+import { WorkflowKind } from '../src/generated/prisma/index.ts';
+import { createSeedClient } from './seed-client.cjs';
 
-const prisma = new PrismaClient();
+const prisma = createSeedClient();
 
 type WorkflowSeed = {
   workflowKey: string;
@@ -156,8 +157,8 @@ const WORKFLOWS: WorkflowSeed[] = [
 async function main(): Promise<void> {
   console.log(`Seeding ${WORKFLOWS.length} router workflows...`);
   for (const wf of WORKFLOWS) {
-    await prisma.routerWorkflow.upsert({
-      where: { workflowKey: wf.workflowKey },
+    await prisma.orm.public.RouterWorkflow.upsert({
+      conflictOn: ['workflowKey'],
       create: {
         workflowKey: wf.workflowKey,
         kind: wf.kind,
@@ -174,15 +175,15 @@ async function main(): Promise<void> {
       },
     });
   }
-  const count = await prisma.routerWorkflow.count();
+  const { count } = await prisma.orm.public.RouterWorkflow.aggregate((agg) => ({
+    count: agg.count(),
+  }));
   console.log(`Seed complete. Workflows table has ${count} rows.`);
 }
 
 main()
   .catch((err) => {
     console.error(err);
-    process.exit(1);
+    process.exitCode = 1;
   })
-  .finally(() => {
-    void prisma.$disconnect();
-  });
+  .finally(() => prisma.close());

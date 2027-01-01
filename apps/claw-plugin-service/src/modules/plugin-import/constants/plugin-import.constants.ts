@@ -140,7 +140,6 @@ export const UPLOAD_OPTIONS = {
   },
 };
 export const UPLOAD_NAME_MAX = 120;
-export const UNIQUE_VIOLATION_CODE = 'P2002';
 export const TAB_LINE_FEED_CARRIAGE_RETURN: ReadonlySet<number> = new Set([0x09, 0x0a, 0x0d]);
 export const C0_LAST = 0x1f;
 export const DELETE_CODE = 0x7f;

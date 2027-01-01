@@ -1,9 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import type {
-  Prisma,
   WorkspaceProvider,
   WorkspaceProviderDefinition,
+  WorkspaceProviderDefinitionCreateInput,
 } from '../../../generated/prisma';
 
 @Injectable()
@@ -11,24 +11,24 @@ export class ProviderDefinitionRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async findAll(): Promise<WorkspaceProviderDefinition[]> {
-    return this.prisma.workspaceProviderDefinition.findMany({
-      orderBy: { displayName: 'asc' },
-    });
+    return this.prisma.orm.public.WorkspaceProviderDefinition.orderBy((definition) =>
+      definition.displayName.asc(),
+    ).all();
   }
 
   async findByProvider(provider: WorkspaceProvider): Promise<WorkspaceProviderDefinition | null> {
-    return this.prisma.workspaceProviderDefinition.findUnique({ where: { provider } });
+    return this.prisma.orm.public.WorkspaceProviderDefinition.where({ provider }).first();
   }
 
   async findById(id: string): Promise<WorkspaceProviderDefinition | null> {
-    return this.prisma.workspaceProviderDefinition.findUnique({ where: { id } });
+    return this.prisma.orm.public.WorkspaceProviderDefinition.where({ id }).first();
   }
 
   async upsert(
     provider: WorkspaceProvider,
-    data: Prisma.WorkspaceProviderDefinitionCreateInput,
+    data: WorkspaceProviderDefinitionCreateInput,
   ): Promise<WorkspaceProviderDefinition> {
-    const update: Prisma.WorkspaceProviderDefinitionUpdateInput = {
+    const update: Partial<WorkspaceProviderDefinitionCreateInput> = {
       displayName: data.displayName,
       description: data.description,
       authModes: data.authModes,
@@ -43,10 +43,10 @@ export class ProviderDefinitionRepository {
       status: data.status,
       version: data.version,
     };
-    return this.prisma.workspaceProviderDefinition.upsert({
-      where: { provider },
+    return this.prisma.orm.public.WorkspaceProviderDefinition.upsert({
+      create: { ...data, provider },
       update,
-      create: data,
+      conflictOn: ['provider'],
     });
   }
 }

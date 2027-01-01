@@ -1,11 +1,11 @@
+import { and, or } from '@prisma/orm-postgres/orm-client';
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 import { type WeightedUsagePeriodField } from '../../../common/enums/weighted-usage-period-field.enum';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
-import {
-  type Prisma,
-  type WeightedUsageRecord,
-  WeightedUsageState,
-} from '../../../generated/prisma';
+import { type WeightedUsageRecord, WeightedUsageState } from '../../../generated/prisma';
+import { type PrismaSession } from '../../../generated/prisma/client';
+import { sqlTimestamp } from '../../../common/utilities/sql-param.utility';
 import { buildPeriodKeys } from '../utilities/quota-reservation.utility';
 import { utcMonthKey, utcMonthKeysBetween } from '../../../common/utilities/period-key.utility';
 import { findPaidWindow } from '../../plans/utilities/paid-window.utility';
@@ -30,28 +30,26 @@ export class WeightedUsageRepository {
     weekKey: string;
     monthKey: string;
   }): Promise<WeightedUsageRecord> {
-    return this.prisma.weightedUsageRecord.create({
-      data: {
-        reservationId: params.reservationId,
-        userId: params.input.userId,
-        planId: params.input.planId,
-        requestId: params.input.requestId,
-        provider: params.input.provider,
-        model: params.input.model,
-        workflow: params.input.workflow,
-        clientKind: toStoredClientKind(params.input.clientKind),
-        weightedTokens: params.input.estimatedWeightedTokens,
-        estimatedCostMicroUsd: params.input.estimatedCostMicroUsd,
-        isPayg: params.input.isPayg,
-        creditGrantMicroUsd: params.input.creditGrantMicroUsd,
-        creditPurchasedMicroUsd: params.input.creditPurchasedMicroUsd,
-        isFreeAllowance: params.input.isFreeAllowance ?? false,
-        state: WeightedUsageState.RESERVED,
-        dayKey: params.dayKey,
-        weekKey: params.weekKey,
-        monthKey: params.monthKey,
-        billingPeriodKey: params.input.billingPeriodKey,
-      },
+    return this.prisma.orm.public.WeightedUsageRecord.create({
+      reservationId: params.reservationId,
+      userId: params.input.userId,
+      planId: params.input.planId,
+      requestId: params.input.requestId,
+      provider: params.input.provider,
+      model: params.input.model,
+      workflow: params.input.workflow,
+      clientKind: toStoredClientKind(params.input.clientKind),
+      weightedTokens: params.input.estimatedWeightedTokens,
+      estimatedCostMicroUsd: params.input.estimatedCostMicroUsd,
+      isPayg: params.input.isPayg,
+      creditGrantMicroUsd: params.input.creditGrantMicroUsd,
+      creditPurchasedMicroUsd: params.input.creditPurchasedMicroUsd,
+      isFreeAllowance: params.input.isFreeAllowance ?? false,
+      state: WeightedUsageState.RESERVED,
+      dayKey: params.dayKey,
+      weekKey: params.weekKey,
+      monthKey: params.monthKey,
+      billingPeriodKey: params.input.billingPeriodKey,
     });
   }
 
@@ -63,41 +61,38 @@ export class WeightedUsageRepository {
   // caller supplies them.
   async recordSettledUsage(input: SettledUsageInput): Promise<WeightedUsageRecord> {
     const reservationId = randomUUID();
-    return this.prisma.weightedUsageRecord.create({
-      data: {
-        reservationId,
-        requestId: reservationId,
-        userId: input.userId,
-        planId: input.planId,
-        provider: input.provider,
-        model: input.model,
-        rawInputTokens: input.rawInputTokens,
-        rawCachedTokens: input.rawCachedTokens ?? 0,
-        rawCacheWriteTokens: input.rawCacheWriteTokens ?? 0,
-        rawReasoningTokens: input.rawReasoningTokens ?? 0,
-        rawOutputTokens: input.rawOutputTokens,
-        weightedTokens: input.weightedTokens,
-        ...(input.actualCostMicroUsd === undefined
-          ? {}
-          : { actualCostMicroUsd: input.actualCostMicroUsd }),
-        clientKind: toStoredClientKind(input.clientKind),
-        state: WeightedUsageState.FINALIZED,
-        dayKey: input.dayKey,
-        weekKey: input.weekKey,
-        monthKey: input.monthKey,
-        finalizedAt: new Date(),
-      },
+    return this.prisma.orm.public.WeightedUsageRecord.create({
+      reservationId,
+      requestId: reservationId,
+      userId: input.userId,
+      planId: input.planId,
+      provider: input.provider,
+      model: input.model,
+      rawInputTokens: input.rawInputTokens,
+      rawCachedTokens: input.rawCachedTokens ?? 0,
+      rawCacheWriteTokens: input.rawCacheWriteTokens ?? 0,
+      rawReasoningTokens: input.rawReasoningTokens ?? 0,
+      rawOutputTokens: input.rawOutputTokens,
+      weightedTokens: input.weightedTokens,
+      ...(input.actualCostMicroUsd === undefined
+        ? {}
+        : { actualCostMicroUsd: input.actualCostMicroUsd }),
+      clientKind: toStoredClientKind(input.clientKind),
+      state: WeightedUsageState.FINALIZED,
+      dayKey: input.dayKey,
+      weekKey: input.weekKey,
+      monthKey: input.monthKey,
+      finalizedAt: new Date(),
     });
   }
 
   async findByReservationId(reservationId: string): Promise<WeightedUsageRecord | null> {
-    return this.prisma.weightedUsageRecord.findUnique({ where: { reservationId } });
+    return this.prisma.orm.public.WeightedUsageRecord.where({ reservationId }).first();
   }
 
   async finalize(input: WeightedFinalizeInput): Promise<WeightedUsageRecord | null> {
-    return this.prisma.weightedUsageRecord.update({
-      where: { reservationId: input.reservationId },
-      data: {
+    return this.prisma.orm.public.WeightedUsageRecord.where({ reservationId: input.reservationId })
+      .updateFirst({
         rawInputTokens: input.rawInputTokens,
         rawCachedTokens: input.rawCachedTokens,
         rawCacheWriteTokens: input.rawCacheWriteTokens ?? 0,
@@ -110,57 +105,52 @@ export class WeightedUsageRepository {
         ...(input.chargedMicroUsd === undefined ? {} : { chargedMicroUsd: input.chargedMicroUsd }),
         state: WeightedUsageState.FINALIZED,
         finalizedAt: new Date(),
-      },
-    });
+      })
+      .then((row) => requireRow(row, 'WeightedUsageRecord'));
   }
 
   /** How many of these ids are settled holds of this user: credit, free allowance or platform-paid. */
   async countSettledHolds(userId: string, reservationIds: string[]): Promise<number> {
-    return this.prisma.weightedUsageRecord.count({
-      where: {
-        userId,
-        reservationId: { in: reservationIds },
-        state: WeightedUsageState.FINALIZED,
-      },
-    });
+    return this.prisma.orm.public.WeightedUsageRecord.where({
+      userId,
+      state: WeightedUsageState.FINALIZED,
+    })
+      .where((record) => record.reservationId.in(reservationIds))
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 
   // Returns how many rows actually moved. A caller that gives money back MUST
   // gate on this: a second release of the same reservation matches nothing and
   // must be a no-op, not a second refund.
   // `tx` is the wallet transaction the state change must share (see CreditStateGate); without it the change stands alone.
-  async markReleased(reservationId: string, tx?: Prisma.TransactionClient): Promise<number> {
-    const result = await (tx ?? this.prisma).weightedUsageRecord.updateMany({
-      where: { reservationId, state: WeightedUsageState.RESERVED },
-      data: { state: WeightedUsageState.RELEASED, finalizedAt: new Date() },
-    });
-    return result.count;
+  async markReleased(reservationId: string, tx?: PrismaSession): Promise<number> {
+    return (tx ?? this.prisma).orm.public.WeightedUsageRecord.where({
+      reservationId,
+      state: WeightedUsageState.RESERVED,
+    }).updateAndCount({ state: WeightedUsageState.RELEASED, finalizedAt: new Date() });
   }
 
   // Same conditional shape as markReleased, for the same reason: finalizing a
   // reservation twice would settle the same hold twice.
-  async markFinalized(
-    input: WeightedFinalizeInput,
-    tx?: Prisma.TransactionClient,
-  ): Promise<number> {
-    const result = await (tx ?? this.prisma).weightedUsageRecord.updateMany({
-      where: { reservationId: input.reservationId, state: WeightedUsageState.RESERVED },
-      data: {
-        rawInputTokens: input.rawInputTokens,
-        rawCachedTokens: input.rawCachedTokens,
-        rawCacheWriteTokens: input.rawCacheWriteTokens ?? 0,
-        rawReasoningTokens: input.rawReasoningTokens,
-        rawOutputTokens: input.rawOutputTokens,
-        toolCallCount: input.toolCallCount,
-        weightedTokens: input.actualWeightedTokens,
-        actualCostMicroUsd: input.actualCostMicroUsd,
-        ...(input.mediaMarginBps === undefined ? {} : { mediaMarginBps: input.mediaMarginBps }),
-        ...(input.chargedMicroUsd === undefined ? {} : { chargedMicroUsd: input.chargedMicroUsd }),
-        state: WeightedUsageState.FINALIZED,
-        finalizedAt: new Date(),
-      },
+  async markFinalized(input: WeightedFinalizeInput, tx?: PrismaSession): Promise<number> {
+    return (tx ?? this.prisma).orm.public.WeightedUsageRecord.where({
+      reservationId: input.reservationId,
+      state: WeightedUsageState.RESERVED,
+    }).updateAndCount({
+      rawInputTokens: input.rawInputTokens,
+      rawCachedTokens: input.rawCachedTokens,
+      rawCacheWriteTokens: input.rawCacheWriteTokens ?? 0,
+      rawReasoningTokens: input.rawReasoningTokens,
+      rawOutputTokens: input.rawOutputTokens,
+      toolCallCount: input.toolCallCount,
+      weightedTokens: input.actualWeightedTokens,
+      actualCostMicroUsd: input.actualCostMicroUsd,
+      ...(input.mediaMarginBps === undefined ? {} : { mediaMarginBps: input.mediaMarginBps }),
+      ...(input.chargedMicroUsd === undefined ? {} : { chargedMicroUsd: input.chargedMicroUsd }),
+      state: WeightedUsageState.FINALIZED,
+      finalizedAt: new Date(),
     });
-    return result.count;
   }
 
   // A settle that came after the sweeper gave the hold back (late settle). The row stays RELEASED; only the
@@ -171,34 +161,30 @@ export class WeightedUsageRepository {
     mediaMarginBps: number | null;
     chargedMicroUsd: bigint;
   }): Promise<number> {
-    const result = await this.prisma.weightedUsageRecord.updateMany({
-      where: {
-        reservationId: input.reservationId,
-        state: WeightedUsageState.RELEASED,
-        actualCostMicroUsd: null,
-      },
-      data: {
-        actualCostMicroUsd: input.actualCostMicroUsd,
-        mediaMarginBps: input.mediaMarginBps,
-        chargedMicroUsd: input.chargedMicroUsd,
-      },
+    const result = await this.prisma.orm.public.WeightedUsageRecord.where({
+      reservationId: input.reservationId,
+      state: WeightedUsageState.RELEASED,
+      actualCostMicroUsd: null,
+    }).updateAndCount({
+      actualCostMicroUsd: input.actualCostMicroUsd,
+      mediaMarginBps: input.mediaMarginBps,
+      chargedMicroUsd: input.chargedMicroUsd,
     });
-    return result.count;
+    return result;
   }
 
   // Open PAYG holds a request abandoned. Ordered oldest-first so a sweep that
   // hits its batch ceiling always reclaims the money that has been stuck
   // longest, instead of starving it behind newer rows.
   async findExpiredPaygReservations(olderThan: Date, take: number): Promise<WeightedUsageRecord[]> {
-    return this.prisma.weightedUsageRecord.findMany({
-      where: {
-        isPayg: true,
-        state: WeightedUsageState.RESERVED,
-        createdAt: { lt: olderThan },
-      },
-      orderBy: { createdAt: 'asc' },
-      take,
-    });
+    return this.prisma.orm.public.WeightedUsageRecord.where({
+      isPayg: true,
+      state: WeightedUsageState.RESERVED,
+    })
+      .where((record) => record.createdAt.lt(olderThan))
+      .orderBy((record) => record.createdAt.asc())
+      .limit(take)
+      .all();
   }
 
   // The idempotency lookup behind `reserve` being safe to retry: a resent
@@ -208,26 +194,29 @@ export class WeightedUsageRepository {
     userId: string,
     requestId: string,
   ): Promise<WeightedUsageRecord | null> {
-    return this.prisma.weightedUsageRecord.findFirst({
-      where: { userId, requestId, isPayg: true, state: WeightedUsageState.RESERVED },
-      orderBy: { createdAt: 'desc' },
-    });
+    return this.prisma.orm.public.WeightedUsageRecord.where({
+      userId,
+      requestId,
+      isPayg: true,
+      state: WeightedUsageState.RESERVED,
+    })
+      .orderBy((record) => record.createdAt.desc())
+      .first();
   }
 
   // Whether the user already paid under this id: a settled hold, or one the sweeper gave back and a late
   // settle charged. A hold released uncharged does not count.
   async hasChargedPaygRequest(userId: string, requestId: string): Promise<boolean> {
-    const count = await this.prisma.weightedUsageRecord.count({
-      where: {
-        userId,
-        requestId,
-        isPayg: true,
-        OR: [
-          { state: WeightedUsageState.FINALIZED },
-          { state: WeightedUsageState.RELEASED, chargedMicroUsd: { gt: 0n } },
-        ],
-      },
-    });
+    const count = (
+      await this.prisma.orm.public.WeightedUsageRecord.where({ userId, requestId, isPayg: true })
+        .where((record) =>
+          or(
+            record.state.eq(WeightedUsageState.FINALIZED),
+            and(record.state.eq(WeightedUsageState.RELEASED), record.chargedMicroUsd.gt(0n)),
+          ),
+        )
+        .aggregate((agg) => ({ total: agg.count() }))
+    ).total;
     return count > 0;
   }
 
@@ -236,8 +225,8 @@ export class WeightedUsageRepository {
    * answers `false` and changes nothing. No wallet, no ledger.
    */
   async createPlatformCost(row: PlatformCostRow): Promise<boolean> {
-    const { count } = await this.prisma.weightedUsageRecord.createMany({
-      data: [
+    const count = await this.prisma.orm.public.WeightedUsageRecord.createAndCount(
+      [
         {
           userId: row.userId,
           reservationId: randomUUID(),
@@ -255,13 +244,13 @@ export class WeightedUsageRepository {
           ...buildPeriodKeys(row.occurredAt),
         },
       ],
-      skipDuplicates: true,
-    });
+      { onConflict: 'skip' },
+    );
     return count === 1;
   }
 
   async findPlatformCost(requestId: string): Promise<WeightedUsageRecord | null> {
-    return this.prisma.weightedUsageRecord.findUnique({ where: { platformCostKey: requestId } });
+    return this.prisma.orm.public.WeightedUsageRecord.where({ platformCostKey: requestId }).first();
   }
 
   /** The open cost record of a platform-paid call, so a repeated request id writes one. */
@@ -269,13 +258,16 @@ export class WeightedUsageRepository {
     userId: string,
     requestId: string,
   ): Promise<WeightedUsageRecord | null> {
-    return this.prisma.weightedUsageRecord.findFirst({
-      where: { userId, requestId, isPayg: false, state: WeightedUsageState.RESERVED },
-    });
+    return this.prisma.orm.public.WeightedUsageRecord.where({
+      userId,
+      requestId,
+      isPayg: false,
+      state: WeightedUsageState.RESERVED,
+    }).first();
   }
 
   async deleteByReservationId(reservationId: string): Promise<void> {
-    await this.prisma.weightedUsageRecord.deleteMany({ where: { reservationId } });
+    await this.prisma.orm.public.WeightedUsageRecord.where({ reservationId }).deleteAndCount();
   }
 
   // Durable truth for a window, used by the reconciliation job to rebuild or
@@ -285,15 +277,15 @@ export class WeightedUsageRepository {
     field: WeightedUsagePeriodField;
     periodKey: string;
   }): Promise<number> {
-    const result = await this.prisma.weightedUsageRecord.aggregate({
-      _sum: { weightedTokens: true },
-      where: {
-        userId: params.userId,
-        [params.field]: params.periodKey,
-        state: { in: [WeightedUsageState.RESERVED, WeightedUsageState.FINALIZED] },
-      },
-    });
-    return result._sum.weightedTokens ?? 0;
+    const result = await this.prisma.orm.public.WeightedUsageRecord.where({ userId: params.userId })
+      .where((record) =>
+        and(
+          record[params.field].eq(params.periodKey),
+          record.state.in([WeightedUsageState.RESERVED, WeightedUsageState.FINALIZED]),
+        ),
+      )
+      .aggregate((agg) => ({ total: agg.sum('weightedTokens') }));
+    return result.total ?? 0;
   }
 
   /**
@@ -307,36 +299,42 @@ export class WeightedUsageRepository {
    */
   async sumPlatformCostMicroUsd(userId: string, now: Date): Promise<bigint> {
     const paid = await findPaidWindow(this.prisma, userId, now);
-    const month =
+    const inMonth = this.prisma.orm.public.WeightedUsageRecord.where({ userId }).where((record) =>
       paid === null
-        ? { monthKey: utcMonthKey(now) }
-        : {
-            monthKey: { in: utcMonthKeysBetween(paid.countFrom, now) },
-            createdAt: { gte: paid.countFrom },
-          };
+        ? record.monthKey.eq(utcMonthKey(now))
+        : and(
+            record.monthKey.in(utcMonthKeysBetween(paid.countFrom, now)),
+            record.createdAt.gte(paid.countFrom),
+          ),
+    );
     const [settled, open] = await Promise.all([
-      this.prisma.weightedUsageRecord.aggregate({
-        _sum: { actualCostMicroUsd: true },
-        where: { userId, ...month, OR: [{ isPayg: false }, { isFreeAllowance: true }] },
-      }),
-      this.prisma.weightedUsageRecord.aggregate({
-        _sum: { estimatedCostMicroUsd: true },
-        where: { userId, ...month, isPayg: false, state: WeightedUsageState.RESERVED },
-      }),
+      inMonth
+        .where((record) => or(record.isPayg.eq(false), record.isFreeAllowance.eq(true)))
+        .aggregate((agg) => ({ total: agg.sumBigInt('actualCostMicroUsd') })),
+      inMonth
+        .where({ isPayg: false, state: WeightedUsageState.RESERVED })
+        .aggregate((agg) => ({ total: agg.sumBigInt('estimatedCostMicroUsd') })),
     ]);
-    return (settled._sum.actualCostMicroUsd ?? 0n) + (open._sum.estimatedCostMicroUsd ?? 0n);
+    return (settled.total ?? 0n) + (open.total ?? 0n);
   }
 
   async aggregateProviderCosts(from: Date): Promise<ProviderCostAggregateRow[]> {
-    return this.prisma.$queryRaw<ProviderCostAggregateRow[]>`
+    return this.prisma.query(
+      this.prisma.raw.sql`
       SELECT
         plan_id AS "planId",
-        COALESCE(SUM(COALESCE(actual_cost_micro_usd, estimated_cost_micro_usd)), 0) AS "costMicroUsd"
+        COALESCE(SUM(COALESCE(actual_cost_micro_usd, estimated_cost_micro_usd)), 0)::bigint AS "costMicroUsd"
       FROM weighted_usage_records
-      WHERE created_at >= ${from}
+      WHERE created_at >= ${sqlTimestamp(from)}
         AND state IN ('RESERVED', 'FINALIZED')
       GROUP BY plan_id
       ORDER BY plan_id ASC NULLS LAST
-    `;
+    `
+        .returnsRow({
+          planId: { codecId: 'pg/text@1', nullable: true },
+          costMicroUsd: 'pg/int8@1',
+        })
+        .build(),
+    );
   }
 }

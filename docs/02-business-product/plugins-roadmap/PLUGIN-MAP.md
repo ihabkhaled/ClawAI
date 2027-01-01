@@ -23,7 +23,7 @@ A plugin = an admin-curated catalog entry with a strict zod manifest: identity, 
 - Source enum: `FIRST_PARTY`, `CURATED_MCP` only; no COMMUNITY [V] src/common/enums/catalog-source.enum.ts; ADR-171 "no community publish flow".
 - Runtime enum: `BUILTIN` (in-process adapter), `MCP_REMOTE` [V] src/common/enums/runtime-kind.enum.ts.
 - Seeded today: exactly 3 first-party: `web-fetch`, `datetime-and-math`, `weather` [V] src/modules/seeding/constants/manifests/*.manifest.ts. Zero CURATED_MCP entries in the repo [V: only 3 files]. Prod DB may differ [A].
-- Separately, a user's own MCP server = table `McpServer` + `McpServerTool` + `McpServerCredential` [V] prisma/schema.prisma:217-282.
+- Separately, a user's own MCP server = table `McpServer` + `McpServerTool` + `McpServerCredential` [V] prisma/contract.prisma.
 - Skills: NOT part of system A at all [V: grep SKILL.md/skills in plugin-service, chat-service, frontend = nothing].
 
 ## 2. Every way to add one (web app)
@@ -41,11 +41,11 @@ A plugin = an admin-curated catalog entry with a strict zod manifest: identity, 
 
 ## 3. Storage and policy
 
-- Tables: `PluginCatalogEntry`, `PluginVersion` (manifest JSON + hash), `PluginTool` (disabledByAdmin), `PluginSetting`, `PluginInstall` (unique userId+pluginId, pinned version), `PluginToolConsent`, `PluginCredential`, `PluginInvocation` (audit), `McpServer`, `McpServerTool` (consent_granted on row), `McpServerCredential` [V] prisma/schema.prisma:66-282. DB `claw_plugin`.
+- Tables: `PluginCatalogEntry`, `PluginVersion` (manifest JSON + hash), `PluginTool` (disabledByAdmin), `PluginSetting`, `PluginInstall` (unique userId+pluginId, pinned version), `PluginToolConsent`, `PluginCredential`, `PluginInvocation` (audit), `McpServer`, `McpServerTool` (consent_granted on row), `McpServerCredential` [V] prisma/contract.prisma. DB `claw_plugin`.
 - Per user: install row enable/disable; per tool: consent (READ none, WRITE remembered, DESTRUCTIVE every time) [V] ADR-172/179.
 - Per workspace / team / org: NONE. Everything keyed by `userId` [V] schema; workspace-service concept not used. (Threads/team features have no plugin scope [A].)
 - Admin policy: global kill switch per plugin, per-tool disable, `PluginSetting` keys (userServers.enabled, requireApproval, allowHttp [unused], loop rounds 1-10, calls/turn 1-20, call timeout, result bytes, retention days, rate/min, concurrency) [V] modules/admin/constants/admin-settings.constants.ts:5-17.
-- Plan gates in auth-service: `allowPlugins` (default true), `maxInstalledPlugins` (default 5, null = unlimited), `maxUserMcpServers` (default 0) [V] apps/claw-auth-service/prisma/schema.prisma:247-249. Permissions `PLUGINS_USE/INSTALL/MANAGE_OWN_SERVERS` for USER, `PLUGINS_ADMIN` admin-only [V] rbac.constants.ts:45-48, shared-types permission.enum.ts:73-76. Admin plan form edits the limits [V] components/admin/plans/plan-plugin-limits.tsx.
+- Plan gates in auth-service: `allowPlugins` (default true), `maxInstalledPlugins` (default 5, null = unlimited), `maxUserMcpServers` (default 0) [V] apps/claw-auth-service/prisma/contract.prisma. Permissions `PLUGINS_USE/INSTALL/MANAGE_OWN_SERVERS` for USER, `PLUGINS_ADMIN` admin-only [V] rbac.constants.ts:45-48, shared-types permission.enum.ts:73-76. Admin plan form edits the limits [V] components/admin/plans/plan-plugin-limits.tsx.
 - `requireApproval` -> new server lands `PENDING_APPROVAL` [V] mcp-servers.service.ts:92 but "admin routes are not built", so enabling it bricks user servers [V] CLAUDE.md:58.
 
 ## 4. How tools reach chat / agents / Threads

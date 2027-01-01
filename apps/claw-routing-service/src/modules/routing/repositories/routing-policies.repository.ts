@@ -1,6 +1,9 @@
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
+import { optionalFilters } from '@prisma/orm-postgres/orm-client';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
-import { type Prisma, type RoutingPolicy } from '../../../generated/prisma';
+import { type RoutingPolicy } from '../../../generated/prisma';
+import type { PrismaModels } from '../../../generated/prisma/client';
 import {
   type CreatePolicyData,
   type PolicyFilters,
@@ -12,56 +15,49 @@ export class RoutingPoliciesRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(data: CreatePolicyData): Promise<RoutingPolicy> {
-    return this.prisma.routingPolicy.create({ data });
+    return this.prisma.orm.public.RoutingPolicy.create(data);
   }
 
   async findById(id: string): Promise<RoutingPolicy | null> {
-    return this.prisma.routingPolicy.findUnique({ where: { id } });
+    return this.prisma.orm.public.RoutingPolicy.where({ id }).first();
   }
 
   async findAll(filters: PolicyFilters, page: number, limit: number): Promise<RoutingPolicy[]> {
-    const where = this.buildWhereClause(filters);
     const skip = (page - 1) * limit;
 
-    return this.prisma.routingPolicy.findMany({
-      where,
-      skip,
-      take: limit,
-      orderBy: { priority: 'asc' },
-    });
+    return this.matching(filters)
+      .orderBy((policy) => policy.priority.asc())
+      .offset(skip)
+      .limit(limit)
+      .all();
   }
 
   async countAll(filters: PolicyFilters): Promise<number> {
-    const where = this.buildWhereClause(filters);
-    return this.prisma.routingPolicy.count({ where });
+    const { total } = await this.matching(filters).aggregate((agg) => ({ total: agg.count() }));
+    return total;
   }
 
   async findActivePolicies(): Promise<RoutingPolicy[]> {
-    return this.prisma.routingPolicy.findMany({
-      where: { isActive: true },
-      orderBy: { priority: 'asc' },
-    });
+    return this.prisma.orm.public.RoutingPolicy.where({ isActive: true })
+      .orderBy((policy) => policy.priority.asc())
+      .all();
   }
 
   async update(id: string, data: UpdatePolicyData): Promise<RoutingPolicy> {
-    return this.prisma.routingPolicy.update({ where: { id }, data });
+    return this.prisma.orm.public.RoutingPolicy.where({ id })
+      .updateFirst(data)
+      .then((row) => requireRow(row, 'RoutingPolicy'));
   }
 
   async delete(id: string): Promise<RoutingPolicy> {
-    return this.prisma.routingPolicy.delete({ where: { id } });
+    return this.prisma.orm.public.RoutingPolicy.where({ id })
+      .deleteFirst()
+      .then((row) => requireRow(row, 'RoutingPolicy'));
   }
 
-  private buildWhereClause(filters: PolicyFilters): Prisma.RoutingPolicyWhereInput {
-    const where: Prisma.RoutingPolicyWhereInput = {};
-
-    if (filters.routingMode !== undefined) {
-      where.routingMode = filters.routingMode;
-    }
-
-    if (filters.isActive !== undefined) {
-      where.isActive = filters.isActive;
-    }
-
-    return where;
+  private matching(filters: PolicyFilters): PrismaModels['RoutingPolicy'] {
+    return this.prisma.orm.public.RoutingPolicy.with(
+      optionalFilters({ routingMode: filters.routingMode, isActive: filters.isActive }),
+    );
   }
 }

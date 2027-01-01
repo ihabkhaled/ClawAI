@@ -15,16 +15,18 @@ import { ChatMessagesRepository } from '../../repositories/chat-messages.reposit
 import { ReplyChoiceRepository } from '../../repositories/reply-choice.repository';
 import { ReplyChoiceService } from '../../services/reply-choice.service';
 import { ReplyChoiceController } from '../reply-choice.controller';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 type Row = Pick<ChatMessage, 'id' | 'threadId' | 'role' | 'createdAt'> & {
   metadata: Record<string, unknown> | null;
 };
 type Where = {
   id?: string | { notIn: string[] };
-  threadId?: string;
+  threadId?: string | { in: string[] };
   thread?: { userId: string };
   createdAt?: { gt: Date };
-  metadata?: { path: string[]; equals: unknown };
+  /** A `metadataTextIs` condition: the column, the path as `{key}` and the wanted text. */
+  values?: [string, string, string];
 };
 
 const OWNERS: Record<string, string> = { 'thread-1': 'owner', 'thread-2': 'owner', other: 'eve' };
@@ -44,11 +46,14 @@ function fakePrisma(rows: Row[]) {
   const matches = (item: Row, where: Where): boolean =>
     (typeof where.id !== 'string' || item.id === where.id) &&
     (typeof where.id !== 'object' || !where.id.notIn.includes(item.id)) &&
-    (where.threadId === undefined || item.threadId === where.threadId) &&
+    (where.threadId === undefined ||
+      (typeof where.threadId === 'string'
+        ? item.threadId === where.threadId
+        : where.threadId.in.includes(item.threadId))) &&
     (where.thread === undefined || OWNERS[item.threadId] === where.thread.userId) &&
     (where.createdAt === undefined || item.createdAt > where.createdAt.gt) &&
-    (where.metadata === undefined ||
-      item.metadata?.[where.metadata.path[0] ?? ''] === where.metadata.equals);
+    (where.values === undefined ||
+      item.metadata?.[where.values[1].slice(1, -1)] === where.values[2]);
   const find = (where: Where): Row[] => rows.filter((item) => matches(item, where));
   const client = {
     chatThread: {
@@ -66,12 +71,12 @@ function fakePrisma(rows: Row[]) {
         string,
         string,
         string,
-        { values: string[] },
+        { value: string[] },
       ];
-      for (const item of rows.filter(({ id }) => list.values.includes(id))) {
+      for (const item of rows.filter(({ id }) => list.value.includes(id))) {
         item.metadata = { ...item.metadata, [key]: item.id === chosenId ? chosen : notChosen };
       }
-      return list.values.length;
+      return list.value.length;
     },
     $transaction: async (run: (transaction: unknown) => Promise<unknown>) => run(client),
   };
@@ -96,7 +101,7 @@ describe('POST /chat-messages/thread/:threadId/reply-choice', () => {
         ChatThreadsRepository,
         ChatMessagesRepository,
         { provide: CachedSettingsReader, useValue: reader },
-        { provide: PrismaService, useValue: fakePrisma(rows) },
+        { provide: PrismaService, useValue: prismaDouble(fakePrisma(rows)) },
       ],
     }).compile();
     messages = module.get(ChatMessagesRepository);

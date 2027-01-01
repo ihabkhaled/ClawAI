@@ -239,7 +239,7 @@ export class DeviceCodeService {
       Date.now() + AppConfig.get().AGENT_REFRESH_TTL_DAYS * 24 * 60 * 60 * 1_000,
     );
     await this.refreshRepo.create({
-      device: { connect: { id: deviceId } },
+      deviceId,
       tokenHash: refreshHash,
       jti: refreshJti,
       expiresAt,

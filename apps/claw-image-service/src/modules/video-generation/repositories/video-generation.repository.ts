@@ -1,10 +1,12 @@
+import { and, not } from '@prisma/orm-postgres/orm-client';
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 
 import { VideoAssetRole, VideoGenerationStatus } from '../../../generated/prisma';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import {
   OMNI_OPERATION_PREFIX,
-  OUTPUT_ASSETS_INCLUDE,
+  OUTPUT_ASSETS_WHERE,
   VIDEO_ACTIVE_STATUSES,
 } from '../constants/video-generation.constants';
 import type {
@@ -15,10 +17,16 @@ import type {
 
 @Injectable()
 export class VideoGenerationRepository {
-  constructor(private readonly prisma: PrismaService) {}
+  private readonly generations;
+
+  constructor(private readonly prisma: PrismaService) {
+    this.generations = prisma.orm.public.VideoGeneration.include('assets', (assets) =>
+      assets.where(OUTPUT_ASSETS_WHERE).orderBy((asset) => asset.createdAt.asc()),
+    );
+  }
 
   async create(data: CreateVideoGenerationData): Promise<VideoGenerationRecord> {
-    return this.prisma.videoGeneration.create({ data, include: OUTPUT_ASSETS_INCLUDE });
+    return this.generations.create(data);
   }
 
   /**
@@ -31,54 +39,58 @@ export class VideoGenerationRepository {
     predecessorId: string,
     data: CreateVideoGenerationData,
   ): Promise<VideoGenerationRecord> {
-    return this.prisma.$transaction(async (tx) => {
-      const successor = await tx.videoGeneration.create({ data, include: OUTPUT_ASSETS_INCLUDE });
-      await tx.videoGeneration.update({
-        where: { id: predecessorId },
-        data: { supersededById: successor.id },
-      });
+    return this.prisma.transaction(async (tx) => {
+      const successor = await tx.orm.public.VideoGeneration.include('assets', (assets) =>
+        assets.where(OUTPUT_ASSETS_WHERE).orderBy((asset) => asset.createdAt.asc()),
+      ).create(data);
+      requireRow(
+        await tx.orm.public.VideoGeneration.where({ id: predecessorId }).updateFirst({
+          supersededById: successor.id,
+        }),
+        'VideoGeneration',
+      );
       return successor;
     });
   }
 
   async findById(id: string): Promise<VideoGenerationRecord | null> {
-    return this.prisma.videoGeneration.findUnique({
-      where: { id },
-      include: OUTPUT_ASSETS_INCLUDE,
-    });
+    return this.generations.where({ id }).first();
   }
 
   /** STARTING, with the start time. Only while the row is still QUEUED. */
   async markStarting(id: string): Promise<boolean> {
-    const result = await this.prisma.videoGeneration.updateMany({
-      where: { id, status: VideoGenerationStatus.QUEUED },
-      data: { status: VideoGenerationStatus.STARTING, startedAt: new Date() },
-    });
-    return result.count > 0;
+    const result = await this.prisma.orm.public.VideoGeneration.where({
+      id,
+      status: VideoGenerationStatus.QUEUED,
+    }).updateAndCount({ status: VideoGenerationStatus.STARTING, startedAt: new Date() });
+    return result > 0;
   }
 
   /** Moves an ACTIVE row to `status`; a cancelled or finished row is never revived. */
   async advance(id: string, status: VideoGenerationStatus): Promise<boolean> {
-    const result = await this.prisma.videoGeneration.updateMany({
-      where: { id, status: { in: [...VIDEO_ACTIVE_STATUSES] } },
-      data: { status },
-    });
-    return result.count > 0;
+    const result = await this.prisma.orm.public.VideoGeneration.where({ id })
+      .where((generation) => generation.status.in([...VIDEO_ACTIVE_STATUSES]))
+      .updateAndCount({ status });
+    return result > 0;
   }
 
   /** Never revives a cancelled row: Omni's start blocks, so a Stop can land before this write. */
   async setOperation(id: string, operationId: string): Promise<void> {
-    await this.prisma.videoGeneration.updateMany({
-      where: { id, status: { in: [...VIDEO_ACTIVE_STATUSES] } },
-      data: { providerOperationId: operationId, status: VideoGenerationStatus.GENERATING },
-    });
+    await this.prisma.orm.public.VideoGeneration.where({ id })
+      .where((generation) => generation.status.in([...VIDEO_ACTIVE_STATUSES]))
+      .updateAndCount({
+        providerOperationId: operationId,
+        status: VideoGenerationStatus.GENERATING,
+      });
   }
 
   async setReservation(id: string, reservationId: string): Promise<void> {
-    await this.prisma.videoGeneration.update({
-      where: { id },
-      data: { paygReservationId: reservationId },
-    });
+    requireRow(
+      await this.prisma.orm.public.VideoGeneration.where({ id }).updateFirst({
+        paygReservationId: reservationId,
+      }),
+      'VideoGeneration',
+    );
   }
 
   async addOutputAsset(input: {
@@ -89,32 +101,29 @@ export class VideoGenerationRepository {
     durationSeconds: number;
   }): Promise<void> {
     const downloadUrl = `/api/v1/files/download/${input.storageKey}`;
-    await this.prisma.videoGenerationAsset.create({
-      data: {
-        generationId: input.generationId,
-        storageKey: input.storageKey,
-        url: downloadUrl,
-        downloadUrl,
-        mimeType: input.mimeType,
-        sizeBytes: input.sizeBytes,
-        durationSeconds: input.durationSeconds,
-        role: VideoAssetRole.OUTPUT,
-      },
+    await this.prisma.orm.public.VideoGenerationAsset.create({
+      generationId: input.generationId,
+      storageKey: input.storageKey,
+      url: downloadUrl,
+      downloadUrl,
+      mimeType: input.mimeType,
+      sizeBytes: input.sizeBytes,
+      durationSeconds: input.durationSeconds,
+      role: VideoAssetRole.OUTPUT,
     });
   }
 
   /** COMPLETED, but only while the row is still ACTIVE (a cancel wins the race). */
   async complete(id: string, latencyMs: number): Promise<boolean> {
-    const result = await this.prisma.videoGeneration.updateMany({
-      where: { id, status: { in: [...VIDEO_ACTIVE_STATUSES] } },
-      data: {
+    const result = await this.prisma.orm.public.VideoGeneration.where({ id })
+      .where((generation) => generation.status.in([...VIDEO_ACTIVE_STATUSES]))
+      .updateAndCount({
         status: VideoGenerationStatus.COMPLETED,
         completedAt: new Date(),
         latencyMs,
         paygReservationId: null,
-      },
-    });
-    return result.count > 0;
+      });
+    return result > 0;
   }
 
   async fail(
@@ -123,27 +132,28 @@ export class VideoGenerationRepository {
     errorCode: string,
     errorMessage: string,
   ): Promise<boolean> {
-    const result = await this.prisma.videoGeneration.updateMany({
-      where: { id, status: { in: [...VIDEO_ACTIVE_STATUSES] } },
-      data: { status, errorCode, errorMessage, completedAt: new Date(), paygReservationId: null },
-    });
-    return result.count > 0;
+    const result = await this.prisma.orm.public.VideoGeneration.where({ id })
+      .where((generation) => generation.status.in([...VIDEO_ACTIVE_STATUSES]))
+      .updateAndCount({
+        status,
+        errorCode,
+        errorMessage,
+        completedAt: new Date(),
+        paygReservationId: null,
+      });
+    return result > 0;
   }
 
   /** CANCELLED, only while ACTIVE. Returns whether this call cancelled it. */
   async cancelIfActive(id: string): Promise<boolean> {
-    const result = await this.prisma.videoGeneration.updateMany({
-      where: { id, status: { in: [...VIDEO_ACTIVE_STATUSES] } },
-      data: { status: VideoGenerationStatus.CANCELLED, completedAt: new Date() },
-    });
-    return result.count > 0;
+    const result = await this.prisma.orm.public.VideoGeneration.where({ id })
+      .where((generation) => generation.status.in([...VIDEO_ACTIVE_STATUSES]))
+      .updateAndCount({ status: VideoGenerationStatus.CANCELLED, completedAt: new Date() });
+    return result > 0;
   }
 
   async isCancelled(id: string): Promise<boolean> {
-    const row = await this.prisma.videoGeneration.findUnique({
-      where: { id },
-      select: { status: true },
-    });
+    const row = await this.prisma.orm.public.VideoGeneration.where({ id }).select('status').first();
     return row?.status === VideoGenerationStatus.CANCELLED;
   }
 
@@ -152,11 +162,11 @@ export class VideoGenerationRepository {
     userId: string,
     assistantMessageId: string,
   ): Promise<number> {
-    const result = await this.prisma.videoGeneration.updateMany({
-      where: { id, userId },
-      data: { assistantMessageId },
-    });
-    return result.count;
+    const result = await this.prisma.orm.public.VideoGeneration.where({
+      id,
+      userId,
+    }).updateAndCount({ assistantMessageId });
+    return result;
   }
 
   /** TIMED_OUT, only while still ACTIVE and untouched since `cutoff` (a live write wins). */
@@ -165,55 +175,58 @@ export class VideoGenerationRepository {
     cutoff: Date,
     failure: { errorCode: string; errorMessage: string },
   ): Promise<boolean> {
-    const result = await this.prisma.videoGeneration.updateMany({
-      where: { id, status: { in: [...VIDEO_ACTIVE_STATUSES] }, updatedAt: { lt: cutoff } },
-      data: {
+    const result = await this.prisma.orm.public.VideoGeneration.where({ id })
+      .where((generation) =>
+        and(generation.status.in([...VIDEO_ACTIVE_STATUSES]), generation.updatedAt.lt(cutoff)),
+      )
+      .updateAndCount({
         status: VideoGenerationStatus.TIMED_OUT,
         errorCode: failure.errorCode,
         errorMessage: failure.errorMessage,
         completedAt: new Date(),
         paygReservationId: null,
-      },
-    });
-    return result.count > 0;
+      });
+    return result > 0;
   }
 
   async findStale(updatedBefore: Date): Promise<VideoStaleJobRecord[]> {
-    return this.prisma.videoGeneration.findMany({
-      where: { status: { in: [...VIDEO_ACTIVE_STATUSES] }, updatedAt: { lt: updatedBefore } },
-      select: { id: true, paygReservationId: true, providerOperationId: true, startedAt: true },
-      take: 100,
-    });
+    return this.prisma.orm.public.VideoGeneration.where((generation) =>
+      and(generation.status.in([...VIDEO_ACTIVE_STATUSES]), generation.updatedAt.lt(updatedBefore)),
+    )
+      .select('id', 'paygReservationId', 'providerOperationId', 'startedAt')
+      .limit(100)
+      .all();
   }
 
   /** Running rows quiet since `quietBefore` whose job the vendor keeps (see `isResumableVideoRow`). */
   async findResumable(quietBefore: Date): Promise<VideoGenerationRecord[]> {
-    return this.prisma.videoGeneration.findMany({
-      where: {
-        status: { in: [...VIDEO_ACTIVE_STATUSES] },
-        updatedAt: { lt: quietBefore },
-        providerOperationId: { not: null },
-        NOT: { providerOperationId: { startsWith: OMNI_OPERATION_PREFIX } },
-      },
-      include: OUTPUT_ASSETS_INCLUDE,
-      take: 100,
-    });
+    return this.generations
+      .where((generation) =>
+        and(
+          generation.status.in([...VIDEO_ACTIVE_STATUSES]),
+          generation.updatedAt.lt(quietBefore),
+          generation.providerOperationId.isNotNull(),
+          not(generation.providerOperationId.like(`${OMNI_OPERATION_PREFIX}%`)),
+        ),
+      )
+      .limit(100)
+      .all();
   }
 
   /** Takes a quiet row over. One conditional write, so of two copies of the service only one wins. */
   async claim(id: string, quietBefore: Date): Promise<boolean> {
-    const result = await this.prisma.videoGeneration.updateMany({
-      where: { id, status: { in: [...VIDEO_ACTIVE_STATUSES] }, updatedAt: { lt: quietBefore } },
-      data: { updatedAt: new Date() },
-    });
-    return result.count > 0;
+    const result = await this.prisma.orm.public.VideoGeneration.where({ id })
+      .where((generation) =>
+        and(generation.status.in([...VIDEO_ACTIVE_STATUSES]), generation.updatedAt.lt(quietBefore)),
+      )
+      .updateAndCount({ updatedAt: new Date() });
+    return result > 0;
   }
 
   /** The heartbeat of a running job. A finished or cancelled row is left as it is. */
   async touch(id: string): Promise<void> {
-    await this.prisma.videoGeneration.updateMany({
-      where: { id, status: { in: [...VIDEO_ACTIVE_STATUSES] } },
-      data: { updatedAt: new Date() },
-    });
+    await this.prisma.orm.public.VideoGeneration.where({ id })
+      .where((generation) => generation.status.in([...VIDEO_ACTIVE_STATUSES]))
+      .updateAndCount({ updatedAt: new Date() });
   }
 }

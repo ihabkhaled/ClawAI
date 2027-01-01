@@ -8,8 +8,8 @@ import { WorkspaceConnectorRepository } from '../repositories/workspace-connecto
 import { WorkspaceAdapterFactory } from '../adapters/workspace-adapter.factory';
 import { OAuthTokenManager } from '../managers/oauth-token.manager';
 import type { ListWorkspaceObjectsQueryDto } from '../dto/list-workspace-objects-query.dto';
+import type { InputJsonValue } from '../../../common/types/database-json.types';
 import type {
-  Prisma,
   WorkspaceHealthEvent,
   WorkspaceObject,
   WorkspaceSyncRun,
@@ -56,21 +56,20 @@ export class WorkspaceObjectService {
         );
       }
       const isOwner = connector.userId === userId;
-      if (isOwner) {
-        return this.objectRepository.findByConnectorId(
-          query.connectorId,
-          userId,
-          query.page,
-          query.limit,
-          query.type,
-        );
-      }
-      return this.objectRepository.findByConnectorIdForAuthorizedUser(
-        query.connectorId,
-        query.page,
-        query.limit,
-        query.type,
-      );
+      return isOwner
+        ? this.objectRepository.findByConnectorId(
+            query.connectorId,
+            userId,
+            query.page,
+            query.limit,
+            query.type,
+          )
+        : this.objectRepository.findByConnectorIdForAuthorizedUser(
+            query.connectorId,
+            query.page,
+            query.limit,
+            query.type,
+          );
     }
     return this.objectRepository.findAllByUserId(userId, query.page, query.limit, query.type);
   }
@@ -92,7 +91,7 @@ export class WorkspaceObjectService {
     const connector = await this.loadConnectedConnector(obj.connectorId);
     const live = await this.fetchLiveDetails(connector, obj);
     return this.objectRepository.upsert(connector.id, userId, connector.provider, {
-      connector: { connect: { id: connector.id } },
+      connectorId: connector.id,
       userId,
       externalId: live.externalId,
       type: obj.type,
@@ -101,7 +100,7 @@ export class WorkspaceObjectService {
       url: live.url ?? undefined,
       authorId: live.authorId ?? undefined,
       provider: connector.provider as WorkspaceProvider,
-      metadata: live.metadata as Prisma.InputJsonValue,
+      metadata: live.metadata as InputJsonValue,
       externalCreatedAt: live.externalCreatedAt ?? undefined,
       externalUpdatedAt: live.externalUpdatedAt ?? undefined,
     });
@@ -125,11 +124,7 @@ export class WorkspaceObjectService {
     if (obj === null) {
       throw new EntityNotFoundException('WorkspaceObject', id);
     }
-    const canView = await this.accessService.can(
-      userId,
-      obj.connectorId,
-      ConnectorAction.VIEW,
-    );
+    const canView = await this.accessService.can(userId, obj.connectorId, ConnectorAction.VIEW);
     if (!canView) {
       throw new BusinessException(
         'workspace.connector.forbidden',
@@ -154,11 +149,7 @@ export class WorkspaceObjectService {
     );
     if (stream === null) {
       this.logger.warn(`Object ${obj.id} content gone upstream (${obj.externalId})`);
-      throw new BusinessException(
-        'workspace.object.download.gone',
-        'OBJECT_GONE',
-        HttpStatus.GONE,
-      );
+      throw new BusinessException('workspace.object.download.gone', 'OBJECT_GONE', HttpStatus.GONE);
     }
     return stream;
   }

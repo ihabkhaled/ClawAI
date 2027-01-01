@@ -1,11 +1,13 @@
+import { and } from '@prisma/orm-postgres/orm-client';
 import { Injectable } from '@nestjs/common';
+import { withRelation } from '@claw/shared-utilities';
 
 import { PublicationChangeRequestStatus, PublicationStatus } from '../../../generated/prisma';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import {
   CHANGE_REQUEST_CREDIT_LIMIT,
   CHANGE_REQUEST_LIST_LIMIT,
-  CHANGE_REQUEST_VIEW_SELECT,
+  CHANGE_REQUEST_VIEW_COLUMNS,
 } from '../constants/publication-change-request.constants';
 import { PUBLIC_REVISION_WHERE } from '../constants/public-revision.constants';
 import type {
@@ -14,7 +16,7 @@ import type {
   OwnerChangeRequestRecord,
   PublicationViewerOwnership,
 } from '../types/publication-community.types';
-import { publicPublicationWhere } from '../utilities/public-publication-where.utility';
+import { publicPublications } from '../utilities/public-publication-where.utility';
 import { readablePublicationTitle } from '../utilities/publication-readable-title.utility';
 
 /**
@@ -31,68 +33,65 @@ export class PublicationChangeRequestsRepository {
     publicationId: string,
     ownerId: string,
   ): Promise<OwnerChangeRequestRecord[] | null> {
-    const publication = await this.prisma.threadPublication.findFirst({
-      where: { id: publicationId, ownerId },
-      select: { id: true },
-    });
-    if (!publication) return null;
-    return this.prisma.threadPublicationChangeRequest.findMany({
-      where: { publicationId },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      take: CHANGE_REQUEST_LIST_LIMIT,
-      select: { ...CHANGE_REQUEST_VIEW_SELECT, requesterId: true },
-    });
+    const publication = await this.prisma.orm.public.ThreadPublication.where({
+      id: publicationId,
+      ownerId,
+    })
+      .select('id')
+      .first();
+    return publication
+      ? this.prisma.orm.public.ThreadPublicationChangeRequest.where({ publicationId })
+          .select(...CHANGE_REQUEST_VIEW_COLUMNS, 'requesterId')
+          .orderBy([(request) => request.createdAt.desc(), (request) => request.id.desc()])
+          .limit(CHANGE_REQUEST_LIST_LIMIT)
+          .all()
+      : null;
   }
 
   /** The signed-in person's own suggestions with the Thread each one is about. */
   async findMine(requesterId: string): Promise<MyChangeRequestView[]> {
-    const rows = await this.prisma.threadPublicationChangeRequest.findMany({
-      where: { requesterId },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      take: CHANGE_REQUEST_LIST_LIMIT,
-      select: {
-        id: true,
-        suggestion: true,
-        status: true,
-        ownerResponse: true,
-        createdAt: true,
-        updatedAt: true,
-        publication: {
-          select: {
-            slug: true,
-            status: true,
-            revisions: {
-              orderBy: { revision: 'desc' },
-              take: 1,
-              select: { title: true, content: true },
-            },
-          },
-        },
-      },
-    });
-    return rows.map(({ publication, ...row }) => ({
-      ...row,
-      thread: {
-        slug: publication.slug,
-        title: readablePublicationTitle(
-          publication.revisions[0]?.title ?? '',
-          publication.revisions[0]?.content,
+    const rows = await this.prisma.orm.public.ThreadPublicationChangeRequest.where({ requesterId })
+      .select('id', 'suggestion', 'status', 'ownerResponse', 'createdAt', 'updatedAt')
+      .include('publication', (publication) =>
+        publication.select('slug', 'status').include('revisions', (revisions) =>
+          revisions
+            .select('title', 'content')
+            .orderBy((revision) => revision.revision.desc())
+            .limit(1),
         ),
-        isPublic: publication.status === PublicationStatus.PUBLISHED,
-      },
-    }));
+      )
+      .orderBy([(request) => request.createdAt.desc(), (request) => request.id.desc()])
+      .limit(CHANGE_REQUEST_LIST_LIMIT)
+      .all();
+    return rows.map((found) => {
+      const { publication, ...row } = withRelation(found, 'publication');
+      return {
+        ...row,
+        thread: {
+          slug: publication.slug,
+          title: readablePublicationTitle(
+            publication.revisions[0]?.title ?? '',
+            publication.revisions[0]?.content,
+          ),
+          isPublic: publication.status === PublicationStatus.PUBLISHED,
+        },
+      };
+    });
   }
 
   /** Who the viewer is to a public Thread; only an owner gets the id and the open-request count. */
   async findViewerOwnership(slug: string, viewerId: string): Promise<PublicationViewerOwnership> {
-    const publication = await this.prisma.threadPublication.findFirst({
-      where: { ...publicPublicationWhere(slug), ownerId: viewerId },
-      select: { id: true },
-    });
+    const publication = await publicPublications(this.prisma.orm.public, slug)
+      .where({ ownerId: viewerId })
+      .select('id')
+      .first();
     if (!publication) return { isOwner: false };
-    const pendingChangeRequests = await this.prisma.threadPublicationChangeRequest.count({
-      where: { publicationId: publication.id, status: PublicationChangeRequestStatus.PENDING },
-    });
+    const pendingChangeRequests = (
+      await this.prisma.orm.public.ThreadPublicationChangeRequest.where({
+        publicationId: publication.id,
+        status: PublicationChangeRequestStatus.PENDING,
+      }).aggregate((agg) => ({ total: agg.count() }))
+    ).total;
     return { isOwner: true, publicationId: publication.id, pendingChangeRequests };
   }
 
@@ -102,23 +101,24 @@ export class PublicationChangeRequestsRepository {
    * Null when the Thread is not public.
    */
   async findPublicCreditIds(slug: string): Promise<string[] | null> {
-    const publication = await this.prisma.threadPublication.findFirst({
-      where: publicPublicationWhere(slug),
-      select: { id: true },
-    });
+    const publication = await publicPublications(this.prisma.orm.public, slug).select('id').first();
     if (!publication) return null;
-    const rows = await this.prisma.threadPublicationChangeRequest.findMany({
-      where: {
-        publicationId: publication.id,
-        status: {
-          in: [PublicationChangeRequestStatus.ACCEPTED, PublicationChangeRequestStatus.APPLIED],
-        },
-        requesterId: { not: null },
-      },
-      orderBy: [{ updatedAt: 'desc' }, { id: 'desc' }],
-      take: CHANGE_REQUEST_CREDIT_LIMIT * 5,
-      select: { requesterId: true },
-    });
+    const rows = await this.prisma.orm.public.ThreadPublicationChangeRequest.where({
+      publicationId: publication.id,
+    })
+      .where((request) =>
+        and(
+          request.status.in([
+            PublicationChangeRequestStatus.ACCEPTED,
+            PublicationChangeRequestStatus.APPLIED,
+          ]),
+          request.requesterId.isNotNull(),
+        ),
+      )
+      .select('requesterId')
+      .orderBy([(request) => request.updatedAt.desc(), (request) => request.id.desc()])
+      .limit(CHANGE_REQUEST_CREDIT_LIMIT * 5)
+      .all();
     const ids: string[] = [];
     for (const { requesterId } of rows) {
       if (requesterId !== null && !ids.includes(requesterId)) ids.push(requesterId);
@@ -129,40 +129,31 @@ export class PublicationChangeRequestsRepository {
 
   /** What a decision notice needs: the request, its requester, and the Thread's slug and title. */
   async findDecisionContext(requestId: string): Promise<ChangeDecisionContext | null> {
-    const row = await this.prisma.threadPublicationChangeRequest.findUnique({
-      where: { id: requestId },
-      select: {
-        id: true,
-        requesterId: true,
-        suggestion: true,
-        status: true,
-        publication: {
-          select: {
-            id: true,
-            slug: true,
-            ownerId: true,
-            revisions: {
-              orderBy: { revision: 'desc' },
-              take: 1,
-              select: { title: true, content: true },
-            },
-          },
-        },
-      },
-    });
+    const row = await this.prisma.orm.public.ThreadPublicationChangeRequest.where({ id: requestId })
+      .select('id', 'requesterId', 'suggestion', 'status')
+      .include('publication', (publication) =>
+        publication.select('id', 'slug', 'ownerId').include('revisions', (revisions) =>
+          revisions
+            .select('title', 'content')
+            .orderBy((revision) => revision.revision.desc())
+            .limit(1),
+        ),
+      )
+      .first();
     if (!row) return null;
+    const { publication } = withRelation(row, 'publication');
     return {
       requestId: row.id,
       requesterId: row.requesterId,
       suggestion: row.suggestion,
       status: row.status,
       publication: {
-        id: row.publication.id,
-        slug: row.publication.slug,
-        ownerId: row.publication.ownerId,
+        id: publication.id,
+        slug: publication.slug,
+        ownerId: publication.ownerId,
         title: readablePublicationTitle(
-          row.publication.revisions[0]?.title ?? '',
-          row.publication.revisions[0]?.content,
+          publication.revisions[0]?.title ?? '',
+          publication.revisions[0]?.content,
         ),
       },
     };
@@ -176,16 +167,20 @@ export class PublicationChangeRequestsRepository {
    * the ids that moved.
    */
   async markAcceptedApplied(publicationId: string): Promise<string[]> {
-    const live = await this.prisma.threadPublicationRevision.findFirst({
-      where: { publicationId, ...PUBLIC_REVISION_WHERE },
-      orderBy: { revision: 'desc' },
-      select: { revision: true, createdAt: true },
-    });
+    const live = await this.prisma.orm.public.ThreadPublicationRevision.where({
+      publicationId,
+      ...PUBLIC_REVISION_WHERE,
+    })
+      .select('revision', 'createdAt')
+      .orderBy((revision) => revision.revision.desc())
+      .first();
     if (!live) return [];
-    const accepted = await this.prisma.threadPublicationChangeRequest.findMany({
-      where: { publicationId, status: PublicationChangeRequestStatus.ACCEPTED },
-      select: { id: true, acceptedRevisionId: true, updatedAt: true },
-    });
+    const accepted = await this.prisma.orm.public.ThreadPublicationChangeRequest.where({
+      publicationId,
+      status: PublicationChangeRequestStatus.ACCEPTED,
+    })
+      .select('id', 'acceptedRevisionId', 'updatedAt')
+      .all();
     if (accepted.length === 0) return [];
     const revisionIds = accepted
       .map((request) => request.acceptedRevisionId)
@@ -193,10 +188,10 @@ export class PublicationChangeRequestsRepository {
     const revisions =
       revisionIds.length === 0
         ? []
-        : await this.prisma.threadPublicationRevision.findMany({
-            where: { publicationId, id: { in: revisionIds } },
-            select: { id: true, revision: true },
-          });
+        : await this.prisma.orm.public.ThreadPublicationRevision.where({ publicationId })
+            .where((revision) => revision.id.in(revisionIds))
+            .select('id', 'revision')
+            .all();
     const numberOf = new Map(revisions.map((revision) => [revision.id, revision.revision]));
     const eligible = accepted
       .filter((request) => {
@@ -206,14 +201,12 @@ export class PublicationChangeRequestsRepository {
       })
       .map((request) => request.id);
     if (eligible.length === 0) return [];
-    await this.prisma.threadPublicationChangeRequest.updateMany({
-      where: {
-        id: { in: eligible },
-        publicationId,
-        status: PublicationChangeRequestStatus.ACCEPTED,
-      },
-      data: { status: PublicationChangeRequestStatus.APPLIED },
-    });
+    await this.prisma.orm.public.ThreadPublicationChangeRequest.where({
+      publicationId,
+      status: PublicationChangeRequestStatus.ACCEPTED,
+    })
+      .where((request) => request.id.in(eligible))
+      .updateAndCount({ status: PublicationChangeRequestStatus.APPLIED });
     return eligible;
   }
 }

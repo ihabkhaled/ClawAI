@@ -8,17 +8,20 @@ import {
 } from '../../../../generated/prisma';
 import { VIDEO_PROJECT_LEASABLE_STATUSES } from '../../constants/video-project.constants';
 import { VideoProjectRepository } from '../video-project.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const NOW = new Date('2026-12-24T12:00:00.000Z');
 
 function build() {
+  // A lookup that names the id is a unique one to the double and a find-first without it: one mock.
+  const findOne = vi.fn();
   const videoProject = {
-    findUnique: vi.fn(),
-    findFirst: vi.fn(),
+    findUnique: findOne,
+    findFirst: findOne,
     findMany: vi.fn().mockResolvedValue([]),
     count: vi.fn().mockResolvedValue(0),
     create: vi.fn(),
-    update: vi.fn(),
+    update: vi.fn().mockResolvedValue({ id: 'p1' }),
     updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     deleteMany: vi.fn(async (args: { where: { id: { in: string[] } } }) => ({
       count: args.where.id.in.length,
@@ -32,10 +35,10 @@ function build() {
     videoProject,
     videoShot,
     $transaction: vi.fn(async (fn: (tx: unknown) => unknown) =>
-      fn({ videoProject, videoShot, $executeRaw: vi.fn() }),
+      fn({ videoProject, videoShot, $queryRaw: vi.fn() }),
     ),
   };
-  return { repository: new VideoProjectRepository(prisma as never), videoProject, videoShot };
+  return { repository: new VideoProjectRepository(prismaDouble(prisma)), videoProject, videoShot };
 }
 
 describe('lease', () => {

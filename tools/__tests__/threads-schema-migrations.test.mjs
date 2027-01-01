@@ -11,13 +11,15 @@ const APPS = join(import.meta.dirname, '..', '..', 'apps');
 for (const app of ['claw-threads-service', 'claw-thread-generation-service']) {
   test(`${app}: every mapped column and table exists in its migrations`, () => {
     const prisma = join(APPS, app, 'prisma');
-    const schema = readFileSync(join(prisma, 'schema.prisma'), 'utf8');
-    const dir = join(prisma, 'migrations');
+    const schema = readFileSync(join(prisma, 'contract.prisma'), 'utf8');
+    const dir = join(prisma, 'migrations', 'app');
     const sql = readdirSync(dir)
-      .filter((name) => existsSync(join(dir, name, 'migration.sql')))
-      .map((name) => readFileSync(join(dir, name, 'migration.sql'), 'utf8'))
+      .filter((name) => existsSync(join(dir, name, 'ops.json')))
+      .flatMap((name) => JSON.parse(readFileSync(join(dir, name, 'ops.json'), 'utf8')))
+      .flatMap((operation) => operation.execute.map((step) => step.sql))
       .join('\n');
     const names = [...schema.matchAll(/@(?:@)?map\("([a-z0-9_]+)"\)/gu)].map((match) => match[1]);
+    assert.ok(names.length > 0, 'the schema maps no name: the check looks at nothing');
     const missing = [...new Set(names)].filter((name) => !sql.includes(`"${name}"`));
     assert.deepEqual(missing, [], `mapped names absent from migrations: ${missing.join(', ')}`);
   });

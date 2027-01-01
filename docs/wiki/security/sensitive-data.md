@@ -8,18 +8,21 @@ Names and locations only - this page never holds a value.
 
 ### Secret-bearing environment variables
 
-- `ADMIN_PASSWORD` - declared in `.env.example`
+- `ADMIN_PASSWORD` - declared in `.env.example`, `docs/16-quality-engineering/evidence/2026-09-24-live-qa-pass/README.md`, `scripts/local-runtime-probes/README.md`
 - `ADMIN_TOKEN` - declared in `qa/routing-regression/README.md`
+- `APP_DB_PASSWORD` - declared in `docker/docker-compose.dev.databases.yml`
 - `BITBUCKET_WEBHOOK_SECRET` - declared in `.env.example`
 - `BULL_AUTH_KEY` - declared in `docker/docker-compose.dev.services.yml`, `docker/docker-compose.prod.services.yml`
 - `CONTEXT_TOKEN_ESTIMATOR_MODE` - declared in `.env.example`
 - `CRAWL4AI_API_TOKEN` - declared in `.env.example`, `docker/docker-compose.dev.services.yml`, `docker/docker-compose.prod.services.yml`
-- `ENCRYPTION_KEY` - declared in `.env.example`, `.github/workflows/ci.yml`
+- `ENCRYPTION_KEY` - declared in `.env.example`, `.github/workflows/ci.yml`, `docker/docker-compose.prod.services.yml`
 - `FIGMA_WEBHOOK_SECRET` - declared in `.env.example`
 - `FIRECRAWL_BULL_AUTH_KEY` - declared in `.env.example`, `docker/docker-compose.dev.services.yml`, `docker/docker-compose.prod.services.yml`
 - `FIRECRAWL_POSTGRES_PASSWORD` - declared in `.env.example`, `docker/docker-compose.dev.services.yml`, `docker/docker-compose.prod.services.yml`
+- `FIRECRAWL_RABBITMQ_PASSWORD` - declared in `.env.example`, `docker/docker-compose.dev.services.yml`, `docker/docker-compose.prod.services.yml`
+- `FIRECRAWL_REDIS_PASSWORD` - declared in `.env.example`, `docker/docker-compose.dev.services.yml`, `docker/docker-compose.prod.services.yml`
 - `GF_SECURITY_SECRET_KEY` - declared in `docker/docker-compose.dev.services.yml`, `docker/docker-compose.prod.services.yml`
-- `GH_TOKEN` - declared in `.github/workflows/publish-wiki.yml`, `.github/workflows/release.yml`
+- `GH_TOKEN` - declared in `.github/workflows/ci.yml`, `.github/workflows/pr-feedback.yml`, `.github/workflows/publish-wiki.yml`, `.github/workflows/release.yml`
 - `GITHUB_CLIENT_SECRET` - declared in `.env.example`
 - `GITHUB_DEPLOY_TOKEN` - declared in `.env.example`
 - `GITHUB_WEBHOOK_SECRET` - declared in `.env.example`
@@ -27,119 +30,77 @@ Names and locations only - this page never holds a value.
 - `GOOGLE_CLIENT_SECRET` - declared in `.env.example`
 - `GOOGLE_CLOUD_VISION_API_KEY` - declared in `.env.example`
 - `GRAFANA_SECRET_KEY` - declared in `.env.example`, `docker/docker-compose.dev.services.yml`, `docker/docker-compose.prod.services.yml`
+- `HIGHLIGHT_WORKER_TOKEN` - declared in `.env.example`, `docker/docker-compose.prod.services.yml`
 - `HTTPS_KEY_PATH` - declared in `.env.example`
 - `HUGGINGFACE_TOKEN` - declared in `.env.example`
-- `INDEXNOW_KEY` - declared in `.github/workflows/deploy-production.yml`
-- `INTER_SERVICE_AUTH_TOKEN` - declared in `.env.example`, `.github/workflows/lighthouse.yml`
+- `INCIDENT_HEAL_TOKEN` - declared in `.env.example`
+- `INDEXNOW_KEY` - declared in `.github/workflows/deploy-attempt.yml`
+- `INTER_SERVICE_AUTH_TOKEN` - declared in `.env.example`, `.github/workflows/lighthouse.yml`, `docker/docker-compose.dev.services.yml`, `docker/docker-compose.prod.services.yml`
 - `JIRA_CLIENT_SECRET` - declared in `.env.example`
 - `JIRA_WEBHOOK_SECRET` - declared in `.env.example`
-- `JWT_SECRET` - declared in `.env.example`, `.github/workflows/ci.yml`
+- `JWT_SECRET` - declared in `.env.example`, `.github/workflows/ci.yml`, `docker/docker-compose.dev.services.yml`, `docker/docker-compose.prod.services.yml`
+- `MARGINALIA_API_KEY` - declared in `.env.example`
 - `MONGO_INITDB_ROOT_PASSWORD` - declared in `docker/docker-compose.dev.databases.yml`, `docker/docker-compose.prod.databases.yml`
 - `MONGO_PASSWORD` - declared in `.env.example`, `docker/docker-compose.dev.databases.yml`, `docker/docker-compose.prod.databases.yml`
-- `NEXT_PUBLIC_PAYMOB_PUBLIC_KEY` - declared in `.env.example`
+- `NEXT_PUBLIC_PAYMOB_PUBLIC_KEY` - declared in `.env.example`, `docker/docker-compose.dev.services.yml`
 - `OLLAMA_API_KEY` - declared in `.env.example`
-- `PAYMENT_TOKEN_ENCRYPTION_KEY` - declared in `.env.example`, `.github/workflows/ci.yml`
+- `PAYMENT_TOKEN_ENCRYPTION_KEY` - declared in `.env.example`, `.github/workflows/ci.yml`, `docker/docker-compose.prod.services.yml`
 - `PAYMENT_TOKEN_KEY_VERSION` - declared in `.env.example`
 - `PAYMOB_API_KEY` - declared in `.env.example`
 - `PAYMOB_HMAC_SECRET` - declared in `.env.example`
-- `PAYMOB_PUBLIC_KEY` - declared in `.env.example`
-- `PAYMOB_SECRET_KEY` - declared in `.env.example`
-- `PAYPAL_CLIENT_SECRET` - declared in `.env.example`
-- `PG_AGENT_PASSWORD` - declared in `.env.example`, `docker/docker-compose.dev.databases.yml`, `docker/docker-compose.prod.databases.yml`
-- `PG_AUTH_DB` - declared in `.env.example`, `docker/docker-compose.dev.databases.yml`, `docker/docker-compose.prod.databases.yml`
-- `PG_AUTH_PASSWORD` - declared in `.env.example`, `docker/docker-compose.dev.databases.yml`, `docker/docker-compose.prod.databases.yml`
-- ... and 28 more
+- ... and 69 more
 
 ### Secret-bearing files
 
-| File                                                                          | Tracked | Gitignored | Severity |
-| ----------------------------------------------------------------------------- | ------- | ---------- | -------- |
-| `.claude/worktrees/agent-a429695a74cf1981a/infra/nginx/.env.distributed`      | no      | yes        | ok       |
-| `.claude/worktrees/agent-a457c98a264467b5b/infra/nginx/.env.distributed`      | no      | yes        | ok       |
-| `.claude/worktrees/agent-a89078518adbd7ef1/infra/nginx/.env.distributed`      | no      | yes        | ok       |
-| `.env`                                                                        | no      | yes        | ok       |
-| `.env.vercel`                                                                 | no      | yes        | ok       |
-| `.worktrees/backend-defects/infra/nginx/.env.distributed`                     | no      | yes        | ok       |
-| `.worktrees/chat-bugs/infra/nginx/.env.distributed`                           | no      | yes        | ok       |
-| `.worktrees/chat-supremacy/infra/nginx/.env.distributed`                      | no      | yes        | ok       |
-| `.worktrees/coding-agent-chats/infra/nginx/.env.distributed`                  | no      | yes        | ok       |
-| `.worktrees/f093/infra/nginx/.env.distributed`                                | no      | yes        | ok       |
-| `.worktrees/f097/infra/nginx/.env.distributed`                                | no      | yes        | ok       |
-| `.worktrees/f099s2/infra/nginx/.env.distributed`                              | no      | yes        | ok       |
-| `.worktrees/f100/infra/nginx/.env.distributed`                                | no      | yes        | ok       |
-| `.worktrees/f108/infra/nginx/.env.distributed`                                | no      | yes        | ok       |
-| `.worktrees/frontend-plan-ux/infra/nginx/.env.distributed`                    | no      | yes        | ok       |
-| `.worktrees/global-app-version/infra/nginx/.env.distributed`                  | no      | yes        | ok       |
-| `.worktrees/leak-probe/infra/nginx/.env.distributed`                          | no      | yes        | ok       |
-| `.worktrees/m1-stop/infra/nginx/.env.distributed`                             | no      | yes        | ok       |
-| `.worktrees/m2-prompt-ui/infra/nginx/.env.distributed`                        | no      | yes        | ok       |
-| `.worktrees/m3-prompt-api/infra/nginx/.env.distributed`                       | no      | yes        | ok       |
-| `.worktrees/m4-thread-create/infra/nginx/.env.distributed`                    | no      | yes        | ok       |
-| `.worktrees/m5-selfcrawl/infra/nginx/.env.distributed`                        | no      | yes        | ok       |
-| `.worktrees/m6-pdf-low/infra/nginx/.env.distributed`                          | no      | yes        | ok       |
-| `.worktrees/memory-flag/infra/nginx/.env.distributed`                         | no      | yes        | ok       |
-| `.worktrees/mobile-ui-revamp/.env`                                            | no      | yes        | ok       |
-| `.worktrees/mobile-ui-revamp/certs/claw.key`                                  | no      | yes        | ok       |
-| `.worktrees/mobile-ui-revamp/certs/rootCA.pem`                                | no      | yes        | ok       |
-| `.worktrees/mobile-ui-revamp/infra/nginx/.env.distributed`                    | no      | yes        | ok       |
-| `.worktrees/multimodal-orchestration/.env`                                    | no      | yes        | ok       |
-| `.worktrees/multimodal-orchestration/infra/nginx/.env.distributed`            | no      | yes        | ok       |
-| `.worktrees/parity-backend/infra/nginx/.env.distributed`                      | no      | yes        | ok       |
-| `.worktrees/parity-safe/infra/nginx/.env.distributed`                         | no      | yes        | ok       |
-| `.worktrees/prompt-followups/infra/nginx/.env.distributed`                    | no      | yes        | ok       |
-| `.worktrees/prompt-library/infra/nginx/.env.distributed`                      | no      | yes        | ok       |
-| `.worktrees/research-metering/infra/nginx/.env.distributed`                   | no      | yes        | ok       |
-| `.worktrees/runtime-managed-connector-providers/infra/nginx/.env.distributed` | no      | yes        | ok       |
-| `.worktrees/workspace-automation/infra/nginx/.env.distributed`                | no      | yes        | ok       |
-| `.worktrees/x10/infra/nginx/.env.distributed`                                 | no      | yes        | ok       |
-| `.worktrees/z1/infra/nginx/.env.distributed`                                  | no      | yes        | ok       |
-| `.worktrees/z3/infra/nginx/.env.distributed`                                  | no      | yes        | ok       |
-
-- ... and 4 more
+| File                           | Tracked | Gitignored | Severity |
+| ------------------------------ | ------- | ---------- | -------- |
+| `certs/claw.key`               | no      | yes        | ok       |
+| `certs/rootCA.pem`             | no      | yes        | ok       |
+| `infra/nginx/.env.distributed` | yes     | no         | HIGH     |
 
 ### PII-ish and credential fields in schemas
 
-- `apps/claw-agent-service/prisma/migrations/20260421000000_phase_a_device_model_and_refresh/migration.sql:44` `tokenHash` - credential
-- `apps/claw-agent-service/prisma/migrations/20260930130000_add_prompt_routines_and_runner_credentials/migration.sql:27` `tokenHash` - credential
-- `apps/claw-agent-service/prisma/migrations/20260930130000_add_prompt_routines_and_runner_credentials/migration.sql:28` `tokenPrefix` - credential
-- `apps/claw-agent-service/prisma/schema.prisma:302` `tokenClass` - credential
-- `apps/claw-agent-service/prisma/schema.prisma:326` `tokenHash` - credential
-- `apps/claw-agent-service/prisma/schema.prisma:448` `webhookSecretVersion` - credential
-- `apps/claw-agent-service/prisma/schema.prisma:490` `tokenHash` - credential
-- `apps/claw-agent-service/prisma/schema.prisma:491` `tokenPrefix` - credential
-- `apps/claw-agent-service/src/modules/agent/dto/pair-approve.dto.ts:17` `tokenClass` - credential
-- `apps/claw-agent-service/src/modules/agent/dto/refresh.dto.ts:6` `refreshToken` - credential
-- `apps/claw-audit-service/src/modules/feedback/dto/__tests__/create-public-feedback.dto.spec.ts:8` `email` - PII
-- `apps/claw-audit-service/src/modules/feedback/dto/create-public-feedback.dto.ts:40` `email` - PII
-- `apps/claw-auth-service/prisma/migrations/20260404145320_init/migration.sql:10` `email` - PII
-- `apps/claw-auth-service/prisma/migrations/20260404145320_init/migration.sql:12` `password_hash` - credential
-- `apps/claw-auth-service/prisma/migrations/20260404145320_init/migration.sql:15` `must_change_password` - credential
-- `apps/claw-auth-service/prisma/migrations/20260404145320_init/migration.sql:26` `refresh_token` - credential
-- `apps/claw-auth-service/prisma/migrations/20260528193139_add_plans_quota/migration.sql:20` `daily_token_quota` - credential
-- `apps/claw-auth-service/prisma/migrations/20260528193139_add_plans_quota/migration.sql:21` `monthly_token_quota` - credential
-- `apps/claw-auth-service/prisma/migrations/20260528193139_add_plans_quota/migration.sql:49` `daily_token_limit_override` - credential
-- `apps/claw-auth-service/prisma/migrations/20260809120000_add_password_reset_tokens/migration.sql:4` `token_hash` - credential
-- `apps/claw-auth-service/prisma/migrations/20260812230000_super_admin_email_verification/migration.sql:7` `email_verified_at` - PII
-- `apps/claw-auth-service/prisma/migrations/20260812230000_super_admin_email_verification/migration.sql:16` `token_hash` - credential
-- `apps/claw-auth-service/prisma/migrations/20260813181000_reconcile_existing_super_admin/migration.sql:13` `email_verified_at` - PII
-- `apps/claw-auth-service/prisma/migrations/20260818140000_add_email_change_requests/migration.sql:8` `new_email` - PII
-- `apps/claw-auth-service/prisma/migrations/20260818140000_add_email_change_requests/migration.sql:10` `old_email_otp_hash` - PII
-- `apps/claw-auth-service/prisma/migrations/20260818140000_add_email_change_requests/migration.sql:11` `old_email_otp_expires_at` - PII
-- `apps/claw-auth-service/prisma/migrations/20260818140000_add_email_change_requests/migration.sql:12` `old_email_attempts` - PII
-- `apps/claw-auth-service/prisma/migrations/20260818140000_add_email_change_requests/migration.sql:13` `old_email_verified_at` - PII
-- `apps/claw-auth-service/prisma/migrations/20260818140000_add_email_change_requests/migration.sql:14` `new_email_token_hash` - PII
-- `apps/claw-auth-service/prisma/migrations/20260818140000_add_email_change_requests/migration.sql:15` `new_email_expires_at` - PII
-- `apps/claw-auth-service/prisma/migrations/20260820180000_apply_approved_free_plan_limits/migration.sql:6` `daily_token_quota` - credential
-- `apps/claw-auth-service/prisma/migrations/20260820180000_apply_approved_free_plan_limits/migration.sql:7` `weekly_token_quota` - credential
-- `apps/claw-auth-service/prisma/migrations/20260820180000_apply_approved_free_plan_limits/migration.sql:8` `monthly_token_quota` - credential
-- `apps/claw-auth-service/prisma/migrations/20260822170000_add_deployment_credentials/migration.sql:9` `encrypted_token` - credential
-- `apps/claw-auth-service/prisma/migrations/20260822170000_add_deployment_credentials/migration.sql:10` `token_last_four` - credential
-- `apps/claw-auth-service/prisma/migrations/20260919120000_add_ops_access_tokens/migration.sql:5` `token_hash` - credential
-- `apps/claw-auth-service/prisma/migrations/20260919120000_add_ops_access_tokens/migration.sql:6` `token_prefix` - credential
-- `apps/claw-auth-service/prisma/schema.prisma:72` `email` - PII
-- `apps/claw-auth-service/prisma/schema.prisma:74` `passwordHash` - credential
-- `apps/claw-auth-service/prisma/schema.prisma:84` `emailVerifiedAt` - PII
-- ... and 183 more
+- `apps/claw-agent-service/prisma/contract.prisma:90` `tokenClass` - credential
+- `apps/claw-agent-service/prisma/contract.prisma:481` `tokenHash` - credential
+- `apps/claw-agent-service/prisma/contract.prisma:522` `webhookSecretVersion` - credential
+- `apps/claw-agent-service/prisma/contract.prisma:564` `tokenHash` - credential
+- `apps/claw-agent-service/prisma/contract.prisma:565` `tokenPrefix` - credential
+- `apps/claw-auth-service/prisma/contract.prisma:61` `dailyTokenQuota` - credential
+- `apps/claw-auth-service/prisma/contract.prisma:62` `weeklyTokenQuota` - credential
+- `apps/claw-auth-service/prisma/contract.prisma:63` `monthlyTokenQuota` - credential
+- `apps/claw-auth-service/prisma/contract.prisma:234` `email` - PII
+- `apps/claw-auth-service/prisma/contract.prisma:236` `passwordHash` - credential
+- `apps/claw-auth-service/prisma/contract.prisma:246` `emailVerifiedAt` - PII
+- `apps/claw-auth-service/prisma/contract.prisma:247` `firstName` - PII
+- `apps/claw-auth-service/prisma/contract.prisma:248` `lastName` - PII
+- `apps/claw-auth-service/prisma/contract.prisma:249` `phone` - PII
+- `apps/claw-auth-service/prisma/contract.prisma:250` `mustChangePassword` - credential
+- `apps/claw-auth-service/prisma/contract.prisma:293` `emailChangeRequests` - PII
+- `apps/claw-auth-service/prisma/contract.prisma:294` `emailVerificationTokens` - PII
+- `apps/claw-auth-service/prisma/contract.prisma:297` `passwordResetTokens` - credential
+- `apps/claw-auth-service/prisma/contract.prisma:716` `encryptedToken` - credential
+- `apps/claw-auth-service/prisma/contract.prisma:717` `tokenLastFour` - credential
+- `apps/claw-auth-service/prisma/contract.prisma:754` `newEmail` - PII
+- `apps/claw-auth-service/prisma/contract.prisma:756` `oldEmailOtpHash` - PII
+- `apps/claw-auth-service/prisma/contract.prisma:757` `oldEmailOtpExpiresAt` - PII
+- `apps/claw-auth-service/prisma/contract.prisma:758` `oldEmailAttempts` - PII
+- `apps/claw-auth-service/prisma/contract.prisma:759` `oldEmailVerifiedAt` - PII
+- `apps/claw-auth-service/prisma/contract.prisma:760` `newEmailTokenHash` - PII
+- `apps/claw-auth-service/prisma/contract.prisma:761` `newEmailExpiresAt` - PII
+- `apps/claw-auth-service/prisma/contract.prisma:781` `tokenHash` - credential
+- `apps/claw-auth-service/prisma/contract.prisma:862` `tokenHash` - credential
+- `apps/claw-auth-service/prisma/contract.prisma:863` `tokenPrefix` - credential
+- `apps/claw-auth-service/prisma/contract.prisma:880` `tokenHash` - credential
+- `apps/claw-auth-service/prisma/contract.prisma:923` `dailyTokenLimitOverride` - credential
+- `apps/claw-auth-service/prisma/contract.prisma:1137` `refreshTokenHash` - credential
+- `apps/claw-auth-service/prisma/contract.prisma:1148` `ipAddress` - PII
+- `apps/claw-auth-service/prisma/contract.prisma:1436` `emailEnabled` - PII
+- `apps/claw-connector-service/prisma/contract.prisma:47` `apiKeyUrl` - credential
+- `apps/claw-image-service/prisma/contract.prisma:335` `endCard` - financial
+- `apps/claw-incident-service/prisma/contract.prisma:61` `claimTokenHash` - credential
+- `apps/claw-live-service/prisma/contract.prisma:499` `refreshTokenCipher` - credential
+- `apps/claw-live-service/prisma/contract.prisma:506` `tokenVersion` - credential
+- ... and 246 more
 
 ### Logging that mentions those fields
 
@@ -153,37 +114,37 @@ Names and locations only - this page never holds a value.
 - `apps/claw-auth-service/src/common/utilities/jwt.utility.ts:27`
 - `apps/claw-auth-service/src/common/utilities/jwt.utility.ts:42`
 - `apps/claw-auth-service/src/common/utilities/jwt.utility.ts:44`
-- `apps/claw-auth-service/src/modules/auth/controllers/__tests__/auth.controller.spec.ts:80`
-- `apps/claw-auth-service/src/modules/auth/controllers/auth.controller.ts:56`
-- `apps/claw-auth-service/src/modules/auth/managers/__tests__/auth.manager.spec.ts:318`
-- `apps/claw-auth-service/src/modules/auth/managers/__tests__/auth.manager.spec.ts:337`
-- `apps/claw-auth-service/src/modules/auth/managers/__tests__/auth.manager.spec.ts:346`
-- `apps/claw-auth-service/src/modules/auth/managers/__tests__/auth.manager.spec.ts:356`
-- `apps/claw-auth-service/src/modules/auth/managers/__tests__/auth.manager.spec.ts:369`
-- `apps/claw-auth-service/src/modules/auth/managers/__tests__/auth.manager.spec.ts:379`
-- `apps/claw-auth-service/src/modules/auth/managers/__tests__/auth.manager.spec.ts:389`
-- `apps/claw-auth-service/src/modules/auth/managers/__tests__/auth.manager.spec.ts:400`
-- `apps/claw-auth-service/src/modules/auth/managers/__tests__/auth.manager.spec.ts:410`
-- `apps/claw-auth-service/src/modules/auth/managers/__tests__/auth.manager.spec.ts:436`
-- `apps/claw-auth-service/src/modules/auth/managers/auth.manager.ts:50`
-- `apps/claw-auth-service/src/modules/auth/managers/auth.manager.ts:141`
-- `apps/claw-auth-service/src/modules/auth/managers/auth.manager.ts:182`
-- `apps/claw-auth-service/src/modules/auth/services/auth.service.ts:35`
-- `apps/claw-auth-service/src/modules/auth/services/auth.service.ts:93`
-- `apps/claw-auth-service/src/modules/auth/services/auth.service.ts:95`
-- `apps/claw-auth-service/src/modules/auth/services/auth.service.ts:125`
-- `apps/claw-auth-service/src/modules/auth/services/password-reset.service.ts:37`
-- `apps/claw-auth-service/src/modules/deployment/adapters/github-actions.adapter.ts:253`
-- `apps/claw-auth-service/src/modules/ops-tokens/services/ops-token.service.ts:51`
-- `apps/claw-auth-service/src/modules/ops-tokens/services/ops-token.service.ts:64`
-- `apps/claw-auth-service/src/modules/users/services/users.service.ts:376`
-- `apps/claw-auth-service/src/modules/users/services/users.service.ts:405`
-- `apps/claw-chat-service/src/modules/chat-messages/services/chat-messages.service.ts:596`
-- `apps/claw-file-service/src/modules/files/services/archive-entries.service.ts:105`
-- `apps/claw-frontend/src/hooks/chat/use-pin-thread.ts:15`
-- `apps/claw-frontend/src/repositories/__tests__/auth.repository.test.ts:60`
-- `apps/claw-frontend/src/services/__tests__/auth.service.test.ts:90`
-- ... and 41 more
+- `apps/claw-auth-service/src/modules/abuse-defense/__tests__/attack-block-journey.spec.ts:121`
+- `apps/claw-auth-service/src/modules/anti-abuse/adapters/captcha-http.adapter.ts:24`
+- `apps/claw-auth-service/src/modules/anti-abuse/services/__tests__/login-screening.service.spec.ts:26`
+- `apps/claw-auth-service/src/modules/anti-abuse/services/login-screening.service.ts:104`
+- `apps/claw-auth-service/src/modules/anti-abuse/services/login-screening.service.ts:121`
+- `apps/claw-auth-service/src/modules/anti-abuse/services/login-screening.service.ts:163`
+- `apps/claw-auth-service/src/modules/anti-abuse/utilities/__tests__/small-utilities.spec.ts:81`
+- `apps/claw-auth-service/src/modules/anti-abuse/utilities/__tests__/small-utilities.spec.ts:83`
+- `apps/claw-auth-service/src/modules/anti-abuse/utilities/anti-abuse-key.utility.ts:25`
+- `apps/claw-auth-service/src/modules/auth/controllers/__tests__/auth.controller.spec.ts:190`
+- `apps/claw-auth-service/src/modules/auth/controllers/web-session.controller.ts:65`
+- `apps/claw-auth-service/src/modules/auth/managers/__tests__/auth.manager.spec.ts:334`
+- `apps/claw-auth-service/src/modules/auth/managers/__tests__/auth.manager.spec.ts:353`
+- `apps/claw-auth-service/src/modules/auth/managers/__tests__/auth.manager.spec.ts:362`
+- `apps/claw-auth-service/src/modules/auth/managers/__tests__/auth.manager.spec.ts:372`
+- `apps/claw-auth-service/src/modules/auth/managers/__tests__/auth.manager.spec.ts:385`
+- `apps/claw-auth-service/src/modules/auth/managers/__tests__/auth.manager.spec.ts:395`
+- `apps/claw-auth-service/src/modules/auth/managers/__tests__/auth.manager.spec.ts:405`
+- `apps/claw-auth-service/src/modules/auth/managers/__tests__/auth.manager.spec.ts:416`
+- `apps/claw-auth-service/src/modules/auth/managers/__tests__/auth.manager.spec.ts:426`
+- `apps/claw-auth-service/src/modules/auth/managers/__tests__/auth.manager.spec.ts:452`
+- `apps/claw-auth-service/src/modules/auth/managers/auth.manager.ts:61`
+- `apps/claw-auth-service/src/modules/auth/managers/auth.manager.ts:166`
+- `apps/claw-auth-service/src/modules/auth/managers/auth.manager.ts:211`
+- `apps/claw-auth-service/src/modules/auth/managers/auth.manager.ts:220`
+- `apps/claw-auth-service/src/modules/auth/services/auth.service.ts:55`
+- `apps/claw-auth-service/src/modules/auth/services/auth.service.ts:119`
+- `apps/claw-auth-service/src/modules/auth/services/auth.service.ts:123`
+- `apps/claw-auth-service/src/modules/auth/services/auth.service.ts:158`
+- `apps/claw-auth-service/src/modules/auth/services/auth.service.ts:188`
+- ... and 109 more
 
 ### Handling rules
 

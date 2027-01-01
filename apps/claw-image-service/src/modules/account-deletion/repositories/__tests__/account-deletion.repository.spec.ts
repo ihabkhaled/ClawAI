@@ -1,4 +1,5 @@
 import { AccountDeletionRepository } from '../account-deletion.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 function delegate(ids: string[][]) {
   const findMany = vi.fn();
@@ -26,7 +27,7 @@ function build(options?: {
     audioGeneration: delegate(options?.audio ?? [['a1']]),
     videoProject: delegate(options?.project ?? [['p1']]),
   };
-  return { prisma, repository: new AccountDeletionRepository(prisma as never) };
+  return { prisma, repository: new AccountDeletionRepository(prismaDouble(prisma)) };
 }
 
 describe('Image AccountDeletionRepository', () => {

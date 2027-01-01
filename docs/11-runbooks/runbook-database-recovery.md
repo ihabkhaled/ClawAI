@@ -91,30 +91,26 @@ docker start claw-chat-service-1
 
 ### Prisma Migration Rollback
 
-If a migration caused issues. The commands below are for the development stack. A production image has no `npx`
-([ADR-246](../13-adr/adr-246-production-images-install-from-the-lockfile.md)): use `./node_modules/.bin/prisma`
-in its place, with `--prod`.
+Migrations are forward only. To undo a change, plan a new migration that reverses it and release it
+([migration guide](../06-data/database-migration-guide.md#rolling-back)). Do not delete rows from `prisma.ledger` and do
+not delete an applied migration folder.
+
+The commands below are for the development stack. In a production image, run them from `/app` as
+`node tools/prisma/orm-cli.mjs ...`.
 
 ```bash
 # Check current migration status
-docker exec claw-chat-service-1 \
-  npx prisma migrate status
+docker exec claw-chat-service-1 node ../../tools/prisma/orm-cli.mjs migration status
 
-# List applied migrations
-docker exec claw-chat-service-1 \
-  npx prisma migrate status --schema=prisma/schema.prisma
+# List executed migrations
+docker exec claw-chat-service-1 node ../../tools/prisma/orm-cli.mjs migration log
 
-# Mark a migration as rolled back (manual SQL required)
-# 1. Write the reverse SQL
-# 2. Execute it against the database
-# 3. Delete the migration record from _prisma_migrations table:
-docker exec claw-pg-chat \
-  psql -U claw claw_chat -c \
-  "DELETE FROM _prisma_migrations WHERE migration_name = '20250101120000_problematic_migration';"
-
-# 4. Delete the migration directory from prisma/migrations/
-# 5. Restart the service
+# Check the database against the contract
+docker exec claw-chat-service-1 node ../../tools/prisma/orm-cli.mjs db verify
 ```
+
+`scripts/rollback/*.sql` named after Prisma 7 migrations are only for a database that Prisma 8 has not signed
+([Prisma 8 runbook](runbook-prisma-8-migration.md#going-back)).
 
 ## MongoDB Databases
 
@@ -333,5 +329,5 @@ Firecrawl's own Redis, RabbitMQ and PostgreSQL are in the **services** file, so 
 - Schedule daily backups of all PostgreSQL databases
 - MongoDB logs have a 30-day TTL and do not need regular backups
 - Test restore procedures quarterly
-- Never run `prisma migrate dev` in production -- use `prisma migrate deploy`
+- Never plan a migration on a production server -- containers apply committed migrations on start
 - Keep migration files in version control -- never delete applied migrations

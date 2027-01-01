@@ -1,9 +1,9 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import { SeedApplyOutcome } from '../../../common/enums';
 import { DeploymentType, PrivacyClass, RouterProvider } from '../../../generated/prisma';
-import { type PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { DeploymentSeedRepository } from '../repositories/deployment-seed.repository';
 import type { DerivedDeployment, SeedApplyInput } from '../types/deployment-seed.types';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const deployment = (key: string): DerivedDeployment => ({
   definitionId: 'def_1',
@@ -46,7 +46,7 @@ const buildRepository = (
     queryRaw: vi.fn().mockResolvedValue([]),
     seedFindUnique: vi.fn().mockResolvedValue(existing),
     seedUpsert: vi.fn().mockResolvedValue(undefined),
-    seedUpdate: vi.fn().mockResolvedValue(undefined),
+    seedUpdate: vi.fn().mockResolvedValue({}),
     deploymentUpsert: vi.fn().mockResolvedValue(undefined),
   };
 
@@ -65,7 +65,7 @@ const buildRepository = (
   };
 
   return {
-    repository: new DeploymentSeedRepository(prisma as unknown as PrismaService),
+    repository: new DeploymentSeedRepository(prismaDouble(prisma)),
     mocks,
   };
 };
@@ -171,9 +171,7 @@ describe('DeploymentSeedRepository.applyOnce', () => {
   it('runs the whole apply inside one transaction', async () => {
     const { repository } = buildRepository(null);
     const prismaTransaction = vi.fn().mockResolvedValue(SeedApplyOutcome.APPLIED);
-    const bare = new DeploymentSeedRepository({
-      $transaction: prismaTransaction,
-    } as unknown as PrismaService);
+    const bare = new DeploymentSeedRepository(prismaDouble({ $transaction: prismaTransaction }));
 
     await bare.applyOnce(input());
 

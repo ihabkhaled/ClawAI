@@ -8,15 +8,13 @@ import { ResearchWorkflowKind } from '../../../common/enums/research-workflow-ki
 import { contentHashOf } from '../../../common/utilities/content-hash.utility';
 import { hostLaneKey } from './fetch-batch.utility';
 import { canonicalUrlKey } from './fetch-targets.utility';
-import type { Prisma } from '../../../generated/prisma';
+import type { ResearchSourceCreateInput } from '../../../generated/prisma';
 import type { EvidenceItem } from '../types/evidence-bundle.types';
 import type { PersistSourcesInput } from '../types/research-engine.types';
 import type { SourceAssessment } from '../../validation/types/validation.types';
 
 /** One `research_sources` row per bundle item; excerpt capped, hash always set. */
-export function toResearchSourceRows(
-  input: PersistSourcesInput,
-): Prisma.ResearchSourceCreateManyInput[] {
+export function toResearchSourceRows(input: PersistSourcesInput): ResearchSourceCreateInput[] {
   const assessed = new Map(
     (input.validation?.sources ?? []).map((source) => [source.itemId, source]),
   );
@@ -48,10 +46,7 @@ export function toResearchSourceRows(
 /** The B5 columns of one source; `{}` when the run was not validated. */
 function assessmentColumns(
   source: SourceAssessment | undefined,
-): Pick<
-  Prisma.ResearchSourceCreateManyInput,
-  'sourceClass' | 'credibilityScore' | 'syndicationCluster'
-> {
+): Pick<ResearchSourceCreateInput, 'sourceClass' | 'credibilityScore' | 'syndicationCluster'> {
   return source === undefined
     ? {}
     : {

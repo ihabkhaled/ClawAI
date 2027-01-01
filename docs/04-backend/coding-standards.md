@@ -168,19 +168,20 @@ Repositories are the sole data access layer. They are thin wrappers around Prism
 
 ```typescript
 async findById(id: string): Promise<Entity | null> {
-  return this.prisma.entity.findUnique({ where: { id } });
+  return this.prisma.orm.public.Entity.where({ id }).first();
 }
 
 async findByUserId(userId: string, page: number, limit: number): Promise<PaginatedResult<Entity>> {
-  const [data, total] = await Promise.all([
-    this.prisma.entity.findMany({
-      where: { userId },
-      skip: (page - 1) * limit,
-      take: limit,
-      orderBy: { createdAt: 'desc' },
-    }),
-    this.prisma.entity.count({ where: { userId } }),
+  const query = this.prisma.orm.public.Entity.where({ userId });
+  const [data, counted] = await Promise.all([
+    query
+      .orderBy((entity) => entity.createdAt.desc())
+      .offset((page - 1) * limit)
+      .limit(limit)
+      .all(),
+    query.aggregate((agg) => ({ total: agg.count() })),
   ]);
+  const { total } = counted;
   return { data, meta: { total, page, limit, totalPages: Math.ceil(total / limit) } };
 }
 ```

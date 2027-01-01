@@ -1,15 +1,18 @@
+import { or } from '@prisma/orm-postgres/orm-client';
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 
 import { ResearchRunStatus } from '../../../common/enums/research-run-status.enum';
 import { toInputJson } from '../../../common/utilities/prisma-json.utility';
 import { withoutNul, withoutNulDeep } from '../../../common/utilities/without-nul.utility';
 import {
-  Prisma,
   ResearchCostStatus,
   type ResearchJob,
   type ResearchJobSource,
   ResearchJobStatus,
 } from '../../../generated/prisma';
+import type { PrismaSession } from '../../../generated/prisma/client';
+import { byFetched } from '../utilities/deep-job-source-order.utility';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { runLedgerKey } from '../../governance/utilities/spend-cost.utility';
 import {
@@ -39,68 +42,61 @@ export class ResearchJobEvidenceRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async addCost(id: string, costMicroUsd: number): Promise<void> {
-    await this.prisma.researchJob.updateMany({
-      where: { id },
-      data: { costMicroUsd: { increment: BigInt(costMicroUsd) } },
-    });
+    await this.prisma.orm.public.ResearchJob.where({ id }).updateAndCount((job, { fns }) => ({
+      costMicroUsd: fns.add(job.costMicroUsd, BigInt(costMicroUsd)),
+    }));
   }
 
   /** The plan, the queue it fed and the job's language columns, in one fenced write. Null when the lease is lost. */
   async savePlan(input: DeepPlanSave): Promise<ResearchJob | null> {
-    const fenced = await this.prisma.researchJob.updateMany({
-      where: { id: input.jobId, leaseToken: input.leaseToken, status: ResearchJobStatus.RUNNING },
-      data: {
-        researchPlan: toInputJson(withoutNulDeep(input.document)),
-        stage: input.stage,
-        ...(input.planState === undefined ? {} : { planState: toInputJson(input.planState) }),
-        ...(input.columns ?? {}),
-      },
+    const fenced = await this.prisma.orm.public.ResearchJob.where({
+      id: input.jobId,
+      leaseToken: input.leaseToken,
+      status: ResearchJobStatus.RUNNING,
+    }).updateAndCount({
+      researchPlan: toInputJson(withoutNulDeep(input.document)),
+      stage: input.stage,
+      ...(input.planState === undefined ? {} : { planState: toInputJson(input.planState) }),
+      ...(input.columns ?? {}),
     });
-    return fenced.count === 1
-      ? this.prisma.researchJob.findUnique({ where: { id: input.jobId } })
+    return fenced === 1
+      ? this.prisma.orm.public.ResearchJob.where({ id: input.jobId }).first()
       : null;
   }
 
   async saveStage(jobId: string, leaseToken: string, stage: string): Promise<boolean> {
-    const fenced = await this.prisma.researchJob.updateMany({
-      where: { id: jobId, leaseToken, status: ResearchJobStatus.RUNNING },
-      data: { stage },
-    });
-    return fenced.count === 1;
+    const fenced = await this.prisma.orm.public.ResearchJob.where({
+      id: jobId,
+      leaseToken,
+      status: ResearchJobStatus.RUNNING,
+    }).updateAndCount({ stage });
+    return fenced === 1;
   }
 
   /** Bookkeeping of a job that is no longer run by a worker (publish attempts). */
   async savePlanDocument(id: string, document: DeepResearchPlanDocument): Promise<void> {
-    await this.prisma.researchJob.updateMany({
-      // Personal text: never written back onto a job that was removed, or that no longer waits for its report.
-      where: { id, deletedAt: null, status: ResearchJobStatus.WRITING },
-      data: { researchPlan: toInputJson(withoutNulDeep(document)) },
-    });
+    await this.prisma.orm.public.ResearchJob.where({
+      id,
+      deletedAt: null,
+      status: ResearchJobStatus.WRITING,
+    }).updateAndCount({ researchPlan: toInputJson(withoutNulDeep(document)) });
   }
 
   /** Pages read and not yet tried for a note, best first. Their text is untrusted. */
   async pagesWithoutNote(jobId: string, take: number): Promise<DeepNotePage[]> {
-    return this.prisma.researchJobSource.findMany({
-      where: { jobId, fetched: true, note: null },
-      select: {
-        id: true,
-        url: true,
-        host: true,
-        title: true,
-        snippet: true,
-        score: true,
-        language: true,
-      },
-      orderBy: [{ score: 'desc' }, { id: 'asc' }],
-      take,
-    });
+    return this.prisma.orm.public.ResearchJobSource.where({ jobId, fetched: true, note: null })
+      .select('id', 'url', 'host', 'title', 'snippet', 'score', 'language')
+      .orderBy([(source) => source.score.desc(), (source) => source.id.asc()])
+      .limit(take)
+      .all();
   }
 
   /** How many pages already have a note or were kept without one. */
   async countTried(jobId: string): Promise<number> {
-    return this.prisma.researchJobSource.count({
-      where: { jobId, fetched: true, note: { not: null } },
-    });
+    return this.prisma.orm.public.ResearchJobSource.where({ jobId, fetched: true })
+      .where((source) => source.note.isNotNull())
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 
   /** What the job's pages say, one string per page read: its note, or its title and the start of its text. */
@@ -108,11 +104,10 @@ export class ResearchJobEvidenceRepository {
     jobId: string,
     snippetChars: number,
   ): Promise<Array<{ host: string; text: string }>> {
-    const rows = await this.prisma.researchJobSource.findMany({
-      where: { jobId, fetched: true },
-      select: { host: true, note: true, title: true, snippet: true },
-      take: DEEP_EVIDENCE_TEXT_ROWS,
-    });
+    const rows = await this.prisma.orm.public.ResearchJobSource.where({ jobId, fetched: true })
+      .select('host', 'note', 'title', 'snippet')
+      .limit(DEEP_EVIDENCE_TEXT_ROWS)
+      .all();
     return rows.map((row) => ({
       host: row.host,
       text:
@@ -131,25 +126,32 @@ export class ResearchJobEvidenceRepository {
     leaseToken: string,
     results: readonly DeepNoteResult[],
   ): Promise<number | null> {
-    return this.prisma.$transaction(async (tx) => {
-      const held = await tx.researchJob.count({
-        where: { id: jobId, leaseToken, status: ResearchJobStatus.RUNNING },
-      });
+    return this.prisma.transaction(async (tx) => {
+      const held = (
+        await tx.orm.public.ResearchJob.where({
+          id: jobId,
+          leaseToken,
+          status: ResearchJobStatus.RUNNING,
+        }).aggregate((agg) => ({ total: agg.count() }))
+      ).total;
       if (held !== 1) {
         return null;
       }
       for (const result of results) {
-        await tx.researchJobSource.updateMany({
-          where: { id: result.id, jobId, note: null },
-          data: { note: withoutNul(result.note) },
-        });
+        await tx.orm.public.ResearchJobSource.where({
+          id: result.id,
+          jobId,
+          note: null,
+        }).updateAndCount({ note: withoutNul(result.note) });
       }
       const written = results.filter((result) => result.note !== '').length;
       if (written > 0) {
-        await tx.researchJob.update({
-          where: { id: jobId },
-          data: { notesWritten: { increment: written } },
-        });
+        requireRow(
+          await tx.orm.public.ResearchJob.where({ id: jobId }).updateFirst((job, { fns }) => ({
+            notesWritten: fns.add(job.notesWritten, written),
+          })),
+          'ResearchJob',
+        );
       }
       return written;
     }, TX_OPTIONS);
@@ -157,10 +159,9 @@ export class ResearchJobEvidenceRepository {
 
   /** Every source of the job, notes first, then read pages, then the best hits (the order citation numbers follow). */
   async sourcesForEvidence(jobId: string): Promise<ResearchJobSource[]> {
-    return this.prisma.researchJobSource.findMany({
-      where: { jobId },
-      orderBy: [{ fetched: 'desc' }, { score: 'desc' }, { id: 'asc' }],
-    });
+    return this.prisma.orm.public.ResearchJobSource.where({ jobId })
+      .orderBy([byFetched, (source) => source.score.desc(), (source) => source.id.asc()])
+      .all();
   }
 
   /**
@@ -168,14 +169,13 @@ export class ResearchJobEvidenceRepository {
    * its bundle and the cost row finished. One transaction fenced by the lease; false when the lease is lost.
    */
   async handOver(input: DeepHandOver): Promise<boolean> {
-    return this.prisma.$transaction(async (tx) => {
-      const fenced = await tx.researchJob.updateMany({
-        where: {
-          id: input.job.id,
-          leaseToken: input.leaseToken,
-          status: { in: [ResearchJobStatus.QUEUED, ResearchJobStatus.RUNNING] },
-        },
-        data: {
+    return this.prisma.transaction(async (tx) => {
+      const fenced = await tx.orm.public.ResearchJob.where({
+        id: input.job.id,
+        leaseToken: input.leaseToken,
+      })
+        .where((job) => job.status.in([ResearchJobStatus.QUEUED, ResearchJobStatus.RUNNING]))
+        .updateAndCount({
           status: ResearchJobStatus.WRITING,
           stage: 'WRITING',
           stopReason: input.stopReason,
@@ -184,19 +184,16 @@ export class ResearchJobEvidenceRepository {
           leaseToken: null,
           leaseUntil: null,
           reservedMicroUsd: 0n,
-        },
-      });
-      if (fenced.count !== 1) {
+        });
+      if (fenced !== 1) {
         return false;
       }
-      await tx.researchJobSource.updateMany({
-        where: { jobId: input.job.id },
-        data: { citationIndex: null },
+      await tx.orm.public.ResearchJobSource.where({ jobId: input.job.id }).updateAndCount({
+        citationIndex: null,
       });
       for (const [id, index] of input.numbers) {
-        await tx.researchJobSource.updateMany({
-          where: { id, jobId: input.job.id },
-          data: { citationIndex: index },
+        await tx.orm.public.ResearchJobSource.where({ id, jobId: input.job.id }).updateAndCount({
+          citationIndex: index,
         });
       }
       await this.closeRun(tx, input);
@@ -206,36 +203,47 @@ export class ResearchJobEvidenceRepository {
 
   /** Jobs that wait for a report and whose price rule this image runs, the longest-waiting first. */
   async listWriting(take: number): Promise<ResearchJob[]> {
-    return this.prisma.researchJob.findMany({
-      where: { status: ResearchJobStatus.WRITING, deletedAt: null, AND: [knownPricePolicy()] },
-      orderBy: { reportRequestedAt: 'asc' },
-      take,
-    });
+    return this.prisma.orm.public.ResearchJob.where({
+      status: ResearchJobStatus.WRITING,
+      deletedAt: null,
+    })
+      .where(knownPricePolicy())
+      .orderBy((job) => job.reportRequestedAt.asc())
+      .limit(take)
+      .all();
   }
 
   /** Enabled catalogue outlets of these countries, for the planner's site searches. */
   async catalogRows(countries: readonly string[]): Promise<DeepCatalogRow[]> {
-    return this.prisma.researchCatalogSource.findMany({
-      where: { enabled: true, countries: { hasSome: [...countries] } },
-      select: {
-        domain: true,
-        countries: true,
-        ownershipLabel: true,
-        feedUrl: true,
-        lastVerdict: true,
-        successCount: true,
-        failureCount: true,
-      },
-      take: DEEP_PLAN_CATALOG_CANDIDATES,
-    });
+    return countries.length === 0
+      ? []
+      : this.prisma.orm.public.ResearchCatalogSource.where({ enabled: true })
+          .where((source, { fns }) =>
+            or(
+              ...countries.map((country) =>
+                fns.raw`${source.countries} @> ARRAY[${country}]::text[]`.returns('pg/bool@1'),
+              ),
+            ),
+          )
+          .select(
+            'domain',
+            'countries',
+            'ownershipLabel',
+            'feedUrl',
+            'lastVerdict',
+            'successCount',
+            'failureCount',
+          )
+          .limit(DEEP_PLAN_CATALOG_CANDIDATES)
+          .all();
   }
 
   /** The numbers the evidence gave out, for removing a citation of a source that does not exist. */
   async citationNumbers(jobId: string): Promise<number[]> {
-    const rows = await this.prisma.researchJobSource.findMany({
-      where: { jobId, citationIndex: { not: null } },
-      select: { citationIndex: true },
-    });
+    const rows = await this.prisma.orm.public.ResearchJobSource.where({ jobId })
+      .where((source) => source.citationIndex.isNotNull())
+      .select('citationIndex')
+      .all();
     return rows.flatMap((row) => (row.citationIndex === null ? [] : [row.citationIndex]));
   }
 
@@ -255,37 +263,32 @@ export class ResearchJobEvidenceRepository {
       reportModel: input.model,
       reportWordCount: input.wordCount,
     };
-    const writing = await this.prisma.researchJob.updateMany({
-      where: {
-        id: input.id,
-        status: ResearchJobStatus.WRITING,
-        reportMarkdown: null,
-        deletedAt: null,
-        AND: [knownPricePolicy()],
-      },
-      data: { ...data, finishedAt: input.now, leaseToken: null, leaseUntil: null },
-    });
-    if (writing.count === 1) {
+    const writing = await this.prisma.orm.public.ResearchJob.where({
+      id: input.id,
+      status: ResearchJobStatus.WRITING,
+      reportMarkdown: null,
+      deletedAt: null,
+    })
+      .where(knownPricePolicy())
+      .updateAndCount({ ...data, finishedAt: input.now, leaseToken: null, leaseUntil: null });
+    if (writing === 1) {
       return DeepReportSaveResult.APPLIED;
     }
-    const late = await this.prisma.researchJob.updateMany({
-      where: {
-        id: input.id,
-        status: ResearchJobStatus.COMPLETED_PARTIAL,
-        reportMarkdown: null,
-        // Removed since the caller looked: its text must not come back.
-        deletedAt: null,
-        AND: [knownPricePolicy()],
-      },
-      data,
-    });
-    if (late.count === 1) {
+    const late = await this.prisma.orm.public.ResearchJob.where({
+      id: input.id,
+      status: ResearchJobStatus.COMPLETED_PARTIAL,
+      reportMarkdown: null,
+      // Removed since the caller looked: its text must not come back.
+      deletedAt: null,
+    })
+      .where(knownPricePolicy())
+      .updateAndCount(data);
+    if (late === 1) {
       return DeepReportSaveResult.LATE;
     }
-    const job = await this.prisma.researchJob.findUnique({
-      where: { id: input.id },
-      select: { reportMarkdown: true },
-    });
+    const job = await this.prisma.orm.public.ResearchJob.where({ id: input.id })
+      .select('reportMarkdown')
+      .first();
     return job?.reportMarkdown === null || job === null
       ? DeepReportSaveResult.WRONG_STATE
       : DeepReportSaveResult.DUPLICATE;
@@ -293,49 +296,43 @@ export class ResearchJobEvidenceRepository {
 
   /** The report did not come: the job ends partial, keeping its organised source list and notes. */
   async endWithoutReport(id: string, stopReason: string, now: Date): Promise<boolean> {
-    const ended = await this.prisma.researchJob.updateMany({
-      where: {
-        id,
-        status: ResearchJobStatus.WRITING,
-        reportMarkdown: null,
-        AND: [knownPricePolicy()],
-      },
-      data: {
+    const ended = await this.prisma.orm.public.ResearchJob.where({
+      id,
+      status: ResearchJobStatus.WRITING,
+      reportMarkdown: null,
+    })
+      .where(knownPricePolicy())
+      .updateAndCount({
         status: ResearchJobStatus.COMPLETED_PARTIAL,
         stage: 'DONE',
         stopReason,
         finishedAt: now,
-      },
-    });
-    return ended.count === 1;
+      });
+    return ended === 1;
   }
 
-  private async closeRun(tx: Prisma.TransactionClient, input: DeepHandOver): Promise<void> {
+  private async closeRun(tx: PrismaSession, input: DeepHandOver): Promise<void> {
     // Read under the job's row lock: a call booked since the worker read its copy is in here, later ones add to it.
-    const { costMicroUsd } = await tx.researchJob.findUniqueOrThrow({
-      where: { id: input.job.id },
-      select: { costMicroUsd: true },
+    const { costMicroUsd } = requireRow(
+      await tx.orm.public.ResearchJob.where({ id: input.job.id }).select('costMicroUsd').first(),
+      'ResearchJob',
+    );
+    await tx.orm.public.ResearchRun.where({ id: input.job.runId }).updateAndCount({
+      status: ResearchRunStatus.COMPLETED,
+      completedAt: input.now,
+      errorMessage: null,
+      bundle: toInputJson(withoutNulDeep(input.bundle)),
     });
-    await tx.researchRun.updateMany({
-      where: { id: input.job.runId },
-      data: {
-        status: ResearchRunStatus.COMPLETED,
-        completedAt: input.now,
-        errorMessage: null,
-        bundle: toInputJson(withoutNulDeep(input.bundle)),
-      },
-    });
-    await tx.researchCostEntry.updateMany({
-      where: { ledgerKey: runLedgerKey(input.job.runId) },
-      data: {
-        status: ResearchCostStatus.COMPLETED,
-        searchCalls: input.job.searchCalls,
-        platformCalls: input.job.platformCalls,
-        pageFetches: input.job.pageFetches,
-        costMicroUsd,
-        heldMicroUsd: 0n,
-        completedAt: input.now,
-      },
+    await tx.orm.public.ResearchCostEntry.where({
+      ledgerKey: runLedgerKey(input.job.runId),
+    }).updateAndCount({
+      status: ResearchCostStatus.COMPLETED,
+      searchCalls: input.job.searchCalls,
+      platformCalls: input.job.platformCalls,
+      pageFetches: input.job.pageFetches,
+      costMicroUsd,
+      heldMicroUsd: 0n,
+      completedAt: input.now,
     });
   }
 }

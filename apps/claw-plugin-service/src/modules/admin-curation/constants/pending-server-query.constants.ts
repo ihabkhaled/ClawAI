@@ -1,21 +1,17 @@
-export const QUEUE_SELECT = {
-  id: true,
-  slug: true,
-  name: true,
-  ownerUserId: true,
-  url: true,
-  urlHost: true,
-  authKind: true,
-  status: true,
-  serverInfo: true,
-  toolsHash: true,
-  createdAt: true,
-  decidedBy: true,
-  decidedAt: true,
-  decisionReason: true,
-  credential: { select: { id: true } },
-  tools: {
-    select: { name: true, description: true, riskLevel: true },
-    orderBy: { localName: 'asc' },
-  },
-} as const;
+/** The server columns of the admin queue. The credential is read for its id only, never its secret. */
+export const QUEUE_COLUMNS = [
+  'id',
+  'slug',
+  'name',
+  'ownerUserId',
+  'url',
+  'urlHost',
+  'authKind',
+  'status',
+  'serverInfo',
+  'toolsHash',
+  'createdAt',
+  'decidedBy',
+  'decidedAt',
+  'decisionReason',
+] as const;

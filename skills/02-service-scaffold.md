@@ -29,7 +29,10 @@ Then update:
 
 - `package.json`: name, description
 - `src/app/config/app.config.ts`: service-specific env vars
-- `prisma/schema.prisma`: clear models, update `provider` and env var name
+- `prisma/contract.prisma`: clear models and enums; delete `prisma/migrations/app` and `snapshots`
+- `prisma.config.ts`: the `<NAME>_DATABASE_URL` name; `prisma/adoption.json`: `{ "prisma7Migrations": [] }`
+- Delete the copied `deprecated-prisma7-migrations/`: a new service has none, and it is never copied
+  ([rule 52](../rules/52-every-schema-ships-a-migration.md))
 - All import paths: rename occurrences of old service name
 
 ---
@@ -166,11 +169,7 @@ location /api/v1/<name>/ {
 ```yaml
 # .github/workflows/ci.yml
 
-# In Prisma generate step:
-- name: Generate <name> Prisma client
-  run: cd apps/claw-<name>-service && npx prisma generate
-
-# In test env vars:
+# Client generation follows from the workspace script `prisma:generate`; only add the test env vars:
 env:
   <NAME>_DATABASE_URL: postgresql://test:test@localhost:5432/test_<name>
 ```
@@ -212,7 +211,7 @@ apps/claw-frontend/src/lib/i18n/locales/{en,ar,de,es,fr,hi,it,pt,ru}.ts
 cd apps/claw-<name>-service && npm run build
 
 # 2. Run Prisma migration
-cd apps/claw-<name>-service && npx prisma migrate dev --name init
+cd apps/claw-<name>-service && npm run migrate:dev -- --name baseline
 
 # 3. Start the service
 ./scripts/claw.sh service:rebuild claw-<name>-service

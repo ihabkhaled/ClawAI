@@ -10,7 +10,8 @@ import {
 } from '@nestjs/common';
 import { Public } from '../../../app/decorators/public.decorator';
 import { ServiceTokenGuard } from '../../../app/guards/service-token.guard';
-import { type MemoryRecord, MemoryType } from '../../../generated/prisma';
+import { MemoryType } from '../../../generated/prisma';
+import type { MemoryRecord } from '../../../infrastructure/database/prisma/visible-columns.types';
 import { MemoryRepository } from '../repositories/memory.repository';
 import { MemoryService } from '../services/memory.service';
 import type { UpsertAutomationPreferenceBody } from '../types/automation-preference.types';

@@ -1,3 +1,5 @@
+import { and } from '@prisma/orm-postgres/orm-client';
+import { param } from '@prisma/orm-postgres/runtime';
 import { Injectable, Logger } from '@nestjs/common';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
@@ -6,6 +8,7 @@ import { FREE_ALLOWANCE_LEDGER_REASON_USED_UNCOUNTED } from '../constants/credit
 import { type CreditLedgerPageQuery, type CreditMonthConsumptionRow } from '../types/credit.types';
 import { type CreditHoldRow, type CreditSpendRow } from '../types/credit-debit-lookup.types';
 import { type CreditRefundableRow } from '../types/credit-job-refund.types';
+import { escapeLikePattern } from '../../../common/utilities/like-pattern.utility';
 
 /**
  * Read access to the append-only ledger.
@@ -32,12 +35,19 @@ export class CreditLedgerRepository {
    */
   async findPage(query: CreditLedgerPageQuery): Promise<CreditLedgerEntry[]> {
     this.logger.debug(`findPage: user=${query.userId} limit=${query.limit}`);
-    return this.prisma.creditLedgerEntry.findMany({
-      where: { userId: query.userId },
-      orderBy: [{ occurredAt: 'desc' }, { id: 'desc' }],
-      take: query.limit + 1,
-      ...(query.cursor === null ? {} : { cursor: { id: query.cursor }, skip: 1 }),
-    });
+    const page = this.prisma.orm.public.CreditLedgerEntry.where({ userId: query.userId })
+      .orderBy([(entry) => entry.occurredAt.desc(), (entry) => entry.id.desc()])
+      .limit(query.limit + 1);
+    if (query.cursor === null) {
+      return page.all();
+    }
+    // The keyset is (occurredAt, id), so the cursor row's time is read first; it is left out of the page.
+    const after = await this.prisma.orm.public.CreditLedgerEntry.where({ id: query.cursor })
+      .select('occurredAt')
+      .first();
+    return after === null
+      ? []
+      : page.cursor({ occurredAt: after.occurredAt, id: query.cursor }).all();
   }
 
   /**
@@ -52,10 +62,12 @@ export class CreditLedgerRepository {
     reservationId: string,
   ): Promise<{ surface: string | null; workflow: string | null } | null> {
     this.logger.debug(`findReservationAttribution: reservation=${reservationId}`);
-    return this.prisma.creditLedgerEntry.findFirst({
-      where: { reservationId, kind: CreditLedgerKind.RESERVATION },
-      select: { surface: true, workflow: true },
-    });
+    return this.prisma.orm.public.CreditLedgerEntry.where({
+      reservationId,
+      kind: CreditLedgerKind.RESERVATION,
+    })
+      .select('surface', 'workflow')
+      .first();
   }
 
   /**
@@ -65,14 +77,13 @@ export class CreditLedgerRepository {
    */
   async findFreeAllowanceCountsSlot(reservationId: string): Promise<boolean> {
     this.logger.debug(`findFreeAllowanceCountsSlot: reservation=${reservationId}`);
-    const row = await this.prisma.creditLedgerEntry.findFirst({
-      where: {
-        reservationId,
-        kind: CreditLedgerKind.FREE_ALLOWANCE,
-        reason: FREE_ALLOWANCE_LEDGER_REASON_USED_UNCOUNTED,
-      },
-      select: { id: true },
-    });
+    const row = await this.prisma.orm.public.CreditLedgerEntry.where({
+      reservationId,
+      kind: CreditLedgerKind.FREE_ALLOWANCE,
+      reason: FREE_ALLOWANCE_LEDGER_REASON_USED_UNCOUNTED,
+    })
+      .select('id')
+      .first();
     return row === null;
   }
 
@@ -95,7 +106,8 @@ export class CreditLedgerRepository {
     from: Date;
   }): Promise<CreditMonthConsumptionRow[]> {
     this.logger.debug(`aggregateMonthlyConsumption: user=${params.userId}`);
-    return this.prisma.$queryRaw<CreditMonthConsumptionRow[]>`
+    return this.prisma.query(
+      this.prisma.raw.sql`
       SELECT
         to_char(occurred_at, 'YYYY-MM') AS "monthKey",
         (-COALESCE(SUM(amount_micro_usd), 0))::bigint AS "consumedMicroUsd",
@@ -103,23 +115,30 @@ export class CreditLedgerRepository {
       FROM credit_ledger_entries
       WHERE user_id = ${params.userId}
         AND kind = 'CONSUMPTION'::"CreditLedgerKind"
-        AND occurred_at >= ${params.from}
+        AND occurred_at >= ${param(params.from, { codecId: 'pg/timestamp-date@1' })}
       GROUP BY 1
       ORDER BY 1 DESC
-    `;
+    `
+        .returnsRow({
+          monthKey: 'pg/text@1',
+          consumedMicroUsd: 'pg/int8@1',
+          entryCount: 'pg/int8@1',
+        })
+        .build(),
+    );
   }
 
   /** The request ids of every hold this user took under ids that begin with a prefix (a file try's calls). */
   async findHoldRequestIdsByPrefix(userId: string, prefix: string, since: Date): Promise<string[]> {
-    const rows = await this.prisma.creditLedgerEntry.findMany({
-      where: {
-        userId,
-        occurredAt: { gte: since },
-        kind: CreditLedgerKind.RESERVATION,
-        requestId: { startsWith: prefix },
-      },
-      select: { requestId: true },
-    });
+    const rows = await this.prisma.orm.public.CreditLedgerEntry.where({
+      userId,
+      kind: CreditLedgerKind.RESERVATION,
+    })
+      .where((entry) =>
+        and(entry.occurredAt.gte(since), entry.requestId.like(`${escapeLikePattern(prefix)}%`)),
+      )
+      .select('requestId')
+      .all();
     return [...new Set(rows.flatMap((row) => (row.requestId === null ? [] : [row.requestId])))];
   }
 
@@ -129,15 +148,13 @@ export class CreditLedgerRepository {
     requestIds: readonly string[],
     since: Date,
   ): Promise<CreditHoldRow[]> {
-    return this.prisma.creditLedgerEntry.findMany({
-      where: {
-        userId,
-        occurredAt: { gte: since },
-        kind: CreditLedgerKind.RESERVATION,
-        requestId: { in: [...requestIds] },
-      },
-      select: { requestId: true, reservationId: true },
-    });
+    return this.prisma.orm.public.CreditLedgerEntry.where({
+      userId,
+      kind: CreditLedgerKind.RESERVATION,
+    })
+      .where((entry) => and(entry.occurredAt.gte(since), entry.requestId.in([...requestIds])))
+      .select('requestId', 'reservationId')
+      .all();
   }
 
   /** What was settled under those holds: the spend, and a refund of it. */
@@ -146,21 +163,20 @@ export class CreditLedgerRepository {
     reservationIds: readonly string[],
     since: Date,
   ): Promise<CreditSpendRow[]> {
-    return this.prisma.creditLedgerEntry.findMany({
-      where: {
-        userId,
-        occurredAt: { gte: since },
-        kind: {
-          in: [
+    return this.prisma.orm.public.CreditLedgerEntry.where({ userId })
+      .where((entry) =>
+        and(
+          entry.occurredAt.gte(since),
+          entry.kind.in([
             CreditLedgerKind.CONSUMPTION,
             CreditLedgerKind.PROVIDER_FAILURE_REFUND,
             CreditLedgerKind.BUDGET_REFUND,
-          ],
-        },
-        reservationId: { in: [...reservationIds] },
-      },
-      select: { reservationId: true, amountMicroUsd: true },
-    });
+          ]),
+          entry.reservationId.in([...reservationIds]),
+        ),
+      )
+      .select('reservationId', 'amountMicroUsd')
+      .all();
   }
 
   /** Every row of those holds: what is still open, what was spent and what was already returned. */
@@ -169,23 +185,24 @@ export class CreditLedgerRepository {
     reservationIds: readonly string[],
     since: Date,
   ): Promise<CreditRefundableRow[]> {
-    return this.prisma.creditLedgerEntry.findMany({
-      where: { userId, occurredAt: { gte: since }, reservationId: { in: [...reservationIds] } },
-      select: {
-        reservationId: true,
-        kind: true,
-        grantDeltaMicroUsd: true,
-        purchasedDeltaMicroUsd: true,
-        sourceEventId: true,
-      },
-    });
+    return this.prisma.orm.public.CreditLedgerEntry.where({ userId })
+      .where((entry) =>
+        and(entry.occurredAt.gte(since), entry.reservationId.in([...reservationIds])),
+      )
+      .select(
+        'reservationId',
+        'kind',
+        'grantDeltaMicroUsd',
+        'purchasedDeltaMicroUsd',
+        'sourceEventId',
+      )
+      .all();
   }
 
   async findByReservationId(reservationId: string): Promise<CreditLedgerEntry[]> {
     this.logger.debug(`findByReservationId: reservation=${reservationId}`);
-    return this.prisma.creditLedgerEntry.findMany({
-      where: { reservationId },
-      orderBy: { occurredAt: 'asc' },
-    });
+    return this.prisma.orm.public.CreditLedgerEntry.where({ reservationId })
+      .orderBy((entry) => entry.occurredAt.asc())
+      .all();
   }
 }

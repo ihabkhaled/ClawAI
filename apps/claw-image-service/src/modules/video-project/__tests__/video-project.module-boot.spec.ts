@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 import { ENTITLEMENTS_ADAPTER, PaygMeter } from '@claw/shared-entitlements';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
 
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { RedisService } from '../../../infrastructure/redis/redis.service';
 import { VIDEO_MONEY_PORT, VIDEO_PICTURE_PORT } from '../constants/video-project-runtime.constants';
@@ -15,7 +16,7 @@ import { VideoProjectModule } from '../video-project.module';
 @Global()
 @Module({
   providers: [
-    { provide: PrismaService, useValue: {} },
+    { provide: PrismaService, useValue: prismaDouble({}) },
     { provide: RedisService, useValue: {} },
     { provide: RabbitMQService, useValue: {} },
     { provide: PaygMeter, useValue: {} },

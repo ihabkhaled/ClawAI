@@ -6,6 +6,7 @@ import { Test } from '@nestjs/testing';
 import { RolesGuard } from '@claw/shared-auth';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
 import { CachedSettingsReader } from '@claw/shared-settings';
+import { InMemorySettingsDatabase } from '@claw/shared-settings-nest/testing';
 import { UserRole } from '@claw/shared-types';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
@@ -13,9 +14,8 @@ import { IncidentMetricsService } from '../../metrics/services/incident-metrics.
 import { TUNABLE_SETTINGS_ROUTE_PREFIX } from '../constants/tunable-settings.constants';
 import { incidentSettingsRegistry } from '../settings/incident.settings';
 import { TunableSettingsModule } from '../tunable-settings.module';
-import { InMemorySettingsPrisma } from './support/in-memory-settings-prisma.helper';
 
-const prisma = new InMemorySettingsPrisma();
+const prisma = new InMemorySettingsDatabase();
 
 @Global()
 @Module({

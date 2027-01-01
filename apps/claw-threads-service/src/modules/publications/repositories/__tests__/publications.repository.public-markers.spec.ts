@@ -1,4 +1,5 @@
 import { PublicationsRepository } from '../publications.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('PublicationsRepository.findPublic source markers (ADR-183)', () => {
   it('numbers known markers, drops unknown ones and never exposes an evidence id', async () => {
@@ -26,7 +27,7 @@ describe('PublicationsRepository.findPublic source markers (ADR-183)', () => {
         ],
       }),
     };
-    const repository = new PublicationsRepository({ threadPublication } as never);
+    const repository = new PublicationsRepository(prismaDouble({ threadPublication }));
 
     const publication = await repository.findPublic('opaque-slug');
 
@@ -60,7 +61,7 @@ describe('PublicationsRepository.findPublic source markers (ADR-183)', () => {
         ],
       }),
     };
-    const repository = new PublicationsRepository({ threadPublication } as never);
+    const repository = new PublicationsRepository(prismaDouble({ threadPublication }));
     const publication = await repository.findPublic('legacy');
     expect(publication?.title).toBe('Soil health');
     expect(publication?.content.markdown).toBe('# Soil health\n\nFact [1] and end.');

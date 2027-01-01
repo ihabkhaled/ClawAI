@@ -36,7 +36,9 @@ export class HealthService {
 
   private async checkDatabase(): Promise<string> {
     try {
-      await this.prisma.$queryRaw`SELECT 1`;
+      await this.prisma.query(
+        this.prisma.raw.sql`SELECT 1 AS "ok"`.returnsRow({ ok: 'pg/int4@1' }).build(),
+      );
       return HEALTH_STATUS_OK;
     } catch (error) {
       this.logger.error(

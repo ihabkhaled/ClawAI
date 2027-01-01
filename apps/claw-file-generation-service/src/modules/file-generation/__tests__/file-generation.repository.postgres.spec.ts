@@ -2,16 +2,15 @@
 // FILE_GENERATION_PG_URL names a THROWAWAY database with every migration of this service applied (never prod or dev).
 import { randomUUID } from 'node:crypto';
 
-import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { PrismaClient } from '../../../generated/prisma';
+import { createPrismaDatabase, type PrismaDatabase } from '../../../generated/prisma/client';
 import { FileGenerationRepository } from '../repositories/file-generation.repository';
 
-const URL = process.env['FILE_GENERATION_PG_URL'];
+const URL = process.env['FILE_GENERATION_PG_URL'] ?? process.env['CLAW_SPEC_DATABASE_URL'];
 
 describe.skipIf(URL === undefined)('reservations of a job on a real PostgreSQL', () => {
-  let prisma: PrismaClient;
+  let prisma: PrismaDatabase;
   let repository: FileGenerationRepository;
 
   const newJob = async (userId: string, events: object[] = []) =>
@@ -29,12 +28,12 @@ describe.skipIf(URL === undefined)('reservations of a job on a real PostgreSQL',
     );
 
   beforeAll(() => {
-    prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: URL ?? '' }) });
+    prisma = createPrismaDatabase(URL ?? '');
     repository = new FileGenerationRepository(prisma as never);
   });
 
   afterAll(async () => {
-    await prisma.$disconnect();
+    await prisma.close();
   });
 
   it('finds a job by its reservation, for its owner only', async () => {
@@ -81,7 +80,7 @@ describe.skipIf(URL === undefined)('reservations of a job on a real PostgreSQL',
     ]);
     expect(await repository.findUnsettledGenerationIds(1000, 'tokensOpen')).not.toContain(job.id);
 
-    await prisma.fileGeneration.update({ where: { id: job.id }, data: { status: 'FAILED' } });
+    await prisma.orm.public.FileGeneration.where({ id: job.id }).updateFirst({ status: 'FAILED' });
     expect(await repository.findUnsettledGenerationIds(1000, 'tokensOpen')).toContain(job.id);
     expect(await repository.findUnsettledGenerationIds(1000)).not.toContain(job.id);
 

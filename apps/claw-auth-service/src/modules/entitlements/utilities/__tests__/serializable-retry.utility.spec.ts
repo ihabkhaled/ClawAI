@@ -7,21 +7,21 @@ import {
   SerializationRetryExhaustedError,
 } from '../serializable-retry.utility';
 
-const conflict = (): Error & { code: string } =>
-  Object.assign(new Error('conflict'), { code: 'P2034' });
+const conflict = (): Error & { sqlState: string } =>
+  Object.assign(new Error('conflict'), { sqlState: '40001' });
 
 describe('isRetryableTransactionError', () => {
-  it('accepts a Prisma serialization failure', () => {
+  it('accepts a PostgreSQL serialization failure', () => {
     expect(isRetryableTransactionError(conflict())).toBe(true);
   });
 
   it('rejects other codes unless the caller names them', () => {
-    const unique = Object.assign(new Error('unique'), { code: 'P2002' });
+    const unique = Object.assign(new Error('unique'), { sqlState: '23505' });
     expect(isRetryableTransactionError(unique)).toBe(false);
-    expect(isRetryableTransactionError(unique, ['P2002'])).toBe(true);
+    expect(isRetryableTransactionError(unique, ['23505'])).toBe(true);
   });
 
-  it.each([null, undefined, 'P2034', 42, new Error('plain'), { code: 5 }])(
+  it.each([null, undefined, '40001', 42, new Error('plain'), { sqlState: 5 }])(
     'rejects %j',
     (value) => {
       expect(isRetryableTransactionError(value)).toBe(false);
@@ -104,10 +104,10 @@ describe('retryOnSerializationFailure', () => {
   });
 
   it('retries the extra codes the caller allows', async () => {
-    const unique = Object.assign(new Error('unique'), { code: 'P2002' });
+    const unique = Object.assign(new Error('unique'), { sqlState: '23505' });
     const work = vi.fn().mockRejectedValueOnce(unique).mockResolvedValue('ok');
     await expect(
-      retryOnSerializationFailure(work, { ...instant, extraCodes: ['P2002'] }),
+      retryOnSerializationFailure(work, { ...instant, extraCodes: ['23505'] }),
     ).resolves.toBe('ok');
   });
 });

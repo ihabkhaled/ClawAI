@@ -5,10 +5,20 @@ import {
   type LatencyClass,
   type ModalityKind,
   type ModelLifecycle,
-  type Prisma,
   type PrivacyClass,
   type QualityTier,
+  type RouterModelRegistryCreateInput,
 } from '../../../generated/prisma';
+import type { REGISTRY_DECIMAL_FIELDS } from '../constants/router-models.constants';
+
+type RegistryDecimalField = (typeof REGISTRY_DECIMAL_FIELDS)[number];
+
+/** Registry write data as callers hand it over: the Decimal columns as plain numbers. */
+type PlainDecimals<Input> = Omit<Input, RegistryDecimalField> &
+  Partial<Record<RegistryDecimalField, number | null>>;
+
+export type RouterModelRegistryCreate = PlainDecimals<RouterModelRegistryCreateInput>;
+export type RouterModelRegistryUpdate = Partial<RouterModelRegistryCreate>;
 
 export type RouterModelRegistryRecord = {
   id: string;
@@ -22,12 +32,12 @@ export type RouterModelRegistryRecord = {
   isRouterOnly: boolean;
   isExecutionCapable: boolean;
   lifecycle: ModelLifecycle;
-  modalitiesIn: ModalityKind[];
-  modalitiesOut: ModalityKind[];
+  modalitiesIn: readonly ModalityKind[];
+  modalitiesOut: readonly ModalityKind[];
   contextWindowTokens: number | null;
   maxOutputTokens: number | null;
-  domainTags: DomainTag[];
-  notRecommendedFor: DomainTag[];
+  domainTags: readonly DomainTag[];
+  notRecommendedFor: readonly DomainTag[];
   inputCostPer1M: string | null;
   outputCostPer1M: string | null;
   costConfidence: CostConfidence;
@@ -64,12 +74,12 @@ export type RouterModelRegistryRecord = {
   parameterCountBillions: number | null;
   /** Per-token share of a mixture-of-experts model, in billions; null for a dense or unknown model. */
   activeParameterCountBillions: number | null;
-  domainStrengths: string[];
-  roleStrengths: string[];
-  weakDomains: string[];
-  bestFor: string[];
-  avoidFor: string[];
-  languageStrengths: string[];
+  domainStrengths: readonly string[];
+  roleStrengths: readonly string[];
+  weakDomains: readonly string[];
+  bestFor: readonly string[];
+  avoidFor: readonly string[];
+  languageStrengths: readonly string[];
   qualityTierLabel: string | null;
   costClassLabel: string | null;
   costConfidenceLabel: string | null;
@@ -107,8 +117,8 @@ export type FindExecutionCandidatesFilter = {
 export type RouterModelRegistryUpsert = {
   provider: string;
   modelKey: string;
-  create: Prisma.RouterModelRegistryCreateInput;
-  update: Prisma.RouterModelRegistryUpdateInput;
+  create: RouterModelRegistryCreate;
+  update: RouterModelRegistryUpdate;
   /** NEW is inserted with the others, SAME only has its timestamps moved, CHANGED is upserted. */
   state: 'NEW' | 'SAME' | 'CHANGED';
 };

@@ -2,19 +2,24 @@ import { ConnectRequestState } from '../../../../common/enums/connect-request-st
 import { NOW, rowOf, USER } from '../../__tests__/connect-fixtures';
 import { ConnectRequestsRepository } from '../connect-requests.repository';
 
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
+
 function build() {
   const table = {
     findFirst: vi.fn().mockResolvedValue(null),
     findUnique: vi.fn().mockResolvedValue(null),
-    findUniqueOrThrow: vi.fn().mockResolvedValue(rowOf()),
     findMany: vi.fn().mockResolvedValue([]),
-    createMany: vi.fn().mockResolvedValue({ count: 1 }),
+    // The insert makes the row readable by its pending key, as the database would.
+    createMany: vi.fn(async () => {
+      table.findUnique.mockResolvedValue(rowOf());
+      return { count: 1 };
+    }),
     updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     deleteMany: vi.fn().mockResolvedValue({ count: 2 }),
   };
   return {
     table,
-    repository: new ConnectRequestsRepository({ pluginConnectRequest: table } as never),
+    repository: new ConnectRequestsRepository(prismaDouble({ pluginConnectRequest: table })),
   };
 }
 
@@ -34,7 +39,7 @@ describe('ConnectRequestsRepository', () => {
 
     await repository.findOwned('user-2', 'id-1');
 
-    expect(table.findFirst).toHaveBeenCalledWith({ where: { id: 'id-1', userId: 'user-2' } });
+    expect(table.findUnique).toHaveBeenCalledWith({ where: { id: 'id-1', userId: 'user-2' } });
   });
 
   it('opens one request under a unique pending key, and skips the insert when it already exists', async () => {
@@ -42,9 +47,12 @@ describe('ConnectRequestsRepository', () => {
 
     await repository.open(INPUT, NOW);
 
-    const data = table.createMany.mock.calls[0]?.[0];
+    const data = (table.createMany.mock.calls as unknown[][])[0]?.[0] as {
+      skipDuplicates: boolean;
+      data: Array<{ pendingKey: string }>;
+    };
     expect(data.skipDuplicates).toBe(true);
-    expect(data.data[0].pendingKey).toMatch(/^[0-9a-f]{64}$/u);
+    expect(data.data[0]?.pendingKey).toMatch(/^[0-9a-f]{64}$/u);
   });
 
   it('returns the already-open request for a second ask (another lane, a retry)', async () => {

@@ -6,6 +6,7 @@ import { vi } from 'vitest';
 
 import { deepResearchRetentionByPlan } from '../../../src/modules/deep-research-allowance/settings/deep-research-retention.settings';
 
+import { prismaDouble } from '../../../src/infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 const seeder = require('../plan-deep-research-access.seeder.cjs');
 const planCatalog = require('../plan-catalog.seeder.cjs');
 
@@ -40,7 +41,7 @@ function fakePrisma(rows: Row[]) {
     return { count: 1 };
   });
   const findMany = vi.fn(async () => rows.map((entry) => ({ ...entry })));
-  return { plan: { findMany, updateMany } };
+  return prismaDouble({ plan: { findMany, updateMany } });
 }
 
 const facts = (rows: Row[]) =>
@@ -120,8 +121,8 @@ describe('plan-deep-research-access seeder', () => {
 
   it('runs after the catalogue on every boot', () => {
     const seed = readFileSync(join(__dirname, '..', '..', 'seed.cjs'), 'utf8');
-    const catalogue = seed.indexOf('runVersionedSeeder(prisma, planCatalogSeeder)');
-    const access = seed.indexOf('runVersionedSeeder(prisma, planDeepResearchAccessSeeder)');
+    const catalogue = seed.indexOf('runVersionedSeeder(db, planCatalogSeeder)');
+    const access = seed.indexOf('runVersionedSeeder(db, planDeepResearchAccessSeeder)');
 
     expect(catalogue).toBeGreaterThan(-1);
     expect(access).toBeGreaterThan(catalogue);

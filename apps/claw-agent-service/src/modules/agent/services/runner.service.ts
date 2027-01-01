@@ -174,7 +174,7 @@ export class RunnerService {
     if (target === undefined) return null;
     const now = new Date();
     return this.commandRepo.create({
-      session: { connect: { id: target.id } },
+      sessionId: target.id,
       userId: scheduled.userId,
       kind: TerminalCommandKind.PROMPT,
       command: scheduled.command,
@@ -317,7 +317,7 @@ export class RunnerService {
     return this.commands.complete(sessionId, commandId, { ...dto, ...output });
   }
 
-  private async pick(userId: string, labels: string[]): Promise<RunnerRow | undefined> {
+  private async pick(userId: string, labels: readonly string[]): Promise<RunnerRow | undefined> {
     const rows = await this.runners.listConnected(userId, this.freshSince());
     return rows.find((row) => this.hasLabels(row, labels));
   }
@@ -346,7 +346,7 @@ export class RunnerService {
     );
   }
 
-  private hasLabels(row: RunnerRow, required: string[]): boolean {
+  private hasLabels(row: RunnerRow, required: readonly string[]): boolean {
     const labels = new Set(this.metadataOf(row).labels);
     return required.every((label) => labels.has(label));
   }
@@ -361,13 +361,14 @@ export class RunnerService {
         approvalPolicy: RunnerApprovalPolicy.ASK,
       };
     }
-    const name = typeof raw['name'] === 'string' ? raw['name'] : row.hostname;
-    const rawLabels = raw['labels'];
+    const record = raw as Record<string, unknown>;
+    const name = typeof record['name'] === 'string' ? record['name'] : row.hostname;
+    const rawLabels = record['labels'];
     const labels = Array.isArray(rawLabels)
       ? rawLabels.filter((label): label is string => typeof label === 'string')
       : [];
     const approvalPolicy =
-      raw['approvalPolicy'] === RunnerApprovalPolicy.AUTO_APPROVE_READ_ONLY
+      record['approvalPolicy'] === RunnerApprovalPolicy.AUTO_APPROVE_READ_ONLY
         ? RunnerApprovalPolicy.AUTO_APPROVE_READ_ONLY
         : RunnerApprovalPolicy.ASK;
     return { kind: RUNNER_METADATA_KIND, name, labels, approvalPolicy };

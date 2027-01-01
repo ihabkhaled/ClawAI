@@ -1,9 +1,13 @@
 import { LiveSessionState } from '../../../../generated/prisma';
 import { LiveBillingRepository } from '../live-billing.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 function setup() {
   const tx = {
-    liveUsageMonth: { updateMany: vi.fn().mockResolvedValue({ count: 1 }), upsert: vi.fn() },
+    liveUsageMonth: {
+      updateMany: vi.fn().mockResolvedValue({ count: 1 }),
+      createMany: vi.fn().mockResolvedValue({ count: 0 }),
+    },
     liveViewerSession: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
     liveUsageCharge: { create: vi.fn() },
   };
@@ -18,15 +22,15 @@ function setup() {
       updateMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
   };
-  return { repository: new LiveBillingRepository(prisma as never), prisma, tx };
+  return { repository: new LiveBillingRepository(prismaDouble(prisma)), prisma, tx };
 }
 
 describe('LiveBillingRepository', () => {
   it('takes free seconds only while used + take stays within the limit', async () => {
     const { repository, tx } = setup();
-    await expect(repository.takeFreeSeconds(tx as never, 'u', '2026-11', 60, 1800)).resolves.toBe(
-      true,
-    );
+    await expect(
+      repository.takeFreeSeconds(prismaDouble(tx), 'u', '2026-11', 60, 1800),
+    ).resolves.toBe(true);
     expect(tx.liveUsageMonth.updateMany).toHaveBeenCalledWith({
       where: { userId: 'u', month: '2026-11', freeSecondsUsed: { lte: 1740 } },
       data: { freeSecondsUsed: { increment: 60 } },
@@ -35,7 +39,7 @@ describe('LiveBillingRepository', () => {
 
   it('advances the session fenced on the block index', async () => {
     const { repository, tx } = setup();
-    await repository.advanceSession(tx as never, {
+    await repository.advanceSession(prismaDouble(tx), {
       sessionId: 's',
       expectedBlockIndex: 3,
       seconds: 60,
@@ -88,6 +92,13 @@ describe('LiveBillingRepository', () => {
       await repository.addPaidSeconds(client, 'u', '2026-11', 60);
     });
     expect(tx.liveUsageCharge.create).toHaveBeenCalledWith({ data: { idempotencyKey: 'k' } });
-    expect(tx.liveUsageMonth.upsert).toHaveBeenCalled();
+    expect(tx.liveUsageMonth.createMany).toHaveBeenCalledWith({
+      data: [{ userId: 'u', month: '2026-11', paidSeconds: 60 }],
+      skipDuplicates: true,
+    });
+    expect(tx.liveUsageMonth.updateMany).toHaveBeenCalledWith({
+      where: { userId: 'u', month: '2026-11' },
+      data: { paidSeconds: { increment: 60 } },
+    });
   });
 });

@@ -1,5 +1,8 @@
 # Service Guide — `claw-agent-service`
 
+> Migrations named here with a 14-digit date are Prisma 7 history, in `apps/claw-agent-service/deprecated-prisma7-migrations/`: reference
+> only, never run, edit or add to it. The schema is `prisma/contract.prisma` ([ADR-360](../13-adr/adr-360-every-service-runs-on-prisma-8.md)).
+
 > Port 4015. PostgreSQL DB `claw_agent`. Owns: `AgentSession`, `TerminalCommand`,
 > `LocalRepo`, `FileWatchEvent`, `Device`, `RefreshToken`, `PairingRequest`,
 > `DeviceCodeRequest`.

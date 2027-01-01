@@ -1,7 +1,7 @@
 import { type Mock, vi } from 'vitest';
 
 import { PERMISSIONS_KEY } from '../../../../app/decorators/permissions.decorator';
-import { type PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import { AdminObservabilityController } from '../../controllers/admin-observability.controller';
 import { AdminUsageAnalyticsRepository } from '../../repositories/admin-usage-analytics.repository';
 import { toClientLines } from '../../utilities/client-split.utility';
@@ -68,9 +68,7 @@ describe('admin usage split by client', () => {
 
   it('groups the user breakdown rows by the client column', async () => {
     const queryRaw: Mock = vi.fn().mockResolvedValue([]);
-    const repository = new AdminUsageAnalyticsRepository({
-      $queryRaw: queryRaw,
-    } as unknown as PrismaService);
+    const repository = new AdminUsageAnalyticsRepository(prismaDouble({ $queryRaw: queryRaw }));
 
     await repository.byClient({ userId: 'u1', from: new Date(0), to: new Date() });
 

@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
-import { Prisma } from '../../../generated/prisma';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
+import { sqlTag } from '../../../infrastructure/database/prisma/constants/sql.constants';
 import {
   BOARD_DID_YOU_MEAN_MAX_WORD_LENGTH,
   BOARD_DID_YOU_MEAN_MIN_WORD_LENGTH,
@@ -25,26 +25,28 @@ export class BoardMaintenanceRepository {
    * that does not get the lock skips the pass and returns null. Every statement is idempotent.
    */
   refresh(): Promise<BoardMaintenanceCounts | null> {
-    return this.prisma.$transaction(async (tx) => {
-      const locked = await tx.$queryRaw<{ ok: boolean }[]>(
-        Prisma.sql`SELECT pg_try_advisory_xact_lock(${BOARD_MAINTENANCE_LOCK_KEY}::bigint) AS ok`,
+    return this.prisma.transaction(async (tx) => {
+      const locked = await tx.query(
+        sqlTag`SELECT pg_try_advisory_xact_lock(${BOARD_MAINTENANCE_LOCK_KEY}::bigint) AS ok`
+          .returnsRow({ ok: 'pg/bool@1' })
+          .build(),
       );
       if (locked[0]?.ok !== true) return null;
-      const wordsUpserted = await tx.$executeRaw(
+      const { affectedRows: wordsUpserted } = await tx.execute(
         buildDictionaryUpsertQuery(
           VISIBLE_FROM,
           BOARD_DID_YOU_MEAN_MIN_WORD_LENGTH,
           BOARD_DID_YOU_MEAN_MAX_WORD_LENGTH,
         ),
       );
-      const wordsRemoved = await tx.$executeRaw(
+      const { affectedRows: wordsRemoved } = await tx.execute(
         buildDictionaryDeleteQuery(
           VISIBLE_FROM,
           BOARD_DID_YOU_MEAN_MIN_WORD_LENGTH,
           BOARD_DID_YOU_MEAN_MAX_WORD_LENGTH,
         ),
       );
-      const trendingUpdated = await tx.$executeRaw(buildTrendingRefreshQuery());
+      const { affectedRows: trendingUpdated } = await tx.execute(buildTrendingRefreshQuery());
       return { wordsUpserted, wordsRemoved, trendingUpdated };
     });
   }

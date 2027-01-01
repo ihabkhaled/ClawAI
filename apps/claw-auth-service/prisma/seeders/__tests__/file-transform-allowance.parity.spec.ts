@@ -1,6 +1,5 @@
-// A fresh install (the catalogue) and an existing one (the migration's SQL) must give the seven system plans
-// the same daily count of files made without AI.
-import { readFileSync } from 'node:fs';
+// The catalogue gives the seven system plans their daily count of files made without AI.
+import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 
 const planCatalog = require('../plan-catalog.seeder.cjs');
@@ -8,11 +7,14 @@ const planCatalog = require('../plan-catalog.seeder.cjs');
 type Definition = { slug: string; features: Record<string, unknown> };
 
 const catalog: Definition[] = planCatalog.PLAN_CATALOG;
-const MIGRATIONS = join(__dirname, '..', '..', 'migrations');
-const sqlOf = (name: string): string =>
-  readFileSync(join(MIGRATIONS, name, 'migration.sql'), 'utf8').replaceAll('\r\n', '\n');
-const FEATURE_KEY = sqlOf('20261222100000_add_file_transform_feature');
-const ALLOWANCE = sqlOf('20261222100100_plan_file_transform_allowance');
+const baseline = (): string => {
+  const app = join(__dirname, '..', '..', 'migrations', 'app');
+  const name = readdirSync(app).find((entry) => entry.endsWith('_baseline')) ?? '';
+  return readFileSync(join(app, name, 'ops.json'), 'utf8').replaceAll('\\"', '"');
+};
+const seeder = (): string => readFileSync(join(__dirname, '..', 'plan-catalog.seeder.cjs'), 'utf8');
+const contract = (): string =>
+  readFileSync(join(__dirname, '..', '..', 'contract.prisma'), 'utf8').replaceAll(/ +/gu, ' ');
 
 // Owner decision 2026-12-22.
 const LADDER: [string, number][] = [
@@ -26,7 +28,7 @@ const LADDER: [string, number][] = [
 ];
 
 describe('the daily file-transform allowance on rollout', () => {
-  it.each(LADDER)('gives %s %s files a day in the catalogue and the migration', (slug, limit) => {
+  it.each(LADDER)('gives %s %s files a day in the catalogue', (slug, limit) => {
     const plan = catalog.find((entry) => entry.slug === slug) as Definition;
 
     expect(plan.features['FILE_TRANSFORM']).toEqual({
@@ -34,24 +36,22 @@ describe('the daily file-transform allowance on rollout', () => {
       limit,
       window: 'DAY',
     });
-    expect(ALLOWANCE).toContain(`WHEN '${slug}' THEN ${String(limit)}\n`);
   });
 
-  it('covers exactly the seven system plans; every other plan gets the Free number', () => {
+  it('covers exactly the seven system plans', () => {
     expect(catalog.map((plan) => plan.slug).sort()).toEqual(LADDER.map(([slug]) => slug).sort());
-    expect([...ALLOWANCE.matchAll(/WHEN '\w+' THEN/g)]).toHaveLength(LADDER.length);
-    expect(ALLOWANCE).toContain('ELSE 20\n');
   });
 
   it('never rewrites a rule that already exists', () => {
-    expect(ALLOWANCE).toContain('ON CONFLICT ("plan_id", "feature") DO NOTHING');
-    expect(ALLOWANCE).not.toMatch(/\bUPDATE "/);
+    expect(baseline()).toContain(
+      'CREATE UNIQUE INDEX "plan_feature_rules_plan_id_feature_key" ON "public"."plan_feature_rules" ("plan_id", "feature")',
+    );
+    expect(seeder()).toContain("{ onConflict: 'skip' }");
+    expect(seeder()).not.toMatch(/PlanFeatureRule[^;]*\.(update|upsert)/u);
   });
 
-  it('adds the feature key alone, in its own earlier migration', () => {
-    expect(FEATURE_KEY).toContain(`ADD VALUE IF NOT EXISTS 'FILE_TRANSFORM'`);
-    expect(FEATURE_KEY).not.toContain('INSERT');
-    expect(ALLOWANCE).not.toContain('ADD VALUE');
+  it('has the feature key', () => {
+    expect(contract()).toContain('FILE_TRANSFORM = "FILE_TRANSFORM"');
   });
 
   it('keeps the numbers out of the checksummed payload, so no boot warns', () => {

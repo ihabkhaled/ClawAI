@@ -238,10 +238,3 @@ export function budgetKeepOf(
 export function featureRequestIdFor(requestId: string, attempt: number): string {
   return attempt === 0 ? requestId : `${requestId}#${String(attempt)}`;
 }
-
-/** True for a database unique-key refusal (Prisma P2002). Read by shape: the generated client can exist twice. */
-export function isUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === 'object' && error !== null && (error as { code?: unknown }).code === 'P2002'
-  );
-}

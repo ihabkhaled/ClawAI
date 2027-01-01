@@ -1,10 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { ThreadOrigin } from '../../../../generated/prisma';
-import { type PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import { ChatThreadsRepository } from '../chat-threads.repository';
 
-// Prisma sends `contains` as a LIKE pattern, so an unescaped % or _ matched every thread.
+// The search becomes an ILIKE pattern, so an unescaped % or _ matched every thread.
 describe('thread search reads % and _ as the characters typed', () => {
   it.each([
     ['%', String.raw`\%`],
@@ -13,9 +13,7 @@ describe('thread search reads % and _ as the characters typed', () => {
     ['zebra', 'zebra'],
   ])('%s', async (typed, sent) => {
     const count = vi.fn().mockResolvedValue(0);
-    const repository = new ChatThreadsRepository({
-      chatThread: { count },
-    } as unknown as PrismaService);
+    const repository = new ChatThreadsRepository(prismaDouble({ chatThread: { count } }));
 
     await repository.countAll({ userId: 'u', origin: ThreadOrigin.WEB, search: typed });
 

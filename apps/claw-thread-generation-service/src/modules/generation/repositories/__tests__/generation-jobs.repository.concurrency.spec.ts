@@ -1,4 +1,4 @@
-import { type Prisma, ThreadGenerationStatus } from '../../../../generated/prisma';
+import { ThreadGenerationStatus } from '../../../../generated/prisma';
 import {
   BUDGET_CLOSE_ABANDONED_STATUS,
   BUDGET_CLOSE_MAX_ATTEMPTS,
@@ -14,8 +14,10 @@ import {
   createLoadedSettingsReader,
   DEFAULT_OWNER_MAX_RUNNING,
   repositoryDeps,
+  splitJobReads,
   storedRow,
 } from './support/repository-deps.helper';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const NOW = new Date('2026-10-14T10:00:00.000Z');
 
@@ -36,11 +38,16 @@ function build(settings?: Parameters<typeof repositoryDeps>[0]) {
   const prisma = {
     threadGenerationJob: job,
     $queryRaw: vi.fn().mockResolvedValue([]),
-    $transaction: vi.fn(async (operation: (transaction: typeof tx) => unknown) => operation(tx)),
+    $transaction: vi.fn(async (operation: (transaction: typeof tx) => unknown) =>
+      operation(splitJobReads(tx)),
+    ),
   };
   const metrics = new ThreadGenerationMetricsService();
   return {
-    repository: new GenerationJobsRepository(prisma as never, ...repositoryDeps(settings, metrics)),
+    repository: new GenerationJobsRepository(
+      prismaDouble(splitJobReads(prisma)),
+      ...repositoryDeps(settings, metrics),
+    ),
     tx,
     job,
     prisma,
@@ -200,11 +207,12 @@ describe('GenerationJobsRepository owner cap from the settings registry', () => 
     await repository.findDispatchable(10);
     await expect(repository.claim('job-1', 'worker-1')).resolves.toBeNull();
 
-    const query = prisma.$queryRaw.mock.calls[0]?.[0] as Prisma.Sql;
+    const [strings, ...values] = prisma.$queryRaw.mock.calls[0] as [string[], ...unknown[]];
+    const sql = strings.join('?');
     // A bound parameter, never text in the SQL.
-    expect(query.values).toEqual(expect.arrayContaining([10, 1]));
-    expect(query.sql).not.toMatch(/< 1\b/u);
-    expect(query.sql).toContain(') < ?');
+    expect(values).toEqual(expect.arrayContaining([10, 1]));
+    expect(sql).not.toMatch(/< 1\b/u);
+    expect(sql).toContain(') < ?');
   });
 
   it('follows a change at once: a cap raised from 1 to 2 lets the next claim through', async () => {
@@ -246,13 +254,14 @@ describe('GenerationJobsRepository fair dispatch', () => {
 
     await expect(repository.findDispatchable(10)).resolves.toEqual([{ id: 'a1' }, { id: 'b1' }]);
 
-    const query = prisma.$queryRaw.mock.calls[0]?.[0] as Prisma.Sql;
-    expect(query.sql).toContain('PARTITION BY j."owner_id"');
-    expect(query.sql).toContain('ORDER BY ranked.owner_rank');
-    expect(query.sql).toContain('j."status" = \'QUEUED\'');
-    expect(query.sql).toContain('r."status" = \'RUNNING\'');
-    expect(query.values).toContain(10);
-    expect(query.values).toContain(DEFAULT_OWNER_MAX_RUNNING);
+    const [strings, ...values] = prisma.$queryRaw.mock.calls[0] as [string[], ...unknown[]];
+    const sql = strings.join('?');
+    expect(sql).toContain('PARTITION BY j."owner_id"');
+    expect(sql).toContain('ORDER BY ranked.owner_rank');
+    expect(sql).toContain('j."status" = \'QUEUED\'');
+    expect(sql).toContain('r."status" = \'RUNNING\'');
+    expect(values).toContain(10);
+    expect(values).toContain(DEFAULT_OWNER_MAX_RUNNING);
   });
 });
 

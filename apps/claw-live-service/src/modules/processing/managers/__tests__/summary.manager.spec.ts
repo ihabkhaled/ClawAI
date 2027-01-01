@@ -3,6 +3,7 @@ import { LiveFeedEventKind, LiveMode, LiveSourceKind } from '../../../../generat
 import { createRunMemory } from '../../utilities/run-memory.utility';
 import { SummaryManager } from '../summary.manager';
 import { LiveCouncilService } from '../../services/live-council.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const context = {
   lease: { runId: 'run-1', generation: 2 },
@@ -65,7 +66,9 @@ describe('SummaryManager', () => {
   };
   const prisma = { liveFeedEvent: { findMany: vi.fn() } };
   const writer = {
-    commit: vi.fn((_lease: unknown, fn: (client: typeof tx) => Promise<unknown>) => fn(tx)),
+    commit: vi.fn((_lease: unknown, fn: (client: unknown) => Promise<unknown>) =>
+      fn(prismaDouble(tx)),
+    ),
   };
   const model = { complete: vi.fn() };
   const policy = {
@@ -86,7 +89,7 @@ describe('SummaryManager', () => {
     }),
   };
   const manager = new SummaryManager(
-    prisma as never,
+    prismaDouble(prisma),
     writer as never,
     new LiveCouncilService(writer as never, model as never),
     policy as never,

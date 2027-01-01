@@ -7,13 +7,11 @@ import {
 } from '@nestjs/common';
 import { CachedSettingsReader } from '@claw/shared-settings';
 import { ProductFeature, resolveFeatureAccess } from '@claw/shared-types';
+import { isUniqueViolation } from '@claw/shared-utilities';
 import { PlanFeatureKey, type ThreadJobBudget } from '../../../generated/prisma';
 import { EntitlementsService } from '../../entitlements/services/entitlements.service';
 import { ThreadJobBudgetRepository } from '../../entitlements/repositories/thread-job-budget.repository';
-import {
-  PRISMA_UNIQUE_VIOLATION_CODE,
-  THREAD_BUDGET_CALL_RELEASE_REASON,
-} from '../../entitlements/constants/thread-job-budget-retry.constants';
+import { THREAD_BUDGET_CALL_RELEASE_REASON } from '../../entitlements/constants/thread-job-budget-retry.constants';
 import {
   type ThreadCallReserveResult,
   type ThreadJobBudgetSummary,
@@ -115,7 +113,7 @@ export class ThreadJobBudgetService {
     try {
       return await this.repository.create({ ...input, featureReservationIds: reservations });
     } catch (error) {
-      if (!isRetryableTransactionError(error, [PRISMA_UNIQUE_VIOLATION_CODE])) throw error;
+      if (!isUniqueViolation(error) && !isRetryableTransactionError(error)) throw error;
       const winner = await this.repository.findByRequest(input.userId, input.requestId);
       if (!winner) throw error;
       return winner;
@@ -243,7 +241,7 @@ export class ThreadJobBudgetService {
    */
   private async finishClose(
     budgetId: string,
-    featureIds: string[],
+    featureIds: readonly string[],
     status: ThreadJobBudgetCloseStatus,
   ): Promise<void> {
     let refundFailed = false;
@@ -299,7 +297,10 @@ export class ThreadJobBudgetService {
     }
   }
 
-  private async settleFeatures(ids: string[], status: ThreadJobBudgetCloseStatus): Promise<void> {
+  private async settleFeatures(
+    ids: readonly string[],
+    status: ThreadJobBudgetCloseStatus,
+  ): Promise<void> {
     const outcome =
       status === ThreadJobBudgetCloseStatus.FINALIZED
         ? FeatureSettlement.CONSUME

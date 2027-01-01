@@ -6,6 +6,7 @@ import { ResearchJobDashboardRepository } from '../repositories/research-job-das
 import { ResearchJobGaugesRepository } from '../repositories/research-job-gauges.repository';
 import { DeepGaugesService } from '../services/deep-gauges.service';
 import { DeepVendorLedgerSpendService } from '../services/deep-vendor-ledger-spend.service';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const NOW = new Date('2026-12-17T12:00:00Z');
 const FROM = new Date('2026-12-10T12:00:00Z');
@@ -28,7 +29,7 @@ function prismaStub() {
 }
 
 const repoOf = (prisma: ReturnType<typeof prismaStub>) =>
-  new ResearchJobDashboardRepository(prisma as never);
+  new ResearchJobDashboardRepository(prismaDouble(prisma));
 
 describe('ResearchJobDashboardRepository on an empty day', () => {
   it('returns zeros and nulls, never a missing value', async () => {
@@ -125,9 +126,10 @@ describe('ResearchJobDashboardRepository with rows', () => {
       paidValueMicroUsd: 900,
     });
     const paidWhere = prisma.researchJob.aggregate.mock.calls[0]?.[0] as {
-      where: { billing: unknown };
+      where: { AND: unknown[] };
     };
-    expect(paidWhere.where.billing).toBe(ResearchJobBilling.PAID);
+    // Paid AND not exempt: both conditions are kept, so only paid jobs are counted.
+    expect(paidWhere.where.AND).toEqual([{ billing: ResearchJobBilling.PAID }]);
   });
 
   it('pages with skip and take and counts with the same filter', async () => {
@@ -144,7 +146,7 @@ describe('ResearchJobDashboardRepository with rows', () => {
 describe('ResearchJobGaugesRepository', () => {
   it('reads nothing as null and zero when the tables are empty', async () => {
     const prisma = prismaStub();
-    const repo = new ResearchJobGaugesRepository(prisma as never);
+    const repo = new ResearchJobGaugesRepository(prismaDouble(prisma));
     expect(await repo.oldestDueSince(NOW)).toBeNull();
     expect(await repo.oldestUnsettledSince()).toBeNull();
     expect(await repo.providersOutOfCredit()).toBe(0);
@@ -156,7 +158,7 @@ describe('ResearchJobGaugesRepository', () => {
     prisma.researchJob.aggregate.mockResolvedValue({ _min: { nextRunAt: FROM, finishedAt: FROM } });
     prisma.searchProvider.count.mockResolvedValue(2);
     prisma.$queryRaw.mockResolvedValue([{ size: 4096n }]);
-    const repo = new ResearchJobGaugesRepository(prisma as never);
+    const repo = new ResearchJobGaugesRepository(prismaDouble(prisma));
     expect(await repo.oldestDueSince(NOW)).toBe(FROM);
     expect(await repo.oldestUnsettledSince()).toBe(FROM);
     expect(await repo.providersOutOfCredit()).toBe(2);

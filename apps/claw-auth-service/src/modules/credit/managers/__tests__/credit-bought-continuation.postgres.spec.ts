@@ -4,6 +4,7 @@
 // and removes them again; without it, or with no docker daemon, the file is skipped.
 import { randomUUID } from 'node:crypto';
 import { BillingErrorCode, type PaygReservationOutcome, PaygSurface } from '@claw/shared-types';
+import { requireRow } from '@claw/shared-utilities';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { RedisService } from '../../../../infrastructure/redis/redis.service';
@@ -76,29 +77,32 @@ describe.skipIf(!ENABLED)('bought credit past the monthly money limit on real da
   const userAtLimit = async (bought: bigint, grant = 0n): Promise<string> => {
     const userId = await createUser(stack);
     const planId = await assignPlan(stack, userId, 'pro');
-    const plan = await stack.prisma.plan.findUniqueOrThrow({ where: { id: planId } });
+    const plan = requireRow(
+      await stack.prisma.orm.public.Plan.where({ id: planId }).first(),
+      'Plan',
+    );
     const month = new Date().toISOString().slice(0, 7);
     const id = randomUUID();
-    await stack.prisma.weightedUsageRecord.create({
-      data: {
-        userId,
-        reservationId: id,
-        requestId: id,
-        provider: 'OLLAMA',
-        model: 'm',
-        actualCostMicroUsd: plan.monthlyProviderCostCeilingMicroUsd ?? 0n,
-        state: 'FINALIZED',
-        dayKey: `${month}-01`,
-        weekKey: '2026-W52',
-        monthKey: month,
-      },
+    await stack.prisma.orm.public.WeightedUsageRecord.create({
+      userId,
+      reservationId: id,
+      requestId: id,
+      provider: 'OLLAMA',
+      model: 'm',
+      actualCostMicroUsd: plan.monthlyProviderCostCeilingMicroUsd ?? 0n,
+      state: 'FINALIZED',
+      dayKey: `${month}-01`,
+      weekKey: '2026-W52',
+      monthKey: month,
     });
     // The period's grant is set to exactly what the test wants to have been included with the plan.
     await stack.grants.ensureCurrentPeriod(userId);
-    await stack.prisma.userCreditWallet.update({
-      where: { userId },
-      data: { grantMicroUsd: grant },
-    });
+    requireRow(
+      await stack.prisma.orm.public.UserCreditWallet.where({ userId }).updateFirst({
+        grantMicroUsd: grant,
+      }),
+      'UserCreditWallet',
+    );
     if (bought > 0n) await topUp(stack, userId, bought);
     return userId;
   };
@@ -219,14 +223,21 @@ describe.skipIf(!ENABLED)('bought credit past the monthly money limit on real da
     );
     const onPlan = async (slug: string): Promise<bigint> => {
       const planId = await assignPlan(stack, userId, slug);
-      await stack.prisma.user.update({ where: { id: userId }, data: { activePlanId: planId } });
-      const plan = await stack.prisma.plan.findUniqueOrThrow({ where: { id: planId } });
+      requireRow(
+        await stack.prisma.orm.public.User.where({ id: userId }).updateFirst({
+          activePlanId: planId,
+        }),
+        'User',
+      );
+      const plan = requireRow(
+        await stack.prisma.orm.public.Plan.where({ id: planId }).first(),
+        'Plan',
+      );
       return plan.monthlyProviderCostCeilingMicroUsd ?? 0n;
     };
     const spend = async (actualCostMicroUsd: bigint): Promise<void> => {
-      await stack.prisma.weightedUsageRecord.updateMany({
-        where: { userId },
-        data: { actualCostMicroUsd },
+      await stack.prisma.orm.public.WeightedUsageRecord.where({ userId }).updateAndCount({
+        actualCostMicroUsd,
       });
     };
     const hold = async (holdId: string) => {
@@ -277,14 +288,18 @@ describe.skipIf(!ENABLED)('bought credit past the monthly money limit on real da
     expect(ledger.reserved).toBe(0n);
     expect(ledger.wallet.purchased).toBe(5n * DOLLAR - 300_000n);
     expect(ledger.wallet.grant).toBe(2n * DOLLAR);
-    const rows = await stack.prisma.creditLedgerEntry.findMany({
-      where: { userId, kind: 'CONSUMPTION' },
-    });
+    const rows = await stack.prisma.orm.public.CreditLedgerEntry.where({
+      userId,
+      kind: 'CONSUMPTION',
+    }).all();
     expect(rows.map((r) => [r.purchasedDeltaMicroUsd, r.grantDeltaMicroUsd])).toEqual([
       [-300_000n, 0n],
     ]);
     // Paid from credit: the month's platform-paid sum did not move.
-    const before = await stack.prisma.plan.findUniqueOrThrow({ where: { slug: 'pro' } });
+    const before = requireRow(
+      await stack.prisma.orm.public.Plan.where({ slug: 'pro' }).first(),
+      'Plan',
+    );
     await expect(
       new WeightedUsageRepository(stack.prisma as never).sumPlatformCostMicroUsd(
         userId,
@@ -296,15 +311,17 @@ describe.skipIf(!ENABLED)('bought credit past the monthly money limit on real da
   it('holds one of two calls of an ended trial with credit for one, and never the plan grant', async () => {
     const userId = await createUser(stack);
     await assignPlan(stack, userId, 'free');
-    await stack.prisma.userPlanAssignment.updateMany({
-      where: { userId, status: 'ACTIVE' },
-      data: { entitlementValidUntil: new Date(Date.now() - 1000) },
-    });
+    await stack.prisma.orm.public.UserPlanAssignment.where({
+      userId,
+      status: 'ACTIVE',
+    }).updateAndCount({ entitlementValidUntil: new Date(Date.now() - 1000) });
     await stack.grants.ensureCurrentPeriod(userId);
-    await stack.prisma.userCreditWallet.update({
-      where: { userId },
-      data: { grantMicroUsd: 4n * DOLLAR },
-    });
+    requireRow(
+      await stack.prisma.orm.public.UserCreditWallet.where({ userId }).updateFirst({
+        grantMicroUsd: 4n * DOLLAR,
+      }),
+      'UserCreditWallet',
+    );
     await topUp(stack, userId, DOLLAR);
     billedInCredit = true;
 
@@ -332,10 +349,9 @@ describe.skipIf(!ENABLED)('bought credit past the monthly money limit on real da
     billedInCredit = true;
     const userId = await userAtLimit(3n * DOLLAR, 4n * DOLLAR);
     await expect(manager.reserve(input(userId))).resolves.toMatchObject({ metered: true });
-    const holds = await stack.prisma.weightedUsageRecord.findMany({
-      where: { userId, isPayg: true },
-      select: { creditGrantMicroUsd: true, creditPurchasedMicroUsd: true },
-    });
+    const holds = await stack.prisma.orm.public.WeightedUsageRecord.where({ userId, isPayg: true })
+      .select('creditGrantMicroUsd', 'creditPurchasedMicroUsd')
+      .all();
     expect(holds).toEqual([{ creditGrantMicroUsd: 0n, creditPurchasedMicroUsd: DOLLAR }]);
 
     const grantOnly = await userAtLimit(0n, 4n * DOLLAR);
@@ -370,8 +386,8 @@ describe.skipIf(!ENABLED)('bought credit past the monthly money limit on real da
   const credits = async (on: boolean): Promise<void> => {
     billedInCredit = on;
     const key = 'payg.credit.enabled';
-    await stack.prisma.systemSetting.deleteMany({ where: { key } });
-    if (on) await stack.prisma.systemSetting.create({ data: { key, value: 'true' } });
+    await stack.prisma.orm.public.SystemSetting.where({ key }).deleteAndCount();
+    if (on) await stack.prisma.orm.public.SystemSetting.create({ key, value: 'true' });
     // The service keeps a value for a while; a test reads the new one at once.
     (Reflect.get(settings, 'cache') as Map<string, unknown>).clear();
   };
@@ -457,7 +473,10 @@ describe.skipIf(!ENABLED)('bought credit past the monthly money limit on real da
     it('does not let a burst of parallel calls, none of them settled, run past the plan limit', async () => {
       await credits(false);
       const userId = await freshUser();
-      const plan = await stack.prisma.plan.findUniqueOrThrow({ where: { slug: 'pro' } });
+      const plan = requireRow(
+        await stack.prisma.orm.public.Plan.where({ slug: 'pro' }).first(),
+        'Plan',
+      );
       const ceiling = plan.monthlyProviderCostCeilingMicroUsd ?? 0n;
       // Each clip is worth a quarter of the plan's limit, and no settlement ever arrives.
       const clip = { surface: PaygSurface.VIDEO, videoSeconds: Number(ceiling / 4n / 100_000n) };
@@ -503,9 +522,10 @@ describe.skipIf(!ENABLED)('bought credit past the monthly money limit on real da
 
         await expect(spent(userId)).resolves.toBe(80_000n);
 
-        const rows = await stack.prisma.creditLedgerEntry.findMany({
-          where: { userId, kind: 'CONSUMPTION' },
-        });
+        const rows = await stack.prisma.orm.public.CreditLedgerEntry.where({
+          userId,
+          kind: 'CONSUMPTION',
+        }).all();
         expect(rows).toHaveLength(1);
         // Only the last call is debited (the plan grant first, as any credit call), at the price plus margin.
         const debit = -(

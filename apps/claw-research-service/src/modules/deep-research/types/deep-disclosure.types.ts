@@ -6,7 +6,11 @@ export type DeepDisclosurePattern = { category: DeepDisclosureCategory; pattern:
 export type DeepDisclosureFinding = { category: DeepDisclosureCategory; excerpt: string };
 
 /** The text a person typed or spoke for one research. */
-export type DeepDisclosureInput = { topic: string; questions: string[]; focus: string | null };
+export type DeepDisclosureInput = {
+  topic: string;
+  questions: readonly string[];
+  focus: string | null;
+};
 
 /** The person's decision, bound to the exact text by `revision`. */
 export type DeepDisclosureDecision = { revision: string; locale: string };

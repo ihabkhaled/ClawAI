@@ -2,6 +2,10 @@ import { CatalogSource } from '../../../../common/enums/catalog-source.enum';
 import { CatalogStatus } from '../../../../common/enums/catalog-status.enum';
 import { RiskLevel } from '../../../../common/enums/risk-level.enum';
 import { AdminCatalogRepository } from '../admin-catalog.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
+
+// A boolean column has no order of its own, so the repository orders by it as an integer.
+const FEATURED_FIRST = { raw: { raw: '?::int', values: ['<featured>'] }, direction: 'desc' };
 
 function entryRow(overrides: Record<string, unknown> = {}) {
   return {
@@ -39,7 +43,7 @@ function buildRepository() {
     },
     $transaction: vi.fn(async (work: (client: typeof tx) => Promise<unknown>) => work(tx)),
   };
-  return { prisma, tx, repository: new AdminCatalogRepository(prisma as never) };
+  return { prisma, tx, repository: new AdminCatalogRepository(prismaDouble(prisma)) };
 }
 
 describe('AdminCatalogRepository', () => {
@@ -50,7 +54,7 @@ describe('AdminCatalogRepository', () => {
     const [record] = await repository.findAll();
 
     expect(prisma.pluginCatalogEntry.findMany).toHaveBeenCalledWith({
-      orderBy: [{ featured: 'desc' }, { slug: 'asc' }],
+      orderBy: [FEATURED_FIRST, { slug: 'asc' }],
     });
     expect(record).toMatchObject({
       slug: 'weather',

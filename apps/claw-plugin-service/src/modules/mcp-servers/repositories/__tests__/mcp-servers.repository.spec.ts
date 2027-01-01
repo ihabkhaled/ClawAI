@@ -3,6 +3,7 @@ import { RiskLevel } from '../../../../common/enums/risk-level.enum';
 import { ServerState } from '../../../../common/enums/server-status.enum';
 import { McpServerSecretsRepository } from '../mcp-server-secrets.repository';
 import { McpServersRepository } from '../mcp-servers.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const NOW = new Date('2026-10-14T08:00:00.000Z');
 
@@ -54,6 +55,7 @@ function build() {
       deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
       createMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
+    mcpServerCredential: { create: vi.fn().mockResolvedValue({}) },
   };
   const prisma = {
     $transaction: vi
@@ -69,7 +71,7 @@ function build() {
     },
     mcpServerTool: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
   };
-  return { repository: new McpServersRepository(prisma as never), prisma, tx };
+  return { repository: new McpServersRepository(prismaDouble(prisma)), prisma, tx };
 }
 
 const CREATE = {
@@ -162,10 +164,13 @@ describe('McpServersRepository', () => {
         slug: 'mcpabcdef123456',
         status: 'APPROVED',
       });
-      expect((data['tools'] as { create: unknown[] }).create).toHaveLength(1);
-      expect(data['credential']).toEqual({
-        create: {
+      expect(
+        (tx.mcpServerTool.createMany.mock.calls[0]?.[0] as { data: unknown[] }).data,
+      ).toHaveLength(1);
+      expect(tx.mcpServerCredential.create).toHaveBeenCalledWith({
+        data: {
           userId: 'user-1',
+          serverId: 'srv-1',
           kind: AuthKind.API_KEY,
           headerName: 'X-API-Key',
           ciphertext: 'sealed',
@@ -182,10 +187,8 @@ describe('McpServersRepository', () => {
         null,
       );
 
-      expect(
-        (tx.mcpServer.create.mock.calls[0]?.[0] as { data: { credential: unknown } }).data
-          .credential,
-      ).toBeUndefined();
+      expect(tx.mcpServer.create).toHaveBeenCalledTimes(1);
+      expect(tx.mcpServerCredential.create).not.toHaveBeenCalled();
     });
 
     it('reports a duplicate URL without creating', async () => {
@@ -353,7 +356,7 @@ describe('McpServerSecretsRepository', () => {
     };
 
     expect(
-      await new McpServerSecretsRepository(prisma as never).save('user-1', 'srv-1', sealed),
+      await new McpServerSecretsRepository(prismaDouble(prisma)).save('user-1', 'srv-1', sealed),
     ).toBe(NOW);
 
     expect(prisma.mcpServerCredential.upsert).toHaveBeenCalledWith({
@@ -373,7 +376,7 @@ describe('McpServerSecretsRepository', () => {
         deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
     };
-    const repository = new McpServerSecretsRepository(prisma as never);
+    const repository = new McpServerSecretsRepository(prismaDouble(prisma));
 
     expect(await repository.findSealed('user-1', 'srv-1')).toEqual({
       kind: AuthKind.API_KEY,
@@ -394,7 +397,7 @@ describe('McpServerSecretsRepository', () => {
     const prisma = { mcpServerCredential: { findFirst: vi.fn().mockResolvedValue(null) } };
 
     expect(
-      await new McpServerSecretsRepository(prisma as never).findSealed('intruder', 'srv-1'),
+      await new McpServerSecretsRepository(prismaDouble(prisma)).findSealed('intruder', 'srv-1'),
     ).toBeNull();
   });
 });

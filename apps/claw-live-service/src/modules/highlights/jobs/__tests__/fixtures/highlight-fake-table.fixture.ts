@@ -56,7 +56,8 @@ function read(row: FakeRow, key: string): unknown {
 
 /** Prisma's `contains` (optionally `mode: 'insensitive'`) on a possibly-null string field. */
 function matchesContains(actual: unknown, expected: FakeRow): boolean {
-  const target = String(expected['contains']);
+  // The double hands over the ILIKE pattern, whose wildcards are escaped.
+  const target = String(expected['contains']).replaceAll(/\\(.)/g, '$1');
   const text = actual === null || actual === undefined ? '' : String(actual);
   return expected['mode'] === 'insensitive'
     ? text.toLowerCase().includes(target.toLowerCase())
@@ -82,6 +83,7 @@ export function fakeMatches(row: FakeRow, where: FakeRow = {}): boolean {
     if (expected === undefined) return true;
     if (key === 'OR') return (expected as FakeRow[]).some((part) => fakeMatches(row, part));
     if (key === 'AND') return (expected as FakeRow[]).every((part) => fakeMatches(row, part));
+    if (key === 'NOT') return !fakeMatches(row, expected as FakeRow);
     return matchesField(row, key, expected);
   });
 }
@@ -136,6 +138,12 @@ export class FakeTable {
   count = async (args: Args = {}): Promise<number> => (await this.findMany(args)).length;
 
   create = async (args: Args): Promise<FakeRow> => this.add({ ...args.data });
+
+  createMany = async (args: { data?: FakeRow | FakeRow[] }): Promise<{ count: number }> => {
+    const rows = [args.data ?? []].flat();
+    for (const data of rows) this.add({ ...data });
+    return { count: rows.length };
+  };
 
   update = async (args: Args): Promise<FakeRow> => {
     const row = await this.findUniqueOrThrow(args);

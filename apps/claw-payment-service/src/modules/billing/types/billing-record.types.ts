@@ -1,4 +1,4 @@
-import { type Prisma } from '../../../generated/prisma';
+import { type PaymentTransactionCreateInput } from '../../../generated/prisma';
 import {
   type BillingInterval,
   type InvoiceLineKind,
@@ -24,8 +24,8 @@ export type RecordTransactionInput = {
   providerOrderId: string | null;
   /** Scoped per user; the unique index makes a retry a no-op. */
   idempotencyKey: string;
-  priceSnapshot: Prisma.InputJsonValue | null;
-  fxSnapshot: Prisma.InputJsonValue | null;
+  priceSnapshot: PaymentTransactionCreateInput['priceSnapshotJson'] | null;
+  fxSnapshot: PaymentTransactionCreateInput['fxSnapshotJson'] | null;
   capturedAt: Date | null;
   refundedAt: Date | null;
   /** The charge this row reverses, when known. */

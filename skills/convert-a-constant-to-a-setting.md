@@ -134,7 +134,8 @@ A service that has no registry yet does **not** copy another service's `modules/
    audit, controller, imports) and has `exports: [TunableSettingsModule]`; other modules import the wrapper and inject `CachedSettingsReader`.
 3. The **actor resolver** class (required, no default: payment's rule gives an ADMIN both permissions, auth's reads its real role matrix) and the
    exception factory (the service's own `BusinessException`).
-4. The two Prisma models and one `IF NOT EXISTS` migration (copy payment's, ADR-297; the actor columns carry no foreign key unless the service owns users).
+4. The two Prisma models and one migration planned by `npm run migrate:dev` (copy payment's models from `contract.prisma`, ADR-297; never SQL from
+   `deprecated-prisma7-migrations/`; the actor columns carry no foreign key unless the service owns users).
 5. `package.json`, `Dockerfile` and `Dockerfile.dev`: add `@claw/shared-settings` and `@claw/shared-settings-nest` (COPY, both `--workspace` stages,
    build lines after `shared-rabbitmq` and `shared-settings`).
 6. A metrics class with `registerSection` serving `/api/v1/metrics` internally (prefix `claw_<service>`), the Prometheus scrape job, rules and rule tests.

@@ -1,5 +1,8 @@
+import { or } from '@prisma/orm-postgres/orm-client';
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 
+import { escapeLike } from '../../../common/utilities/sql-like.utility';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import type { ResearchBlockedDomain } from '../../../generated/prisma';
 
@@ -7,16 +10,18 @@ import type { ResearchBlockedDomain } from '../../../generated/prisma';
 export class CatalogBlockRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  list(take: number): Promise<ResearchBlockedDomain[]> {
-    return this.prisma.researchBlockedDomain.findMany({ orderBy: { domain: 'asc' }, take });
+  async list(take: number): Promise<ResearchBlockedDomain[]> {
+    return this.prisma.orm.public.ResearchBlockedDomain.orderBy((domain) => domain.domain.asc())
+      .limit(take)
+      .all();
   }
 
   findByDomain(domain: string): Promise<ResearchBlockedDomain | null> {
-    return this.prisma.researchBlockedDomain.findUnique({ where: { domain } });
+    return this.prisma.orm.public.ResearchBlockedDomain.where({ domain }).first();
   }
 
   findById(id: string): Promise<ResearchBlockedDomain | null> {
-    return this.prisma.researchBlockedDomain.findUnique({ where: { id } });
+    return this.prisma.orm.public.ResearchBlockedDomain.where({ id }).first();
   }
 
   create(data: {
@@ -25,24 +30,23 @@ export class CatalogBlockRepository {
     reference: string | null;
     createdBy: string;
   }): Promise<ResearchBlockedDomain> {
-    return this.prisma.researchBlockedDomain.create({ data });
+    return this.prisma.orm.public.ResearchBlockedDomain.create(data);
   }
 
   /** Drops the cached page text of the domain and its subdomains; returns how many pages went. */
   async purgeCachedPages(domain: string): Promise<number> {
-    const result = await this.prisma.pageCache.deleteMany({
-      where: {
-        OR: [
-          { url: { startsWith: `https://${domain}/` } },
-          { url: { startsWith: `http://${domain}/` } },
-          { url: { contains: `.${domain}/` } },
-        ],
-      },
-    });
-    return result.count;
+    return this.prisma.orm.public.PageCache.where((cache) =>
+      or(
+        cache.url.like(`https://${escapeLike(domain)}/%`),
+        cache.url.like(`http://${escapeLike(domain)}/%`),
+        cache.url.like(`%.${escapeLike(domain)}/%`),
+      ),
+    ).deleteAndCount();
   }
 
   delete(id: string): Promise<ResearchBlockedDomain> {
-    return this.prisma.researchBlockedDomain.delete({ where: { id } });
+    return this.prisma.orm.public.ResearchBlockedDomain.where({ id })
+      .deleteFirst()
+      .then((row) => requireRow(row, 'ResearchBlockedDomain'));
   }
 }

@@ -105,7 +105,3 @@ export const AUDIO_CHAIN_MAX_HOPS = 4;
 
 export const AUDIO_CREDIT_FAILURE_MESSAGE =
   'Audio generation needs pay-as-you-go credit. Add credit and try again.';
-
-export const AUDIO_ASSETS_INCLUDE = {
-  assets: { orderBy: { createdAt: 'asc' as const } },
-} as const;

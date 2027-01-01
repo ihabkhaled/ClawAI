@@ -1,14 +1,15 @@
+import type { JsonObject, JsonValue } from '../../../common/types/json.types';
 import {
   RESEARCH_RUN_LIST_OMITTED_ITEM_KEYS,
   RESEARCH_RUN_LIST_SNIPPET_ELLIPSIS,
   RESEARCH_RUN_LIST_SNIPPET_MAX_CHARS,
 } from '../constants/research-run-list.constants';
-import type { Prisma, ResearchRun } from '../../../generated/prisma';
+import type { ResearchRun } from '../../../generated/prisma';
 
 const HIGH_SURROGATE_START = 0xd800;
 const HIGH_SURROGATE_END = 0xdbff;
 
-const isJsonObject = (value: unknown): value is Prisma.JsonObject =>
+const isJsonObject = (value: unknown): value is JsonObject =>
   typeof value === 'object' && value !== null && !Array.isArray(value);
 
 /**
@@ -26,13 +27,13 @@ export function cutSnippetForList(text: string, maxChars: number): string {
 }
 
 /** The same object when it holds none of the omitted keys, so an untouched run keeps its identity. */
-function withoutOmittedKeys(item: Prisma.JsonObject): Prisma.JsonObject {
+function withoutOmittedKeys(item: JsonObject): JsonObject {
   const entries = Object.entries(item);
   const kept = entries.filter(([key]) => !RESEARCH_RUN_LIST_OMITTED_ITEM_KEYS.has(key));
   return kept.length === entries.length ? item : Object.fromEntries(kept);
 }
 
-function withCutSnippet(item: Prisma.JsonObject): Prisma.JsonObject {
+function withCutSnippet(item: JsonObject): JsonObject {
   const snippet = item['snippet'];
   if (typeof snippet !== 'string' || snippet.length <= RESEARCH_RUN_LIST_SNIPPET_MAX_CHARS) {
     return item;
@@ -44,7 +45,7 @@ function withCutSnippet(item: Prisma.JsonObject): Prisma.JsonObject {
   };
 }
 
-function toListItem(item: Prisma.JsonValue): Prisma.JsonValue {
+function toListItem(item: JsonValue): JsonValue {
   return isJsonObject(item) ? withCutSnippet(withoutOmittedKeys(item)) : item;
 }
 

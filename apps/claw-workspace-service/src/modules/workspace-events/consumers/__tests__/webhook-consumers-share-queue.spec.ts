@@ -5,6 +5,7 @@ import { EventPattern } from '@claw/shared-types';
 
 import { WebhookEventConsumer } from '../../../suggestion-factory/consumers/webhook-event.consumer';
 import { WebhookIngestConsumer } from '../webhook-ingest.consumer';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 /**
  * The suggestion factory and the event ingest both listen to WORKSPACE_WEBHOOK_RECEIVED, and one
@@ -48,7 +49,7 @@ describe('webhook events in workspace-service', () => {
     };
     const mapper = { map: vi.fn().mockReturnValue(null) };
     await broker.onModuleInit();
-    await new WebhookEventConsumer(broker, factory as never, prisma as never).onModuleInit();
+    await new WebhookEventConsumer(broker, factory as never, prismaDouble(prisma)).onModuleInit();
     await new WebhookIngestConsumer(broker, mapper as never, {} as never).onModuleInit();
     broker.onApplicationBootstrap();
 

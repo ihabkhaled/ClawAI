@@ -1,0 +1,1091 @@
+[
+  {
+    "id": "schema.public",
+    "label": "Create schema \"public\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Create schema \"public\"",
+        "sql": "CREATE SCHEMA IF NOT EXISTS \"public\"",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.DownloadStatus",
+    "label": "Create enum type \"DownloadStatus\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "DownloadStatus"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"DownloadStatus\"",
+        "sql": "CREATE TYPE \"public\".\"DownloadStatus\" AS ENUM ('AVAILABLE', 'PULLING', 'READY', 'ERROR')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.LoadStatus",
+    "label": "Create enum type \"LoadStatus\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "LoadStatus"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"LoadStatus\"",
+        "sql": "CREATE TYPE \"public\".\"LoadStatus\" AS ENUM ('UNLOADED', 'LOADING', 'READY', 'CRASHED', 'FAILED')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.ModelCategory",
+    "label": "Create enum type \"ModelCategory\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "ModelCategory"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"ModelCategory\"",
+        "sql": "CREATE TYPE \"public\".\"ModelCategory\" AS ENUM ('CODING', 'REASONING', 'THINKING', 'GENERAL', 'FILE_GENERATION')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.PullJobPhase",
+    "label": "Create enum type \"PullJobPhase\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "PullJobPhase"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"PullJobPhase\"",
+        "sql": "CREATE TYPE \"public\".\"PullJobPhase\" AS ENUM ('QUEUED', 'DOWNLOADING', 'INSTALLING', 'FINALIZING', 'DONE')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.PullJobStatus",
+    "label": "Create enum type \"PullJobStatus\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "PullJobStatus"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"PullJobStatus\"",
+        "sql": "CREATE TYPE \"public\".\"PullJobStatus\" AS ENUM ('PENDING', 'RUNNING', 'COMPLETED', 'FAILED', 'CANCELLED', 'INSTALLING')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.QualityTier",
+    "label": "Create enum type \"QualityTier\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "QualityTier"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"QualityTier\"",
+        "sql": "CREATE TYPE \"public\".\"QualityTier\" AS ENUM ('SURVIVAL', 'BALANCED', 'BEST')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "table.BinaryRelease",
+    "label": "Create table \"BinaryRelease\"",
+    "summary": "Creates table \"BinaryRelease\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "BinaryRelease"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"BinaryRelease\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"BinaryRelease\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"BinaryRelease\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"BinaryRelease\"",
+        "sql": "CREATE TABLE \"public\".\"BinaryRelease\" (\n  \"archiveSha256\" text NOT NULL,\n  \"archiveUrl\" text NOT NULL,\n  \"binaryPath\" text NOT NULL,\n  \"id\" text NOT NULL,\n  \"installedAt\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"isActive\" bool DEFAULT false NOT NULL,\n  \"platform\" text NOT NULL,\n  \"version\" text NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"BinaryRelease\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"BinaryRelease\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"BinaryRelease\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.FrontierCatalogEntry",
+    "label": "Create table \"FrontierCatalogEntry\"",
+    "summary": "Creates table \"FrontierCatalogEntry\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "FrontierCatalogEntry"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"FrontierCatalogEntry\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"FrontierCatalogEntry\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"FrontierCatalogEntry\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"FrontierCatalogEntry\"",
+        "sql": "CREATE TABLE \"public\".\"FrontierCatalogEntry\" (\n  \"activeParamsB\" int4 NOT NULL,\n  \"available\" bool DEFAULT true NOT NULL,\n  \"capabilities\" text[],\n  \"category\" \"ModelCategory\" NOT NULL,\n  \"chatTemplate\" text,\n  \"contextLength\" int4 NOT NULL,\n  \"createdAt\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"description\" text NOT NULL,\n  \"displayName\" text NOT NULL,\n  \"downloadStatus\" \"DownloadStatus\" DEFAULT 'AVAILABLE'::\"DownloadStatus\" NOT NULL,\n  \"filePattern\" text NOT NULL,\n  \"fileSizeBytes\" int8 NOT NULL,\n  \"huggingfaceRepo\" text NOT NULL,\n  \"id\" text NOT NULL,\n  \"isRecommended\" bool DEFAULT false NOT NULL,\n  \"license\" text NOT NULL,\n  \"loadStatus\" \"LoadStatus\" DEFAULT 'UNLOADED'::\"LoadStatus\" NOT NULL,\n  \"manifestSha256\" text,\n  \"name\" text NOT NULL,\n  \"parameterCount\" text NOT NULL,\n  \"qualityTier\" \"QualityTier\" DEFAULT 'BALANCED'::\"QualityTier\" NOT NULL,\n  \"recommendedGpuVramGb\" int4 NOT NULL,\n  \"recommendedRamGb\" int4 NOT NULL,\n  \"requiredDiskGb\" int4 NOT NULL,\n  \"requiredRamGb\" int4 NOT NULL,\n  \"sourceUrl\" text NOT NULL,\n  \"tag\" text NOT NULL,\n  \"totalParamsB\" int4 NOT NULL,\n  \"updatedAt\" timestamp(3) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"FrontierCatalogEntry\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"FrontierCatalogEntry\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"FrontierCatalogEntry\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.HardwareSnapshot",
+    "label": "Create table \"HardwareSnapshot\"",
+    "summary": "Creates table \"HardwareSnapshot\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "HardwareSnapshot"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"HardwareSnapshot\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"HardwareSnapshot\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"HardwareSnapshot\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"HardwareSnapshot\"",
+        "sql": "CREATE TABLE \"public\".\"HardwareSnapshot\" (\n  \"capturedAt\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"cpuCores\" int4 NOT NULL,\n  \"freeDiskGb\" int4 NOT NULL,\n  \"freeRamGb\" int4 NOT NULL,\n  \"gpuBackend\" text NOT NULL,\n  \"gpus\" jsonb NOT NULL,\n  \"id\" text NOT NULL,\n  \"platform\" text NOT NULL,\n  \"totalDiskGb\" int4 NOT NULL,\n  \"totalRamGb\" int4 NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"HardwareSnapshot\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"HardwareSnapshot\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"HardwareSnapshot\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.ModelLoadEvent",
+    "label": "Create table \"ModelLoadEvent\"",
+    "summary": "Creates table \"ModelLoadEvent\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "ModelLoadEvent"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"ModelLoadEvent\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"ModelLoadEvent\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"ModelLoadEvent\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"ModelLoadEvent\"",
+        "sql": "CREATE TABLE \"public\".\"ModelLoadEvent\" (\n  \"errorMessage\" text,\n  \"eventType\" text NOT NULL,\n  \"id\" text NOT NULL,\n  \"modelId\" text NOT NULL,\n  \"occurredAt\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"pid\" int4,\n  \"port\" int4,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"ModelLoadEvent\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"ModelLoadEvent\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"ModelLoadEvent\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.PreflightOverrideAudit",
+    "label": "Create table \"PreflightOverrideAudit\"",
+    "summary": "Creates table \"PreflightOverrideAudit\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "PreflightOverrideAudit"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"PreflightOverrideAudit\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PreflightOverrideAudit\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"PreflightOverrideAudit\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"PreflightOverrideAudit\"",
+        "sql": "CREATE TABLE \"public\".\"PreflightOverrideAudit\" (\n  \"hardwareSnapshot\" jsonb NOT NULL,\n  \"id\" text NOT NULL,\n  \"modelId\" text NOT NULL,\n  \"modelName\" text NOT NULL,\n  \"occurredAt\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"reasons\" text[],\n  \"userId\" text,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"PreflightOverrideAudit\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"PreflightOverrideAudit\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"PreflightOverrideAudit\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.PullJob",
+    "label": "Create table \"PullJob\"",
+    "summary": "Creates table \"PullJob\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "PullJob"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"PullJob\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PullJob\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"PullJob\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"PullJob\"",
+        "sql": "CREATE TABLE \"public\".\"PullJob\" (\n  \"completedAt\" timestamp(3),\n  \"completedFiles\" int4 DEFAULT 0 NOT NULL,\n  \"currentFile\" text,\n  \"downloadedBytes\" int8 DEFAULT '0'::int8 NOT NULL,\n  \"errorMessage\" text,\n  \"id\" text NOT NULL,\n  \"initiatedByUser\" text,\n  \"installAttempts\" int4 DEFAULT 0 NOT NULL,\n  \"installStep\" text,\n  \"lastProgressAt\" timestamp(3),\n  \"modelId\" text NOT NULL,\n  \"phase\" \"PullJobPhase\" DEFAULT 'QUEUED'::\"PullJobPhase\" NOT NULL,\n  \"reasonCode\" text,\n  \"resumedAt\" timestamp(3),\n  \"retryAttempts\" int4 DEFAULT 0 NOT NULL,\n  \"startedAt\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"status\" \"PullJobStatus\" DEFAULT 'PENDING'::\"PullJobStatus\" NOT NULL,\n  \"totalBytes\" int8 NOT NULL,\n  \"totalFiles\" int4 NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"PullJob\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"PullJob\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"PullJob\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.RuntimeConfig",
+    "label": "Create table \"RuntimeConfig\"",
+    "summary": "Creates table \"RuntimeConfig\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "RuntimeConfig"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"RuntimeConfig\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"RuntimeConfig\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"RuntimeConfig\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"RuntimeConfig\"",
+        "sql": "CREATE TABLE \"public\".\"RuntimeConfig\" (\n  \"cpuMoe\" bool DEFAULT false NOT NULL,\n  \"ctxSize\" int4 DEFAULT 32768 NOT NULL,\n  \"customArgs\" text,\n  \"id\" text NOT NULL,\n  \"modelId\" text NOT NULL,\n  \"nGpuLayers\" int4,\n  \"threads\" int4,\n  \"updatedAt\" timestamp(3) NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"RuntimeConfig\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"RuntimeConfig\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"RuntimeConfig\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "index.BinaryRelease.BinaryRelease_version_platform_key",
+    "label": "Create index \"BinaryRelease_version_platform_key\" on \"BinaryRelease\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "BinaryRelease_version_platform_key",
+        "table": "BinaryRelease"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"BinaryRelease_version_platform_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"BinaryRelease_version_platform_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"BinaryRelease_version_platform_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"BinaryRelease_version_platform_key\"",
+        "sql": "CREATE UNIQUE INDEX \"BinaryRelease_version_platform_key\" ON \"public\".\"BinaryRelease\" (\"version\", \"platform\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"BinaryRelease_version_platform_key\" exists on \"BinaryRelease\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"BinaryRelease_version_platform_key\"",
+          "i",
+          "I",
+          "\"public\".\"BinaryRelease\"",
+          "btree",
+          "[\"version\",\"platform\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.FrontierCatalogEntry.FrontierCatalogEntry_category_isRecommended_idx",
+    "label": "Create index \"FrontierCatalogEntry_category_isRecommended_idx\" on \"FrontierCatalogEntry\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "FrontierCatalogEntry_category_isRecommended_idx",
+        "table": "FrontierCatalogEntry"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"FrontierCatalogEntry_category_isRecommended_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"FrontierCatalogEntry_category_isRecommended_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"FrontierCatalogEntry_category_isRecommended_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"FrontierCatalogEntry_category_isRecommended_idx\"",
+        "sql": "CREATE INDEX \"FrontierCatalogEntry_category_isRecommended_idx\" ON \"public\".\"FrontierCatalogEntry\" (\"category\", \"isRecommended\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"FrontierCatalogEntry_category_isRecommended_idx\" exists on \"FrontierCatalogEntry\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"FrontierCatalogEntry_category_isRecommended_idx\"",
+          "i",
+          "I",
+          "\"public\".\"FrontierCatalogEntry\"",
+          "btree",
+          "[\"category\",\"isRecommended\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.FrontierCatalogEntry.FrontierCatalogEntry_name_tag_key",
+    "label": "Create index \"FrontierCatalogEntry_name_tag_key\" on \"FrontierCatalogEntry\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "FrontierCatalogEntry_name_tag_key",
+        "table": "FrontierCatalogEntry"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"FrontierCatalogEntry_name_tag_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"FrontierCatalogEntry_name_tag_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"FrontierCatalogEntry_name_tag_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"FrontierCatalogEntry_name_tag_key\"",
+        "sql": "CREATE UNIQUE INDEX \"FrontierCatalogEntry_name_tag_key\" ON \"public\".\"FrontierCatalogEntry\" (\"name\", \"tag\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"FrontierCatalogEntry_name_tag_key\" exists on \"FrontierCatalogEntry\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"FrontierCatalogEntry_name_tag_key\"",
+          "i",
+          "I",
+          "\"public\".\"FrontierCatalogEntry\"",
+          "btree",
+          "[\"name\",\"tag\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.HardwareSnapshot.HardwareSnapshot_capturedAt_idx",
+    "label": "Create index \"HardwareSnapshot_capturedAt_idx\" on \"HardwareSnapshot\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "HardwareSnapshot_capturedAt_idx",
+        "table": "HardwareSnapshot"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"HardwareSnapshot_capturedAt_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"HardwareSnapshot_capturedAt_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"HardwareSnapshot_capturedAt_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"HardwareSnapshot_capturedAt_idx\"",
+        "sql": "CREATE INDEX \"HardwareSnapshot_capturedAt_idx\" ON \"public\".\"HardwareSnapshot\" (\"capturedAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"HardwareSnapshot_capturedAt_idx\" exists on \"HardwareSnapshot\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"HardwareSnapshot_capturedAt_idx\"",
+          "i",
+          "I",
+          "\"public\".\"HardwareSnapshot\"",
+          "btree",
+          "[\"capturedAt\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.ModelLoadEvent.ModelLoadEvent_modelId_occurredAt_idx",
+    "label": "Create index \"ModelLoadEvent_modelId_occurredAt_idx\" on \"ModelLoadEvent\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "ModelLoadEvent_modelId_occurredAt_idx",
+        "table": "ModelLoadEvent"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"ModelLoadEvent_modelId_occurredAt_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"ModelLoadEvent_modelId_occurredAt_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"ModelLoadEvent_modelId_occurredAt_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"ModelLoadEvent_modelId_occurredAt_idx\"",
+        "sql": "CREATE INDEX \"ModelLoadEvent_modelId_occurredAt_idx\" ON \"public\".\"ModelLoadEvent\" (\"modelId\", \"occurredAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"ModelLoadEvent_modelId_occurredAt_idx\" exists on \"ModelLoadEvent\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"ModelLoadEvent_modelId_occurredAt_idx\"",
+          "i",
+          "I",
+          "\"public\".\"ModelLoadEvent\"",
+          "btree",
+          "[\"modelId\",\"occurredAt\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.PreflightOverrideAudit.PreflightOverrideAudit_modelId_occurredAt_idx",
+    "label": "Create index \"PreflightOverrideAudit_modelId_occurredAt_idx\" on \"PreflightOverrideAudit\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "PreflightOverrideAudit_modelId_occurredAt_idx",
+        "table": "PreflightOverrideAudit"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"PreflightOverrideAudit_modelId_occurredAt_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PreflightOverrideAudit_modelId_occurredAt_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"PreflightOverrideAudit_modelId_occurredAt_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"PreflightOverrideAudit_modelId_occurredAt_idx\"",
+        "sql": "CREATE INDEX \"PreflightOverrideAudit_modelId_occurredAt_idx\" ON \"public\".\"PreflightOverrideAudit\" (\"modelId\", \"occurredAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"PreflightOverrideAudit_modelId_occurredAt_idx\" exists on \"PreflightOverrideAudit\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"PreflightOverrideAudit_modelId_occurredAt_idx\"",
+          "i",
+          "I",
+          "\"public\".\"PreflightOverrideAudit\"",
+          "btree",
+          "[\"modelId\",\"occurredAt\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.PullJob.PullJob_modelId_idx",
+    "label": "Create index \"PullJob_modelId_idx\" on \"PullJob\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "PullJob_modelId_idx",
+        "table": "PullJob"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"PullJob_modelId_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PullJob_modelId_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"PullJob_modelId_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"PullJob_modelId_idx\"",
+        "sql": "CREATE INDEX \"PullJob_modelId_idx\" ON \"public\".\"PullJob\" (\"modelId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"PullJob_modelId_idx\" exists on \"PullJob\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"PullJob_modelId_idx\"",
+          "i",
+          "I",
+          "\"public\".\"PullJob\"",
+          "btree",
+          "[\"modelId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.PullJob.PullJob_status_startedAt_idx",
+    "label": "Create index \"PullJob_status_startedAt_idx\" on \"PullJob\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "PullJob_status_startedAt_idx",
+        "table": "PullJob"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"PullJob_status_startedAt_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"PullJob_status_startedAt_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"PullJob_status_startedAt_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"PullJob_status_startedAt_idx\"",
+        "sql": "CREATE INDEX \"PullJob_status_startedAt_idx\" ON \"public\".\"PullJob\" (\"status\", \"startedAt\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"PullJob_status_startedAt_idx\" exists on \"PullJob\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"PullJob_status_startedAt_idx\"",
+          "i",
+          "I",
+          "\"public\".\"PullJob\"",
+          "btree",
+          "[\"status\",\"startedAt\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.RuntimeConfig.RuntimeConfig_modelId_key",
+    "label": "Create index \"RuntimeConfig_modelId_key\" on \"RuntimeConfig\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "RuntimeConfig_modelId_key",
+        "table": "RuntimeConfig"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"RuntimeConfig_modelId_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"RuntimeConfig_modelId_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"RuntimeConfig_modelId_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"RuntimeConfig_modelId_key\"",
+        "sql": "CREATE UNIQUE INDEX \"RuntimeConfig_modelId_key\" ON \"public\".\"RuntimeConfig\" (\"modelId\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"RuntimeConfig_modelId_key\" exists on \"RuntimeConfig\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"RuntimeConfig_modelId_key\"",
+          "i",
+          "I",
+          "\"public\".\"RuntimeConfig\"",
+          "btree",
+          "[\"modelId\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.ModelLoadEvent.ModelLoadEvent_modelId_fkey",
+    "label": "Add foreign key \"ModelLoadEvent_modelId_fkey\" on \"ModelLoadEvent\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "ModelLoadEvent_modelId_fkey",
+        "table": "ModelLoadEvent"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"ModelLoadEvent_modelId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "ModelLoadEvent_modelId_fkey",
+          "public",
+          "\"public\".\"ModelLoadEvent\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"ModelLoadEvent_modelId_fkey\" on \"ModelLoadEvent\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"ModelLoadEvent_modelId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"ModelLoadEvent\"\nADD CONSTRAINT \"ModelLoadEvent_modelId_fkey\"\nFOREIGN KEY (\"modelId\")\nREFERENCES \"public\".\"FrontierCatalogEntry\" (\"id\")\nON DELETE RESTRICT\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"ModelLoadEvent_modelId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "ModelLoadEvent_modelId_fkey",
+          "public",
+          "\"public\".\"ModelLoadEvent\"",
+          "f",
+          "[\"modelId\"]",
+          "\"public\".\"FrontierCatalogEntry\"",
+          "[\"id\"]",
+          "r",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.PullJob.PullJob_modelId_fkey",
+    "label": "Add foreign key \"PullJob_modelId_fkey\" on \"PullJob\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "PullJob_modelId_fkey",
+        "table": "PullJob"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"PullJob_modelId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PullJob_modelId_fkey",
+          "public",
+          "\"public\".\"PullJob\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"PullJob_modelId_fkey\" on \"PullJob\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"PullJob_modelId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"PullJob\"\nADD CONSTRAINT \"PullJob_modelId_fkey\"\nFOREIGN KEY (\"modelId\")\nREFERENCES \"public\".\"FrontierCatalogEntry\" (\"id\")\nON DELETE RESTRICT\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"PullJob_modelId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "PullJob_modelId_fkey",
+          "public",
+          "\"public\".\"PullJob\"",
+          "f",
+          "[\"modelId\"]",
+          "\"public\".\"FrontierCatalogEntry\"",
+          "[\"id\"]",
+          "r",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.RuntimeConfig.RuntimeConfig_modelId_fkey",
+    "label": "Add foreign key \"RuntimeConfig_modelId_fkey\" on \"RuntimeConfig\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "RuntimeConfig_modelId_fkey",
+        "table": "RuntimeConfig"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"RuntimeConfig_modelId_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "RuntimeConfig_modelId_fkey",
+          "public",
+          "\"public\".\"RuntimeConfig\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"RuntimeConfig_modelId_fkey\" on \"RuntimeConfig\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"RuntimeConfig_modelId_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"RuntimeConfig\"\nADD CONSTRAINT \"RuntimeConfig_modelId_fkey\"\nFOREIGN KEY (\"modelId\")\nREFERENCES \"public\".\"FrontierCatalogEntry\" (\"id\")\nON DELETE RESTRICT\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"RuntimeConfig_modelId_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "RuntimeConfig_modelId_fkey",
+          "public",
+          "\"public\".\"RuntimeConfig\"",
+          "f",
+          "[\"modelId\"]",
+          "\"public\".\"FrontierCatalogEntry\"",
+          "[\"id\"]",
+          "r",
+          "c"
+        ]
+      }
+    ]
+  }
+]

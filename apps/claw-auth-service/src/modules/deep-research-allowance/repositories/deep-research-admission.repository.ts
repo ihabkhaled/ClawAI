@@ -1,3 +1,5 @@
+import { and } from '@prisma/orm-postgres/orm-client';
+import { requireRow, withRelation } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 import { type DeepResearchJobSize } from '@claw/shared-types';
 
@@ -5,8 +7,8 @@ import {
   DeepResearchAdmissionBilling,
   DeepResearchAdmissionState,
   DeepResearchExtensionState,
-  Prisma,
 } from '../../../generated/prisma';
+import { type PrismaSession } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { utcDayStart } from '../../admin-statistics/utilities/usage-range.utility';
 import { DEEP_RESEARCH_NO_FROZEN_TERMS as NO_FROZEN_TERMS } from '../constants/deep-research-price-policy.constants';
@@ -24,7 +26,7 @@ import { chargedBillingOf } from '../utilities/deep-research-decision.utility';
 import { toppedUpToday } from '../utilities/deep-research-extension.utility';
 
 /**
- * The memory behind idempotent admit and settle. Every transition is a conditional `updateMany` on the
+ * The memory behind idempotent admit and settle. Every transition is a conditional update on the
  * state it expects, so two callers racing for the same step see exactly one winner.
  */
 @Injectable()
@@ -32,9 +34,7 @@ export class DeepResearchAdmissionRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async find(userId: string, requestId: string): Promise<DeepResearchAdmissionRow | null> {
-    return this.prisma.deepResearchAdmission.findUnique({
-      where: { userId_requestId: { userId, requestId } },
-    });
+    return this.prisma.orm.public.DeepResearchAdmission.where({ userId, requestId }).first();
   }
 
   /** Inserts the PENDING claim; false when the (user, request id) row already exists. */
@@ -48,8 +48,8 @@ export class DeepResearchAdmissionRepository {
     pricePolicyVersion: number | null;
     now: Date;
   }): Promise<boolean> {
-    const created = await this.prisma.deepResearchAdmission.createMany({
-      data: [
+    const created = await this.prisma.orm.public.DeepResearchAdmission.createAndCount(
+      [
         {
           userId: input.userId,
           requestId: input.requestId,
@@ -62,9 +62,9 @@ export class DeepResearchAdmissionRepository {
           claimedAt: input.now,
         },
       ],
-      skipDuplicates: true,
-    });
-    return created.count === 1;
+      { onConflict: 'skip' },
+    );
+    return created === 1;
   }
 
   /**
@@ -77,8 +77,8 @@ export class DeepResearchAdmissionRepository {
     periodKey: string;
     now: Date;
   }): Promise<boolean> {
-    const created = await this.prisma.deepResearchAdmission.createMany({
-      data: [
+    const created = await this.prisma.orm.public.DeepResearchAdmission.createAndCount(
+      [
         {
           userId: input.userId,
           requestId: input.requestId,
@@ -90,9 +90,9 @@ export class DeepResearchAdmissionRepository {
           settledAt: input.now,
         },
       ],
-      skipDuplicates: true,
-    });
-    return created.count === 1;
+      { onConflict: 'skip' },
+    );
+    return created === 1;
   }
 
   /**
@@ -114,46 +114,45 @@ export class DeepResearchAdmissionRepository {
     const restart = row.state === DeepResearchAdmissionState.RELEASED;
     // The terms belong to one attempt under one rule. Only a quote confirmed under its own rule keeps them.
     const newTerms = restart || row.pricePolicyVersion !== input.pricePolicyVersion;
-    const moved = await this.prisma.deepResearchAdmission.updateMany({
-      where: { id: row.id, state: row.state, claimedAt: row.claimedAt, attempt: row.attempt },
-      data: {
-        state: DeepResearchAdmissionState.PENDING,
-        billing: input.billing,
-        periodKey: input.periodKey,
-        size: input.size,
-        priceMicroUsd: input.priceMicroUsd,
-        pricePolicyVersion: input.pricePolicyVersion,
-        claimedAt: input.now,
-        ...(newTerms ? NO_FROZEN_TERMS : {}),
-        ...(restart
-          ? {
-              attempt: { increment: 1 },
-              featureUsageId: null,
-              creditRequestId: null,
-              chargedMicroUsd: 0n,
-              budgetMicroUsd: null,
-              budgetMarginBps: null,
-              refundedMicroUsd: null,
-              settledAt: null,
-            }
-          : {}),
-      },
-    });
-    return moved.count === 1;
+    const moved = await this.prisma.orm.public.DeepResearchAdmission.where({
+      id: row.id,
+      state: row.state,
+      claimedAt: row.claimedAt,
+      attempt: row.attempt,
+    }).updateAndCount((admission, { fns }) => ({
+      state: DeepResearchAdmissionState.PENDING,
+      billing: input.billing,
+      periodKey: input.periodKey,
+      size: input.size,
+      priceMicroUsd: input.priceMicroUsd,
+      pricePolicyVersion: input.pricePolicyVersion,
+      claimedAt: input.now,
+      ...(newTerms ? NO_FROZEN_TERMS : {}),
+      ...(restart
+        ? {
+            attempt: fns.add(admission.attempt, 1),
+            featureUsageId: null,
+            creditRequestId: null,
+            chargedMicroUsd: 0n,
+            budgetMicroUsd: null,
+            budgetMarginBps: null,
+            refundedMicroUsd: null,
+            settledAt: null,
+          }
+        : {}),
+    }));
+    return moved === 1;
   }
 
   /** A PENDING claim whose owner crashed, given up by a RELEASE; true for the one caller that moved it. */
   async abandonStale(row: DeepResearchAdmissionRow, now: Date): Promise<boolean> {
-    const moved = await this.prisma.deepResearchAdmission.updateMany({
-      where: {
-        id: row.id,
-        state: DeepResearchAdmissionState.PENDING,
-        claimedAt: row.claimedAt,
-        attempt: row.attempt,
-      },
-      data: { state: DeepResearchAdmissionState.RELEASED, settledAt: now },
-    });
-    return moved.count === 1;
+    const moved = await this.prisma.orm.public.DeepResearchAdmission.where({
+      id: row.id,
+      state: DeepResearchAdmissionState.PENDING,
+      claimedAt: row.claimedAt,
+      attempt: row.attempt,
+    }).updateAndCount({ state: DeepResearchAdmissionState.RELEASED, settledAt: now });
+    return moved === 1;
   }
 
   /**
@@ -161,15 +160,14 @@ export class DeepResearchAdmissionRepository {
    * (attempt and claimedAt): false when the claim was taken over or abandoned meanwhile.
    */
   async markQuoted(row: DeepResearchAdmissionRow, priceMicroUsd: bigint): Promise<boolean> {
-    const moved = await this.prisma.deepResearchAdmission.updateMany({
-      where: this.ownedClaim(row),
-      data: {
-        state: DeepResearchAdmissionState.QUOTED,
-        billing: chargedBillingOf(row),
-        priceMicroUsd,
-      },
+    const moved = await this.prisma.orm.public.DeepResearchAdmission.where(
+      this.ownedClaim(row),
+    ).updateAndCount({
+      state: DeepResearchAdmissionState.QUOTED,
+      billing: chargedBillingOf(row),
+      priceMicroUsd,
     });
-    return moved.count === 1;
+    return moved === 1;
   }
 
   /** PENDING to ACTIVE, fenced on the claim; false when this owner no longer owns it (it must undo what it held). */
@@ -184,19 +182,18 @@ export class DeepResearchAdmissionRepository {
       budgetMarginBps?: number;
     },
   ): Promise<boolean> {
-    const moved = await this.prisma.deepResearchAdmission.updateMany({
-      where: this.ownedClaim(row),
-      data: {
-        state: DeepResearchAdmissionState.ACTIVE,
-        billing: data.billing,
-        featureUsageId: data.featureUsageId ?? null,
-        creditRequestId: data.creditRequestId ?? null,
-        chargedMicroUsd: data.chargedMicroUsd ?? 0n,
-        budgetMicroUsd: data.budgetMicroUsd ?? null,
-        budgetMarginBps: data.budgetMarginBps ?? null,
-      },
+    const moved = await this.prisma.orm.public.DeepResearchAdmission.where(
+      this.ownedClaim(row),
+    ).updateAndCount({
+      state: DeepResearchAdmissionState.ACTIVE,
+      billing: data.billing,
+      featureUsageId: data.featureUsageId ?? null,
+      creditRequestId: data.creditRequestId ?? null,
+      chargedMicroUsd: data.chargedMicroUsd ?? 0n,
+      budgetMicroUsd: data.budgetMicroUsd ?? null,
+      budgetMarginBps: data.budgetMarginBps ?? null,
     });
-    return moved.count === 1;
+    return moved === 1;
   }
 
   /**
@@ -209,47 +206,49 @@ export class DeepResearchAdmissionRepository {
     now: Date,
   ): Promise<DeepResearchWalletActivation> {
     const { start, ...charge } = data;
-    return this.prisma.$transaction(async (tx) => {
+    return this.prisma.transaction(async (tx) => {
       await this.lockDay(tx, row.userId);
       const today = await this.chargedToday(tx, row.userId, row.periodKey, now);
       if (today + charge.chargedMicroUsd > start.dailyChargeCapMicroUsd) {
         return DeepResearchWalletActivation.OVER_DAILY_LIMIT;
       }
-      const moved = await tx.deepResearchAdmission.updateMany({
-        where: this.ownedClaim(row),
-        data: {
-          state: DeepResearchAdmissionState.ACTIVE,
-          billing: DeepResearchAdmissionBilling.WALLET,
-          priceMicroUsd: start.terms.budgetMicroUsd,
-          ...charge,
-          ...start.terms,
-        },
+      const moved = await tx.orm.public.DeepResearchAdmission.where(
+        this.ownedClaim(row),
+      ).updateAndCount({
+        state: DeepResearchAdmissionState.ACTIVE,
+        billing: DeepResearchAdmissionBilling.WALLET,
+        priceMicroUsd: start.terms.budgetMicroUsd,
+        ...charge,
+        ...start.terms,
       });
-      if (moved.count === 0) return DeepResearchWalletActivation.LOST;
-      await tx.deepResearchAdmissionLine.createMany({
-        data: start.lines.map((line) => ({ admissionId: row.id, attempt: row.attempt, ...line })),
-      });
+      if (moved === 0) return DeepResearchWalletActivation.LOST;
+      await tx.orm.public.DeepResearchAdmissionLine.createAndCount(
+        start.lines.map((line) => ({ admissionId: row.id, attempt: row.attempt, ...line })),
+      );
       return DeepResearchWalletActivation.ACTIVE;
     });
   }
 
   /** One start or top-up of a user at a time counts the day, until its transaction ends. */
-  async lockDay(tx: Prisma.TransactionClient, userId: string): Promise<void> {
-    await tx.$executeRaw(
-      Prisma.sql`SELECT pg_advisory_xact_lock(hashtextextended(${`deep-research-day:${userId}`}, 0))`,
+  async lockDay(tx: PrismaSession, userId: string): Promise<void> {
+    await tx.execute(
+      tx.raw
+        .sql`SELECT pg_advisory_xact_lock(hashtextextended(${`deep-research-day:${userId}`}, 0))`
+        .affectedCount()
+        .build(),
     );
   }
 
   /** What wallet jobs took from the user on this UTC day and did not give back, top-ups included. */
   /** Top-ups that already joined this attempt of the job. */
   async appliedTopUpCount(row: { id: string; attempt: number }): Promise<number> {
-    return this.prisma.deepResearchBudgetExtension.count({
-      where: {
-        admissionId: row.id,
-        attempt: row.attempt,
-        state: DeepResearchExtensionState.APPLIED,
-      },
-    });
+    return this.prisma.orm.public.DeepResearchBudgetExtension.where({
+      admissionId: row.id,
+      attempt: row.attempt,
+      state: DeepResearchExtensionState.APPLIED,
+    })
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 
   async walletChargedToday(userId: string, periodKey: string, now: Date): Promise<bigint> {
@@ -261,65 +260,78 @@ export class DeepResearchAdmissionRepository {
    * is the first returned, so a refund of an earlier day's job comes off today's top-ups.
    */
   async chargedToday(
-    db: Prisma.TransactionClient,
+    db: PrismaSession,
     userId: string,
     periodKey: string,
     now: Date,
   ): Promise<bigint> {
     const dayStart = utcDayStart(now);
-    const charges = await db.deepResearchAdmission.aggregate({
-      where: {
-        userId,
-        periodKey,
-        billing: DeepResearchAdmissionBilling.WALLET,
-        state: { in: [DeepResearchAdmissionState.ACTIVE, DeepResearchAdmissionState.CONSUMED] },
-        claimedAt: { gte: dayStart },
-      },
-      _sum: { chargedMicroUsd: true, refundedMicroUsd: true },
-    });
-    const topUps = await db.deepResearchBudgetExtension.findMany({
-      where: {
-        state: { not: DeepResearchExtensionState.REFUSED },
-        createdAt: { gte: dayStart },
-        admission: {
-          userId,
-          billing: DeepResearchAdmissionBilling.WALLET,
-          state: { in: [DeepResearchAdmissionState.ACTIVE, DeepResearchAdmissionState.CONSUMED] },
-        },
-      },
-      select: {
-        attempt: true,
-        addMicroUsd: true,
-        admission: {
-          select: { id: true, attempt: true, claimedAt: true, refundedMicroUsd: true },
-        },
-      },
-    });
+    const charges = await db.orm.public.DeepResearchAdmission.where({
+      userId,
+      periodKey,
+      billing: DeepResearchAdmissionBilling.WALLET,
+    })
+      .where((admission) =>
+        and(
+          admission.state.in([
+            DeepResearchAdmissionState.ACTIVE,
+            DeepResearchAdmissionState.CONSUMED,
+          ]),
+          admission.claimedAt.gte(dayStart),
+        ),
+      )
+      .aggregate((agg) => ({
+        sumChargedMicroUsd: agg.sumBigInt('chargedMicroUsd'),
+        sumRefundedMicroUsd: agg.sumBigInt('refundedMicroUsd'),
+      }));
+    const topUps = await db.orm.public.DeepResearchBudgetExtension.where((extension) =>
+      and(
+        extension.state.neq(DeepResearchExtensionState.REFUSED),
+        extension.createdAt.gte(dayStart),
+        extension.admission.some((admission) =>
+          and(
+            admission.userId.eq(userId),
+            admission.billing.eq(DeepResearchAdmissionBilling.WALLET),
+            admission.state.in([
+              DeepResearchAdmissionState.ACTIVE,
+              DeepResearchAdmissionState.CONSUMED,
+            ]),
+          ),
+        ),
+      ),
+    )
+      .select('attempt', 'addMicroUsd')
+      .include('admission', (admission) =>
+        admission.select('id', 'attempt', 'claimedAt', 'refundedMicroUsd'),
+      )
+      .all();
     return (
-      (charges._sum.chargedMicroUsd ?? 0n) +
-      toppedUpToday(topUps, dayStart) -
-      (charges._sum.refundedMicroUsd ?? 0n)
+      (charges.sumChargedMicroUsd ?? 0n) +
+      toppedUpToday(
+        topUps.map((topUp) => withRelation(topUp, 'admission')),
+        dayStart,
+      ) -
+      (charges.sumRefundedMicroUsd ?? 0n)
     );
   }
 
   /** The price lines of this attempt and what its applied top-ups added. */
   async findPriceLines(
     row: DeepResearchAdmissionRow,
-    db: Prisma.TransactionClient = this.prisma,
+    db: PrismaSession = this.prisma,
   ): Promise<{ lines: DeepResearchStoredLine[]; toppedUpMicroUsd: bigint }> {
     const attempt = { admissionId: row.id, attempt: row.attempt };
-    const lines = await db.deepResearchAdmissionLine.findMany({
-      where: attempt,
-      select: {
-        lineKey: true,
-        priceMicroUsd: true,
-        plannedUnits: true,
-        usedMicroUsd: true,
-        doneUnits: true,
-        chargedMicroUsd: true,
-      },
-      orderBy: { lineKey: 'asc' },
-    });
+    const lines = await db.orm.public.DeepResearchAdmissionLine.where(attempt)
+      .select(
+        'lineKey',
+        'priceMicroUsd',
+        'plannedUnits',
+        'usedMicroUsd',
+        'doneUnits',
+        'chargedMicroUsd',
+      )
+      .orderBy((line) => line.lineKey.asc())
+      .all();
     return { lines, toppedUpMicroUsd: await this.toppedUp(db, row) };
   }
 
@@ -332,52 +344,49 @@ export class DeepResearchAdmissionRepository {
     now: Date,
     endOf: (lines: DeepResearchStoredLine[], toppedUpMicroUsd: bigint) => DeepResearchWalletEnd,
   ): Promise<boolean> {
-    return this.prisma.$transaction(async (tx) => {
-      const moved = await tx.deepResearchAdmission.updateMany({
-        where: { id: row.id, state: DeepResearchAdmissionState.ACTIVE, attempt: row.attempt },
-        data: { state: DeepResearchAdmissionState.CONSUMED, settledAt: now },
-      });
-      if (moved.count === 0) return false;
+    return this.prisma.transaction(async (tx) => {
+      const moved = await tx.orm.public.DeepResearchAdmission.where({
+        id: row.id,
+        state: DeepResearchAdmissionState.ACTIVE,
+        attempt: row.attempt,
+      }).updateAndCount({ state: DeepResearchAdmissionState.CONSUMED, settledAt: now });
+      if (moved === 0) return false;
       const stored = await this.findPriceLines(row, tx);
       const end = endOf(stored.lines, stored.toppedUpMicroUsd);
-      await tx.deepResearchAdmission.update({
-        where: { id: row.id },
-        data: {
+      requireRow(
+        await tx.orm.public.DeepResearchAdmission.where({ id: row.id }).updateFirst({
           keepMicroUsd: end.keepMicroUsd,
           settleReason: end.settleReason,
           cancelledAt: end.cancelledAt,
-        },
-      });
+        }),
+        'DeepResearchAdmission',
+      );
       for (const { lineKey, ...result } of end.lines) {
-        await tx.deepResearchAdmissionLine.update({
-          where: {
-            admissionId_attempt_lineKey: { admissionId: row.id, attempt: row.attempt, lineKey },
-          },
-          data: result,
-        });
+        requireRow(
+          await tx.orm.public.DeepResearchAdmissionLine.where({
+            admissionId: row.id,
+            attempt: row.attempt,
+            lineKey,
+          }).updateFirst(result),
+          'DeepResearchAdmissionLine',
+        );
       }
       return true;
     });
   }
 
-  private async toppedUp(
-    db: Prisma.TransactionClient,
-    row: DeepResearchAdmissionRow,
-  ): Promise<bigint> {
-    const { _sum } = await db.deepResearchBudgetExtension.aggregate({
-      where: {
-        admissionId: row.id,
-        attempt: row.attempt,
-        state: DeepResearchExtensionState.APPLIED,
-      },
-      _sum: { addMicroUsd: true },
-    });
-    return _sum.addMicroUsd ?? 0n;
+  private async toppedUp(db: PrismaSession, row: DeepResearchAdmissionRow): Promise<bigint> {
+    const { sumAddMicroUsd } = await db.orm.public.DeepResearchBudgetExtension.where({
+      admissionId: row.id,
+      attempt: row.attempt,
+      state: DeepResearchExtensionState.APPLIED,
+    }).aggregate((agg) => ({ sumAddMicroUsd: agg.sumBigInt('addMicroUsd') }));
+    return sumAddMicroUsd ?? 0n;
   }
 
   /** Drops a claim that decided to hold nothing (a refusal). Fenced; never touches an ACTIVE row. */
   async dropClaim(row: DeepResearchAdmissionRow): Promise<void> {
-    await this.prisma.deepResearchAdmission.deleteMany({ where: this.ownedClaim(row) });
+    await this.prisma.orm.public.DeepResearchAdmission.where(this.ownedClaim(row)).deleteAndCount();
   }
 
   private ownedClaim(row: DeepResearchAdmissionRow): {
@@ -400,11 +409,11 @@ export class DeepResearchAdmissionRepository {
     to: typeof DeepResearchAdmissionState.CONSUMED | typeof DeepResearchAdmissionState.RELEASED,
     now: Date,
   ): Promise<boolean> {
-    const moved = await this.prisma.deepResearchAdmission.updateMany({
-      where: { id, state: DeepResearchAdmissionState.ACTIVE },
-      data: { state: to, settledAt: now },
-    });
-    return moved.count === 1;
+    const moved = await this.prisma.orm.public.DeepResearchAdmission.where({
+      id,
+      state: DeepResearchAdmissionState.ACTIVE,
+    }).updateAndCount({ state: to, settledAt: now });
+    return moved === 1;
   }
 
   /**
@@ -416,43 +425,44 @@ export class DeepResearchAdmissionRepository {
     now: Date,
     keepOf: (toppedUpMicroUsd: bigint) => bigint,
   ): Promise<boolean> {
-    return this.prisma.$transaction(async (tx) => {
-      const moved = await tx.deepResearchAdmission.updateMany({
-        where: { id: row.id, state: DeepResearchAdmissionState.ACTIVE },
-        data: { state: DeepResearchAdmissionState.CONSUMED, settledAt: now },
-      });
-      if (moved.count === 0) return false;
+    return this.prisma.transaction(async (tx) => {
+      const moved = await tx.orm.public.DeepResearchAdmission.where({
+        id: row.id,
+        state: DeepResearchAdmissionState.ACTIVE,
+      }).updateAndCount({ state: DeepResearchAdmissionState.CONSUMED, settledAt: now });
+      if (moved === 0) return false;
       const toppedUp = await this.toppedUp(tx, row);
-      await tx.deepResearchAdmission.update({
-        where: { id: row.id },
-        data: { keepMicroUsd: keepOf(toppedUp) },
-      });
+      requireRow(
+        await tx.orm.public.DeepResearchAdmission.where({ id: row.id }).updateFirst({
+          keepMicroUsd: keepOf(toppedUp),
+        }),
+        'DeepResearchAdmission',
+      );
       return true;
     });
   }
 
   /** Every top-up of the admission, of earlier attempts too, whatever became of it. */
   async findTopUps(row: DeepResearchAdmissionRow): Promise<DeepResearchTopUp[]> {
-    return this.prisma.deepResearchBudgetExtension.findMany({
-      where: { admissionId: row.id },
-      select: {
-        id: true,
-        admissionId: true,
-        attempt: true,
-        state: true,
-        addMicroUsd: true,
-        creditRequestId: true,
-        createdAt: true,
-      },
-      orderBy: [{ attempt: 'asc' }, { sequence: 'asc' }],
-    });
+    return this.prisma.orm.public.DeepResearchBudgetExtension.where({ admissionId: row.id })
+      .select(
+        'id',
+        'admissionId',
+        'attempt',
+        'state',
+        'addMicroUsd',
+        'creditRequestId',
+        'createdAt',
+      )
+      .orderBy([(extension) => extension.attempt.asc(), (extension) => extension.sequence.asc()])
+      .all();
   }
 
   async recordRefund(id: string, refundedMicroUsd: bigint): Promise<void> {
-    await this.prisma.deepResearchAdmission.updateMany({
-      where: { id, refundedMicroUsd: null },
-      data: { refundedMicroUsd },
-    });
+    await this.prisma.orm.public.DeepResearchAdmission.where({
+      id,
+      refundedMicroUsd: null,
+    }).updateAndCount({ refundedMicroUsd });
   }
 
   /** Jobs of this month of one billing kind that are admitted and not given back. */
@@ -461,13 +471,14 @@ export class DeepResearchAdmissionRepository {
     periodKey: string,
     billing: DeepResearchAdmissionBilling,
   ): Promise<number> {
-    return this.prisma.deepResearchAdmission.count({
-      where: {
-        userId,
-        periodKey,
-        billing,
-        state: { in: [DeepResearchAdmissionState.ACTIVE, DeepResearchAdmissionState.CONSUMED] },
-      },
-    });
+    return this.prisma.orm.public.DeepResearchAdmission.where({ userId, periodKey, billing })
+      .where((admission) =>
+        admission.state.in([
+          DeepResearchAdmissionState.ACTIVE,
+          DeepResearchAdmissionState.CONSUMED,
+        ]),
+      )
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 }

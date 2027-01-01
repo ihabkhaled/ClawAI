@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { ThreadJobBudgetFreeMeterRepository } from '../thread-job-budget-free-meter.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 type Sum = { month_key: string; micro_usd: bigint };
 
@@ -16,7 +17,7 @@ function build(options: { claimCount?: number; sums?: Sum[]; charged?: bigint[] 
       .fn()
       .mockResolvedValue((options.charged ?? []).map((micro_usd) => ({ micro_usd }))),
   };
-  return { repository: new ThreadJobBudgetFreeMeterRepository(prisma as never), tx, prisma };
+  return { repository: new ThreadJobBudgetFreeMeterRepository(prismaDouble(prisma)), tx, prisma };
 }
 
 describe('ThreadJobBudgetFreeMeterRepository', () => {

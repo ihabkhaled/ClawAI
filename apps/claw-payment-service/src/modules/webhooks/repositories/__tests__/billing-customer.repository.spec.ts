@@ -1,10 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 import { BillingCustomerRepository } from '../billing-customer.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('BillingCustomerRepository.ensureForUser', () => {
   const billingCustomer = { upsert: vi.fn(), findUnique: vi.fn() };
-  const repository = new BillingCustomerRepository({ billingCustomer } as never);
+  const repository = new BillingCustomerRepository(prismaDouble({ billingCustomer }));
 
   beforeEach(() => {
     vi.clearAllMocks();

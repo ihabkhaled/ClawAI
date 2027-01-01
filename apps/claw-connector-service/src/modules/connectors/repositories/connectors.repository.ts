@@ -1,6 +1,11 @@
 import { Injectable } from '@nestjs/common';
+import { requireRow } from '@claw/shared-utilities';
+import { optionalFilters, or } from '@prisma/orm-postgres/orm-client';
+
+import type { PrismaModels } from '../../../generated/prisma/client';
+import { containsPattern } from '../../../common/utilities/like-pattern.utility';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
-import { type Connector, type ConnectorStatus, Prisma } from '../../../generated/prisma';
+import { type Connector, type ConnectorStatus } from '../../../generated/prisma';
 import {
   type ConnectorFilters,
   type ConnectorPaygPolicyRow,
@@ -15,26 +20,28 @@ export class ConnectorsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(data: CreateConnectorData): Promise<Connector> {
-    return this.prisma.$transaction(async (transaction) => {
-      const connector = await transaction.connector.create({ data });
+    return this.prisma.transaction(async (tx) => {
+      const connector = await tx.orm.public.Connector.create(data);
       if (data.providerDefinitionId !== undefined) {
-        await transaction.connectorProviderDefinition.update({
-          where: { id: data.providerDefinitionId },
-          data: { everConnected: true },
-        });
+        requireRow(
+          await tx.orm.public.ConnectorProviderDefinition.where({
+            id: data.providerDefinitionId,
+          }).updateFirst({ everConnected: true }),
+          'ConnectorProviderDefinition',
+        );
       }
       return connector;
     });
   }
 
   async findById(id: string): Promise<ConnectorWithProviderDefinition | null> {
-    return this.prisma.connector.findUnique({
-      where: { id },
-      include: {
-        _count: { select: { models: true } },
-        providerDefinition: { select: { key: true, displayName: true } },
-      },
-    }) as Promise<ConnectorWithProviderDefinition | null>;
+    const row = await this.prisma.orm.public.Connector.where({ id })
+      .include('models', (models) => models.count())
+      .include('providerDefinition', (definition) => definition.select('key', 'displayName'))
+      .first();
+    if (row === null) return null;
+    const { models, ...connector } = row;
+    return { ...connector, _count: { models } };
   }
 
   async findAll(
@@ -42,23 +49,21 @@ export class ConnectorsRepository {
     page: number,
     limit: number,
   ): Promise<ConnectorWithProviderDefinition[]> {
-    const where = this.buildWhereClause(filters);
-    const skip = (page - 1) * limit;
-
-    return this.prisma.connector.findMany({
-      where,
-      skip,
-      take: limit,
-      orderBy: { createdAt: 'desc' },
-      include: {
-        _count: { select: { models: true } },
-        providerDefinition: { select: { key: true, displayName: true } },
-      },
-    }) as Promise<ConnectorWithProviderDefinition[]>;
+    const rows = await this.filtered(filters)
+      .include('models', (models) => models.count())
+      .include('providerDefinition', (definition) => definition.select('key', 'displayName'))
+      .orderBy((connector) => connector.createdAt.desc())
+      .offset((page - 1) * limit)
+      .limit(limit)
+      .all();
+    return rows.map(({ models, ...connector }) => ({ ...connector, _count: { models } }));
   }
 
   async update(id: string, data: UpdateConnectorData): Promise<Connector> {
-    return this.prisma.connector.update({ where: { id }, data });
+    return requireRow(
+      await this.prisma.orm.public.Connector.where({ id }).updateFirst(data),
+      'Connector',
+    );
   }
 
   async findByProvider(provider: string): Promise<Connector | null> {
@@ -66,33 +71,18 @@ export class ConnectorsRepository {
     // every auto-routed Runtime V2 run) makes Prisma raise a validation error
     // that surfaced as an opaque 500. An unknown provider simply has no
     // connector.
-    if (!isConnectorProvider(provider)) {
-      return this.prisma.connector.findFirst({
-        where: {
-          isEnabled: true,
-          providerDefinition: { key: provider.toUpperCase(), isActive: true },
-        },
-        orderBy: { createdAt: 'desc' },
-      });
-    }
-    return this.prisma.connector.findFirst({
-      where: {
-        provider,
-        isEnabled: true,
-        OR: [{ providerDefinitionId: null }, { providerDefinition: { isActive: true } }],
-      },
-      orderBy: { createdAt: 'desc' },
-    });
+    const candidates = isConnectorProvider(provider)
+      ? this.usable().where({ provider })
+      : this.prisma.orm.public.Connector.where({ isEnabled: true }).where((connector) =>
+          connector.providerDefinition.some({ key: provider.toUpperCase(), isActive: true }),
+        );
+    return candidates.orderBy((connector) => connector.createdAt.desc()).first();
   }
 
   async findEnabled(): Promise<Connector[]> {
-    return this.prisma.connector.findMany({
-      where: {
-        isEnabled: true,
-        OR: [{ providerDefinitionId: null }, { providerDefinition: { isActive: true } }],
-      },
-      orderBy: { createdAt: 'desc' },
-    });
+    return this.usable()
+      .orderBy((connector) => connector.createdAt.desc())
+      .all();
   }
 
   async findEnabledHealthSnapshotRows(): Promise<
@@ -102,13 +92,10 @@ export class ConnectorsRepository {
       isLocal: boolean;
     }>
   > {
-    const rows = await this.prisma.connector.findMany({
-      where: {
-        isEnabled: true,
-        OR: [{ providerDefinitionId: null }, { providerDefinition: { isActive: true } }],
-      },
-      select: { provider: true, status: true, providerDefinition: { select: { key: true } } },
-    });
+    const rows = await this.usable()
+      .select('provider', 'status')
+      .include('providerDefinition', (definition) => definition.select('key'))
+      .all();
     return rows.map((row) => ({
       provider: row.providerDefinition?.key ?? row.provider,
       status: row.status,
@@ -128,15 +115,14 @@ export class ConnectorsRepository {
    * conditional aggregate would need.
    */
   async findPaygPolicyRows(): Promise<ConnectorPaygPolicyRow[]> {
-    const rows = await this.prisma.connector.findMany({
-      select: {
-        provider: true,
-        isEnabled: true,
-        isPayAsYouGo: true,
-        providerDefinition: { select: { key: true, isActive: true } },
-      },
-      orderBy: { provider: 'asc' },
-    });
+    const rows = await this.prisma.orm.public.Connector.select(
+      'provider',
+      'isEnabled',
+      'isPayAsYouGo',
+    )
+      .include('providerDefinition', (definition) => definition.select('key', 'isActive'))
+      .orderBy((connector) => connector.provider.asc())
+      .all();
     return rows.map(({ provider, isEnabled, isPayAsYouGo, providerDefinition }) => ({
       provider: providerDefinition?.key ?? provider,
       isEnabled: isEnabled && (providerDefinition?.isActive ?? true),
@@ -145,33 +131,38 @@ export class ConnectorsRepository {
   }
 
   async delete(id: string): Promise<Connector> {
-    return this.prisma.connector.delete({ where: { id } });
+    return requireRow(
+      await this.prisma.orm.public.Connector.where({ id }).deleteFirst(),
+      'Connector',
+    );
   }
 
   async countAll(filters: ConnectorFilters): Promise<number> {
-    const where = this.buildWhereClause(filters);
-    return this.prisma.connector.count({ where });
+    const { total } = await this.filtered(filters).aggregate((agg) => ({ total: agg.count() }));
+    return total;
   }
 
-  private buildWhereClause(filters: ConnectorFilters): Prisma.ConnectorWhereInput {
-    const where: Prisma.ConnectorWhereInput = {};
+  /** Enabled connectors whose provider definition, if any, is active. */
+  private usable(): PrismaModels['Connector'] {
+    return this.prisma.orm.public.Connector.where({ isEnabled: true }).where((connector) =>
+      or(
+        connector.providerDefinitionId.isNull(),
+        connector.providerDefinition.some({ isActive: true }),
+      ),
+    );
+  }
 
-    if (filters.provider !== undefined) {
-      where.provider = filters.provider;
-    }
-
-    if (filters.status !== undefined) {
-      where.status = filters.status;
-    }
-
-    if (filters.isEnabled !== undefined) {
-      where.isEnabled = filters.isEnabled;
-    }
-
-    if (filters.search) {
-      where.name = { contains: filters.search, mode: 'insensitive' };
-    }
-
-    return where;
+  private filtered({
+    provider,
+    status,
+    isEnabled,
+    search,
+  }: ConnectorFilters): PrismaModels['Connector'] {
+    return this.prisma.orm.public.Connector.with(
+      optionalFilters({ provider, status, isEnabled }),
+    ).with(
+      (query) =>
+        search && query.where((connector) => connector.name.ilike(containsPattern(search))),
+    );
   }
 }

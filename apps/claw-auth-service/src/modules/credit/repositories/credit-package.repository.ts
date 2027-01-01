@@ -1,10 +1,11 @@
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable, Logger } from '@nestjs/common';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import {
   type CreditPackage,
+  type CreditPackageCreateInput,
   type CreditPackageVersion,
-  type Prisma,
 } from '../../../generated/prisma';
 
 /**
@@ -30,50 +31,52 @@ export class CreditPackageRepository {
    */
   async listActive(): Promise<Array<CreditPackage & { versions: CreditPackageVersion[] }>> {
     this.logger.debug('listActive: reading the purchasable catalog');
-    return this.prisma.creditPackage.findMany({
-      where: { isActive: true },
-      orderBy: { displayOrder: 'asc' },
-      include: {
-        versions: { where: { isActive: true }, orderBy: { version: 'desc' }, take: 1 },
-      },
-    });
+    return this.prisma.orm.public.CreditPackage.where({ isActive: true })
+      .include('versions', (versions) =>
+        versions
+          .where({ isActive: true })
+          .orderBy((version) => version.version.desc())
+          .limit(1),
+      )
+      .orderBy((packageRow) => packageRow.displayOrder.asc())
+      .all();
   }
 
   async listAll(): Promise<Array<CreditPackage & { versions: CreditPackageVersion[] }>> {
     this.logger.debug('listAll: reading the full catalog for an operator');
-    return this.prisma.creditPackage.findMany({
-      orderBy: { displayOrder: 'asc' },
-      include: { versions: { orderBy: { version: 'desc' } } },
-    });
+    return this.prisma.orm.public.CreditPackage.include('versions', (versions) =>
+      versions.orderBy((version) => version.version.desc()),
+    )
+      .orderBy((packageRow) => packageRow.displayOrder.asc())
+      .all();
   }
 
   async findBySlug(slug: string): Promise<CreditPackage | null> {
     this.logger.debug(`findBySlug: slug=${slug}`);
-    return this.prisma.creditPackage.findUnique({ where: { slug } });
+    return this.prisma.orm.public.CreditPackage.where({ slug }).first();
   }
 
   async findById(id: string): Promise<CreditPackage | null> {
     this.logger.debug(`findById: id=${id}`);
-    return this.prisma.creditPackage.findUnique({ where: { id } });
+    return this.prisma.orm.public.CreditPackage.where({ id }).first();
   }
 
   async findActiveVersion(packageId: string): Promise<CreditPackageVersion | null> {
     this.logger.debug(`findActiveVersion: package=${packageId}`);
-    return this.prisma.creditPackageVersion.findUnique({ where: { activeKey: packageId } });
+    return this.prisma.orm.public.CreditPackageVersion.where({ activeKey: packageId }).first();
   }
 
   async findLatestVersionNumber(packageId: string): Promise<number> {
-    const latest = await this.prisma.creditPackageVersion.findFirst({
-      where: { packageId },
-      orderBy: { version: 'desc' },
-      select: { version: true },
-    });
+    const latest = await this.prisma.orm.public.CreditPackageVersion.where({ packageId })
+      .select('version')
+      .orderBy((version) => version.version.desc())
+      .first();
     return latest?.version ?? 0;
   }
 
-  async create(data: Prisma.CreditPackageCreateInput): Promise<CreditPackage> {
+  async create(data: CreditPackageCreateInput): Promise<CreditPackage> {
     this.logger.debug('create: adding a package');
-    return this.prisma.creditPackage.create({ data });
+    return this.prisma.orm.public.CreditPackage.create(data);
   }
 
   /**
@@ -96,24 +99,24 @@ export class CreditPackageRepository {
     this.logger.log(
       `publishVersion: package=${params.packageId} version=${String(params.version)}`,
     );
-    return this.prisma.$transaction(async (tx) => {
+    return this.prisma.transaction(async (tx) => {
       if (params.previousVersionId !== null) {
-        await tx.creditPackageVersion.update({
-          where: { id: params.previousVersionId },
-          data: { isActive: false, activeKey: null, retiredAt: new Date() },
-        });
+        requireRow(
+          await tx.orm.public.CreditPackageVersion.where({
+            id: params.previousVersionId,
+          }).updateFirst({ isActive: false, activeKey: null, retiredAt: new Date() }),
+          'CreditPackageVersion',
+        );
       }
-      return tx.creditPackageVersion.create({
-        data: {
-          packageId: params.packageId,
-          priceMinor: params.priceMinor,
-          currency: params.currency,
-          creditMicroUsd: params.creditMicroUsd,
-          version: params.version,
-          isActive: true,
-          activeKey: params.packageId,
-          createdByUserId: params.createdByUserId,
-        },
+      return tx.orm.public.CreditPackageVersion.create({
+        packageId: params.packageId,
+        priceMinor: params.priceMinor,
+        currency: params.currency,
+        creditMicroUsd: params.creditMicroUsd,
+        version: params.version,
+        isActive: true,
+        activeKey: params.packageId,
+        createdByUserId: params.createdByUserId,
       });
     });
   }

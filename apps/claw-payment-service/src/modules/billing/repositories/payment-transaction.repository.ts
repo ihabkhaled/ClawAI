@@ -2,7 +2,8 @@ import { Injectable, Logger } from '@nestjs/common';
 import { PaymentTransactionStatus, PaymentTransactionType } from '@claw/shared-types';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
-import { type PaymentTransaction, type Prisma } from '../../../generated/prisma';
+import { type PrismaSession } from '../../../generated/prisma/client';
+import { type PaymentTransaction } from '../../../generated/prisma';
 import { type RecordTransactionInput } from '../types/billing-record.types';
 import { type ReconciliationTransactionCandidate } from '../types/billing-reconciliation.types';
 import { type RecordRefusedCaptureInput } from '../types/refused-capture.types';
@@ -22,32 +23,27 @@ export class PaymentTransactionRepository {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  async record(
-    tx: Prisma.TransactionClient,
-    input: RecordTransactionInput,
-  ): Promise<PaymentTransaction> {
+  async record(tx: PrismaSession, input: RecordTransactionInput): Promise<PaymentTransaction> {
     this.logger.debug(`record: type=${input.type} gateway=${input.gateway}`);
-    return tx.paymentTransaction.create({
-      data: {
-        userId: input.userId,
-        subscriptionId: input.subscriptionId,
-        checkoutSessionId: input.checkoutSessionId,
-        gateway: input.gateway,
-        type: input.type,
-        status: input.status,
-        amountMinor: input.amountMinor,
-        currency: input.currency,
-        providerAmountMinor: input.providerAmountMinor,
-        providerCurrency: input.providerCurrency,
-        providerTransactionId: input.providerTransactionId,
-        providerOrderId: input.providerOrderId,
-        idempotencyKey: input.idempotencyKey,
-        priceSnapshotJson: input.priceSnapshot ?? undefined,
-        fxSnapshotJson: input.fxSnapshot ?? undefined,
-        capturedAt: input.capturedAt,
-        refundedAt: input.refundedAt,
-        reversesTransactionId: input.reversesTransactionId,
-      },
+    return tx.orm.public.PaymentTransaction.create({
+      userId: input.userId,
+      subscriptionId: input.subscriptionId,
+      checkoutSessionId: input.checkoutSessionId,
+      gateway: input.gateway,
+      type: input.type,
+      status: input.status,
+      amountMinor: input.amountMinor,
+      currency: input.currency,
+      providerAmountMinor: input.providerAmountMinor,
+      providerCurrency: input.providerCurrency,
+      providerTransactionId: input.providerTransactionId,
+      providerOrderId: input.providerOrderId,
+      idempotencyKey: input.idempotencyKey,
+      priceSnapshotJson: input.priceSnapshot ?? undefined,
+      fxSnapshotJson: input.fxSnapshot ?? undefined,
+      capturedAt: input.capturedAt,
+      refundedAt: input.refundedAt,
+      reversesTransactionId: input.reversesTransactionId,
     });
   }
 
@@ -56,14 +52,7 @@ export class PaymentTransactionRepository {
    * uses, so compensation finds this row and reuses it. Writing it twice changes nothing.
    */
   async recordRefusedCapture(input: RecordRefusedCaptureInput): Promise<PaymentTransaction> {
-    return this.prisma.paymentTransaction.upsert({
-      where: {
-        gateway_providerTransactionId: {
-          gateway: input.gateway,
-          providerTransactionId: input.providerTransactionId,
-        },
-      },
-      update: {},
+    return this.prisma.orm.public.PaymentTransaction.upsert({
       create: {
         ...input,
         subscriptionId: null,
@@ -74,6 +63,8 @@ export class PaymentTransactionRepository {
         idempotencyKey: `compensation-charge:${input.checkoutSessionId}:${input.providerTransactionId}`,
         capturedAt: new Date(),
       },
+      update: {},
+      conflictOn: ['gateway', 'providerTransactionId'],
     });
   }
 
@@ -88,15 +79,16 @@ export class PaymentTransactionRepository {
     providerTransactionId: string,
   ): Promise<PaymentTransaction | null> {
     this.logger.debug(`findByProviderTransactionId: gateway=${gateway}`);
-    return this.prisma.paymentTransaction.findUnique({
-      where: { gateway_providerTransactionId: { gateway, providerTransactionId } },
-    });
+    return this.prisma.orm.public.PaymentTransaction.where({
+      gateway,
+      providerTransactionId,
+    }).first();
   }
 
   /** One transaction by id. Used to read a reversed charge's frozen snapshot. */
   async findById(id: string): Promise<PaymentTransaction | null> {
     this.logger.debug(`findById: ${id}`);
-    return this.prisma.paymentTransaction.findUnique({ where: { id } });
+    return this.prisma.orm.public.PaymentTransaction.where({ id }).first();
   }
 
   /**
@@ -110,60 +102,55 @@ export class PaymentTransactionRepository {
     subscriptionId: string,
   ): Promise<PaymentTransaction | null> {
     this.logger.debug(`findLatestChargeForSubscription: subscription=${subscriptionId}`);
-    return this.prisma.paymentTransaction.findFirst({
-      where: {
-        subscriptionId,
-        type: { in: [PaymentTransactionType.CHARGE, PaymentTransactionType.RENEWAL] },
-      },
-      orderBy: { createdAt: 'desc' },
-    });
+    return this.prisma.orm.public.PaymentTransaction.where({ subscriptionId })
+      .where((transaction) =>
+        transaction.type.in([PaymentTransactionType.CHARGE, PaymentTransactionType.RENEWAL]),
+      )
+      .orderBy((transaction) => transaction.createdAt.desc())
+      .first();
   }
 
   /** Every transaction for a user, newest first. Powers the billing history. */
   async listForUser(userId: string, limit: number): Promise<PaymentTransaction[]> {
     this.logger.debug(`listForUser: user=${userId}`);
-    return this.prisma.paymentTransaction.findMany({
-      where: { userId },
-      orderBy: { createdAt: 'desc' },
-      take: limit,
-    });
+    return this.prisma.orm.public.PaymentTransaction.where({ userId })
+      .orderBy((transaction) => transaction.createdAt.desc())
+      .limit(limit)
+      .all();
   }
 
   /** Charges with no entitlement event behind them. A reconciliation input. */
   async countByType(type: PaymentTransactionType): Promise<number> {
-    return this.prisma.paymentTransaction.count({ where: { type } });
+    return this.prisma.orm.public.PaymentTransaction.where({ type })
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 
   async listNonTerminalForReconciliation(
     limit: number,
   ): Promise<ReconciliationTransactionCandidate[]> {
-    return this.prisma.paymentTransaction.findMany({
-      where: {
-        status: {
-          in: [
-            PaymentTransactionStatus.PENDING,
-            PaymentTransactionStatus.AUTHORIZED,
-            PaymentTransactionStatus.UNRESOLVED,
-          ],
-        },
-      },
-      include: { checkoutSession: true },
-      orderBy: { createdAt: 'asc' },
-      take: limit,
-    });
+    return this.prisma.orm.public.PaymentTransaction.where((transaction) =>
+      transaction.status.in([
+        PaymentTransactionStatus.PENDING,
+        PaymentTransactionStatus.AUTHORIZED,
+        PaymentTransactionStatus.UNRESOLVED,
+      ]),
+    )
+      .include('checkoutSession')
+      .orderBy((transaction) => transaction.createdAt.asc())
+      .limit(limit)
+      .all();
   }
 
   async countNonTerminalForReconciliation(): Promise<number> {
-    return this.prisma.paymentTransaction.count({
-      where: {
-        status: {
-          in: [
-            PaymentTransactionStatus.PENDING,
-            PaymentTransactionStatus.AUTHORIZED,
-            PaymentTransactionStatus.UNRESOLVED,
-          ],
-        },
-      },
-    });
+    return this.prisma.orm.public.PaymentTransaction.where((transaction) =>
+      transaction.status.in([
+        PaymentTransactionStatus.PENDING,
+        PaymentTransactionStatus.AUTHORIZED,
+        PaymentTransactionStatus.UNRESOLVED,
+      ]),
+    )
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 }

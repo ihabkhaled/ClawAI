@@ -37,12 +37,10 @@ export type {
 } from './types/tunable-settings-module.types';
 export type {
   TunableSettingCreateData,
-  TunableSettingDelegate,
-  TunableSettingHistoryDelegate,
   TunableSettingHistoryRecord,
   TunableSettingRecord,
-  TunableSettingsDelegates,
   TunableSettingsPrismaClient,
+  TunableSettingsSession,
 } from './types/tunable-settings-prisma.types';
 export type {
   TunableSettingsAuditInput,

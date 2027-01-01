@@ -9,7 +9,7 @@ destructive by surprise, and that any column rename/drop follows a safe
 expand→migrate→contract sequence with a backfill where needed.
 
 **Inputs** — The diff for `apps/claw-*-service/prisma/migrations/`; the paired
-`schema.prisma` change; any seed or backfill script.
+`contract.prisma` change; any seed or backfill script.
 
 **Canonical files** — `rules/02-backend-rules.md`, `CLAUDE.md` (Prisma
 migrations in the change checklist; "Idempotency mindset" #15; "Reversibility
@@ -19,7 +19,9 @@ knowledge pack `database-migration`.
 **Review sequence**
 
 1. Confirm a migration exists for every schema change and was generated via
-   `npx prisma migrate dev --name <name>` (not hand-edited into drift).
+   `npm run migrate:dev -- --name <name>`, with `refs/db.json` at the last
+   migration and `ops.json` re-emitted from `migration.ts` (never hand-edited).
+   Block any change that runs, edits, adds to, copies or names `deprecated-prisma7-migrations/` (reference only, rule 52).
 2. Classify each statement: additive (safe) vs destructive (drop/rename/narrow).
    Destructive changes require a documented expand→migrate→contract plan.
 3. For renames/drops of live columns, confirm a dual-write or backfill window
@@ -36,7 +38,7 @@ knowledge pack `database-migration`.
 - [ ] Migration is reversible or the irreversibility is documented.
 - [ ] Seed files updated when new defaults are needed.
 
-**Evidence** — Cite the migration SQL and flag each destructive statement;
+**Evidence** — Cite the SQL in `ops.json` and flag each destructive statement;
 reference the backfill/dual-write plan.
 
 **Verdict** — Shared verdict envelope. `FAIL` on any unguarded destructive

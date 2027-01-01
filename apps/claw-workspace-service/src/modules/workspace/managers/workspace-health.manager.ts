@@ -22,7 +22,7 @@ export class WorkspaceHealthManager {
     const result = await adapter.healthCheck(accessToken);
 
     await this.repository.createHealthEvent({
-      connector: { connect: { id: connector.id } },
+      connectorId: connector.id,
       status: result.status,
       latencyMs: result.latencyMs,
       errorMessage: result.errorMessage,

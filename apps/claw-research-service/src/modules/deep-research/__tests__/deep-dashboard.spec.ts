@@ -1,3 +1,4 @@
+import { whereOf } from './deep-where';
 import { describe, expect, it, vi } from 'vitest';
 
 import {
@@ -45,7 +46,7 @@ const FORBIDDEN = [
 describe('admin job privacy', () => {
   it('selects no column that holds a question, a report or a source', () => {
     for (const key of FORBIDDEN) {
-      expect(Object.keys(adminJobSelect)).not.toContain(key);
+      expect(adminJobSelect).not.toContain(key);
     }
   });
 
@@ -102,21 +103,23 @@ describe('admin job privacy', () => {
 describe('admin job filters', () => {
   const parse = (query: Record<string, string>) => deepAdminJobsQuerySchema.parse(query);
 
-  it('looks back a fixed window when there is no search and no start date', () => {
-    const where = adminJobWhere(parse({}), NOW);
-    expect(where.createdAt).toEqual({ gte: new Date('2026-09-18T12:00:00Z') });
+  it('looks back a fixed window when there is no search and no start date', async () => {
+    const where = await whereOf(adminJobWhere(parse({}), NOW));
+    expect(where['createdAt']).toEqual({ gte: new Date('2026-09-18T12:00:00Z') });
   });
 
-  it('searches an exact job id or user id and does not cap the date for it', () => {
-    const where = adminJobWhere(parse({ q: 'abc' }), NOW);
-    expect(where.OR).toEqual([{ id: 'abc' }, { userId: 'abc' }]);
-    expect(where.createdAt).toBeUndefined();
+  it('searches an exact job id or user id and does not cap the date for it', async () => {
+    const where = await whereOf(adminJobWhere(parse({ q: 'abc' }), NOW));
+    expect(where['OR']).toEqual([{ id: 'abc' }, { userId: 'abc' }]);
+    expect(where['createdAt']).toBeUndefined();
   });
 
-  it('applies status, plan and the date range as given', () => {
-    const where = adminJobWhere(
-      parse({ status: 'FAILED', plan: 'team', from: '2026-12-01', to: '2026-12-10' }),
-      NOW,
+  it('applies status, plan and the date range as given', async () => {
+    const where = await whereOf(
+      adminJobWhere(
+        parse({ status: 'FAILED', plan: 'team', from: '2026-12-01', to: '2026-12-10' }),
+        NOW,
+      ),
     );
     expect(where).toMatchObject({
       status: 'FAILED',
@@ -125,13 +128,13 @@ describe('admin job filters', () => {
     });
   });
 
-  it('names a refund as a failed, report-less or never-started job that ever held something', () => {
-    const where = refundedJobWhere(NOW);
-    expect(where.requestKey).toEqual({ not: null });
-    expect(where.billing).toEqual({ not: 'EXEMPT' });
-    expect(where.OR).toHaveLength(4);
+  it('names a refund as a failed, report-less or never-started job that ever held something', async () => {
+    const where = await whereOf(refundedJobWhere(NOW));
+    expect(where['requestKey']).toEqual({ not: null });
+    expect(where['billing']).toEqual({ not: 'EXEMPT' });
+    expect(where['OR']).toHaveLength(4);
     // Under the rule with an accepted limit only a stop that was not the owner's goes back.
-    expect(where.OR?.[3]).toEqual({
+    expect((where['OR'] as unknown[])[3]).toEqual({
       status: 'CANCELLED',
       pricePolicyVersion: { gt: 1 },
       OR: [{ stopReason: null }, { stopReason: { not: 'CANCELLED_BY_USER' } }],

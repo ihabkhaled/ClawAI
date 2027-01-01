@@ -34,7 +34,6 @@ import {
 import { STREAM_RUN_LOCK_LOST_MESSAGE } from '../constants/stream-cancellation.constants';
 import { reportTextFor } from '../constants/deep-research-sources-only-text.constants';
 import { DeepResearchMessageState } from '../enums/deep-research-state.enum';
-import type { Prisma } from '../../../generated/prisma';
 import { ChatMessagesRepository } from '../repositories/chat-messages.repository';
 import { ChatStreamService } from '../services/chat-stream.service';
 import { StreamCancellationService } from '../services/stream-cancellation.service';
@@ -118,6 +117,7 @@ import { DeepResearchModelRunnerManager } from './deep-research-model-runner.man
 import { DeepResearchReportFundingManager } from './deep-research-report-funding.manager';
 import { DeepResearchSecondReviewManager } from './deep-research-second-review.manager';
 import { TurnShutdownManager } from './turn-shutdown.manager';
+import type { InputJsonValue } from '../../../common/types/database-json.types';
 
 /**
  * The report writer of a Deep research job (plan S08, CONTRACTS.md section 5): the consumer of
@@ -352,7 +352,7 @@ export class DeepResearchReportWriterManager {
         // The first report is still the best one there is.
         await this.messages.updateAssistantContent(previous.id, {
           content: previous.content,
-          metadata: previous.metadata as Prisma.InputJsonValue,
+          metadata: previous.metadata as InputJsonValue,
         });
         this.streams.emitCompletion(
           payload.threadId ?? previous.threadId,

@@ -12,12 +12,18 @@ import { ZeroRetentionRepository } from '../../repositories/zero-retention.repos
 import type { ZeroRetentionRunStore } from '../../repositories/zero-retention-run.store';
 import type { RuntimeV2BoundInput } from '../../types/runtime-v2-store.types';
 import type {
-  ZeroRetentionPrismaPort,
+  ZeroRetentionMessageRow,
   ZeroRetentionRedisPort,
 } from '../../types/zero-retention.types';
 import { runtimeV2Sha256, stableRuntimeV2Json } from '../../utilities/runtime-v2-identity.utility';
 import type { ChatStreamBusService } from '../chat-stream-bus.service';
 import { ZeroRetentionService } from '../zero-retention.service';
+import {
+  type FindTurnMessages,
+  type RedactMessage,
+  zeroRetentionPrisma,
+} from '../../repositories/__tests__/support-zero-retention-prisma.helper';
+import { metadataIs } from '../../../../common/utilities/__tests__/support/metadata-condition.helper';
 
 /**
  * F055 (c): a zero-retention Runtime V2 run keeps its transcript for as long
@@ -118,8 +124,8 @@ interface Run {
   readonly store: RuntimeV2Store;
   readonly bound: RuntimeV2BoundInput;
   readonly claimId: string;
-  readonly findMany: ReturnType<typeof vi.fn<ZeroRetentionPrismaPort['chatMessage']['findMany']>>;
-  readonly update: ReturnType<typeof vi.fn<ZeroRetentionPrismaPort['chatMessage']['update']>>;
+  readonly findMany: ReturnType<typeof vi.fn<FindTurnMessages>>;
+  readonly update: ReturnType<typeof vi.fn<RedactMessage>>;
 }
 
 async function startedRun(zeroRetention: boolean): Promise<Run> {
@@ -131,15 +137,15 @@ async function startedRun(zeroRetention: boolean): Promise<Run> {
       markers.set(key, value);
     },
   };
-  const findMany = vi.fn<ZeroRetentionPrismaPort['chatMessage']['findMany']>(async () => [
+  const findMany = vi.fn<FindTurnMessages>(async (): Promise<ZeroRetentionMessageRow[]> => [
     { id: 'prompt', metadata: { runtimeV2: { runId: 'x' } } },
     { id: 'tool-request', metadata: { runtimeV2: { runId: 'x', kind: 'tool-request' } } },
     { id: 'answer', metadata: { runtimeV2: { runId: 'x' } } },
   ]);
-  const update = vi.fn<ZeroRetentionPrismaPort['chatMessage']['update']>(async () => ({}));
+  const update = vi.fn<RedactMessage>(async () => ({}));
   const service = new ZeroRetentionService(
     new ZeroRetentionMarkerStore(redis),
-    new ZeroRetentionRepository({ chatMessage: { findMany, update } }),
+    new ZeroRetentionRepository(zeroRetentionPrisma(findMany, update)),
     store,
     { track: vi.fn(), shortenJournal: vi.fn() } as unknown as ZeroRetentionRunStore,
     { resetReplay: vi.fn() } as unknown as ChatStreamBusService,
@@ -208,7 +214,7 @@ describe('zero retention across a Runtime V2 run', () => {
     expect(terminal.replayed).toBe(false);
     expect(run.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
-        where: { threadId, metadata: { path: ['runtimeV2', 'runId'], equals: run.bound.runId } },
+        where: { threadId, ...metadataIs(['runtimeV2', 'runId'], run.bound.runId) },
       }),
     );
     expect(run.update.mock.calls.map(([args]) => args.where.id)).toEqual([

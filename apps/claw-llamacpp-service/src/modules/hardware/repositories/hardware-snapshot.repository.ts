@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import type { JsonValue } from '@prisma/orm-postgres/contract-builder';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { type GpuBackend } from '../../../common/enums';
 import { type HardwareSnapshot } from '../types/hardware.types';
@@ -11,23 +12,23 @@ export class HardwareSnapshotRepository {
 
   async insert(snapshot: HardwareSnapshot): Promise<void> {
     this.logger.debug(`insert: capturedAt=${snapshot.capturedAt.toISOString()}`);
-    await this.prisma.hardwareSnapshot.create({
-      data: {
-        totalRamGb: snapshot.totalRamGb,
-        freeRamGb: snapshot.freeRamGb,
-        totalDiskGb: snapshot.totalDiskGb,
-        freeDiskGb: snapshot.freeDiskGb,
-        cpuCores: snapshot.cpuCores,
-        platform: snapshot.platform,
-        gpus: snapshot.gpus as unknown as object,
-        gpuBackend: snapshot.gpuBackend,
-        capturedAt: snapshot.capturedAt,
-      },
+    await this.prisma.orm.public.HardwareSnapshot.create({
+      totalRamGb: snapshot.totalRamGb,
+      freeRamGb: snapshot.freeRamGb,
+      totalDiskGb: snapshot.totalDiskGb,
+      freeDiskGb: snapshot.freeDiskGb,
+      cpuCores: snapshot.cpuCores,
+      platform: snapshot.platform,
+      gpus: snapshot.gpus as unknown as JsonValue,
+      gpuBackend: snapshot.gpuBackend,
+      capturedAt: snapshot.capturedAt,
     });
   }
 
   async findLatest(): Promise<HardwareSnapshot | null> {
-    const row = await this.prisma.hardwareSnapshot.findFirst({ orderBy: { capturedAt: 'desc' } });
+    const row = await this.prisma.orm.public.HardwareSnapshot.orderBy((snapshot) =>
+      snapshot.capturedAt.desc(),
+    ).first();
     if (!row) {
       return null;
     }
@@ -45,14 +46,15 @@ export class HardwareSnapshotRepository {
   }
 
   async pruneOlderThan(keep: number): Promise<void> {
-    const rows = await this.prisma.hardwareSnapshot.findMany({
-      orderBy: { capturedAt: 'desc' },
-      skip: keep,
-      select: { id: true },
-    });
+    const rows = await this.prisma.orm.public.HardwareSnapshot.select('id')
+      .orderBy((snapshot) => snapshot.capturedAt.desc())
+      .offset(keep)
+      .all();
     if (rows.length === 0) {
       return;
     }
-    await this.prisma.hardwareSnapshot.deleteMany({ where: { id: { in: rows.map((r) => r.id) } } });
+    await this.prisma.orm.public.HardwareSnapshot.where((snapshot) =>
+      snapshot.id.in(rows.map((r) => r.id)),
+    ).deleteAndCount();
   }
 }

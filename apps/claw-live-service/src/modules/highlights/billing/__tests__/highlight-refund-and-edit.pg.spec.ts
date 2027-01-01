@@ -1,13 +1,16 @@
+import {
+  openPgDatabase,
+  type PgDatabase,
+  runStatement,
+} from '../../__tests__/support/highlight-pg.helper';
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 
-import { PrismaPg } from '@prisma/adapter-pg';
 import { HighlightErrorCode } from '@claw/shared-types';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
 import { testWorkerToken } from '../../../../common/utilities/__tests__/highlight-worker-env.helper';
 import { highlightWorkerDatabaseUrl } from '../../../../common/utilities/highlight-worker-db.utility';
-import { PrismaClient } from '../../../../generated/prisma';
 import { seedJob } from '../../engine/__tests__/support/highlight-engine-world';
 import { HighlightWorkerRoleRepository } from '../../gateway/repositories/highlight-worker-role.repository';
 import { HighlightWorkerRoleService } from '../../gateway/services/highlight-worker-role.service';
@@ -24,11 +27,10 @@ import { HighlightRefundRepository } from '../repositories/highlight-refund.repo
 const OWNER_URL = process.env['HIGHLIGHT_PG_SPEC_OWNER_URL'] ?? '';
 const token = testWorkerToken();
 
-const client = (connectionString: string): PrismaClient =>
-  new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+const client = (connectionString: string): PgDatabase => openPgDatabase(connectionString);
 
-let owner: PrismaClient;
-let worker: PrismaClient;
+let owner: PgDatabase;
+let worker: PgDatabase;
 
 function workerUrl(): string {
   const url = new URL(OWNER_URL);
@@ -43,51 +45,45 @@ async function jobWithSpend(): Promise<string> {
     ['FIXED', `hl:${jobId}:analysis:0-600`],
     ['MODEL', `hlm:${jobId}:judge`],
   ] as const) {
-    await owner.highlightSpendReservation.create({
-      data: {
-        jobId,
-        userId: 'user-1',
-        kind,
-        reservationKey: key,
-        activeKey: key,
-        generation: 1,
-        reservedMicroUsd: 100n,
-      },
+    await owner.orm.public.HighlightSpendReservation.create({
+      jobId,
+      userId: 'user-1',
+      kind,
+      reservationKey: key,
+      activeKey: key,
+      generation: 1,
+      reservedMicroUsd: 100n,
     });
   }
   return jobId;
 }
 
 async function addClip(jobId: string, rank = 1): Promise<string> {
-  const candidate = await owner.highlightCandidate.create({
-    data: {
-      jobId,
-      candidateKey: randomUUID(),
-      startMs: 10_000,
-      endMs: 40_000,
-      category: 'CLUTCH',
-      reason: 'r',
-    },
+  const candidate = await owner.orm.public.HighlightCandidate.create({
+    jobId,
+    candidateKey: randomUUID(),
+    startMs: 10_000,
+    endMs: 40_000,
+    category: 'CLUTCH',
+    reason: 'r',
   });
-  const clip = await owner.highlightClip.create({
-    data: {
-      jobId,
-      candidateId: candidate.id,
-      rank,
-      startMs: 10_000,
-      endMs: 40_000,
-      category: 'CLUTCH',
-      status: 'READY',
-      language: 'en',
-    },
+  const clip = await owner.orm.public.HighlightClip.create({
+    jobId,
+    candidateId: candidate.id,
+    rank,
+    startMs: 10_000,
+    endMs: 40_000,
+    category: 'CLUTCH',
+    status: 'READY',
+    language: 'en',
   });
   return clip.id;
 }
 
 const fail = (jobId: string): Promise<unknown> =>
-  owner.highlightJob.update({ where: { id: jobId }, data: { status: 'FAILED' } });
+  owner.orm.public.HighlightJob.where({ id: jobId }).updateFirst({ status: 'FAILED' });
 
-const refunds = (jobId: string) => owner.highlightJobRefund.findMany({ where: { jobId } });
+const refunds = (jobId: string) => owner.orm.public.HighlightJobRefund.where({ jobId }).all();
 
 const edit = (jobId: string, clipId: string, userId = 'user-1') => ({
   jobId,
@@ -109,21 +105,25 @@ describe.skipIf(OWNER_URL === '')('refunds and re-cuts on real Postgres', () => 
   }, 60_000);
 
   beforeEach(async () => {
-    await owner.highlightJob.deleteMany({});
-    await owner.highlightJobRefund.deleteMany({});
-    await owner.liveOwedCharge.deleteMany({});
+    await owner.orm.public.HighlightJob.where((row) => row.id.isNotNull()).deleteAndCount();
+    await owner.orm.public.HighlightJobRefund.where((row) =>
+      row.jobId.isNotNull(),
+    ).deleteAndCount();
+    await owner.orm.public.LiveOwedCharge.where((row) =>
+      row.chargeKey.isNotNull(),
+    ).deleteAndCount();
   });
 
   afterAll(async () => {
-    await worker?.$disconnect();
-    await owner?.$disconnect();
+    await worker?.close();
+    await owner?.close();
   });
 
   it('books one refund, with every hold, when a job fails with no clip', async () => {
     const jobId = await jobWithSpend();
 
     await fail(jobId);
-    await owner.highlightJob.update({ where: { id: jobId }, data: { status: 'RUNNING' } });
+    await owner.orm.public.HighlightJob.where({ id: jobId }).updateFirst({ status: 'RUNNING' });
     await fail(jobId);
 
     const [row, ...more] = await refunds(jobId);
@@ -140,7 +140,7 @@ describe.skipIf(OWNER_URL === '')('refunds and re-cuts on real Postgres', () => 
   it.each(['CANCELLED', 'COMPLETED'] as const)('books nothing for a %s job', async (status) => {
     const jobId = await jobWithSpend();
 
-    await owner.highlightJob.update({ where: { id: jobId }, data: { status } });
+    await owner.orm.public.HighlightJob.where({ id: jobId }).updateFirst({ status });
 
     await expect(refunds(jobId)).resolves.toEqual([]);
   });
@@ -148,8 +148,11 @@ describe.skipIf(OWNER_URL === '')('refunds and re-cuts on real Postgres', () => 
   it('books nothing when the job delivered a video', async () => {
     const jobId = await jobWithSpend();
     const clipId = await addClip(jobId);
-    await owner.highlightRendition.create({
-      data: { clipId, aspect: 'PORTRAIT', status: 'READY', videoAssetId: 'asset-1' },
+    await owner.orm.public.HighlightRendition.create({
+      clipId,
+      aspect: 'PORTRAIT',
+      status: 'READY',
+      videoAssetId: 'asset-1',
     });
 
     await fail(jobId);
@@ -161,7 +164,7 @@ describe.skipIf(OWNER_URL === '')('refunds and re-cuts on real Postgres', () => 
     const jobId = await jobWithSpend();
     await fail(jobId);
 
-    await owner.highlightJob.delete({ where: { id: jobId } });
+    await owner.orm.public.HighlightJob.where({ id: jobId }).deleteFirst();
 
     await expect(refunds(jobId)).resolves.toHaveLength(1);
   });
@@ -179,16 +182,14 @@ describe.skipIf(OWNER_URL === '')('refunds and re-cuts on real Postgres', () => 
     ]);
 
     expect(claims.filter(Boolean)).toHaveLength(1);
-    await owner.liveOwedCharge.create({
-      data: {
-        chargeKey: `hlm:${jobId}:judge`,
-        userId: 'user-1',
-        surface: 'HIGHLIGHT_MODELS',
-        nextAttemptAt: new Date(),
-      },
+    await owner.orm.public.LiveOwedCharge.create({
+      chargeKey: `hlm:${jobId}:judge`,
+      userId: 'user-1',
+      surface: 'HIGHLIGHT_MODELS',
+      nextAttemptAt: new Date(),
     });
     await repository.cancelOwed([`hlm:${jobId}:judge`]);
-    await expect(owner.liveOwedCharge.findMany({})).resolves.toEqual([
+    await expect(owner.orm.public.LiveOwedCharge.all()).resolves.toEqual([
       expect.objectContaining({ outcome: 'NOTHING_DUE', settledAt: expect.any(Date) }),
     ]);
   });
@@ -217,15 +218,25 @@ describe.skipIf(OWNER_URL === '')('refunds and re-cuts on real Postgres', () => 
 
     expect(results.filter((result) => result === null)).toHaveLength(3);
 
-    await owner.highlightClipEdit.updateMany({ data: { status: 'READY', activeKey: null } });
+    await owner.orm.public.HighlightClipEdit.where((row) => row.id.isNotNull()).updateAndCount({
+      status: 'READY',
+      activeKey: null,
+    });
     const first = clips[0]!;
     let last: HighlightErrorCode | null = null;
     for (let attempt = 0; attempt < 10 && last === null; attempt += 1) {
       last = await repository.queue(edit(jobId, first));
-      await owner.highlightClipEdit.updateMany({ data: { status: 'FAILED', activeKey: null } });
+      await owner.orm.public.HighlightClipEdit.where((row) => row.id.isNotNull()).updateAndCount({
+        status: 'FAILED',
+        activeKey: null,
+      });
     }
     expect(last).toBe(HighlightErrorCode.HIGHLIGHT_CLIP_EDIT_LIMIT);
-    await expect(owner.highlightClipEdit.count({ where: { clipId: first } })).resolves.toBe(10);
+    await expect(
+      owner.orm.public.HighlightClipEdit.where({ clipId: first })
+        .aggregate((agg) => ({ total: agg.count() }))
+        .then((counted) => counted.total),
+    ).resolves.toBe(10);
   });
 
   it('lets the worker claim, renew and finish a re-cut, and nothing else', async () => {
@@ -256,7 +267,7 @@ describe.skipIf(OWNER_URL === '')('refunds and re-cuts on real Postgres', () => 
         videoAssetId: 'asset-new',
       });
     });
-    await expect(owner.highlightClipEdit.findMany({})).resolves.toEqual([
+    await expect(owner.orm.public.HighlightClipEdit.all()).resolves.toEqual([
       expect.objectContaining({ status: 'READY', activeKey: null }),
     ]);
     for (const statement of [
@@ -266,7 +277,7 @@ describe.skipIf(OWNER_URL === '')('refunds and re-cuts on real Postgres', () => 
       'SELECT 1 FROM highlight_job_refunds',
       'DELETE FROM highlight_job_refunds',
     ]) {
-      await expect(worker.$executeRawUnsafe(statement)).rejects.toThrow(/permission denied/u);
+      await expect(runStatement(worker, statement)).rejects.toThrow(/permission denied/u);
     }
   });
 });

@@ -6,7 +6,7 @@ import { modelCanCallMediaTools } from '@claw/shared-utilities';
 import { FILE_GENERATION_PROVIDER, THREAD_HISTORY_FETCH_LIMIT } from '../../../common/constants';
 import { ChatSurface } from '../../../common/enums/chat-surface.enum';
 import { ResearchMode } from '../../../common/enums/research-mode.enum';
-import type { ChatMessage, Prisma } from '../../../generated/prisma';
+import type { ChatMessage } from '../../../generated/prisma';
 import { FileTurnOutcomeKind } from '../../file-turn/enums/file-turn-outcome-kind.enum';
 import { FileTurnManager } from '../../file-turn/managers/file-turn.manager';
 import type { FileTurnOutcome, FileTurnRequest } from '../../file-turn/types/file-turn.types';
@@ -45,6 +45,7 @@ import { readRunCarriers } from '../utilities/runtime-v2-run-carriers.utility';
 import { ChatExecutionManager } from './chat-execution.manager';
 import { PlatformNeedManager } from './platform-need.manager';
 import { SurfaceFileTurnManager } from './surface-file-turn.manager';
+import type { JsonObject } from '../../../common/types/database-json.types';
 
 /**
  * A plain question sent to the agent engine (a read-only run marked `chatTurn`) gets what chat gives a turn:
@@ -96,7 +97,7 @@ export class RuntimeV2ChatTurnManager {
     await this.messages.updateMetadata(binding.messageId, {
       ...metadata,
       runtimeV2Research: 'not-needed',
-    } as Prisma.InputJsonObject);
+    } as JsonObject);
   }
 
   /** The file step of chat. A file request is answered here or handed to the file lane (`work`). */
@@ -326,7 +327,7 @@ export class RuntimeV2ChatTurnManager {
       return {
         kind: 'reply',
         response: outcome.reply.response,
-        metadata: outcome.reply.metadata as Prisma.InputJsonObject,
+        metadata: outcome.reply.metadata as JsonObject,
       };
     }
     const own = (message.metadata as Record<string, unknown> | null)?.['fileIds'];

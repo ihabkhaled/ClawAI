@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { UserDeletionOutboxRepository } from '../user-deletion-outbox.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('UserDeletionOutboxRepository', () => {
   it('deletes sessions and account with a same-transaction outbox record', async () => {
@@ -29,11 +30,12 @@ describe('UserDeletionOutboxRepository', () => {
       $transaction: vi.fn(async (operation: (client: unknown) => unknown) => operation(tx)),
     };
     const erasure = {
-      erase: vi.fn(async () => {
+      erase: vi.fn(async (_client: unknown) => {
         calls.push('erase');
       }),
     };
-    const repository = new UserDeletionOutboxRepository(prisma as never, erasure as never);
+    const client = prismaDouble(prisma);
+    const repository = new UserDeletionOutboxRepository(client, erasure as never);
     const deletedAt = new Date('2026-10-05T12:00:00.000Z');
 
     // The ids are read before the cascade removes the rows, so they can be published.
@@ -45,11 +47,13 @@ describe('UserDeletionOutboxRepository', () => {
     // The erasure runs in the same transaction, after the user row and before the event is written.
     expect(calls).toEqual(['sessions', 'user', 'erase', 'outbox']);
     expect(erasure.erase).toHaveBeenCalledWith(
-      tx,
+      expect.anything(),
       'user-private-1',
       expect.stringMatching(/^deleted:[0-9a-f-]{36}$/),
       deletedAt,
     );
+    // Erased through the transaction's own client, never the root one.
+    expect(erasure.erase.mock.calls[0]?.[0]).not.toBe(client);
     const event = tx.userDeletionOutboxEvent.create.mock.calls[0]?.[0].data;
     expect(event?.userId).toBe('user-private-1');
     expect(event?.userIdDigest).toMatch(/^[a-f0-9]{64}$/);
@@ -61,7 +65,7 @@ describe('UserDeletionOutboxRepository', () => {
   it('requeues a failed delivery without recording its error text', async () => {
     const update = vi.fn().mockResolvedValue({});
     const repository = new UserDeletionOutboxRepository(
-      { userDeletionOutboxEvent: { update } } as never,
+      prismaDouble({ userDeletionOutboxEvent: { update } }),
       {} as never,
     );
 
@@ -82,7 +86,7 @@ describe('UserDeletionOutboxRepository', () => {
   it('re-arms the next delivery from the deletion time and keeps the user id', async () => {
     const update = vi.fn().mockResolvedValue({});
     const repository = new UserDeletionOutboxRepository(
-      { userDeletionOutboxEvent: { update } } as never,
+      prismaDouble({ userDeletionOutboxEvent: { update } }),
       {} as never,
     );
     const deletedAt = new Date('2026-10-05T12:00:00.000Z');
@@ -103,7 +107,7 @@ describe('UserDeletionOutboxRepository', () => {
   it('forgets the user id and its digest only on the last delivery', async () => {
     const update = vi.fn().mockResolvedValue({});
     const repository = new UserDeletionOutboxRepository(
-      { userDeletionOutboxEvent: { update } } as never,
+      prismaDouble({ userDeletionOutboxEvent: { update } }),
       {} as never,
     );
 

@@ -1,6 +1,5 @@
 import { describe, expect, it, vi } from 'vitest';
 import { CostClass, ModelCostSource } from '../../../generated/prisma';
-import { type PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import {
   MODEL_COST_CACHE_WRITE_FILLS_V21,
   MODEL_COST_ROW_FILLS_V25,
@@ -8,6 +7,7 @@ import {
 import { ModelCostSeedRepository } from '../repositories/model-cost-seed.repository';
 import { ModelCostSeedService } from '../services/model-cost-seed.service';
 import { type ModelCostSeedInput } from '../types/model-cost-seed.types';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const fill = {
   provider: 'OPENAI',
@@ -45,13 +45,13 @@ const overrideRow = (overrides: Record<string, unknown> = {}): Record<string, un
 
 const run = async (current: Record<string, unknown> | null, applied = fill) => {
   const create = vi.fn().mockResolvedValue(undefined);
-  const update = vi.fn().mockResolvedValue(undefined);
+  const update = vi.fn().mockResolvedValue({});
   const transaction = {
     $queryRaw: vi.fn().mockResolvedValue([]),
     seedExecution: {
       findUnique: vi.fn().mockResolvedValue(null),
       upsert: vi.fn(),
-      update: vi.fn(),
+      update: vi.fn().mockResolvedValue({}),
     },
     modelCostVersion: {
       findMany: vi.fn().mockResolvedValue([]),
@@ -62,9 +62,11 @@ const run = async (current: Record<string, unknown> | null, applied = fill) => {
       create,
     },
   };
-  const repository = new ModelCostSeedRepository({
-    $transaction: async (work: (tx: unknown) => unknown) => work(transaction),
-  } as unknown as PrismaService);
+  const repository = new ModelCostSeedRepository(
+    prismaDouble({
+      $transaction: async (work: (tx: unknown) => unknown) => work(transaction),
+    }),
+  );
   const result = await repository.applyOnce({
     name: 'seed',
     version: 21,

@@ -4,6 +4,7 @@ import { LiveSourceKind } from '../../../../generated/prisma';
 import { HLS_PLAYLIST_MAX_BYTES } from '../../constants/sources.constants';
 import { decodeHlsProxyTarget, hlsProxyPath } from '../../utilities/hls-proxy-url.utility';
 import { HlsProxyService } from '../hls-proxy.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 async function bodyText(stream: NodeJS.ReadableStream): Promise<string> {
   const chunks: Buffer[] = [];
@@ -24,7 +25,7 @@ describe('HlsProxyService', () => {
   };
   const fetcher = { fetchObject: vi.fn() };
   const fixtures = { readFile: vi.fn() };
-  const service = new HlsProxyService(prisma as never, fetcher as never, fixtures as never);
+  const service = new HlsProxyService(prismaDouble(prisma), fetcher as never, fixtures as never);
 
   beforeEach(() => {
     vi.clearAllMocks();

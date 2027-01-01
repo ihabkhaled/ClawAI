@@ -1,48 +1,32 @@
 // What a buyer pays, on a REAL PostgreSQL with every migration applied. Opt-in: set BUYER_PRICE_PG_URL to a
 // throwaway database that already has the migrations.
 import { randomUUID } from 'node:crypto';
-import { createRequire } from 'node:module';
-import { dirname, sep } from 'node:path';
-import type { PrismaPg as PrismaPgClass } from '@prisma/adapter-pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import { BillingIntervalKind, type PrismaClient } from '../../../generated/prisma';
+import { BillingIntervalKind } from '../../../generated/prisma';
+import { createPrismaDatabase, type PrismaDatabase } from '../../../generated/prisma/client';
 import { BuyerPriceRepository } from '../repositories/buyer-price.repository';
 import { PlanBillingRepository } from '../repositories/plan-billing.repository';
 import { BuyerPriceService } from '../services/buyer-price.service';
 
-const URL = process.env['BUYER_PRICE_PG_URL'];
-const load = createRequire(import.meta.url);
-
-/** Workers are reused between spec files, so the generated client is loaded afresh. */
-function loadFreshClient(): { PrismaClient: typeof PrismaClient } {
-  const root = `${dirname(load.resolve('../../../generated/prisma'))}${sep}`;
-  for (const path of Object.keys(load.cache)) {
-    if (path.startsWith(root)) {
-      Reflect.deleteProperty(load.cache, path);
-    }
-  }
-  return load('../../../generated/prisma') as { PrismaClient: typeof PrismaClient };
-}
+const URL = process.env['BUYER_PRICE_PG_URL'] ?? process.env['CLAW_SPEC_DATABASE_URL'];
 
 const { MONTHLY, YEARLY } = BillingIntervalKind;
 const day = 86_400_000;
 
 describe.skipIf(!URL)('what a buyer pays, on a real PostgreSQL', () => {
-  let prisma: PrismaClient;
+  let prisma: PrismaDatabase;
   let billing: PlanBillingRepository;
   let service: BuyerPriceService;
 
   beforeAll(() => {
-    const generated = loadFreshClient();
-    const { PrismaPg } = load('@prisma/adapter-pg') as { PrismaPg: typeof PrismaPgClass };
-    prisma = new generated.PrismaClient({ adapter: new PrismaPg({ connectionString: URL ?? '' }) });
+    prisma = createPrismaDatabase(URL ?? '');
     billing = new PlanBillingRepository(prisma as never);
     service = new BuyerPriceService(new BuyerPriceRepository(prisma as never));
   });
 
   afterAll(async () => {
-    await prisma.$disconnect();
+    await prisma.close();
   });
 
   const publish = (planId: string, monthly: number) =>
@@ -58,19 +42,19 @@ describe.skipIf(!URL)('what a buyer pays, on a real PostgreSQL', () => {
   /** A plan at 500, one subscriber with a running bought term of it, then a rise to 700. */
   const scenario = async (grantType: 'PAID_SUBSCRIPTION' | 'ADMIN_GRANT', endsInDays: number) => {
     const suffix = randomUUID();
-    const plan = await prisma.plan.create({ data: { name: suffix, slug: suffix } });
+    const plan = await prisma.orm.public.Plan.create({ name: suffix, slug: suffix });
     const [monthly] = await publish(plan.id, 500);
-    const user = await prisma.user.create({
-      data: { email: `${suffix}@example.test`, username: suffix, passwordHash: 'x' },
+    const user = await prisma.orm.public.User.create({
+      email: `${suffix}@example.test`,
+      username: suffix,
+      passwordHash: 'x',
     });
-    await prisma.userPlanAssignment.create({
-      data: {
-        userId: user.id,
-        planId: plan.id,
-        grantType,
-        planPriceVersionId: monthly?.id ?? null,
-        entitlementValidUntil: new Date(Date.now() + endsInDays * day),
-      },
+    await prisma.orm.public.UserPlanAssignment.create({
+      userId: user.id,
+      planId: plan.id,
+      grantType,
+      planPriceVersionId: monthly?.id ?? null,
+      entitlementValidUntil: new Date(Date.now() + endsInDays * day),
     });
     const risen = await publish(plan.id, 700);
     return { planId: plan.id, userId: user.id, risen };
@@ -80,19 +64,17 @@ describe.skipIf(!URL)('what a buyer pays, on a real PostgreSQL', () => {
     (await service.findPrice(planId, interval, buyer))?.amountMinor;
 
   const tell = (userId: string, newPriceVersionId: string, status: 'SENT' | 'FAILED') =>
-    prisma.priceChangeNotice.create({
-      data: {
-        userId,
-        assignmentId: randomUUID(),
-        newPriceVersionId,
-        oldPriceVersionId: randomUUID(),
-        oldAmountMinor: 500,
-        newAmountMinor: 700,
-        currency: 'USD',
-        periodEnd: new Date(Date.now() + 10 * day),
-        status,
-        sentAt: status === 'SENT' ? new Date() : null,
-      },
+    prisma.orm.public.PriceChangeNotice.create({
+      userId,
+      assignmentId: randomUUID(),
+      newPriceVersionId,
+      oldPriceVersionId: randomUUID(),
+      oldAmountMinor: 500,
+      newAmountMinor: 700,
+      currency: 'USD',
+      periodEnd: new Date(Date.now() + 10 * day),
+      status,
+      sentAt: status === 'SENT' ? new Date() : null,
     });
 
   it('keeps the old price for an existing subscriber until the mail was sent', async () => {

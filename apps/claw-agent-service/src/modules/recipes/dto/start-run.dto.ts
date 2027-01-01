@@ -8,7 +8,7 @@ import { z } from 'zod';
  * starting. `deviceId` is the device the steps will execute on.
  */
 export const startRunSchema = z.object({
-  deviceId: z.string().cuid(),
+  deviceId: z.string().cuid2(),
   params: z.record(z.string(), z.unknown()).default({}),
   /**
    * V2 Stream 01e — when true, the runner walks the DAG, resolves

@@ -1,25 +1,34 @@
+import { and, or } from '@prisma/orm-postgres/orm-client';
 import { Injectable } from '@nestjs/common';
 import { BillingGateway, CheckoutSessionStatus } from '@claw/shared-types';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import {
   type CheckoutSession,
+  type CheckoutSessionCreateInput,
   CheckoutSessionPurpose,
-  type Prisma,
 } from '../../../generated/prisma';
+import { type PrismaModels } from '../../../generated/prisma/client';
 import { CHECKOUT_CAPTURING_STATUS } from '../../checkout/constants/checkout.constants';
-import { NOT_COMPLETED } from '../constants/checkout-session.constants';
 
 @Injectable()
 export class CheckoutSessionRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(data: Prisma.CheckoutSessionCreateInput): Promise<CheckoutSession> {
-    return this.prisma.checkoutSession.create({ data });
+  // Another path (webhook, browser return, reconciliation) can finish a session between a read and a
+  // write. No status write may take a session out of COMPLETED: that would refund a bought plan.
+  private openSession(id: string): ReturnType<PrismaModels['CheckoutSession']['where']> {
+    return this.prisma.orm.public.CheckoutSession.where({ id }).where((session) =>
+      session.status.neq(CheckoutSessionStatus.COMPLETED),
+    );
+  }
+
+  async create(data: CheckoutSessionCreateInput): Promise<CheckoutSession> {
+    return this.prisma.orm.public.CheckoutSession.create(data);
   }
 
   async findById(id: string): Promise<CheckoutSession | null> {
-    return this.prisma.checkoutSession.findUnique({ where: { id } });
+    return this.prisma.orm.public.CheckoutSession.where({ id }).first();
   }
 
   /**
@@ -38,10 +47,9 @@ export class CheckoutSessionRepository {
     gateway: string,
     providerOrderId: string,
   ): Promise<CheckoutSession | null> {
-    return this.prisma.checkoutSession.findFirst({
-      where: { gateway, providerOrderId },
-      orderBy: { createdAt: 'desc' },
-    });
+    return this.prisma.orm.public.CheckoutSession.where({ gateway, providerOrderId })
+      .orderBy((session) => session.createdAt.desc())
+      .first();
   }
 
   // Idempotency is scoped per user AND key, so one user's key can never collide
@@ -51,9 +59,7 @@ export class CheckoutSessionRepository {
     userId: string,
     idempotencyKey: string,
   ): Promise<CheckoutSession | null> {
-    return this.prisma.checkoutSession.findUnique({
-      where: { userId_idempotencyKey: { userId, idempotencyKey } },
-    });
+    return this.prisma.orm.public.CheckoutSession.where({ userId, idempotencyKey }).first();
   }
 
   async markStatus(
@@ -61,30 +67,24 @@ export class CheckoutSessionRepository {
     status: CheckoutSessionStatus | typeof CHECKOUT_CAPTURING_STATUS,
     completedAt: Date | null = null,
   ): Promise<void> {
-    await this.prisma.checkoutSession.updateMany({
-      where: { id, status: NOT_COMPLETED },
-      data: { status, completedAt },
-    });
+    await this.openSession(id).updateAndCount({ status, completedAt });
   }
 
   async markVerified(id: string, providerOrderId: string): Promise<void> {
-    await this.prisma.checkoutSession.updateMany({
-      where: { id, status: NOT_COMPLETED },
-      data: {
-        status: CheckoutSessionStatus.COMPLETED,
-        providerOrderId,
-        verifiedAt: new Date(),
-        completedAt: new Date(),
-      },
+    await this.openSession(id).updateAndCount({
+      status: CheckoutSessionStatus.COMPLETED,
+      providerOrderId,
+      verifiedAt: new Date(),
+      completedAt: new Date(),
     });
   }
 
   // Stable machine code only — never a provider error body, which can carry
   // payer details.
   async markFailed(id: string, failureCode: string): Promise<void> {
-    await this.prisma.checkoutSession.updateMany({
-      where: { id, status: NOT_COMPLETED },
-      data: { status: CheckoutSessionStatus.FAILED, failureCode },
+    await this.openSession(id).updateAndCount({
+      status: CheckoutSessionStatus.FAILED,
+      failureCode,
     });
   }
 
@@ -93,38 +93,29 @@ export class CheckoutSessionRepository {
     providerOrderId: string,
     hostedUrl: string | null,
   ): Promise<void> {
-    await this.prisma.checkoutSession.updateMany({
-      where: { id, status: NOT_COMPLETED },
-      data: {
-        providerOrderId,
-        hostedCheckoutUrl: hostedUrl,
-        status: CheckoutSessionStatus.AWAITING_PAYMENT,
-      },
+    await this.openSession(id).updateAndCount({
+      providerOrderId,
+      hostedCheckoutUrl: hostedUrl,
+      status: CheckoutSessionStatus.AWAITING_PAYMENT,
     });
   }
 
   async claimForCapture(userId: string, id: string, providerOrderId: string): Promise<boolean> {
-    const claimed = await this.prisma.checkoutSession.updateMany({
-      where: {
-        id,
-        userId,
-        gateway: BillingGateway.PAYPAL,
-        providerOrderId,
-        status: CheckoutSessionStatus.AWAITING_PAYMENT,
-      },
-      data: { status: CHECKOUT_CAPTURING_STATUS },
-    });
-    return claimed.count === 1;
+    const claimed = await this.prisma.orm.public.CheckoutSession.where({
+      id,
+      userId,
+      gateway: BillingGateway.PAYPAL,
+      providerOrderId,
+      status: CheckoutSessionStatus.AWAITING_PAYMENT,
+    }).updateAndCount({ status: CHECKOUT_CAPTURING_STATUS });
+    return claimed === 1;
   }
 
   async markPaymentMethodSetupCompleted(id: string): Promise<void> {
-    await this.prisma.checkoutSession.updateMany({
-      where: { id, status: NOT_COMPLETED },
-      data: {
-        status: CheckoutSessionStatus.COMPLETED,
-        verifiedAt: new Date(),
-        completedAt: new Date(),
-      },
+    await this.openSession(id).updateAndCount({
+      status: CheckoutSessionStatus.COMPLETED,
+      verifiedAt: new Date(),
+      completedAt: new Date(),
     });
   }
 
@@ -132,56 +123,54 @@ export class CheckoutSessionRepository {
   // these back FROM THE GATEWAY rather than assuming they failed — a payment
   // may well have succeeded while our callback was lost.
   async listExpiredPending(nowMs: number, limit: number): Promise<CheckoutSession[]> {
-    return this.prisma.checkoutSession.findMany({
-      where: {
-        purpose: { not: CheckoutSessionPurpose.PAYMENT_METHOD_SETUP },
-        status: {
-          in: [
-            CheckoutSessionStatus.CREATED,
-            CheckoutSessionStatus.AWAITING_PAYMENT,
-            CHECKOUT_CAPTURING_STATUS,
-            CheckoutSessionStatus.VERIFIED,
-            CheckoutSessionStatus.FAILED,
-          ],
-        },
-        OR: [
-          { status: { not: CheckoutSessionStatus.FAILED } },
-          { failureCode: 'PAYMENT_NOT_VERIFIED' },
-        ],
-        expiresAt: { lt: new Date(nowMs) },
-      },
-      orderBy: { updatedAt: 'asc' },
-      take: limit,
-    });
+    return this.prisma.orm.public.CheckoutSession.where((session) =>
+      and(
+        session.purpose.neq(CheckoutSessionPurpose.PAYMENT_METHOD_SETUP),
+        session.status.in([
+          CheckoutSessionStatus.CREATED,
+          CheckoutSessionStatus.AWAITING_PAYMENT,
+          CHECKOUT_CAPTURING_STATUS,
+          CheckoutSessionStatus.VERIFIED,
+          CheckoutSessionStatus.FAILED,
+        ]),
+        or(
+          session.status.neq(CheckoutSessionStatus.FAILED),
+          session.failureCode.eq('PAYMENT_NOT_VERIFIED'),
+        ),
+        session.expiresAt.lt(new Date(nowMs)),
+      ),
+    )
+      .orderBy((session) => session.updatedAt.asc())
+      .limit(limit)
+      .all();
   }
 
   // Puts a session that could not be repaired at the back of the queue, so it cannot starve others.
   async touch(id: string): Promise<void> {
-    await this.prisma.checkoutSession.updateMany({
-      where: { id },
-      data: { updatedAt: new Date() },
+    await this.prisma.orm.public.CheckoutSession.where({ id }).updateAndCount({
+      updatedAt: new Date(),
     });
   }
 
   async countExpiredPending(nowMs: number): Promise<number> {
-    return this.prisma.checkoutSession.count({
-      where: {
-        purpose: { not: CheckoutSessionPurpose.PAYMENT_METHOD_SETUP },
-        status: {
-          in: [
-            CheckoutSessionStatus.CREATED,
-            CheckoutSessionStatus.AWAITING_PAYMENT,
-            CHECKOUT_CAPTURING_STATUS,
-            CheckoutSessionStatus.VERIFIED,
-            CheckoutSessionStatus.FAILED,
-          ],
-        },
-        OR: [
-          { status: { not: CheckoutSessionStatus.FAILED } },
-          { failureCode: 'PAYMENT_NOT_VERIFIED' },
-        ],
-        expiresAt: { lt: new Date(nowMs) },
-      },
-    });
+    return this.prisma.orm.public.CheckoutSession.where((session) =>
+      and(
+        session.purpose.neq(CheckoutSessionPurpose.PAYMENT_METHOD_SETUP),
+        session.status.in([
+          CheckoutSessionStatus.CREATED,
+          CheckoutSessionStatus.AWAITING_PAYMENT,
+          CHECKOUT_CAPTURING_STATUS,
+          CheckoutSessionStatus.VERIFIED,
+          CheckoutSessionStatus.FAILED,
+        ]),
+        or(
+          session.status.neq(CheckoutSessionStatus.FAILED),
+          session.failureCode.eq('PAYMENT_NOT_VERIFIED'),
+        ),
+        session.expiresAt.lt(new Date(nowMs)),
+      ),
+    )
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 }

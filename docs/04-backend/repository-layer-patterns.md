@@ -9,7 +9,7 @@ Repository classes provide pure data access. They are the only layer that intera
 1. **Pure data access ONLY** — no business logic, no validation, no event publishing
 2. **No throw statements** — return data or null, let services decide what to do
 3. **Each method maps to ONE database operation** — no multi-step transactions (use services for that)
-4. **Use Prisma query builders** — no raw SQL
+4. **Use Prisma query builders** — raw SQL (`db.raw.sql`) only where they cannot say it
 5. **No inline types/interfaces/enums/constants** — extract to dedicated files
 6. **Repository methods are async** and return Prisma model types or null
 
@@ -31,9 +31,7 @@ For MongoDB services (audit, client-logs, server-logs), inject the Mongoose mode
 ```typescript
 @Injectable()
 export class AuditLogRepository {
-  constructor(
-    @InjectModel(AuditLog.name) private readonly auditLogModel: Model<AuditLog>,
-  ) {}
+  constructor(@InjectModel(AuditLog.name) private readonly auditLogModel: Model<AuditLog>) {}
 }
 ```
 
@@ -45,18 +43,16 @@ export class AuditLogRepository {
 
 ```typescript
 async create(userId: string, dto: CreateThreadDto): Promise<ChatThread> {
-  return this.prisma.chatThread.create({
-    data: {
-      userId,
-      title: dto.title,
-      routingMode: dto.routingMode,
-      preferredProvider: dto.preferredProvider,
-      preferredModel: dto.preferredModel,
-      systemPrompt: dto.systemPrompt,
-      temperature: dto.temperature,
-      maxTokens: dto.maxTokens,
-      contextPackIds: dto.contextPackIds ?? [],
-    },
+  return this.prisma.orm.public.ChatThread.create({
+    userId,
+    title: dto.title,
+    routingMode: dto.routingMode,
+    preferredProvider: dto.preferredProvider,
+    preferredModel: dto.preferredModel,
+    systemPrompt: dto.systemPrompt,
+    temperature: dto.temperature,
+    maxTokens: dto.maxTokens,
+    contextPackIds: dto.contextPackIds ?? [],
   });
 }
 ```
@@ -65,9 +61,7 @@ async create(userId: string, dto: CreateThreadDto): Promise<ChatThread> {
 
 ```typescript
 async findById(id: string): Promise<ChatThread | null> {
-  return this.prisma.chatThread.findUnique({
-    where: { id },
-  });
+  return this.prisma.orm.public.ChatThread.where({ id }).first();
 }
 ```
 
@@ -77,37 +71,38 @@ Returns `null` if not found — never throws.
 
 ```typescript
 async findByIdWithModels(id: string): Promise<ConnectorWithModels | null> {
-  return this.prisma.connector.findUnique({
-    where: { id },
-    include: { models: true },
-  });
+  return this.prisma.orm.public.Connector.where({ id }).include('models').first();
 }
 ```
 
 ### Update
 
 ```typescript
-async update(id: string, data: Partial<UpdateThreadDto>): Promise<ChatThread> {
-  return this.prisma.chatThread.update({
-    where: { id },
-    data,
-  });
+async update(id: string, data: ChatThreadUpdateInput): Promise<ChatThread> {
+  return requireRow(
+    await this.prisma.orm.public.ChatThread.where({ id }).updateFirst(data),
+    'ChatThread',
+  );
 }
 ```
+
+`updateFirst` and `deleteFirst` answer `null` when nothing matched; `requireRow` from `@claw/shared-utilities` turns
+that into an error.
 
 ### Delete
 
 ```typescript
 async delete(id: string): Promise<ChatThread> {
-  return this.prisma.chatThread.delete({
-    where: { id },
-  });
+  return requireRow(
+    await this.prisma.orm.public.ChatThread.where({ id }).deleteFirst(),
+    'ChatThread',
+  );
 }
 ```
 
 ### Delete with Cascade
 
-Cascading deletes are handled by Prisma schema (`onDelete: Cascade`), not in repository code. Deleting a ChatThread automatically deletes its ChatMessages and MessageAttachments.
+Cascading deletes are declared in the contract (`onDelete: Cascade`), not in repository code. Deleting a ChatThread automatically deletes its ChatMessages and MessageAttachments.
 
 ---
 
@@ -120,21 +115,20 @@ async findByUser(
   userId: string,
   options: { page: number; limit: number; search?: string },
 ): Promise<PaginatedResult<ChatThread>> {
-  const where: Prisma.ChatThreadWhereInput = { userId };
+  const base = this.prisma.orm.public.ChatThread.where({ userId });
+  const query = options.search
+    ? base.where((thread) => thread.title.ilike(`%${options.search}%`))
+    : base;
 
-  if (options.search) {
-    where.title = { contains: options.search, mode: 'insensitive' };
-  }
-
-  const [data, total] = await Promise.all([
-    this.prisma.chatThread.findMany({
-      where,
-      skip: (options.page - 1) * options.limit,
-      take: options.limit,
-      orderBy: { createdAt: 'desc' },
-    }),
-    this.prisma.chatThread.count({ where }),
+  const [data, counted] = await Promise.all([
+    query
+      .orderBy((thread) => thread.createdAt.desc())
+      .offset((options.page - 1) * options.limit)
+      .limit(options.limit)
+      .all(),
+    query.aggregate((agg) => ({ total: agg.count() })),
   ]);
+  const { total } = counted;
 
   return {
     data,
@@ -149,16 +143,18 @@ async findByUser(
 ```
 
 Key aspects:
+
 - Use `Promise.all` for parallel count + data queries
 - Default ordering is `createdAt: 'desc'` (newest first)
-- Search uses `contains` with `mode: 'insensitive'` for case-insensitive matching
+- Search uses `ilike` for case-insensitive matching
 - Return `PaginatedResult<T>` with meta object
 
 ---
 
 ## Filter Pattern
 
-Complex filters are built as Prisma `where` objects:
+Optional filters use `optionalFilters` from `@prisma/orm-postgres/orm-client`. Prisma 8 refuses a filter whose value is
+`undefined`, so never use it for an owner or tenant id:
 
 ```typescript
 async findAll(options: {
@@ -167,14 +163,9 @@ async findAll(options: {
   provider?: ConnectorProvider;
   status?: ConnectorStatus;
 }): Promise<PaginatedResult<ConnectorWithModels>> {
-  const where: Prisma.ConnectorWhereInput = {};
-
-  if (options.provider) {
-    where.provider = options.provider;
-  }
-  if (options.status) {
-    where.status = options.status;
-  }
+  const query = this.prisma.orm.public.Connector.with(
+    optionalFilters({ provider: options.provider, status: options.status }),
+  );
 
   // ... pagination query ...
 }
@@ -218,7 +209,7 @@ Repositories do not throw on unique constraint violations. They return the data,
 ```typescript
 // Repository — just creates
 async create(data: CreateUserData): Promise<User> {
-  return this.prisma.user.create({ data });
+  return this.prisma.orm.public.User.create(data);
 }
 
 // Service — checks for duplicates first
@@ -239,13 +230,10 @@ For count/stats queries:
 
 ```typescript
 async countByStatus(): Promise<Record<string, number>> {
-  const results = await this.prisma.connector.groupBy({
-    by: ['status'],
-    _count: true,
-  });
-  return Object.fromEntries(
-    results.map((r) => [r.status, r._count]),
-  );
+  const results = await this.prisma.orm.public.Connector.groupBy('status').aggregate((agg) => ({
+    count: agg.count(),
+  }));
+  return Object.fromEntries(results.map((r) => [r.status, r.count]));
 }
 ```
 
@@ -253,28 +241,28 @@ async countByStatus(): Promise<Record<string, number>> {
 
 ## Repository Files by Domain
 
-| Service | Repository | Database | Key Tables |
-|---------|-----------|----------|------------|
-| auth | `users.repository.ts` | PostgreSQL claw_auth | users, sessions |
-| auth | `sessions.repository.ts` | PostgreSQL claw_auth | sessions |
-| auth | `system-settings.repository.ts` | PostgreSQL claw_auth | system_settings |
-| chat | `chat-threads.repository.ts` | PostgreSQL claw_chat | chat_threads |
-| chat | `chat-messages.repository.ts` | PostgreSQL claw_chat | chat_messages, message_attachments |
-| connector | `connectors.repository.ts` | PostgreSQL claw_connectors | connectors, connector_models |
-| connector | `health-events.repository.ts` | PostgreSQL claw_connectors | connector_health_events |
-| connector | `sync-runs.repository.ts` | PostgreSQL claw_connectors | model_sync_runs |
-| routing | `routing.repository.ts` | PostgreSQL claw_routing | routing_decisions, routing_policies |
-| memory | `memory.repository.ts` | PostgreSQL claw_memory | memory_records |
-| memory | `context-packs.repository.ts` | PostgreSQL claw_memory | context_packs, context_pack_items |
-| file | `files.repository.ts` | PostgreSQL claw_files | files |
-| file | `file-chunks.repository.ts` | PostgreSQL claw_files | file_chunks |
-| ollama | `ollama.repository.ts` | PostgreSQL claw_ollama | local_models, local_model_roles, pull_jobs, runtime_configs, model_catalog_entries |
-| image | `image-generation.repository.ts` | PostgreSQL claw_images | image_generations, image_generation_assets, image_generation_events |
-| file-gen | `file-generation.repository.ts` | PostgreSQL claw_file_generations | file_generations, file_generation_assets, file_generation_events |
-| audit | `audit-log.repository.ts` | MongoDB claw_audit | audit_logs |
-| audit | `usage-ledger.repository.ts` | MongoDB claw_audit | usage_ledger |
-| client-logs | `client-logs.repository.ts` | MongoDB claw_client_logs | client_logs |
-| server-logs | `server-logs.repository.ts` | MongoDB claw_server_logs | server_logs |
+| Service     | Repository                       | Database                         | Key Tables                                                                         |
+| ----------- | -------------------------------- | -------------------------------- | ---------------------------------------------------------------------------------- |
+| auth        | `users.repository.ts`            | PostgreSQL claw_auth             | users, sessions                                                                    |
+| auth        | `sessions.repository.ts`         | PostgreSQL claw_auth             | sessions                                                                           |
+| auth        | `system-settings.repository.ts`  | PostgreSQL claw_auth             | system_settings                                                                    |
+| chat        | `chat-threads.repository.ts`     | PostgreSQL claw_chat             | chat_threads                                                                       |
+| chat        | `chat-messages.repository.ts`    | PostgreSQL claw_chat             | chat_messages, message_attachments                                                 |
+| connector   | `connectors.repository.ts`       | PostgreSQL claw_connectors       | connectors, connector_models                                                       |
+| connector   | `health-events.repository.ts`    | PostgreSQL claw_connectors       | connector_health_events                                                            |
+| connector   | `sync-runs.repository.ts`        | PostgreSQL claw_connectors       | model_sync_runs                                                                    |
+| routing     | `routing.repository.ts`          | PostgreSQL claw_routing          | routing_decisions, routing_policies                                                |
+| memory      | `memory.repository.ts`           | PostgreSQL claw_memory           | memory_records                                                                     |
+| memory      | `context-packs.repository.ts`    | PostgreSQL claw_memory           | context_packs, context_pack_items                                                  |
+| file        | `files.repository.ts`            | PostgreSQL claw_files            | files                                                                              |
+| file        | `file-chunks.repository.ts`      | PostgreSQL claw_files            | file_chunks                                                                        |
+| ollama      | `ollama.repository.ts`           | PostgreSQL claw_ollama           | local_models, local_model_roles, pull_jobs, runtime_configs, model_catalog_entries |
+| image       | `image-generation.repository.ts` | PostgreSQL claw_images           | image_generations, image_generation_assets, image_generation_events                |
+| file-gen    | `file-generation.repository.ts`  | PostgreSQL claw_file_generations | file_generations, file_generation_assets, file_generation_events                   |
+| audit       | `audit-log.repository.ts`        | MongoDB claw_audit               | audit_logs                                                                         |
+| audit       | `usage-ledger.repository.ts`     | MongoDB claw_audit               | usage_ledger                                                                       |
+| client-logs | `client-logs.repository.ts`      | MongoDB claw_client_logs         | client_logs                                                                        |
+| server-logs | `server-logs.repository.ts`      | MongoDB claw_server_logs         | server_logs                                                                        |
 
 ---
 
@@ -283,7 +271,7 @@ async countByStatus(): Promise<Record<string, number>> {
 ```typescript
 // BAD: Business logic in repository
 async findActiveConnector(provider: string): Promise<Connector> {
-  const connector = await this.prisma.connector.findFirst({ where: { provider } });
+  const connector = await this.prisma.orm.public.Connector.where({ provider }).first();
   if (!connector) {
     throw new EntityNotFoundException('Connector', provider); // NO THROW
   }
@@ -292,8 +280,6 @@ async findActiveConnector(provider: string): Promise<Connector> {
 
 // GOOD: Return null, let service decide
 async findByProvider(provider: string): Promise<Connector | null> {
-  return this.prisma.connector.findFirst({
-    where: { provider, isEnabled: true },
-  });
+  return this.prisma.orm.public.Connector.where({ provider, isEnabled: true }).first();
 }
 ```

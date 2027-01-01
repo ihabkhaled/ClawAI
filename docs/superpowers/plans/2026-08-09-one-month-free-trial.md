@@ -26,7 +26,7 @@
 **Files:**
 
 - Modify: `apps/claw-auth-service/prisma/schema.prisma`
-- Create: `apps/claw-auth-service/prisma/migrations/<timestamp>_one_month_plan_trials/migration.sql`
+- Create: `apps/claw-auth-service/deprecated-prisma7-migrations/20260809120000_one_month_plan_trials/migration.sql`
 - Modify: `apps/claw-auth-service/prisma/seeders/plan-catalog.json`
 - Modify: `apps/claw-auth-service/prisma/seeders/plan-catalog.seeder.js`
 - Test: `apps/claw-auth-service/src/modules/plans/__tests__/plan-catalog.spec.ts`

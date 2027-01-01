@@ -36,3 +36,4 @@ export * from './private-key';
 export * from './markdown-source';
 export * from './scratch-directory';
 export * from './prompt-injection';
+export * from './database';

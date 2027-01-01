@@ -1,7 +1,7 @@
 import { passthroughPlatformCharge } from '../../billing/__tests__/helpers/passthrough-platform-charge.helper';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import { HighlightTranscriptionOutcomeKind } from '../../analysis/enums/highlight-transcription-outcome-kind.enum';
 import { HighlightGatewaySourceManager } from '../managers/highlight-gateway-source.manager';
 import { HighlightGatewayRepository } from '../repositories/highlight-gateway.repository';
@@ -28,9 +28,7 @@ function build() {
     const row = CLIPS.find((clip) => clip.id === where.id && clip.jobId === where.jobId);
     return row === undefined ? null : { startMs: row.startMs, endMs: row.endMs };
   });
-  const repository = new HighlightGatewayRepository({
-    highlightClip: { findFirst },
-  } as unknown as PrismaService);
+  const repository = new HighlightGatewayRepository(prismaDouble({ highlightClip: { findFirst } }));
   const transcribe = vi.fn().mockResolvedValue(OK);
   const admit = vi.fn().mockResolvedValue(true);
   const runningJob = vi.fn().mockResolvedValue({

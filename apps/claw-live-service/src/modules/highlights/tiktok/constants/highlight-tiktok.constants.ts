@@ -1,8 +1,4 @@
-import {
-  HighlightRenditionStatus,
-  HighlightTiktokPostStatus,
-  type Prisma,
-} from '../../../../generated/prisma';
+import { HighlightRenditionStatus, HighlightTiktokPostStatus } from '../../../../generated/prisma';
 import type {
   HighlightTiktokEndpoints,
   HighlightTiktokTimings,
@@ -112,12 +108,6 @@ export const HIGHLIGHT_TIKTOK_DONE_STATUSES: readonly HighlightTiktokPostStatus[
   HighlightTiktokPostStatus.CANCELLED,
 ];
 
-export const HIGHLIGHT_TIKTOK_POST_INCLUDE = {
-  account: { select: { nickname: true } },
-  clip: { select: { status: true } },
-  job: { select: { status: true, clipsExpireAt: true, resultsWipedAt: true } },
-} satisfies Prisma.HighlightTiktokPostInclude;
-
 /** TikTok says this account may not post now. */
 export const HIGHLIGHT_TIKTOK_CANNOT_POST_ERRORS: ReadonlySet<string> = new Set([
   'spam_risk_too_many_posts',
@@ -143,11 +133,11 @@ export const HIGHLIGHT_TIKTOK_NO_APP = {
   updatedAt: null,
 } as const;
 
-export const HIGHLIGHT_TIKTOK_RENDITION_FILE_IDS = {
-  videoAssetId: true,
-  thumbnailAssetId: true,
-  captionsAssetId: true,
-} satisfies Prisma.HighlightRenditionSelect;
+export const HIGHLIGHT_TIKTOK_RENDITION_FILE_COLUMNS = [
+  'videoAssetId',
+  'thumbnailAssetId',
+  'captionsAssetId',
+] as const;
 
 /** A rendition of one of these still has, or is about to have, a file of its clip. */
 export const HIGHLIGHT_TIKTOK_LIVE_RENDITION_STATUSES: readonly HighlightRenditionStatus[] = [

@@ -1,4 +1,4 @@
-import { type Prisma, ThreadOrigin } from '../../../generated/prisma';
+import { ThreadOrigin } from '../../../generated/prisma';
 import { CODING_AGENT_THREAD_ORIGINS } from '../constants/thread-origin.constants';
 
 /** True for any origin the coding agent (extension or CLI) creates. */
@@ -15,7 +15,7 @@ export function isCodingAgentOrigin(origin: ThreadOrigin): boolean {
  */
 export function threadOriginCondition(
   origin: ThreadOrigin | undefined,
-): Prisma.EnumThreadOriginFilter<'ChatThread'> | ThreadOrigin {
+): ThreadOrigin | { in: ThreadOrigin[] } {
   if (origin === undefined) return ThreadOrigin.WEB;
   return origin === ThreadOrigin.CODING_AGENT ? { in: [...CODING_AGENT_THREAD_ORIGINS] } : origin;
 }

@@ -1,3 +1,5 @@
+import { and, or } from '@prisma/orm-postgres/orm-client';
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable, Logger } from '@nestjs/common';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
@@ -6,6 +8,7 @@ import {
   INBOX_DEFAULT_PAGE_SIZE,
   INBOX_MAX_PAGE_SIZE,
 } from '../constants/inbox.constants';
+import type { WorkspaceObject } from '../../../generated/prisma';
 import type { InboxFilter, InboxItem, InboxPage } from '../types/inbox.types';
 
 @Injectable()
@@ -26,12 +29,7 @@ export class InboxService {
     this.logger.debug(
       `list: userId=${filter.userId} providers=${(filter.providers ?? []).join(',')} types=${(filter.types ?? []).join(',')} limit=${String(limit)}`,
     );
-    const where = this.buildWhere(filter);
-    const rows = await this.prisma.workspaceObject.findMany({
-      where: where as never,
-      orderBy: [{ externalUpdatedAt: 'desc' }, { id: 'desc' }],
-      take: limit + 1,
-    });
+    const rows = await this.findRows(filter, limit + 1);
     const hasMore = rows.length > limit;
     const items = rows.slice(0, limit).map((r) => this.toItem(r));
     const last = items.at(-1);
@@ -42,34 +40,48 @@ export class InboxService {
     return { items, nextCursor, totalCount: items.length };
   }
 
-  private buildWhere(filter: InboxFilter): Record<string, unknown> {
-    const where: Record<string, unknown> = { userId: filter.userId };
-    if (filter.providers !== undefined && filter.providers.length > 0) {
-      where['provider'] = { in: filter.providers };
-    }
-    if (filter.types !== undefined && filter.types.length > 0) {
-      where['type'] = { in: filter.types };
-    }
+  private findRows(filter: InboxFilter, take: number): PromiseLike<WorkspaceObject[]> {
+    const providers = filter.providers as WorkspaceObject['provider'][] | undefined;
+    const types = filter.types as WorkspaceObject['type'][] | undefined;
     const dateFloor =
       filter.dateFrom ?? new Date(Date.now() - INBOX_DEFAULT_LOOKBACK_DAYS * 86_400_000);
-    where['externalUpdatedAt'] = {
-      gte: dateFloor,
-      ...(filter.dateTo !== undefined ? { lte: filter.dateTo } : {}),
-    };
-    if (filter.needsAttention === true) {
-      where['metadata'] = { path: ['needsAttention'], equals: true };
-    }
-    if (filter.hasSuggestion === true) {
-      where['metadata'] = { path: ['hasSuggestion'], equals: true };
-    }
+    const { dateTo, needsAttention, hasSuggestion } = filter;
+    // Only one metadata flag is applied, and hasSuggestion wins: the behaviour callers already get.
+    const attention = needsAttention === true ? 'needsAttention' : undefined;
+    const flag = hasSuggestion === true ? 'hasSuggestion' : attention;
     const cursor = this.parseCursor(filter.cursor);
-    if (cursor !== null) {
-      where['OR'] = [
-        { externalUpdatedAt: { lt: cursor.updatedAt } },
-        { AND: [{ externalUpdatedAt: cursor.updatedAt }, { id: { lt: cursor.id } }] },
-      ];
-    }
-    return where;
+
+    return this.prisma.orm.public.WorkspaceObject.where({ userId: filter.userId })
+      .where((object) => object.externalUpdatedAt.gte(dateFloor))
+      .with((q) => dateTo && q.where((object) => object.externalUpdatedAt.lte(dateTo)))
+      .with((q) =>
+        providers !== undefined && providers.length > 0
+          ? q.where((o) => o.provider.in(providers))
+          : q,
+      )
+      .with((q) => (types !== undefined && types.length > 0 ? q.where((o) => o.type.in(types)) : q))
+      .with(
+        (q) =>
+          flag &&
+          q.where((object, { fns }) =>
+            fns.raw`${object.metadata} #> ${`{${flag}}`}::text::text[] = 'true'::jsonb`.returns(
+              'pg/bool@1',
+            ),
+          ),
+      )
+      .with(
+        (q) =>
+          cursor &&
+          q.where((object) =>
+            or(
+              object.externalUpdatedAt.lt(cursor.updatedAt),
+              and(object.externalUpdatedAt.eq(cursor.updatedAt), object.id.lt(cursor.id)),
+            ),
+          ),
+      )
+      .orderBy([(object) => object.externalUpdatedAt.desc(), (object) => object.id.desc()])
+      .limit(take)
+      .all();
   }
 
   /**
@@ -85,19 +97,20 @@ export class InboxService {
     this.logger.log(
       `setNeedsAttention: userId=${userId} id=${objectId} → ${String(needsAttention)}`,
     );
-    const existing = await this.prisma.workspaceObject.findUnique({
-      where: { id: objectId },
-      select: { userId: true, metadata: true },
-    });
+    const existing = await this.prisma.orm.public.WorkspaceObject.where({ id: objectId })
+      .select('userId', 'metadata')
+      .first();
     if (existing?.userId !== userId) {
       return { updated: false };
     }
     const meta = (existing.metadata ?? {}) as Record<string, unknown>;
     meta['needsAttention'] = needsAttention;
-    await this.prisma.workspaceObject.update({
-      where: { id: objectId },
-      data: { metadata: meta as never },
-    });
+    requireRow(
+      await this.prisma.orm.public.WorkspaceObject.where({ id: objectId }).updateFirst({
+        metadata: meta as never,
+      }),
+      'WorkspaceObject',
+    );
     return { updated: true };
   }
 
@@ -138,7 +151,6 @@ export class InboxService {
     const parts = raw.split('__');
     if (parts.length !== 2) return null;
     const date = new Date(parts[0] ?? '');
-    if (Number.isNaN(date.getTime())) return null;
-    return { updatedAt: date, id: parts[1] ?? '' };
+    return Number.isNaN(date.getTime()) ? null : { updatedAt: date, id: parts[1] ?? '' };
   }
 }

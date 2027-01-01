@@ -291,12 +291,16 @@ Ollama models are stored in the `ollama-data` volume. Back up this volume or rel
 
 ### Database Migrations
 
+**Old Prisma 7 migrations** (`apps/<service>/deprecated-prisma7-migrations/`) are reference only: never run, edit or add
+to them. An installation older than release `v1.367.4` must start that release once first
+([ADR-360](../13-adr/adr-360-every-service-runs-on-prisma-8.md)).
+
 Prisma migrations run automatically on container startup. For manual migrations (a production image has no
 `npm` or `npx`, [ADR-246](../13-adr/adr-246-production-images-install-from-the-lockfile.md); the working
 directory is `/app`). chat-service has no fixed container name, so its replicas are `claw-chat-service-1`, `-2` and so on:
 
 ```bash
-docker exec claw-chat-service-1 ./node_modules/.bin/prisma migrate deploy
+docker exec claw-chat-service-1 node tools/prisma/migrate-service.mjs
 ```
 
 ### Log Rotation
@@ -430,8 +434,8 @@ deployed one. For going back further, commit `scripts/rollback/<migration>.sql` 
 (`tools/__tests__/rollback-sql.test.mjs` requires it). It moves what the older image cannot read into a `rolled_back_<table>` table and
 forgets the migration; the migration, run again by the next release, puts the rows back and drops that table. It must be safe to run
 twice. The deployer never runs it: it names it, and a person runs it once the older image is up
-([commands](../11-runbooks/runbook-convert-worker.md#rollback)). Rehearse a new one with the Prisma clients of both releases:
-`node scripts/qa/rollback-sql-proof.mjs`.
+([commands](../11-runbooks/runbook-convert-worker.md#rollback)). The files named after Prisma 7 migrations are only for a
+database still on Prisma 7 ([Prisma 8 runbook](../11-runbooks/runbook-prisma-8-migration.md)).
 
 **Networks are only ever added in a staged deployment.** Renaming a production network that is in use leaves services
 down (2026-12-11), and compose 5.8 does not apply a change of a used network's options at all. The guard is

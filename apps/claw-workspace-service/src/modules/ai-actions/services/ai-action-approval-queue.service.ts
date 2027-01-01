@@ -1,4 +1,10 @@
-import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ForbiddenException,
+  Injectable,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
 import { EventPattern } from '@claw/shared-types';
 
@@ -14,7 +20,8 @@ import type {
   QueueListFilters,
   RejectQueueInput,
 } from '../types/ai-action-policy.types';
-import type { AiActionApprovalQueue, Prisma } from '../../../generated/prisma';
+import type { InputJsonValue } from '../../../common/types/database-json.types';
+import type { AiActionApprovalQueue } from '../../../generated/prisma';
 
 @Injectable()
 export class AiActionApprovalQueueService {
@@ -60,7 +67,7 @@ export class AiActionApprovalQueueService {
   async editAndApprove(input: EditAndApproveQueueInput): Promise<AiActionApprovalQueue> {
     const row = await this.assertActionable(input.queueId, input.userId);
     const updated = await this.repo.updateStatus(row.id, AiActionQueueStatus.APPROVED, {
-      editedPayload: input.editedPayload as Prisma.InputJsonValue,
+      editedPayload: input.editedPayload as InputJsonValue,
     });
     void this.publish(EventPattern.AI_ACTION_EDITED, {
       ...this.eventPayload(updated, input.userId),
@@ -110,7 +117,8 @@ export class AiActionApprovalQueueService {
   private async assertActionable(queueId: string, userId: string): Promise<AiActionApprovalQueue> {
     const row = await this.repo.findById(queueId);
     if (row === null) throw new NotFoundException({ messageKey: 'QUEUE_ENTRY_NOT_FOUND' });
-    if (row.userId !== userId) throw new ForbiddenException({ messageKey: 'QUEUE_ENTRY_FORBIDDEN' });
+    if (row.userId !== userId)
+      throw new ForbiddenException({ messageKey: 'QUEUE_ENTRY_FORBIDDEN' });
     if (!this.isPending(row)) {
       throw new BadRequestException({ messageKey: 'QUEUE_ENTRY_NOT_PENDING' });
     }

@@ -1,7 +1,8 @@
 import { Body, Controller, Delete, Get, Param, Patch, Post, Query } from '@nestjs/common';
 import { Permission } from '@claw/shared-types';
 import { RequirePermissions } from '@claw/shared-entitlements';
-import { type ContextPack, type ContextPackItem } from '../../../generated/prisma';
+import { type ContextPack } from '../../../generated/prisma';
+import type { ContextPackItem } from '../../../infrastructure/database/prisma/visible-columns.types';
 import { ZodValidationPipe } from '../../../app/pipes/zod-validation.pipe';
 import { CurrentUser } from '../../../app/decorators/current-user.decorator';
 import { type AuthenticatedUser, type PaginatedResult } from '../../../common/types';

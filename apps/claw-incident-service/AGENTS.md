@@ -28,7 +28,7 @@ change type needs (`rules/23-git-commits-hooks-and-release-gates.md`, gate matri
 - Database: postgresql
 - Prisma models: FixRequest, FixSpend, Incident, IncidentAudit, IncidentConfig, IncidentCounter, IncidentEvent, InstallationKey, TunableSetting, TunableSettingHistory
 - API endpoints: 23 (see `.ai/manifests/api-endpoints.json`)
-- Test files: 41 (vitest)
+- Test files: 47 (vitest)
 - Depends on: @claw/shared-auth, @claw/shared-constants, @claw/shared-entitlements, @claw/shared-rabbitmq, @claw/shared-settings, @claw/shared-settings-nest, @claw/shared-types, @claw/shared-utilities
 
 ## Before editing

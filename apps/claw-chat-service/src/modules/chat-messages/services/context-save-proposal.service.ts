@@ -3,7 +3,7 @@ import type { ContextSaveProposal } from '@claw/shared-types';
 import { THREAD_HISTORY_FETCH_LIMIT } from '../../../common/constants';
 import { BusinessException, EntityNotFoundException } from '../../../common/errors';
 import { ContextSaveStatus, MemoryRecordType } from '../../../common/enums';
-import { type Prisma } from '../../../generated/prisma';
+import {} from '../../../generated/prisma';
 import { ChatThreadsRepository } from '../../chat-threads/repositories/chat-threads.repository';
 import { ContextSaveClient } from '../clients/context-save.client';
 import {
@@ -26,6 +26,7 @@ import {
   isSavingAbandoned,
 } from '../utilities/context-save-record.utility';
 import { previewOf } from '../utilities/save-confirmation.utility';
+import type { InputJsonValue } from '../../../common/types/database-json.types';
 
 /**
  * The user's answer on a save proposal (ADR-168): confirm the (edited) form, or
@@ -359,11 +360,8 @@ export class ContextSaveProposalService {
     };
   }
 
-  private withRecord(
-    metadata: Record<string, unknown>,
-    record: ContextSaveRecord,
-  ): Prisma.InputJsonValue {
-    return { ...metadata, contextSave: record } as Prisma.InputJsonValue;
+  private withRecord(metadata: Record<string, unknown>, record: ContextSaveRecord): InputJsonValue {
+    return { ...metadata, contextSave: record } as InputJsonValue;
   }
 
   private notProposed(): BusinessException {

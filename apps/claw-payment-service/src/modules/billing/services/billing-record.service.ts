@@ -1,7 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { PaymentTransactionStatus, PaymentTransactionType } from '@claw/shared-types';
 
-import { type PaymentTransaction, type Prisma } from '../../../generated/prisma';
+import { type PrismaSession } from '../../../generated/prisma/client';
+import { type PaymentTransaction } from '../../../generated/prisma';
 import { InvoiceWriteRepository } from '../repositories/invoice-write.repository';
 import { PaymentTransactionRepository } from '../repositories/payment-transaction.repository';
 import {
@@ -42,10 +43,7 @@ export class BillingRecordService {
    * purchase with a real invoice and NO subscription. Passing a sentinel
    * subscription instead would put a fabricated plan purchase in the ledger.
    */
-  async recordCharge(
-    tx: Prisma.TransactionClient,
-    input: RecordChargeInput,
-  ): Promise<RecordedCharge> {
+  async recordCharge(tx: PrismaSession, input: RecordChargeInput): Promise<RecordedCharge> {
     this.logger.debug(`recordCharge: subscription=${input.subscriptionId ?? 'none'}`);
     const transaction = await this.recordCapturedTransaction(tx, input);
     const invoice = await this.invoices.create(tx, {
@@ -75,7 +73,7 @@ export class BillingRecordService {
   }
 
   private async recordCapturedTransaction(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     input: RecordChargeInput,
   ): Promise<PaymentTransaction> {
     return this.transactions.record(tx, {
@@ -111,10 +109,7 @@ export class BillingRecordService {
    * Returns null when this provider transaction was already recorded — a
    * redelivered webhook must not produce a second refund row.
    */
-  async recordReversal(
-    tx: Prisma.TransactionClient,
-    input: RecordReversalInput,
-  ): Promise<string | null> {
+  async recordReversal(tx: PrismaSession, input: RecordReversalInput): Promise<string | null> {
     const existing =
       input.providerTransactionId === null
         ? null

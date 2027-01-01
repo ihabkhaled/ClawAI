@@ -5,6 +5,7 @@ import {
   MEMORY_IMPORT_TIME_BUDGET_MS,
   MemoryImportReason,
 } from '../constants/memory-portable.constants';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import { MemoryPortableService } from '../services/memory-portable.service';
 
 /**
@@ -40,7 +41,7 @@ describe('MemoryPortableService.importNdjson (edges)', () => {
     );
     findMany = vi.fn().mockResolvedValue([]);
     service = new MemoryPortableService(
-      { memoryRecord: { findMany } } as never,
+      prismaDouble({ memoryRecord: { findMany } }),
       { createMemory } as never,
       { existsByExactContent } as never,
     );

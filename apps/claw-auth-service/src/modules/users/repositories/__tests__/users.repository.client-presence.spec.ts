@@ -1,10 +1,10 @@
 import { type Mock, vi } from 'vitest';
 import { ClientSurface } from '@claw/shared-types';
 
-import { type PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { listUsersQuerySchema } from '../../dto/list-users-query.dto';
 import { toAdminUser } from '../../service.utilities/to-admin-user.utility';
 import { UsersRepository } from '../users.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const NOW = new Date('2026-11-30T12:00:00.000Z');
 const agoMinutes = (minutes: number): Date => new Date(NOW.getTime() - minutes * 60_000);
@@ -21,11 +21,12 @@ describe('admin users: which app is online', () => {
     findMany = vi.fn().mockResolvedValue([]);
     count = vi.fn().mockResolvedValue(0);
     groupBy = vi.fn().mockResolvedValue([{ client: 'VSCODE', _count: { _all: 2 } }]);
-    repository = new UsersRepository({
-      user: { findMany, count },
-      userClientPresence: { groupBy },
-      $transaction: vi.fn(async (queries: Promise<unknown>[]) => Promise.all(queries)),
-    } as unknown as PrismaService);
+    repository = new UsersRepository(
+      prismaDouble({
+        user: { findMany, count },
+        userClientPresence: { groupBy },
+      }),
+    );
   });
 
   afterEach(() => {

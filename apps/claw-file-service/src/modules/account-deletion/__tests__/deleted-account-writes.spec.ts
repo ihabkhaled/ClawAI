@@ -11,6 +11,7 @@ import { PublishedArtifactsRepository } from '../../artifacts/repositories/publi
 import { FilesRepository } from '../../files/repositories/files.repository';
 import { FilesService } from '../../files/services/files.service';
 import { DeletedAccountsRepository } from '../repositories/deleted-accounts.repository';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const { dirs } = vi.hoisted(() => ({ dirs: { storage: '' } }));
 
@@ -23,7 +24,7 @@ vi.mock('../../../app/config/app.config', () => ({
 const fakePrisma = (deleted: boolean) => {
   const order: string[] = [];
   const transaction = {
-    $executeRaw: vi.fn(async (strings: TemplateStringsArray) => {
+    $queryRaw: vi.fn(async (strings: TemplateStringsArray) => {
       order.push(strings.join('?').includes('_shared') ? 'lock:shared' : 'lock:exclusive');
       return 1;
     }),
@@ -59,7 +60,7 @@ const fakePrisma = (deleted: boolean) => {
       work(transaction),
     ),
   };
-  return { prisma: prisma as never, order, transaction };
+  return { prisma: prismaDouble(prisma), order, transaction };
 };
 
 const DATA = {

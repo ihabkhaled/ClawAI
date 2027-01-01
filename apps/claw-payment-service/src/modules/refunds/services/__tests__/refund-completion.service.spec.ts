@@ -9,6 +9,8 @@ import {
 
 import { RefundStatus } from '../../../../generated/prisma';
 import { RefundCompletionService } from '../refund-completion.service';
+import type { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('RefundCompletionService', () => {
   const now = new Date('2026-07-27T03:00:00.000Z');
@@ -48,7 +50,10 @@ describe('RefundCompletionService', () => {
     entitlementValidUntil: new Date('2026-08-27T00:00:00.000Z'),
   };
   const tx = {
-    subscription: { update: vi.fn(), findUnique: vi.fn().mockResolvedValue(null) },
+    subscription: {
+      update: vi.fn().mockResolvedValue({}),
+      findUnique: vi.fn().mockResolvedValue(null),
+    },
   };
   const prisma = {
     $transaction: vi.fn(async (callback: (client: typeof tx) => Promise<unknown>) => callback(tx)),
@@ -71,9 +76,13 @@ describe('RefundCompletionService', () => {
   const outbox = { enqueue: vi.fn() };
   const creditTopups = { enqueueReversalInTransaction: vi.fn() };
   let service: RefundCompletionService;
+  let db: PrismaService;
+  // A write must get the transaction's own client, never the service's.
+  const inTransaction = (): unknown => expect.toSatisfy((session: unknown) => session !== db);
 
   beforeEach(() => {
     vi.clearAllMocks();
+    tx.subscription.update.mockResolvedValue({ id: 'subscription-1' });
     repository.findForCompletion.mockResolvedValue({ refund, charge, subscription });
     repository.markSucceeded.mockResolvedValue({
       ...refund,
@@ -83,8 +92,9 @@ describe('RefundCompletionService', () => {
     });
     repository.sumSucceededAmount.mockResolvedValue(4_000);
     records.recordReversal.mockResolvedValue('reversal-1');
+    db = prismaDouble(prisma);
     service = new RefundCompletionService(
-      prisma as never,
+      db,
       repository as never,
       records as never,
       outbox as never,
@@ -101,7 +111,7 @@ describe('RefundCompletionService', () => {
     await service.complete('refund-1', 'provider-refund-1', 'correlation-1');
 
     expect(records.recordReversal).toHaveBeenCalledWith(
-      tx,
+      inTransaction(),
       expect.objectContaining({
         type: PaymentTransactionType.REFUND,
         amountMinor: 4_000,
@@ -110,7 +120,7 @@ describe('RefundCompletionService', () => {
     );
     expect(tx.subscription.update).not.toHaveBeenCalled();
     expect(outbox.enqueue).toHaveBeenCalledWith(
-      tx,
+      inTransaction(),
       expect.objectContaining({
         pattern: EventPattern.BILLING_PAYMENT_REFUNDED,
         payloadJson: expect.objectContaining({
@@ -137,7 +147,7 @@ describe('RefundCompletionService', () => {
       },
     });
     expect(outbox.enqueue).toHaveBeenCalledWith(
-      tx,
+      inTransaction(),
       expect.objectContaining({
         payloadJson: expect.objectContaining({
           isFullRefund: true,
@@ -194,7 +204,7 @@ describe('RefundCompletionService', () => {
     await service.complete('refund-1', 'provider-refund-1', 'correlation-topup');
 
     expect(creditTopups.enqueueReversalInTransaction).toHaveBeenCalledWith(
-      tx,
+      inTransaction(),
       expect.objectContaining({
         userId: 'user-1',
         sourcePaymentTransactionId: 'charge-1',
@@ -233,7 +243,7 @@ describe('RefundCompletionService', () => {
     await service.complete('refund-1', 'provider-refund-1', 'correlation-topup');
 
     expect(creditTopups.enqueueReversalInTransaction).toHaveBeenCalledWith(
-      tx,
+      inTransaction(),
       expect.objectContaining({ creditMicroUsd: 3_000_000n }),
       'reversal-1',
     );
@@ -288,8 +298,12 @@ describe('RefundCompletionService', () => {
     it('saves the id on its own row under the charge lock', async () => {
       await service.recordAnswer('refund-1', 'gw-1');
 
-      expect(repository.lockChargeOfRefund).toHaveBeenCalledWith(tx, 'refund-1');
-      expect(repository.markProviderAccepted).toHaveBeenCalledWith(tx, 'refund-1', 'gw-1');
+      expect(repository.lockChargeOfRefund).toHaveBeenCalledWith(inTransaction(), 'refund-1');
+      expect(repository.markProviderAccepted).toHaveBeenCalledWith(
+        inTransaction(),
+        'refund-1',
+        'gw-1',
+      );
     });
 
     it('takes the result back from the equal refund an event closed with our id', async () => {
@@ -297,7 +311,7 @@ describe('RefundCompletionService', () => {
 
       await service.recordAnswer('refund-1', 'gw-1');
 
-      expect(repository.moveAnswer).toHaveBeenCalledWith(tx, holder, own);
+      expect(repository.moveAnswer).toHaveBeenCalledWith(inTransaction(), holder, own);
       expect(repository.markProviderAccepted).not.toHaveBeenCalled();
     });
 
@@ -318,7 +332,7 @@ describe('RefundCompletionService', () => {
 
       await service.recordAnswer('refund-1', 'gw-1');
 
-      expect(repository.markProviderAccepted).toHaveBeenCalledWith(tx, id, 'gw-1');
+      expect(repository.markProviderAccepted).toHaveBeenCalledWith(inTransaction(), id, 'gw-1');
     });
 
     it('records nothing when no balance is left for a second refund', async () => {

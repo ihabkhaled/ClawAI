@@ -1,0 +1,328 @@
+[
+  {
+    "id": "clean.FrontierCatalogEntry.capabilities",
+    "label": "Turn a NULL list in \"FrontierCatalogEntry\".\"capabilities\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"FrontierCatalogEntry\" SET \"capabilities\" = COALESCE(array_remove(\"capabilities\", NULL), '{}') WHERE \"capabilities\" IS NULL OR array_position(\"capabilities\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"FrontierCatalogEntry\" WHERE \"capabilities\" IS NULL OR array_position(\"capabilities\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.PreflightOverrideAudit.reasons",
+    "label": "Turn a NULL list in \"PreflightOverrideAudit\".\"reasons\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"PreflightOverrideAudit\" SET \"reasons\" = COALESCE(array_remove(\"reasons\", NULL), '{}') WHERE \"reasons\" IS NULL OR array_position(\"reasons\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"PreflightOverrideAudit\" WHERE \"reasons\" IS NULL OR array_position(\"reasons\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.FrontierCatalogEntry.capabilities",
+    "label": "Set NOT NULL on \"FrontierCatalogEntry\".\"capabilities\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "capabilities",
+        "table": "FrontierCatalogEntry"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"capabilities\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "FrontierCatalogEntry",
+          "capabilities"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"capabilities\" on \"FrontierCatalogEntry\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"capabilities\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"FrontierCatalogEntry\" WHERE \"capabilities\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "FrontierCatalogEntry",
+            "column": "capabilities",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"capabilities\"",
+        "sql": "ALTER TABLE \"public\".\"FrontierCatalogEntry\" ALTER COLUMN \"capabilities\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"capabilities\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "FrontierCatalogEntry",
+          "capabilities",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "setDefault.FrontierCatalogEntry.capabilities",
+    "label": "Set default on \"FrontierCatalogEntry\".\"capabilities\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "capabilities",
+        "table": "FrontierCatalogEntry"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"capabilities\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "FrontierCatalogEntry",
+          "capabilities"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"capabilities\" on \"FrontierCatalogEntry\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set default on \"capabilities\"",
+        "sql": "ALTER TABLE \"public\".\"FrontierCatalogEntry\" ALTER COLUMN \"capabilities\" SET DEFAULT '{}'"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "alterNullability.setNotNull.PreflightOverrideAudit.reasons",
+    "label": "Set NOT NULL on \"PreflightOverrideAudit\".\"reasons\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "reasons",
+        "table": "PreflightOverrideAudit"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"reasons\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "PreflightOverrideAudit",
+          "reasons"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"reasons\" on \"PreflightOverrideAudit\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"reasons\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"PreflightOverrideAudit\" WHERE \"reasons\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "PreflightOverrideAudit",
+            "column": "reasons",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"reasons\"",
+        "sql": "ALTER TABLE \"public\".\"PreflightOverrideAudit\" ALTER COLUMN \"reasons\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"reasons\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "PreflightOverrideAudit",
+          "reasons",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "setDefault.PreflightOverrideAudit.reasons",
+    "label": "Set default on \"PreflightOverrideAudit\".\"reasons\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "reasons",
+        "table": "PreflightOverrideAudit"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"reasons\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "PreflightOverrideAudit",
+          "reasons"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"reasons\" on \"PreflightOverrideAudit\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set default on \"reasons\"",
+        "sql": "ALTER TABLE \"public\".\"PreflightOverrideAudit\" ALTER COLUMN \"reasons\" SET DEFAULT '{}'"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "checkConstraint.FrontierCatalogEntry.FrontierCatalogEntry_capabilities_elem_not_null_7648f0ee",
+    "label": "Add check constraint \"FrontierCatalogEntry_capabilities_elem_not_null_7648f0ee\" on \"FrontierCatalogEntry\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "FrontierCatalogEntry_capabilities_elem_not_null_7648f0ee",
+        "table": "FrontierCatalogEntry"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"FrontierCatalogEntry_capabilities_elem_not_null_7648f0ee\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "FrontierCatalogEntry_capabilities_elem_not_null_7648f0ee",
+          "public",
+          "\"public\".\"FrontierCatalogEntry\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"FrontierCatalogEntry_capabilities_elem_not_null_7648f0ee\" on \"FrontierCatalogEntry\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"FrontierCatalogEntry_capabilities_elem_not_null_7648f0ee\"",
+        "sql": "ALTER TABLE \"public\".\"FrontierCatalogEntry\" ADD CONSTRAINT \"FrontierCatalogEntry_capabilities_elem_not_null_7648f0ee\" CHECK (array_position(\"capabilities\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"FrontierCatalogEntry_capabilities_elem_not_null_7648f0ee\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "FrontierCatalogEntry_capabilities_elem_not_null_7648f0ee",
+          "public",
+          "\"public\".\"FrontierCatalogEntry\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.PreflightOverrideAudit.PreflightOverrideAudit_reasons_elem_not_null_3036d3dd",
+    "label": "Add check constraint \"PreflightOverrideAudit_reasons_elem_not_null_3036d3dd\" on \"PreflightOverrideAudit\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "PreflightOverrideAudit_reasons_elem_not_null_3036d3dd",
+        "table": "PreflightOverrideAudit"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"PreflightOverrideAudit_reasons_elem_not_null_3036d3dd\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "PreflightOverrideAudit_reasons_elem_not_null_3036d3dd",
+          "public",
+          "\"public\".\"PreflightOverrideAudit\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"PreflightOverrideAudit_reasons_elem_not_null_3036d3dd\" on \"PreflightOverrideAudit\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"PreflightOverrideAudit_reasons_elem_not_null_3036d3dd\"",
+        "sql": "ALTER TABLE \"public\".\"PreflightOverrideAudit\" ADD CONSTRAINT \"PreflightOverrideAudit_reasons_elem_not_null_3036d3dd\" CHECK (array_position(\"reasons\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"PreflightOverrideAudit_reasons_elem_not_null_3036d3dd\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "PreflightOverrideAudit_reasons_elem_not_null_3036d3dd",
+          "public",
+          "\"public\".\"PreflightOverrideAudit\"",
+          "c"
+        ]
+      }
+    ]
+  }
+]

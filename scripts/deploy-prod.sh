@@ -105,7 +105,7 @@
 #     infra/nginx/public-tls/*.conf)
 #   * deploy, or roll back to, an image that cannot fence deep research price
 #     rules (the price floor, see "Price floor" below). There is no override.
-#   * reverse a Prisma migration — the prod entrypoint runs `migrate deploy`
+#   * reverse a Prisma migration — the prod entrypoint runs tools/prisma/migrate-service.mjs
 #     forward only (scripts/docker-entrypoint.prod.sh). When the previous image
 #     cannot read rows a migration wrote, it says so and names the SQL a person
 #     runs (scripts/rollback, report_unreadable_rows)
@@ -2245,14 +2245,27 @@ containers_created_since_snapshot() {
 }
 
 # `<service>: <migration>` for every migration a new container logged applying
-# (the entrypoint runs `prisma migrate deploy` before the service starts).
+# (the entrypoint runs tools/prisma/migrate-service.mjs before the service starts, which prints
+# `[migrate] applied <migration>` for each one).
 applied_migrations() {
   local service="$1" cid
   shift
   for cid in "$@"; do
     docker logs "$cid" 2>&1 200>&- |
-      sed -nE "s/.*Applying migration \`([^\`]+)\`.*/$service: \\1/p"
+      sed -nE "s/.*\[migrate\] applied ([^[:space:]]+).*/$service: \\1/p"
   done
+}
+
+# The migrations this release ships: the ops.json (it holds the SQL) of every changed migration folder that the commit
+# really has. CHANGED_FILES_FILE also lists deleted files; a deleted migration is not a shipped one.
+#
+# shipped_migrations <commit that holds the migrations>
+shipped_migrations() {
+  local commit="$1" path
+  grep -E '^apps/[^/]+/prisma/migrations/app/[^/]+/ops\.json$' "$CHANGED_FILES_FILE" 2>/dev/null |
+    while IFS= read -r path; do
+      if git cat-file -e "$commit:$path" 2>/dev/null; then printf '%s\n' "$path"; fi
+    done || true
 }
 
 # A migration that only adds can still stop the previous image: its Prisma client refuses a whole query when one row
@@ -2264,7 +2277,7 @@ applied_migrations() {
 # report_unreadable_rows <commit that holds the migrations>
 report_unreadable_rows() {
   local commit="$1" shipped path app migration
-  shipped="$(grep -E '^apps/[^/]+/prisma/migrations/[^/]+/migration\.sql$' "$CHANGED_FILES_FILE" 2>/dev/null || true)"
+  shipped="$(shipped_migrations "$commit")"
   # shellcheck disable=SC2046
   for path in $shipped; do
     app="${path%%/prisma/*}"
@@ -2280,7 +2293,7 @@ report_unreadable_rows() {
 report_migrations() {
   local applied="$1" shipped
   report_unreadable_rows "$DEPLOYMENT_TARGET_SHA"
-  shipped="$(grep -E '/prisma/migrations/[^/]+/migration\.sql$' "$CHANGED_FILES_FILE" 2>/dev/null || true)"
+  shipped="$(shipped_migrations "$DEPLOYMENT_TARGET_SHA")"
   if [ -n "$applied" ]; then
     err "  DATABASE MIGRATIONS RAN during this deployment and were NOT reversed:"
     printf '%s\n' "$applied" | sed 's/^/    /' >&2

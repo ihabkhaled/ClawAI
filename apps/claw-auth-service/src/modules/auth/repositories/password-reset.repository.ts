@@ -1,30 +1,29 @@
 import { Injectable } from '@nestjs/common';
-import type { PasswordResetToken, Prisma } from '../../../generated/prisma';
+import type { PasswordResetToken, PasswordResetTokenCreateInput } from '../../../generated/prisma';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 
 @Injectable()
 export class PasswordResetRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  create(data: Prisma.PasswordResetTokenCreateInput): Promise<PasswordResetToken> {
-    return this.prisma.passwordResetToken.create({ data });
+  create(data: PasswordResetTokenCreateInput): Promise<PasswordResetToken> {
+    return this.prisma.orm.public.PasswordResetToken.create(data);
   }
 
   findActiveByTokenHash(tokenHash: string): Promise<PasswordResetToken | null> {
-    return this.prisma.passwordResetToken.findFirst({
-      where: { tokenHash, consumedAt: null, expiresAt: { gt: new Date() } },
-    });
+    return this.prisma.orm.public.PasswordResetToken.where({ tokenHash, consumedAt: null })
+      .where((token) => token.expiresAt.gt(new Date()))
+      .first();
   }
 
   async consume(id: string): Promise<boolean> {
-    const consumed = await this.prisma.passwordResetToken.updateMany({
-      where: { id, consumedAt: null, expiresAt: { gt: new Date() } },
-      data: { consumedAt: new Date() },
-    });
-    return consumed.count === 1;
+    const consumed = await this.prisma.orm.public.PasswordResetToken.where({ id, consumedAt: null })
+      .where((token) => token.expiresAt.gt(new Date()))
+      .updateAndCount({ consumedAt: new Date() });
+    return consumed === 1;
   }
 
   async deleteAllForUser(userId: string): Promise<void> {
-    await this.prisma.passwordResetToken.deleteMany({ where: { userId } });
+    await this.prisma.orm.public.PasswordResetToken.where({ userId }).deleteAndCount();
   }
 }

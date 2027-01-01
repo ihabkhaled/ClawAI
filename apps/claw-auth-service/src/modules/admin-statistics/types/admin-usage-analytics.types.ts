@@ -52,7 +52,6 @@ export type UsageClientRow = {
 
 export type UsageWorkflowRow = { workflow: string | null; requests: number };
 export type UsageToolRow = { feature: string; count: number };
-export type UsageActiveUsersRow = { active_users: number };
 
 export type UsageQueryScope = {
   userId: string | null;

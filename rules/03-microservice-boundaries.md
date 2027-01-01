@@ -14,7 +14,7 @@ All <!-- count:services -->23<!-- /count --> backend `apps/claw-*` services and 
 ## Mandatory rules
 
 1. **Each service owns its data.** Most services own a PostgreSQL database via
-   Prisma 7.8; `audit`, `client-logs`, and `server-logs` use MongoDB (Mongoose);
+   Prisma 8; `audit`, `client-logs`, and `server-logs` use MongoDB (Mongoose);
    `health` has no DB. A service reads/writes only its own database.
 2. **Cross-service communication is HTTP or events, never shared tables.** Use an
    internal HTTP call for synchronous request/response; publish a RabbitMQ event

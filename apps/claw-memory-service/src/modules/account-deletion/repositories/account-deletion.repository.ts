@@ -1,3 +1,4 @@
+import { or } from '@prisma/orm-postgres/orm-client';
 import { Injectable } from '@nestjs/common';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
@@ -22,64 +23,101 @@ export class AccountDeletionRepository {
   async deleteAllForUser(userId: string): Promise<AccountDeletionCounts> {
     const packs = await this.deletePacks(userId);
     const packUsages = await drainInBatches(
-      () =>
-        this.prisma.contextPackUsage
-          .findMany({ where: { userId }, select: { id: true }, take: ACCOUNT_DELETION_BATCH_SIZE })
-          .then((rows) => rows.map((row) => row.id)),
-      (ids) => this.prisma.contextPackUsage.deleteMany({ where: { id: { in: ids }, userId } }),
+      async () => {
+        const rows = await this.prisma.orm.public.ContextPackUsage.where({ userId })
+          .select('id')
+          .limit(ACCOUNT_DELETION_BATCH_SIZE)
+          .all();
+        return rows.map((row) => row.id);
+      },
+      (ids) =>
+        this.prisma.orm.public.ContextPackUsage.where({ userId })
+          .where((usage) => usage.id.in(ids))
+          .deleteAndCount(),
     );
     const packAttachments = await drainInBatches(
-      () =>
-        this.prisma.contextPackAttachment
-          .findMany({
-            where: { attachedBy: userId },
-            select: { id: true },
-            take: ACCOUNT_DELETION_BATCH_SIZE,
-          })
-          .then((rows) => rows.map((row) => row.id)),
+      async () => {
+        const rows = await this.prisma.orm.public.ContextPackAttachment.where({
+          attachedBy: userId,
+        })
+          .select('id')
+          .limit(ACCOUNT_DELETION_BATCH_SIZE)
+          .all();
+        return rows.map((row) => row.id);
+      },
       (ids) =>
-        this.prisma.contextPackAttachment.deleteMany({
-          where: { id: { in: ids }, attachedBy: userId },
-        }),
+        this.prisma.orm.public.ContextPackAttachment.where({ attachedBy: userId })
+          .where((attachment) => attachment.id.in(ids))
+          .deleteAndCount(),
     );
     const memories = await drainInBatches(
-      () =>
-        this.prisma.memoryRecord
-          .findMany({ where: { userId }, select: { id: true }, take: ACCOUNT_DELETION_BATCH_SIZE })
-          .then((rows) => rows.map((row) => row.id)),
-      (ids) => this.prisma.memoryRecord.deleteMany({ where: { id: { in: ids }, userId } }),
+      async () => {
+        const rows = await this.prisma.orm.public.MemoryRecord.where({ userId })
+          .select('id')
+          .limit(ACCOUNT_DELETION_BATCH_SIZE)
+          .all();
+        return rows.map((row) => row.id);
+      },
+      (ids) =>
+        this.prisma.orm.public.MemoryRecord.where({ userId })
+          .where((record) => record.id.in(ids))
+          .deleteAndCount(),
     );
     const suggestions = await drainInBatches(
-      () =>
-        this.prisma.memorySuggestion
-          .findMany({ where: { userId }, select: { id: true }, take: ACCOUNT_DELETION_BATCH_SIZE })
-          .then((rows) => rows.map((row) => row.id)),
-      (ids) => this.prisma.memorySuggestion.deleteMany({ where: { id: { in: ids }, userId } }),
+      async () => {
+        const rows = await this.prisma.orm.public.MemorySuggestion.where({ userId })
+          .select('id')
+          .limit(ACCOUNT_DELETION_BATCH_SIZE)
+          .all();
+        return rows.map((row) => row.id);
+      },
+      (ids) =>
+        this.prisma.orm.public.MemorySuggestion.where({ userId })
+          .where((suggestion) => suggestion.id.in(ids))
+          .deleteAndCount(),
     );
     const usages = await drainInBatches(
-      () =>
-        this.prisma.memoryUsage
-          .findMany({ where: { userId }, select: { id: true }, take: ACCOUNT_DELETION_BATCH_SIZE })
-          .then((rows) => rows.map((row) => row.id)),
-      (ids) => this.prisma.memoryUsage.deleteMany({ where: { id: { in: ids }, userId } }),
+      async () => {
+        const rows = await this.prisma.orm.public.MemoryUsage.where({ userId })
+          .select('id')
+          .limit(ACCOUNT_DELETION_BATCH_SIZE)
+          .all();
+        return rows.map((row) => row.id);
+      },
+      (ids) =>
+        this.prisma.orm.public.MemoryUsage.where({ userId })
+          .where((usage) => usage.id.in(ids))
+          .deleteAndCount(),
     );
     const auditLogs = await drainInBatches(
-      () =>
-        this.prisma.memoryAuditLog
-          .findMany({ where: { userId }, select: { id: true }, take: ACCOUNT_DELETION_BATCH_SIZE })
-          .then((rows) => rows.map((row) => row.id)),
-      (ids) => this.prisma.memoryAuditLog.deleteMany({ where: { id: { in: ids }, userId } }),
+      async () => {
+        const rows = await this.prisma.orm.public.MemoryAuditLog.where({ userId })
+          .select('id')
+          .limit(ACCOUNT_DELETION_BATCH_SIZE)
+          .all();
+        return rows.map((row) => row.id);
+      },
+      (ids) =>
+        this.prisma.orm.public.MemoryAuditLog.where({ userId })
+          .where((log) => log.id.in(ids))
+          .deleteAndCount(),
     );
     const embeddings = await drainInBatches(
-      () =>
-        this.prisma.workspaceObjectEmbedding
-          .findMany({ where: { userId }, select: { id: true }, take: ACCOUNT_DELETION_BATCH_SIZE })
-          .then((rows) => rows.map((row) => row.id)),
+      async () => {
+        const rows = await this.prisma.orm.public.WorkspaceObjectEmbedding.where({ userId })
+          .select('id')
+          .limit(ACCOUNT_DELETION_BATCH_SIZE)
+          .all();
+        return rows.map((row) => row.id);
+      },
       (ids) =>
-        this.prisma.workspaceObjectEmbedding.deleteMany({ where: { id: { in: ids }, userId } }),
+        this.prisma.orm.public.WorkspaceObjectEmbedding.where({ userId })
+          .where((embedding) => embedding.id.in(ids))
+          .deleteAndCount(),
     );
-    const preferences = (await this.prisma.memoryPreference.deleteMany({ where: { userId } }))
-      .count;
+    const preferences = await this.prisma.orm.public.MemoryPreference.where({
+      userId,
+    }).deleteAndCount();
     return {
       memories,
       suggestions,
@@ -95,23 +133,28 @@ export class AccountDeletionRepository {
 
   /** Packs the service treats as the user's (author or owner), children first, in small batches. */
   private async deletePacks(userId: string): Promise<number> {
-    const owned = { OR: [{ userId }, { ownerUserId: userId }] };
+    const owned = this.prisma.orm.public.ContextPack.where((pack) =>
+      or(pack.userId.eq(userId), pack.ownerUserId.eq(userId)),
+    );
     return drainInBatches(
-      () =>
-        this.prisma.contextPack
-          .findMany({
-            where: owned,
-            select: { id: true },
-            take: ACCOUNT_DELETION_PACK_BATCH_SIZE,
-          })
-          .then((rows) => rows.map((row) => row.id)),
+      async () => {
+        const rows = await owned.select('id').limit(ACCOUNT_DELETION_PACK_BATCH_SIZE).all();
+        return rows.map((row) => row.id);
+      },
       async (ids) => {
-        const where = { contextPackId: { in: ids } };
-        await this.prisma.contextPackItem.deleteMany({ where });
-        await this.prisma.contextPackVersion.deleteMany({ where });
-        await this.prisma.contextPackUsage.deleteMany({ where });
-        await this.prisma.contextPackAttachment.deleteMany({ where });
-        return this.prisma.contextPack.deleteMany({ where: { id: { in: ids }, ...owned } });
+        await this.prisma.orm.public.ContextPackItem.where((item) =>
+          item.contextPackId.in(ids),
+        ).deleteAndCount();
+        await this.prisma.orm.public.ContextPackVersion.where((version) =>
+          version.contextPackId.in(ids),
+        ).deleteAndCount();
+        await this.prisma.orm.public.ContextPackUsage.where((usage) =>
+          usage.contextPackId.in(ids),
+        ).deleteAndCount();
+        await this.prisma.orm.public.ContextPackAttachment.where((attachment) =>
+          attachment.contextPackId.in(ids),
+        ).deleteAndCount();
+        return owned.where((pack) => pack.id.in(ids)).deleteAndCount();
       },
       ACCOUNT_DELETION_PACK_BATCH_SIZE,
     );

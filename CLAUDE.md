@@ -12,8 +12,7 @@ working in Claude Code, plus a compact index
 
 > **Before you finish any change, update every doc it makes stale (rule 63). The hooks will reject it otherwise.**
 >
-> **Testing is not optional.** Before any change is called done, walk all 15 QA lanes
-> and record them in `docs/qa-evidence/<date>-<slug>.md` (`npm run qa:evidence:new`).
+> **Testing is not optional:** walk all 15 QA lanes, record `docs/qa-evidence/<date>-<slug>.md` (`npm run qa:evidence:new`).
 > CI rejects a feat/fix push without a valid record. Read
 > [`QA-WORKFLOW.md`](QA-WORKFLOW.md) and
 > [rules/60](rules/60-qa-evidence-is-mandatory-and-machine-checked.md) first.
@@ -34,20 +33,22 @@ working in Claude Code, plus a compact index
 > server checks the choice. Runbook: [`skills/pick-a-model-with-the-chat-dropdown.md`](skills/pick-a-model-with-the-chat-dropdown.md).
 
 > **Akinator runs on every change, with no command ([rule 65](rules/65-akinator-runs-on-every-change.md)).** The plugin is optional: the in-repo
-> [`skills/akinator/SKILL.md`](skills/akinator/SKILL.md) is the source. A new flagship or big feature ships its public marketing page in the
+> [`skills/akinator/SKILL.md`](skills/akinator/SKILL.md) is the source. A flagship or big feature ships its public marketing page in the
 > same change ([rule 66](rules/66-every-flagship-feature-ships-a-public-marketing-page.md)).
 
 > **Every tunable number is a registry setting, never a constant or an env var ([rule 76](rules/76-business-and-operational-numbers-are-registry-settings.md)).**
 > Limits, caps, thresholds, timeouts, retry counts, retention and rates are admin-editable, audited settings with a seeded
 > default (`@claw/shared-settings`); constants stay only for invariants, with `// invariant(<category>): <why>`; env vars only for
-> secrets and bootstrap. `npm run tunables:check` freezes the old ones (also a CI policy step). Runbook:
+> secrets and bootstrap. `npm run tunables:check` freezes old ones. Runbook:
 > [`skills/convert-a-constant-to-a-setting.md`](skills/convert-a-constant-to-a-setting.md).
 
 > **Work lands in small slices ([rule 77](rules/77-work-lands-in-small-slices.md)).** All work sits in the **main folder
 > on `main`**, visible in Source Control, never in side copies; heavy jobs go through `npm run slice:queue`, finished work is pushed at once by the lead with
-> **no pull request** (2 to 3 related slices per commit, one landing at a time, every GitHub check read), and a batch is not done while
+> **no pull request** (2 to 3 related slices per commit, one landing at a time, every check read), and a batch is not done while
 > `npm run slice:status` exits 1. **Nobody waits idle for a deployment** (item 19).
 > **Never check the whole codebase locally** (rule 77 item 14): only changed files and their workspaces; GitHub CI runs the rest.
+
+> **VERY STRICT ([rule 52](rules/52-every-schema-ships-a-migration.md)):** `deprecated-prisma7-migrations/` is reference only, never run, edited or copied.
 
 > **Every new chat opens with the progress board, every 2 minutes while work runs ([rule 79](rules/79-every-progress-answer-shows-the-board.md)).**
 > Drawn by `npm run progress:board` ([how](skills/show-the-progress-board.md)).
@@ -199,13 +200,13 @@ for the workspace you touch.
 
 ## Honest status
 
-Where something is partially built, the docs say so. Report the same way: a
+Partly built is said so: a
 skipped step is reported as skipped, a failing test with its output. "Done" means
 gated, committed, pushed and CI green.
 
 ## Communication style (mandatory)
 
 Headache mode, every reply: short numbered points that say what each task is and where it stands.
-`Blocked: <the actual thing>.` when blocked. One short line before each step, never silent
+`Blocked: <the actual thing>.` when blocked. One line before each step
 ([rules/29](rules/29-communication-style.md) ·
 [skills/communicate-briefly](skills/communicate-briefly.md)).

@@ -1,4 +1,5 @@
 import { PublicationChangeRequestsRepository } from '../publication-change-requests.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 function create() {
   const prisma = {
@@ -11,7 +12,7 @@ function create() {
     },
     threadPublicationRevision: { findFirst: vi.fn(), findMany: vi.fn().mockResolvedValue([]) },
   };
-  return { prisma, repository: new PublicationChangeRequestsRepository(prisma as never) };
+  return { prisma, repository: new PublicationChangeRequestsRepository(prismaDouble(prisma)) };
 }
 
 describe('PublicationChangeRequestsRepository', () => {

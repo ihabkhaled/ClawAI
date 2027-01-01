@@ -1,11 +1,11 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import { RouterErrorCode } from '../../../common/enums';
 import { RouterProvider } from '../../../generated/prisma';
-import { type PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { RouterAttemptRepository } from '../repositories/router-attempt.repository';
 import type { ProviderAttemptRecord } from '../types/router-attempt.types';
 import type { RouterAttemptRecord } from '../types/router-inference.types';
 import { toAttemptRecords } from '../utilities/router-attempt-mapping.utility';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const coordinatorAttempt = (overrides: Partial<RouterAttemptRecord> = {}): RouterAttemptRecord => ({
   entryId: 'e1',
@@ -55,7 +55,7 @@ const buildRepo = (
     routingCandidateScore: { createMany: scoreCreateMany },
   };
   return {
-    repository: new RouterAttemptRepository(prisma as unknown as PrismaService),
+    repository: new RouterAttemptRepository(prismaDouble(prisma)),
     createMany,
     scoreCreateMany,
   };

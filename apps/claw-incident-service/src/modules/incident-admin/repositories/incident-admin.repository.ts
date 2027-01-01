@@ -1,3 +1,4 @@
+import { and, or } from '@prisma/orm-postgres/orm-client';
 import { Injectable } from '@nestjs/common';
 
 import type { Incident, IncidentAudit } from '../../../generated/prisma';
@@ -10,7 +11,7 @@ export class IncidentAdminRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async findIncident(id: string): Promise<Incident | null> {
-    return this.prisma.incident.findUnique({ where: { id } });
+    return this.prisma.orm.public.Incident.where({ id }).first();
   }
 
   /** Most recently seen first, starting after `position`. */
@@ -19,36 +20,39 @@ export class IncidentAdminRepository {
     position: Incident | null,
     take: number,
   ): Promise<Incident[]> {
-    return this.prisma.incident.findMany({
-      where: {
-        ...(state === undefined ? {} : { state }),
-        ...(position === null
-          ? {}
-          : {
-              OR: [
-                { lastSeenAt: { lt: position.lastSeenAt } },
-                { lastSeenAt: position.lastSeenAt, id: { lt: position.id } },
-              ],
-            }),
-      },
-      orderBy: [{ lastSeenAt: 'desc' }, { id: 'desc' }],
-      take,
-    });
+    return this.prisma.orm.public.Incident.with((query) =>
+      state === undefined ? query : query.where({ state }),
+    )
+      .with((query) =>
+        position === null
+          ? query
+          : query.where((incident) =>
+              or(
+                incident.lastSeenAt.lt(position.lastSeenAt),
+                and(incident.lastSeenAt.eq(position.lastSeenAt), incident.id.lt(position.id)),
+              ),
+            ),
+      )
+      .orderBy([(incident) => incident.lastSeenAt.desc(), (incident) => incident.id.desc()])
+      .limit(take)
+      .all();
   }
 
   async findAuditRow(id: string): Promise<IncidentAudit | null> {
-    return this.prisma.incidentAudit.findUnique({ where: { id } });
+    return this.prisma.orm.public.IncidentAudit.where({ id }).first();
   }
 
   /** Newest first, starting after `position`. */
   async findAuditRows(position: IncidentAudit | null, take: number): Promise<IncidentAudit[]> {
-    return this.prisma.incidentAudit.findMany({
-      where:
-        position === null
-          ? {}
-          : { OR: [{ at: { lt: position.at } }, { at: position.at, id: { lt: position.id } }] },
-      orderBy: [{ at: 'desc' }, { id: 'desc' }],
-      take,
-    });
+    return this.prisma.orm.public.IncidentAudit.with((query) =>
+      position === null
+        ? query
+        : query.where((row) =>
+            or(row.at.lt(position.at), and(row.at.eq(position.at), row.id.lt(position.id))),
+          ),
+    )
+      .orderBy([(row) => row.at.desc(), (row) => row.id.desc()])
+      .limit(take)
+      .all();
   }
 }

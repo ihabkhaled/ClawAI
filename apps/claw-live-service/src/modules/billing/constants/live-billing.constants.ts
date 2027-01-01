@@ -77,4 +77,3 @@ export const LIVE_OWED_DEBIT_GROUP_KEY = 'owed';
 export const LIVE_OWED_FREE_KEY_SUFFIX = ':free';
 
 /** Prisma unique-constraint violation code (idempotency key already used). */
-export const PRISMA_UNIQUE_VIOLATION = 'P2002';

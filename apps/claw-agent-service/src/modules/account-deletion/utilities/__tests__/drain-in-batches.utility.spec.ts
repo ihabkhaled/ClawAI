@@ -11,7 +11,7 @@ describe('drainInBatches', () => {
 
   it('stops after a short batch without asking again', async () => {
     const find = vi.fn().mockResolvedValue(['a']);
-    const remove = vi.fn().mockResolvedValue({ count: 1 });
+    const remove = vi.fn().mockResolvedValue(1);
 
     await expect(drainInBatches(find, remove)).resolves.toBe(1);
     expect(find).toHaveBeenCalledTimes(1);
@@ -22,8 +22,8 @@ describe('drainInBatches', () => {
     const find = vi.fn().mockResolvedValueOnce(full).mockResolvedValueOnce(['y']);
     const remove = vi
       .fn()
-      .mockResolvedValueOnce({ count: ACCOUNT_DELETION_BATCH_SIZE })
-      .mockResolvedValueOnce({ count: 1 });
+      .mockResolvedValueOnce(ACCOUNT_DELETION_BATCH_SIZE)
+      .mockResolvedValueOnce(1);
 
     await expect(drainInBatches(find, remove)).resolves.toBe(ACCOUNT_DELETION_BATCH_SIZE + 1);
   });
@@ -34,7 +34,7 @@ describe('drainInBatches', () => {
     await expect(
       drainInBatches(
         async () => full,
-        async () => ({ count: 1 }),
+        async () => 1,
       ),
     ).rejects.toThrow('Account deletion batch limit reached');
   });

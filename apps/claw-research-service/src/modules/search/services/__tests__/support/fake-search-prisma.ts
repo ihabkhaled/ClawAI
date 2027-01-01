@@ -26,7 +26,7 @@ const defined = (data: Row): Row =>
   Object.fromEntries(Object.entries(data).filter(([, value]) => value !== undefined));
 
 const uniqueViolation = (): Error =>
-  Object.assign(new Error('Unique constraint failed'), { code: 'P2002' });
+  Object.assign(new Error('Unique constraint failed'), { sqlState: '23505' });
 
 /** A table that behaves like the few Prisma calls the search module makes, with its unique field enforced. */
 class FakeTable {
@@ -61,12 +61,7 @@ class FakeTable {
     if (this.rows.some((row) => row[this.unique] === data[this.unique])) {
       throw uniqueViolation();
     }
-    const { template, ...rest } = defined(data) as Row & { template?: { connect: { id: string } } };
-    const row: Row = {
-      ...this.defaults(),
-      ...rest,
-      ...(template === undefined ? {} : { templateId: template.connect.id }),
-    };
+    const row: Row = { ...this.defaults(), ...defined(data) };
     this.rows.push(row);
     return { ...row };
   };
@@ -164,6 +159,5 @@ export function fakeSearchPrisma(): FakeSearchPrisma {
     searchProvider: providers,
     searchProviderTemplate: templates,
     searchRun: runs,
-    $transaction: async (calls: Array<Promise<unknown>>) => Promise.all(calls),
   } as unknown as FakeSearchPrisma;
 }

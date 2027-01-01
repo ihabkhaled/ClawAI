@@ -81,7 +81,8 @@ Memorise these. Each has a green log and a wrong outcome.
 2. **Both docker entrypoints swallow a seed failure.** `|| echo "…continuing"`.
    ⇒ **Verify by reading the table, never by reading the log.**
 3. **`migrate-all.mjs` collects failures instead of aborting.** A success line can
-   sit above a non-zero exit. ⇒ **Check `$?`.**
+   sit above a non-zero exit. ⇒ **Check `$?`.** A deploy never runs `deprecated-prisma7-migrations/`: reference only
+   ([rule 52](../rules/52-every-schema-ships-a-migration.md)).
 4. **nginx bind-mounts single config files, so a reload can serve a config that no
    longer exists on disk.** ⇒ **`docker restart claw-nginx`, never `nginx -s reload`.**
 

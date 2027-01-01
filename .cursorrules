@@ -17,6 +17,9 @@ and read .ai/local/current-context.md.
 A model is picked from the chat dropdown (ModelPicker), never typed and never a list of your own:
 rules/71, skills/pick-a-model-with-the-chat-dropdown.md.
 
+VERY STRICT: apps/<service>/deprecated-prisma7-migrations/ is reference only, never run, edited, copied or named
+(rules/52). Migrations live in prisma/migrations/app.
+
 Before you finish any change, update every doc it makes stale (rule 63). The
 hooks will reject it otherwise.
 

@@ -1,17 +1,17 @@
 import { vi } from 'vitest';
-import type { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import {
   ChatShareSafetyStatus,
   ChatShareStatus,
   ChatShareVisibility,
 } from '../../../../generated/prisma';
 import { ChatSharesRepository } from '../chat-shares.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('ChatSharesRepository discovery query', () => {
   it('requires indexing eligibility without coupling discovery to ads', async () => {
     const findMany = vi.fn().mockResolvedValue([]);
     const prisma = { chatShare: { findMany } };
-    const repository = new ChatSharesRepository(prisma as unknown as PrismaService);
+    const repository = new ChatSharesRepository(prismaDouble(prisma));
 
     await repository.listIndexable('ja', 100, null);
 
@@ -33,7 +33,7 @@ describe('ChatSharesRepository discovery query', () => {
   it('uses a stable compound keyset after equal timestamps', async () => {
     const findMany = vi.fn().mockResolvedValue([]);
     const prisma = { chatShare: { findMany } };
-    const repository = new ChatSharesRepository(prisma as unknown as PrismaService);
+    const repository = new ChatSharesRepository(prismaDouble(prisma));
     const updatedAt = new Date('2026-07-26T10:20:30.000Z');
 
     await repository.listIndexable('en', 50, { updatedAt, id: 'row-2' });

@@ -174,7 +174,7 @@ export function evidenceOf(
     focus: job.focus,
     language,
     size: job.size as DeepResearchJobSize,
-    subQuestions: plan?.subQuestions ?? job.questions,
+    subQuestions: plan?.subQuestions ?? [...job.questions],
     sources: numbered.map(({ source, index }) => {
       const entry = evidenceSourceOf(source, index, limits);
       const origin = origins.get(index);

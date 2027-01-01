@@ -23,6 +23,7 @@ import { RuntimeV2Store } from '../runtime-v2.store';
 import { ZeroRetentionMarkerStore } from '../zero-retention-marker.store';
 import { ZeroRetentionRepository } from '../zero-retention.repository';
 import { ZeroRetentionRunStore } from '../zero-retention-run.store';
+import { zeroRetentionPrisma } from './support-zero-retention-prisma.helper';
 
 // A private run keeps nothing after it ends, on a real Redis: every key and value is searched for the words.
 const WORDS = 'move-the-quarterly-review-to-friday';
@@ -54,7 +55,7 @@ describe('a private run on a real Redis', () => {
   const resetReplay = vi.fn(async () => {});
   const service = new ZeroRetentionService(
     new ZeroRetentionMarkerStore(redis),
-    new ZeroRetentionRepository({ chatMessage: { findMany, update } }),
+    new ZeroRetentionRepository(zeroRetentionPrisma(findMany, update)),
     store,
     runs,
     { resetReplay } as never,

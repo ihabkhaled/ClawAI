@@ -11,12 +11,11 @@ import {
   type MemoryTextOrigin as SharedMemoryTextOrigin,
   type MemoryType as SharedMemoryType,
 } from '@claw/shared-types';
-import {
-  type ContextPackItem,
-  MemoryAuditAction,
-  type MemoryRecord,
-  MemorySensitivity,
-} from '../../../generated/prisma';
+import { MemoryAuditAction, MemorySensitivity } from '../../../generated/prisma';
+import type {
+  ContextPackItem,
+  MemoryRecord,
+} from '../../../infrastructure/database/prisma/visible-columns.types';
 import type { ContextPackWithItems } from '../../context-packs/types/context-packs.types';
 import { ContextPackEmbeddingManager } from '../../context-packs/managers/context-pack-embedding.manager';
 import { ContextPacksRepository } from '../../context-packs/repositories/context-packs.repository';

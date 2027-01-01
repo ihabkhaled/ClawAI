@@ -32,7 +32,7 @@ async function world() {
   const meter = testPaygMeter();
   const collect = new LiveOwedCollectManager(owed, {} as never, meter, debits as never);
   const collector = new LiveOwedCollectorService(owed, collect);
-  await owed.add(prisma as never, {
+  await owed.add(prisma, {
     chargeKey: 'live:sess1:0',
     userId: 'user1',
     surface: PaygSurface.LIVE_INTELLIGENCE,

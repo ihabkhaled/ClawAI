@@ -1,14 +1,14 @@
 import { vi } from 'vitest';
 import { ChatMessagesRepository } from '../chat-messages.repository';
-
-import type { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
+import { metadataIs } from '../../../../common/utilities/__tests__/support/metadata-condition.helper';
 
 function build(count: number): {
   repository: ChatMessagesRepository;
   updateMany: ReturnType<typeof vi.fn>;
 } {
   const updateMany = vi.fn().mockResolvedValue({ count });
-  const prisma = { chatMessage: { updateMany } } as unknown as PrismaService;
+  const prisma = prismaDouble({ chatMessage: { updateMany } });
   return { repository: new ChatMessagesRepository(prisma), updateMany };
 }
 
@@ -20,10 +20,7 @@ describe('ChatMessagesRepository.transitionContextSave', () => {
       true,
     );
     expect(updateMany).toHaveBeenCalledWith({
-      where: {
-        id: 'm1',
-        AND: [{ metadata: { path: ['contextSave', 'status'], equals: 'PROPOSED' } }],
-      },
+      where: { id: 'm1', ...metadataIs(['contextSave', 'status'], 'PROPOSED') },
       data: { metadata: { next: true } },
     });
   });
@@ -36,10 +33,8 @@ describe('ChatMessagesRepository.transitionContextSave', () => {
     expect(updateMany).toHaveBeenCalledWith({
       where: {
         id: 'm1',
-        AND: [
-          { metadata: { path: ['contextSave', 'status'], equals: 'SAVING' } },
-          { metadata: { path: ['contextSave', 'savingSince'], equals: '2026-10-13T10:00:00Z' } },
-        ],
+        ...metadataIs(['contextSave', 'status'], 'SAVING'),
+        AND: [metadataIs(['contextSave', 'savingSince'], '2026-10-13T10:00:00Z')],
       },
       data: { metadata: { next: true } },
     });

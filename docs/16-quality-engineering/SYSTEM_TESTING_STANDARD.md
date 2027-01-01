@@ -283,13 +283,13 @@ Phase 4: Frontend
 # Check that all Prisma migrations are applied
 for service in auth chat connector routing memory file ollama image file-generation; do
   echo "=== $service ==="
-  docker exec $(docker ps -q --filter "name=claw-${service}-service" | head -1) npx prisma migrate status 2>&1 | tail -3
+  docker exec $(docker ps -q --filter "name=claw-${service}-service" | head -1) node ../../tools/prisma/orm-cli.mjs migration status 2>&1 | tail -3
 done
 ```
 
 **Assertions:**
 
-- Every service reports "Database schema is up to date"
+- Every service reports no pending migration
 - No pending migrations
 - No failed migrations
 
@@ -388,10 +388,10 @@ docker ps --format '{{.Names}}' --filter name=claw- | xargs -I{} docker logs --s
 ### 6.1 Schema Consistency
 
 ```bash
-# For each PostgreSQL service, verify schema matches Prisma model
+# For each PostgreSQL service, verify the database matches the contract
 for service in auth chat connector routing memory file ollama image file-generation; do
   echo "=== $service ==="
-  docker exec $(docker ps -q --filter "name=claw-${service}-service" | head -1) npx prisma validate 2>&1
+  docker exec $(docker ps -q --filter "name=claw-${service}-service" | head -1) node ../../tools/prisma/orm-cli.mjs db verify 2>&1
 done
 ```
 

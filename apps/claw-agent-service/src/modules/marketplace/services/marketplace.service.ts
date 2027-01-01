@@ -1,3 +1,4 @@
+import { type JsonValue } from '@prisma/orm-postgres/contract-types';
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 
 import { BusinessException } from '../../../common/errors/business.exception';
@@ -7,11 +8,7 @@ import { RecipeService } from '../../recipes/services/recipe.service';
 import { dslFromJson } from '../../recipes/utilities/dsl-cast.utility';
 import { sandboxAnalyse } from '../utilities/sandbox-runner.utility';
 import { canonicaliseDsl, verifyRecipeDslSignature } from '../utilities/signature.utility';
-import {
-  type MarketplaceListing,
-  type MarketplaceListingStatus,
-  Prisma,
-} from '../../../generated/prisma';
+import { type MarketplaceListing, type MarketplaceListingStatus } from '../../../generated/prisma';
 import type { ListListingsQueryDto, PublishListingDto } from '../dto/publish-listing.dto';
 import type { PaginatedListings } from '../types/marketplace.types';
 import type { SandboxResult } from '../types/sandbox.types';
@@ -41,11 +38,11 @@ export class MarketplaceService {
       publisherUserId: userId,
       name: dto.name,
       description: dto.description ?? null,
-      dsl: dto.dsl as Prisma.InputJsonValue,
+      dsl: dto.dsl as JsonValue,
       signaturePublicKey: dto.signaturePublicKey,
       signature: dto.signature,
       status: 'PUBLISHED',
-      metadata: (dto.metadata ?? {}) as Prisma.InputJsonValue,
+      metadata: (dto.metadata ?? {}) as JsonValue,
     });
   }
 

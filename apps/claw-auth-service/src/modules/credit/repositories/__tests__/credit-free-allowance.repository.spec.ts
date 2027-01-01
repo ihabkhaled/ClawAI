@@ -1,15 +1,19 @@
 import { type Mock, vi } from 'vitest';
 
-import { type PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import { CreditFreeAllowanceRepository } from '../credit-free-allowance.repository';
 
 type Statement = { sql: string; values: unknown[] };
 
 const KEY = { userId: 'user-1', provider: '*', periodKey: '2026-10' };
 
+/** A value bound with `param` carries it under `value`; a plain one is itself. */
+const bound = (value: unknown): unknown =>
+  typeof value === 'object' && value !== null && 'value' in value ? value.value : value;
+
 const asStatement = (strings: TemplateStringsArray, values: unknown[]): Statement => ({
   sql: strings.join('?').replaceAll(/\s+/g, ' ').trim(),
-  values,
+  values: values.map(bound),
 });
 
 /**
@@ -25,7 +29,7 @@ class FakeCounterTable {
   // Bound values arrive in statement order:
   // id, user, provider, period, slot, hold, slot, hold, limit, budget, hold, budget.
   queryRaw = vi.fn((_strings: TemplateStringsArray, ...values: unknown[]) => {
-    const [, userId, provider, periodKey, slot, hold, , , limit, budget] = values as [
+    const [, userId, provider, periodKey, slot, hold, , , limit, budget] = values.map(bound) as [
       string,
       string,
       string,
@@ -62,11 +66,13 @@ describe('CreditFreeAllowanceRepository', () => {
     queryRaw = vi.fn().mockResolvedValue([{ used_count: 1 }]);
     executeRaw = vi.fn().mockResolvedValue(1);
     findUnique = vi.fn().mockResolvedValue(null);
-    repository = new CreditFreeAllowanceRepository({
-      $queryRaw: queryRaw,
-      $executeRaw: executeRaw,
-      creditFreeAllowanceUsage: { findUnique },
-    } as unknown as PrismaService);
+    repository = new CreditFreeAllowanceRepository(
+      prismaDouble({
+        $queryRaw: queryRaw,
+        $executeRaw: executeRaw,
+        creditFreeAllowanceUsage: { findUnique },
+      }),
+    );
   });
 
   describe('tryConsume', () => {
@@ -111,9 +117,7 @@ describe('CreditFreeAllowanceRepository', () => {
 
     it('lets exactly N of a parallel burst through', async () => {
       const table = new FakeCounterTable();
-      const racing = new CreditFreeAllowanceRepository({
-        $queryRaw: table.queryRaw,
-      } as unknown as PrismaService);
+      const racing = new CreditFreeAllowanceRepository(prismaDouble({ $queryRaw: table.queryRaw }));
 
       const results = await Promise.all(
         Array.from({ length: 12 }, () => racing.tryConsume(KEY, 3, 0n, null)),
@@ -125,9 +129,7 @@ describe('CreditFreeAllowanceRepository', () => {
 
     it('stops at the budget before the count, whichever comes first', async () => {
       const table = new FakeCounterTable();
-      const racing = new CreditFreeAllowanceRepository({
-        $queryRaw: table.queryRaw,
-      } as unknown as PrismaService);
+      const racing = new CreditFreeAllowanceRepository(prismaDouble({ $queryRaw: table.queryRaw }));
 
       // Ten requests allowed, $0.25 budget, each holding $0.06: four fit, the fifth does not.
       const results = await Promise.all(
@@ -140,9 +142,7 @@ describe('CreditFreeAllowanceRepository', () => {
 
     it('twelve Thread calls (no slot) leave the request count at zero and the month intact (D-L2-04)', async () => {
       const table = new FakeCounterTable();
-      const racing = new CreditFreeAllowanceRepository({
-        $queryRaw: table.queryRaw,
-      } as unknown as PrismaService);
+      const racing = new CreditFreeAllowanceRepository(prismaDouble({ $queryRaw: table.queryRaw }));
 
       const thread = await Promise.all(
         Array.from({ length: 12 }, () => racing.tryConsume(KEY, 10, 5_000n, 250_000n, false)),
@@ -159,9 +159,7 @@ describe('CreditFreeAllowanceRepository', () => {
 
     it('lets cheap calls use all ten requests inside the same budget', async () => {
       const table = new FakeCounterTable();
-      const racing = new CreditFreeAllowanceRepository({
-        $queryRaw: table.queryRaw,
-      } as unknown as PrismaService);
+      const racing = new CreditFreeAllowanceRepository(prismaDouble({ $queryRaw: table.queryRaw }));
 
       const results = await Promise.all(
         Array.from({ length: 12 }, () => racing.tryConsume(KEY, 10, 5_000n, 250_000n)),
@@ -212,9 +210,7 @@ describe('CreditFreeAllowanceRepository', () => {
         spentMicroUsd: 12_345n,
       });
       expect(findUnique).toHaveBeenCalledWith({
-        where: {
-          userId_provider_periodKey: { userId: 'user-1', provider: '*', periodKey: '2026-10' },
-        },
+        where: { userId: 'user-1', provider: '*', periodKey: '2026-10' },
         select: { usedCount: true, spentMicroUsd: true },
       });
     });

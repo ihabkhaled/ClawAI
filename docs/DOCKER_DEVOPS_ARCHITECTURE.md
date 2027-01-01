@@ -83,7 +83,7 @@ Claw runs as a fully Dockerized development environment whose containers are def
 4. Run `npm install`
 5. Build shared packages
 6. Start Docker Compose
-7. Run Prisma migrations
+7. Run database migrations
 8. Verify health checks
 
 ---
@@ -114,9 +114,9 @@ Health checks enforce startup order via `depends_on` with `condition: service_he
 
 ## Prisma Auto-Migration
 
-- Service entrypoints run `npx prisma migrate deploy` before starting
+- Service entrypoints run `tools/prisma/migrate-service.mjs` (`npm run migrate` in dev) before starting
 - Migrations applied automatically on container start
-- Prisma client generated at build time via `npx prisma generate`
+- Prisma client emitted at build time via `npm run prisma:generate`
 
 ---
 
@@ -141,7 +141,7 @@ Jobs:
 2. Setup Node (the version in `.nvmrc`) with npm cache
 3. `npm ci --ignore-scripts`
 4. Build shared packages (shared-types, shared-constants, shared-rabbitmq, shared-auth)
-5. Generate Prisma clients for all 7 Prisma services
+5. Generate the Prisma client of every Prisma service (`npm run prisma:generate`)
 6. Run job-specific command
 
 ---
@@ -179,7 +179,7 @@ Jobs:
 | ------------------------- | ------------------------------------------------ | --------------------- |
 | Code change (any service) | Automatic (node --watch)                         | 0 — hot reload        |
 | New npm dependency        | `docker compose restart <service>`               | ~5s                   |
-| Prisma schema change      | `docker compose restart <service>`               | ~10s (migration runs) |
+| Prisma contract change    | `docker compose restart <service>`               | ~10s (migration runs) |
 | New environment variable  | `docker compose up -d`                           | ~5s                   |
 | Docker Compose change     | `docker compose up -d --build`                   | ~30s                  |
 | Shared package change     | Rebuild + restart dependent services             | ~20s                  |
@@ -196,7 +196,7 @@ Jobs:
 3. Wait for all containers to be healthy (~1-2 min)
 4. Open http://localhost:3000 (frontend via Nginx)
 5. Edit code → automatic hot reload
-6. Database changes → edit Prisma schema → restart service
+6. Database changes → edit `contract.prisma` → `npm run migrate:dev` → restart service
 7. Shared package changes → rebuild package → restart consumers
 ```
 
@@ -210,7 +210,7 @@ Jobs:
 | 2   | Do health checks actually verify service readiness?     | YES     | pg_isready, redis-cli ping, HTTP /health                   |
 | 3   | Can a new developer set up the project in < 10 minutes? | YES     | Install scripts automate everything                        |
 | 4   | Does hot reload actually work?                          | YES     | node --watch + volume mounts                               |
-| 5   | Are database migrations applied automatically?          | YES     | Prisma migrate deploy in entrypoint                        |
+| 5   | Are database migrations applied automatically?          | YES     | migrate-service.mjs in entrypoint                          |
 | 6   | Can you run the full test suite in CI?                  | PARTIAL | Tests run but failures are tolerated, no integration tests |
 | 7   | Can you deploy to production from this setup?           | NO      | No production Dockerfiles, no deploy pipeline              |
 | 8   | Are secrets properly managed?                           | NO      | Plain text in .env file                                    |

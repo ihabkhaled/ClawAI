@@ -1,0 +1,2922 @@
+[
+  {
+    "id": "schema.public",
+    "label": "Create schema \"public\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Create schema \"public\"",
+        "sql": "CREATE SCHEMA IF NOT EXISTS \"public\"",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.AudioGenerationStatus",
+    "label": "Create enum type \"AudioGenerationStatus\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "AudioGenerationStatus"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"AudioGenerationStatus\"",
+        "sql": "CREATE TYPE \"public\".\"AudioGenerationStatus\" AS ENUM ('QUEUED', 'RUNNING', 'COMPLETED', 'FAILED', 'TIMED_OUT', 'CANCELLED')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.AudioKind",
+    "label": "Create enum type \"AudioKind\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "AudioKind"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"AudioKind\"",
+        "sql": "CREATE TYPE \"public\".\"AudioKind\" AS ENUM ('SPEECH', 'MUSIC')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.ImageAssetRole",
+    "label": "Create enum type \"ImageAssetRole\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "ImageAssetRole"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"ImageAssetRole\"",
+        "sql": "CREATE TYPE \"public\".\"ImageAssetRole\" AS ENUM ('OUTPUT', 'REFERENCE', 'MASK')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.ImageGenerationStatus",
+    "label": "Create enum type \"ImageGenerationStatus\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "ImageGenerationStatus"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"ImageGenerationStatus\"",
+        "sql": "CREATE TYPE \"public\".\"ImageGenerationStatus\" AS ENUM ('QUEUED', 'STARTING', 'GENERATING', 'FINALIZING', 'COMPLETED', 'FAILED', 'TIMED_OUT', 'CANCELLED')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.VideoAssetRole",
+    "label": "Create enum type \"VideoAssetRole\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "VideoAssetRole"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"VideoAssetRole\"",
+        "sql": "CREATE TYPE \"public\".\"VideoAssetRole\" AS ENUM ('OUTPUT', 'REFERENCE')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.VideoGenerationStatus",
+    "label": "Create enum type \"VideoGenerationStatus\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "VideoGenerationStatus"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"VideoGenerationStatus\"",
+        "sql": "CREATE TYPE \"public\".\"VideoGenerationStatus\" AS ENUM ('QUEUED', 'STARTING', 'GENERATING', 'FINALIZING', 'COMPLETED', 'FAILED', 'TIMED_OUT', 'CANCELLED')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.VideoProjectKind",
+    "label": "Create enum type \"VideoProjectKind\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "VideoProjectKind"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"VideoProjectKind\"",
+        "sql": "CREATE TYPE \"public\".\"VideoProjectKind\" AS ENUM ('FILMED', 'DRAWN', 'MIXED')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.VideoProjectStatus",
+    "label": "Create enum type \"VideoProjectStatus\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "VideoProjectStatus"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"VideoProjectStatus\"",
+        "sql": "CREATE TYPE \"public\".\"VideoProjectStatus\" AS ENUM ('DRAFT', 'QUEUED', 'RUNNING', 'COMPLETED', 'FAILED', 'STOPPED')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.VideoProjectStep",
+    "label": "Create enum type \"VideoProjectStep\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "VideoProjectStep"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"VideoProjectStep\"",
+        "sql": "CREATE TYPE \"public\".\"VideoProjectStep\" AS ENUM ('STORYBOARD', 'SHOTS', 'VOICE', 'MUSIC', 'ASSEMBLE', 'CHECK', 'DELIVER')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.VideoShotKind",
+    "label": "Create enum type \"VideoShotKind\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "VideoShotKind"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"VideoShotKind\"",
+        "sql": "CREATE TYPE \"public\".\"VideoShotKind\" AS ENUM ('FILMED', 'DRAWN', 'PICTURE', 'VOICE', 'MUSIC')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.VideoShotStatus",
+    "label": "Create enum type \"VideoShotStatus\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "VideoShotStatus"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"VideoShotStatus\"",
+        "sql": "CREATE TYPE \"public\".\"VideoShotStatus\" AS ENUM ('PENDING', 'HELD', 'RUNNING', 'STORED', 'SETTLED', 'FAILED', 'SKIPPED')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "table.audio_generation_assets",
+    "label": "Create table \"audio_generation_assets\"",
+    "summary": "Creates table \"audio_generation_assets\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "audio_generation_assets"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"audio_generation_assets\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"audio_generation_assets\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"audio_generation_assets\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"audio_generation_assets\"",
+        "sql": "CREATE TABLE \"public\".\"audio_generation_assets\" (\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"download_url\" text NOT NULL,\n  \"duration_seconds\" int4,\n  \"generation_id\" text NOT NULL,\n  \"id\" text NOT NULL,\n  \"mime_type\" text NOT NULL,\n  \"size_bytes\" int4,\n  \"storage_key\" text NOT NULL,\n  \"url\" text NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"audio_generation_assets\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"audio_generation_assets\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"audio_generation_assets\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.audio_generations",
+    "label": "Create table \"audio_generations\"",
+    "summary": "Creates table \"audio_generations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "audio_generations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"audio_generations\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"audio_generations\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"audio_generations\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"audio_generations\"",
+        "sql": "CREATE TABLE \"public\".\"audio_generations\" (\n  \"answered_model\" text,\n  \"answered_provider\" text,\n  \"answered_voice\" text,\n  \"assistant_message_id\" text,\n  \"completed_at\" timestamp(3),\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"error_code\" text,\n  \"error_message\" text,\n  \"format\" text DEFAULT 'mp3' NOT NULL,\n  \"id\" text NOT NULL,\n  \"instrumental\" bool DEFAULT false NOT NULL,\n  \"kind\" \"AudioKind\" NOT NULL,\n  \"language\" text,\n  \"latency_ms\" int4,\n  \"message_id\" text,\n  \"model\" text NOT NULL,\n  \"payg_reservation_id\" text,\n  \"prompt\" text NOT NULL,\n  \"provider\" text NOT NULL,\n  \"speed\" float8,\n  \"started_at\" timestamp(3),\n  \"status\" \"AudioGenerationStatus\" DEFAULT 'QUEUED'::\"AudioGenerationStatus\" NOT NULL,\n  \"style\" text,\n  \"superseded_by_id\" text,\n  \"thread_id\" text,\n  \"updated_at\" timestamp(3) NOT NULL,\n  \"user_id\" text NOT NULL,\n  \"voice\" text,\n  \"workspace_id\" text,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"audio_generations\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"audio_generations\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"audio_generations\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.image_generation_assets",
+    "label": "Create table \"image_generation_assets\"",
+    "summary": "Creates table \"image_generation_assets\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "image_generation_assets"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"image_generation_assets\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"image_generation_assets\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"image_generation_assets\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"image_generation_assets\"",
+        "sql": "CREATE TABLE \"public\".\"image_generation_assets\" (\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"download_url\" text NOT NULL,\n  \"generation_id\" text NOT NULL,\n  \"height\" int4,\n  \"id\" text NOT NULL,\n  \"mime_type\" text NOT NULL,\n  \"role\" \"ImageAssetRole\" DEFAULT 'OUTPUT'::\"ImageAssetRole\" NOT NULL,\n  \"size_bytes\" int4,\n  \"storage_key\" text NOT NULL,\n  \"url\" text NOT NULL,\n  \"width\" int4,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"image_generation_assets\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"image_generation_assets\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"image_generation_assets\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.image_generation_events",
+    "label": "Create table \"image_generation_events\"",
+    "summary": "Creates table \"image_generation_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "image_generation_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"image_generation_events\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"image_generation_events\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"image_generation_events\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"image_generation_events\"",
+        "sql": "CREATE TABLE \"public\".\"image_generation_events\" (\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"generation_id\" text NOT NULL,\n  \"id\" text NOT NULL,\n  \"payload_json\" jsonb,\n  \"status\" \"ImageGenerationStatus\" NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"image_generation_events\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"image_generation_events\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"image_generation_events\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.image_generations",
+    "label": "Create table \"image_generations\"",
+    "summary": "Creates table \"image_generations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "image_generations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"image_generations\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"image_generations\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"image_generations\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"image_generations\"",
+        "sql": "CREATE TABLE \"public\".\"image_generations\" (\n  \"assistant_message_id\" text,\n  \"completed_at\" timestamp(3),\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"error_code\" text,\n  \"error_message\" text,\n  \"height\" int4 DEFAULT 1024 NOT NULL,\n  \"id\" text NOT NULL,\n  \"latency_ms\" int4,\n  \"model\" text NOT NULL,\n  \"original_prompt\" text,\n  \"payg_reservation_id\" text,\n  \"prompt\" text NOT NULL,\n  \"provider\" text NOT NULL,\n  \"quality\" text,\n  \"revised_prompt\" text,\n  \"started_at\" timestamp(3),\n  \"status\" \"ImageGenerationStatus\" DEFAULT 'QUEUED'::\"ImageGenerationStatus\" NOT NULL,\n  \"style\" text,\n  \"superseded_by_id\" text,\n  \"thread_id\" text,\n  \"updated_at\" timestamp(3) NOT NULL,\n  \"user_id\" text NOT NULL,\n  \"user_message_id\" text,\n  \"width\" int4 DEFAULT 1024 NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"image_generations\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"image_generations\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"image_generations\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.payg_pending_finalizes",
+    "label": "Create table \"payg_pending_finalizes\"",
+    "summary": "Creates table \"payg_pending_finalizes\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "payg_pending_finalizes"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"payg_pending_finalizes\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"payg_pending_finalizes\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"payg_pending_finalizes\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"payg_pending_finalizes\"",
+        "sql": "CREATE TABLE \"public\".\"payg_pending_finalizes\" (\n  \"attempts\" int4 DEFAULT 0 NOT NULL,\n  \"body\" text NOT NULL,\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"first_failed_at\" timestamp(3) NOT NULL,\n  \"hold\" text NOT NULL,\n  \"reservation_id\" character varying(64) NOT NULL,\n  PRIMARY KEY (\"reservation_id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"payg_pending_finalizes\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"payg_pending_finalizes\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"payg_pending_finalizes\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.tunable_setting_history",
+    "label": "Create table \"tunable_setting_history\"",
+    "summary": "Creates table \"tunable_setting_history\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "tunable_setting_history"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"tunable_setting_history\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_setting_history\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"tunable_setting_history\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"tunable_setting_history\"",
+        "sql": "CREATE TABLE \"public\".\"tunable_setting_history\" (\n  \"action\" character varying(16) NOT NULL,\n  \"actor_user_id\" text,\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"id\" text NOT NULL,\n  \"key\" character varying(128) NOT NULL,\n  \"new_value\" text,\n  \"old_value\" text,\n  \"reason\" character varying(500) NOT NULL,\n  \"version\" int4 NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"tunable_setting_history\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_setting_history\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"tunable_setting_history\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.tunable_settings",
+    "label": "Create table \"tunable_settings\"",
+    "summary": "Creates table \"tunable_settings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "tunable_settings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"tunable_settings\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_settings\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"tunable_settings\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"tunable_settings\"",
+        "sql": "CREATE TABLE \"public\".\"tunable_settings\" (\n  \"default_hash\" character varying(64),\n  \"id\" text NOT NULL,\n  \"key\" character varying(128) NOT NULL,\n  \"updated_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"updated_by_user_id\" text,\n  \"value\" text NOT NULL,\n  \"version\" int4 DEFAULT 1 NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"tunable_settings\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_settings\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"tunable_settings\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.video_generation_assets",
+    "label": "Create table \"video_generation_assets\"",
+    "summary": "Creates table \"video_generation_assets\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "video_generation_assets"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"video_generation_assets\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"video_generation_assets\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"video_generation_assets\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"video_generation_assets\"",
+        "sql": "CREATE TABLE \"public\".\"video_generation_assets\" (\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"download_url\" text NOT NULL,\n  \"duration_seconds\" int4,\n  \"generation_id\" text NOT NULL,\n  \"id\" text NOT NULL,\n  \"mime_type\" text NOT NULL,\n  \"role\" \"VideoAssetRole\" DEFAULT 'OUTPUT'::\"VideoAssetRole\" NOT NULL,\n  \"size_bytes\" int4,\n  \"storage_key\" text NOT NULL,\n  \"url\" text NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"video_generation_assets\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"video_generation_assets\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"video_generation_assets\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.video_generations",
+    "label": "Create table \"video_generations\"",
+    "summary": "Creates table \"video_generations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "video_generations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"video_generations\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"video_generations\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"video_generations\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"video_generations\"",
+        "sql": "CREATE TABLE \"public\".\"video_generations\" (\n  \"aspect_ratio\" text DEFAULT '16:9' NOT NULL,\n  \"assistant_message_id\" text,\n  \"completed_at\" timestamp(3),\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"duration_seconds\" int4 DEFAULT 4 NOT NULL,\n  \"error_code\" text,\n  \"error_message\" text,\n  \"height_pixels\" int4,\n  \"id\" text NOT NULL,\n  \"is_auto_mode\" bool DEFAULT false NOT NULL,\n  \"latency_ms\" int4,\n  \"model\" text NOT NULL,\n  \"original_prompt\" text,\n  \"payg_reservation_id\" text,\n  \"prompt\" text NOT NULL,\n  \"provider\" text NOT NULL,\n  \"provider_operation_id\" text,\n  \"source_file_id\" text,\n  \"started_at\" timestamp(3),\n  \"status\" \"VideoGenerationStatus\" DEFAULT 'QUEUED'::\"VideoGenerationStatus\" NOT NULL,\n  \"superseded_by_id\" text,\n  \"thread_id\" text,\n  \"updated_at\" timestamp(3) NOT NULL,\n  \"user_id\" text NOT NULL,\n  \"user_message_id\" text,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"video_generations\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"video_generations\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"video_generations\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.video_projects",
+    "label": "Create table \"video_projects\"",
+    "summary": "Creates table \"video_projects\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "video_projects"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"video_projects\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"video_projects\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"video_projects\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"video_projects\"",
+        "sql": "CREATE TABLE \"public\".\"video_projects\" (\n  \"assemble_attempts\" int4 DEFAULT 0 NOT NULL,\n  \"assistant_message_id\" text,\n  \"captions\" bool DEFAULT false NOT NULL,\n  \"charged_micro_usd\" int4 DEFAULT 0 NOT NULL,\n  \"completed_at\" timestamp(3),\n  \"confirmed_at\" timestamp(3),\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"end_card\" bool DEFAULT false NOT NULL,\n  \"error_code\" text,\n  \"error_message\" text,\n  \"fps\" int4 NOT NULL,\n  \"height\" int4 NOT NULL,\n  \"id\" text NOT NULL,\n  \"idempotency_key\" text,\n  \"kind\" \"VideoProjectKind\" DEFAULT 'DRAWN'::\"VideoProjectKind\" NOT NULL,\n  \"language\" text,\n  \"lease_expires_at\" timestamp(3),\n  \"lease_owner\" text,\n  \"message_id\" text,\n  \"output_file_id\" text,\n  \"output_ms\" int4,\n  \"payer\" text,\n  \"platform_cost_micro_usd\" int4 DEFAULT 0 NOT NULL,\n  \"quote_expires_at\" timestamp(3),\n  \"quoted_micro_usd\" int4 DEFAULT 0 NOT NULL,\n  \"refund_reason\" text,\n  \"refunded_micro_usd\" int4 DEFAULT 0 NOT NULL,\n  \"resume_count\" int4 DEFAULT 0 NOT NULL,\n  \"retry_of_id\" text,\n  \"shape\" text NOT NULL,\n  \"shots_keep_until\" timestamp(3),\n  \"spec\" jsonb NOT NULL,\n  \"started_at\" timestamp(3),\n  \"status\" \"VideoProjectStatus\" DEFAULT 'DRAFT'::\"VideoProjectStatus\" NOT NULL,\n  \"step\" \"VideoProjectStep\" DEFAULT 'STORYBOARD'::\"VideoProjectStep\" NOT NULL,\n  \"stop_requested_at\" timestamp(3),\n  \"target_seconds\" int4 NOT NULL,\n  \"thread_id\" text,\n  \"title\" text,\n  \"updated_at\" timestamp(3) NOT NULL,\n  \"user_id\" text NOT NULL,\n  \"vendor_cost_micro_usd\" int4 DEFAULT 0 NOT NULL,\n  \"workspace_id\" text,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"video_projects\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"video_projects\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"video_projects\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.video_shots",
+    "label": "Create table \"video_shots\"",
+    "summary": "Creates table \"video_shots\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "video_shots"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"video_shots\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"video_shots\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"video_shots\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"video_shots\"",
+        "sql": "CREATE TABLE \"public\".\"video_shots\" (\n  \"attempts\" int4 DEFAULT 0 NOT NULL,\n  \"charged_micro_usd\" int4 DEFAULT 0 NOT NULL,\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"error_code\" text,\n  \"height\" int4,\n  \"hold_expires_at\" timestamp(3),\n  \"hold_reservation_id\" text,\n  \"id\" text NOT NULL,\n  \"keep_until\" timestamp(3),\n  \"kind\" \"VideoShotKind\" NOT NULL,\n  \"model\" text,\n  \"output_bytes\" int4,\n  \"output_file_id\" text,\n  \"output_ms\" int4,\n  \"position\" int4 NOT NULL,\n  \"price_key\" text,\n  \"project_id\" text NOT NULL,\n  \"prompt\" text,\n  \"provider\" text,\n  \"provider_operation_id\" text,\n  \"quoted_micro_usd\" int4 DEFAULT 0 NOT NULL,\n  \"reference_file_ids\" text[] DEFAULT '{}',\n  \"remakes\" int4 DEFAULT 0 NOT NULL,\n  \"rung\" int4 DEFAULT 0 NOT NULL,\n  \"scene_id\" text NOT NULL,\n  \"seconds\" int4 DEFAULT 0 NOT NULL,\n  \"status\" \"VideoShotStatus\" DEFAULT 'PENDING'::\"VideoShotStatus\" NOT NULL,\n  \"updated_at\" timestamp(3) NOT NULL,\n  \"user_id\" text NOT NULL,\n  \"vendor_called_at\" timestamp(3),\n  \"vendor_cost_micro_usd\" int4 DEFAULT 0 NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"video_shots\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"video_shots\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"video_shots\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "index.audio_generation_assets.audio_generation_assets_generation_id_idx",
+    "label": "Create index \"audio_generation_assets_generation_id_idx\" on \"audio_generation_assets\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "audio_generation_assets_generation_id_idx",
+        "table": "audio_generation_assets"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"audio_generation_assets_generation_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"audio_generation_assets_generation_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"audio_generation_assets_generation_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"audio_generation_assets_generation_id_idx\"",
+        "sql": "CREATE INDEX \"audio_generation_assets_generation_id_idx\" ON \"public\".\"audio_generation_assets\" (\"generation_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"audio_generation_assets_generation_id_idx\" exists on \"audio_generation_assets\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"audio_generation_assets_generation_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"audio_generation_assets\"",
+          "btree",
+          "[\"generation_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.audio_generations.audio_generations_assistant_message_id_idx",
+    "label": "Create index \"audio_generations_assistant_message_id_idx\" on \"audio_generations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "audio_generations_assistant_message_id_idx",
+        "table": "audio_generations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"audio_generations_assistant_message_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"audio_generations_assistant_message_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"audio_generations_assistant_message_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"audio_generations_assistant_message_id_idx\"",
+        "sql": "CREATE INDEX \"audio_generations_assistant_message_id_idx\" ON \"public\".\"audio_generations\" (\"assistant_message_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"audio_generations_assistant_message_id_idx\" exists on \"audio_generations\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"audio_generations_assistant_message_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"audio_generations\"",
+          "btree",
+          "[\"assistant_message_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.audio_generations.audio_generations_message_id_idx",
+    "label": "Create index \"audio_generations_message_id_idx\" on \"audio_generations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "audio_generations_message_id_idx",
+        "table": "audio_generations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"audio_generations_message_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"audio_generations_message_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"audio_generations_message_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"audio_generations_message_id_idx\"",
+        "sql": "CREATE INDEX \"audio_generations_message_id_idx\" ON \"public\".\"audio_generations\" (\"message_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"audio_generations_message_id_idx\" exists on \"audio_generations\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"audio_generations_message_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"audio_generations\"",
+          "btree",
+          "[\"message_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.audio_generations.audio_generations_status_updated_at_idx",
+    "label": "Create index \"audio_generations_status_updated_at_idx\" on \"audio_generations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "audio_generations_status_updated_at_idx",
+        "table": "audio_generations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"audio_generations_status_updated_at_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"audio_generations_status_updated_at_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"audio_generations_status_updated_at_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"audio_generations_status_updated_at_idx\"",
+        "sql": "CREATE INDEX \"audio_generations_status_updated_at_idx\" ON \"public\".\"audio_generations\" (\"status\", \"updated_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"audio_generations_status_updated_at_idx\" exists on \"audio_generations\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"audio_generations_status_updated_at_idx\"",
+          "i",
+          "I",
+          "\"public\".\"audio_generations\"",
+          "btree",
+          "[\"status\",\"updated_at\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.audio_generations.audio_generations_superseded_by_id_idx",
+    "label": "Create index \"audio_generations_superseded_by_id_idx\" on \"audio_generations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "audio_generations_superseded_by_id_idx",
+        "table": "audio_generations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"audio_generations_superseded_by_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"audio_generations_superseded_by_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"audio_generations_superseded_by_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"audio_generations_superseded_by_id_idx\"",
+        "sql": "CREATE INDEX \"audio_generations_superseded_by_id_idx\" ON \"public\".\"audio_generations\" (\"superseded_by_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"audio_generations_superseded_by_id_idx\" exists on \"audio_generations\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"audio_generations_superseded_by_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"audio_generations\"",
+          "btree",
+          "[\"superseded_by_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.audio_generations.audio_generations_thread_id_idx",
+    "label": "Create index \"audio_generations_thread_id_idx\" on \"audio_generations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "audio_generations_thread_id_idx",
+        "table": "audio_generations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"audio_generations_thread_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"audio_generations_thread_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"audio_generations_thread_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"audio_generations_thread_id_idx\"",
+        "sql": "CREATE INDEX \"audio_generations_thread_id_idx\" ON \"public\".\"audio_generations\" (\"thread_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"audio_generations_thread_id_idx\" exists on \"audio_generations\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"audio_generations_thread_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"audio_generations\"",
+          "btree",
+          "[\"thread_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.audio_generations.audio_generations_user_id_idx",
+    "label": "Create index \"audio_generations_user_id_idx\" on \"audio_generations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "audio_generations_user_id_idx",
+        "table": "audio_generations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"audio_generations_user_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"audio_generations_user_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"audio_generations_user_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"audio_generations_user_id_idx\"",
+        "sql": "CREATE INDEX \"audio_generations_user_id_idx\" ON \"public\".\"audio_generations\" (\"user_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"audio_generations_user_id_idx\" exists on \"audio_generations\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"audio_generations_user_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"audio_generations\"",
+          "btree",
+          "[\"user_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.image_generation_assets.image_generation_assets_generation_id_idx",
+    "label": "Create index \"image_generation_assets_generation_id_idx\" on \"image_generation_assets\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "image_generation_assets_generation_id_idx",
+        "table": "image_generation_assets"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"image_generation_assets_generation_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"image_generation_assets_generation_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"image_generation_assets_generation_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"image_generation_assets_generation_id_idx\"",
+        "sql": "CREATE INDEX \"image_generation_assets_generation_id_idx\" ON \"public\".\"image_generation_assets\" (\"generation_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"image_generation_assets_generation_id_idx\" exists on \"image_generation_assets\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"image_generation_assets_generation_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"image_generation_assets\"",
+          "btree",
+          "[\"generation_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.image_generation_events.image_generation_events_generation_id_created_at_idx",
+    "label": "Create index \"image_generation_events_generation_id_created_at_idx\" on \"image_generation_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "image_generation_events_generation_id_created_at_idx",
+        "table": "image_generation_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"image_generation_events_generation_id_created_at_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"image_generation_events_generation_id_created_at_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"image_generation_events_generation_id_created_at_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"image_generation_events_generation_id_created_at_idx\"",
+        "sql": "CREATE INDEX \"image_generation_events_generation_id_created_at_idx\" ON \"public\".\"image_generation_events\" (\"generation_id\", \"created_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"image_generation_events_generation_id_created_at_idx\" exists on \"image_generation_events\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"image_generation_events_generation_id_created_at_idx\"",
+          "i",
+          "I",
+          "\"public\".\"image_generation_events\"",
+          "btree",
+          "[\"generation_id\",\"created_at\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.image_generations.image_generations_assistant_message_id_idx",
+    "label": "Create index \"image_generations_assistant_message_id_idx\" on \"image_generations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "image_generations_assistant_message_id_idx",
+        "table": "image_generations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"image_generations_assistant_message_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"image_generations_assistant_message_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"image_generations_assistant_message_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"image_generations_assistant_message_id_idx\"",
+        "sql": "CREATE INDEX \"image_generations_assistant_message_id_idx\" ON \"public\".\"image_generations\" (\"assistant_message_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"image_generations_assistant_message_id_idx\" exists on \"image_generations\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"image_generations_assistant_message_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"image_generations\"",
+          "btree",
+          "[\"assistant_message_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.image_generations.image_generations_status_created_at_idx",
+    "label": "Create index \"image_generations_status_created_at_idx\" on \"image_generations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "image_generations_status_created_at_idx",
+        "table": "image_generations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"image_generations_status_created_at_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"image_generations_status_created_at_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"image_generations_status_created_at_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"image_generations_status_created_at_idx\"",
+        "sql": "CREATE INDEX \"image_generations_status_created_at_idx\" ON \"public\".\"image_generations\" (\"status\", \"created_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"image_generations_status_created_at_idx\" exists on \"image_generations\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"image_generations_status_created_at_idx\"",
+          "i",
+          "I",
+          "\"public\".\"image_generations\"",
+          "btree",
+          "[\"status\",\"created_at\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.image_generations.image_generations_status_updated_at_idx",
+    "label": "Create index \"image_generations_status_updated_at_idx\" on \"image_generations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "image_generations_status_updated_at_idx",
+        "table": "image_generations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"image_generations_status_updated_at_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"image_generations_status_updated_at_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"image_generations_status_updated_at_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"image_generations_status_updated_at_idx\"",
+        "sql": "CREATE INDEX \"image_generations_status_updated_at_idx\" ON \"public\".\"image_generations\" (\"status\", \"updated_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"image_generations_status_updated_at_idx\" exists on \"image_generations\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"image_generations_status_updated_at_idx\"",
+          "i",
+          "I",
+          "\"public\".\"image_generations\"",
+          "btree",
+          "[\"status\",\"updated_at\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.image_generations.image_generations_superseded_by_id_idx",
+    "label": "Create index \"image_generations_superseded_by_id_idx\" on \"image_generations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "image_generations_superseded_by_id_idx",
+        "table": "image_generations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"image_generations_superseded_by_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"image_generations_superseded_by_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"image_generations_superseded_by_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"image_generations_superseded_by_id_idx\"",
+        "sql": "CREATE INDEX \"image_generations_superseded_by_id_idx\" ON \"public\".\"image_generations\" (\"superseded_by_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"image_generations_superseded_by_id_idx\" exists on \"image_generations\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"image_generations_superseded_by_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"image_generations\"",
+          "btree",
+          "[\"superseded_by_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.image_generations.image_generations_thread_id_idx",
+    "label": "Create index \"image_generations_thread_id_idx\" on \"image_generations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "image_generations_thread_id_idx",
+        "table": "image_generations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"image_generations_thread_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"image_generations_thread_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"image_generations_thread_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"image_generations_thread_id_idx\"",
+        "sql": "CREATE INDEX \"image_generations_thread_id_idx\" ON \"public\".\"image_generations\" (\"thread_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"image_generations_thread_id_idx\" exists on \"image_generations\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"image_generations_thread_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"image_generations\"",
+          "btree",
+          "[\"thread_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.image_generations.image_generations_user_id_idx",
+    "label": "Create index \"image_generations_user_id_idx\" on \"image_generations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "image_generations_user_id_idx",
+        "table": "image_generations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"image_generations_user_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"image_generations_user_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"image_generations_user_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"image_generations_user_id_idx\"",
+        "sql": "CREATE INDEX \"image_generations_user_id_idx\" ON \"public\".\"image_generations\" (\"user_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"image_generations_user_id_idx\" exists on \"image_generations\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"image_generations_user_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"image_generations\"",
+          "btree",
+          "[\"user_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.payg_pending_finalizes.payg_pending_finalizes_created_at_idx",
+    "label": "Create index \"payg_pending_finalizes_created_at_idx\" on \"payg_pending_finalizes\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "payg_pending_finalizes_created_at_idx",
+        "table": "payg_pending_finalizes"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"payg_pending_finalizes_created_at_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"payg_pending_finalizes_created_at_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"payg_pending_finalizes_created_at_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"payg_pending_finalizes_created_at_idx\"",
+        "sql": "CREATE INDEX \"payg_pending_finalizes_created_at_idx\" ON \"public\".\"payg_pending_finalizes\" (\"created_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"payg_pending_finalizes_created_at_idx\" exists on \"payg_pending_finalizes\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"payg_pending_finalizes_created_at_idx\"",
+          "i",
+          "I",
+          "\"public\".\"payg_pending_finalizes\"",
+          "btree",
+          "[\"created_at\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.tunable_setting_history.tunable_setting_history_actor_user_id_idx",
+    "label": "Create index \"tunable_setting_history_actor_user_id_idx\" on \"tunable_setting_history\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "tunable_setting_history_actor_user_id_idx",
+        "table": "tunable_setting_history"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"tunable_setting_history_actor_user_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_setting_history_actor_user_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"tunable_setting_history_actor_user_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"tunable_setting_history_actor_user_id_idx\"",
+        "sql": "CREATE INDEX \"tunable_setting_history_actor_user_id_idx\" ON \"public\".\"tunable_setting_history\" (\"actor_user_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"tunable_setting_history_actor_user_id_idx\" exists on \"tunable_setting_history\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_setting_history_actor_user_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"tunable_setting_history\"",
+          "btree",
+          "[\"actor_user_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.tunable_setting_history.tunable_setting_history_key_created_at_idx",
+    "label": "Create index \"tunable_setting_history_key_created_at_idx\" on \"tunable_setting_history\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "tunable_setting_history_key_created_at_idx",
+        "table": "tunable_setting_history"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"tunable_setting_history_key_created_at_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_setting_history_key_created_at_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"tunable_setting_history_key_created_at_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"tunable_setting_history_key_created_at_idx\"",
+        "sql": "CREATE INDEX \"tunable_setting_history_key_created_at_idx\" ON \"public\".\"tunable_setting_history\" (\"key\", \"created_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"tunable_setting_history_key_created_at_idx\" exists on \"tunable_setting_history\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_setting_history_key_created_at_idx\"",
+          "i",
+          "I",
+          "\"public\".\"tunable_setting_history\"",
+          "btree",
+          "[\"key\",\"created_at\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.tunable_settings.tunable_settings_key_key",
+    "label": "Create index \"tunable_settings_key_key\" on \"tunable_settings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "tunable_settings_key_key",
+        "table": "tunable_settings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"tunable_settings_key_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_settings_key_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"tunable_settings_key_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"tunable_settings_key_key\"",
+        "sql": "CREATE UNIQUE INDEX \"tunable_settings_key_key\" ON \"public\".\"tunable_settings\" (\"key\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"tunable_settings_key_key\" exists on \"tunable_settings\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_settings_key_key\"",
+          "i",
+          "I",
+          "\"public\".\"tunable_settings\"",
+          "btree",
+          "[\"key\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.video_generation_assets.video_generation_assets_generation_id_idx",
+    "label": "Create index \"video_generation_assets_generation_id_idx\" on \"video_generation_assets\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "video_generation_assets_generation_id_idx",
+        "table": "video_generation_assets"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"video_generation_assets_generation_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"video_generation_assets_generation_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"video_generation_assets_generation_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"video_generation_assets_generation_id_idx\"",
+        "sql": "CREATE INDEX \"video_generation_assets_generation_id_idx\" ON \"public\".\"video_generation_assets\" (\"generation_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"video_generation_assets_generation_id_idx\" exists on \"video_generation_assets\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"video_generation_assets_generation_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"video_generation_assets\"",
+          "btree",
+          "[\"generation_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.video_generations.video_generations_assistant_message_id_idx",
+    "label": "Create index \"video_generations_assistant_message_id_idx\" on \"video_generations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "video_generations_assistant_message_id_idx",
+        "table": "video_generations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"video_generations_assistant_message_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"video_generations_assistant_message_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"video_generations_assistant_message_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"video_generations_assistant_message_id_idx\"",
+        "sql": "CREATE INDEX \"video_generations_assistant_message_id_idx\" ON \"public\".\"video_generations\" (\"assistant_message_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"video_generations_assistant_message_id_idx\" exists on \"video_generations\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"video_generations_assistant_message_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"video_generations\"",
+          "btree",
+          "[\"assistant_message_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.video_generations.video_generations_status_created_at_idx",
+    "label": "Create index \"video_generations_status_created_at_idx\" on \"video_generations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "video_generations_status_created_at_idx",
+        "table": "video_generations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"video_generations_status_created_at_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"video_generations_status_created_at_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"video_generations_status_created_at_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"video_generations_status_created_at_idx\"",
+        "sql": "CREATE INDEX \"video_generations_status_created_at_idx\" ON \"public\".\"video_generations\" (\"status\", \"created_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"video_generations_status_created_at_idx\" exists on \"video_generations\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"video_generations_status_created_at_idx\"",
+          "i",
+          "I",
+          "\"public\".\"video_generations\"",
+          "btree",
+          "[\"status\",\"created_at\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.video_generations.video_generations_status_updated_at_idx",
+    "label": "Create index \"video_generations_status_updated_at_idx\" on \"video_generations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "video_generations_status_updated_at_idx",
+        "table": "video_generations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"video_generations_status_updated_at_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"video_generations_status_updated_at_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"video_generations_status_updated_at_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"video_generations_status_updated_at_idx\"",
+        "sql": "CREATE INDEX \"video_generations_status_updated_at_idx\" ON \"public\".\"video_generations\" (\"status\", \"updated_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"video_generations_status_updated_at_idx\" exists on \"video_generations\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"video_generations_status_updated_at_idx\"",
+          "i",
+          "I",
+          "\"public\".\"video_generations\"",
+          "btree",
+          "[\"status\",\"updated_at\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.video_generations.video_generations_superseded_by_id_idx",
+    "label": "Create index \"video_generations_superseded_by_id_idx\" on \"video_generations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "video_generations_superseded_by_id_idx",
+        "table": "video_generations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"video_generations_superseded_by_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"video_generations_superseded_by_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"video_generations_superseded_by_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"video_generations_superseded_by_id_idx\"",
+        "sql": "CREATE INDEX \"video_generations_superseded_by_id_idx\" ON \"public\".\"video_generations\" (\"superseded_by_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"video_generations_superseded_by_id_idx\" exists on \"video_generations\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"video_generations_superseded_by_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"video_generations\"",
+          "btree",
+          "[\"superseded_by_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.video_generations.video_generations_thread_id_idx",
+    "label": "Create index \"video_generations_thread_id_idx\" on \"video_generations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "video_generations_thread_id_idx",
+        "table": "video_generations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"video_generations_thread_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"video_generations_thread_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"video_generations_thread_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"video_generations_thread_id_idx\"",
+        "sql": "CREATE INDEX \"video_generations_thread_id_idx\" ON \"public\".\"video_generations\" (\"thread_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"video_generations_thread_id_idx\" exists on \"video_generations\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"video_generations_thread_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"video_generations\"",
+          "btree",
+          "[\"thread_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.video_generations.video_generations_user_id_idx",
+    "label": "Create index \"video_generations_user_id_idx\" on \"video_generations\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "video_generations_user_id_idx",
+        "table": "video_generations"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"video_generations_user_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"video_generations_user_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"video_generations_user_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"video_generations_user_id_idx\"",
+        "sql": "CREATE INDEX \"video_generations_user_id_idx\" ON \"public\".\"video_generations\" (\"user_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"video_generations_user_id_idx\" exists on \"video_generations\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"video_generations_user_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"video_generations\"",
+          "btree",
+          "[\"user_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.video_projects.video_projects_assistant_message_id_idx",
+    "label": "Create index \"video_projects_assistant_message_id_idx\" on \"video_projects\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "video_projects_assistant_message_id_idx",
+        "table": "video_projects"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"video_projects_assistant_message_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"video_projects_assistant_message_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"video_projects_assistant_message_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"video_projects_assistant_message_id_idx\"",
+        "sql": "CREATE INDEX \"video_projects_assistant_message_id_idx\" ON \"public\".\"video_projects\" (\"assistant_message_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"video_projects_assistant_message_id_idx\" exists on \"video_projects\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"video_projects_assistant_message_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"video_projects\"",
+          "btree",
+          "[\"assistant_message_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.video_projects.video_projects_shots_keep_until_idx",
+    "label": "Create index \"video_projects_shots_keep_until_idx\" on \"video_projects\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "video_projects_shots_keep_until_idx",
+        "table": "video_projects"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"video_projects_shots_keep_until_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"video_projects_shots_keep_until_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"video_projects_shots_keep_until_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"video_projects_shots_keep_until_idx\"",
+        "sql": "CREATE INDEX \"video_projects_shots_keep_until_idx\" ON \"public\".\"video_projects\" (\"shots_keep_until\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"video_projects_shots_keep_until_idx\" exists on \"video_projects\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"video_projects_shots_keep_until_idx\"",
+          "i",
+          "I",
+          "\"public\".\"video_projects\"",
+          "btree",
+          "[\"shots_keep_until\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.video_projects.video_projects_status_lease_expires_at_idx",
+    "label": "Create index \"video_projects_status_lease_expires_at_idx\" on \"video_projects\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "video_projects_status_lease_expires_at_idx",
+        "table": "video_projects"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"video_projects_status_lease_expires_at_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"video_projects_status_lease_expires_at_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"video_projects_status_lease_expires_at_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"video_projects_status_lease_expires_at_idx\"",
+        "sql": "CREATE INDEX \"video_projects_status_lease_expires_at_idx\" ON \"public\".\"video_projects\" (\"status\", \"lease_expires_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"video_projects_status_lease_expires_at_idx\" exists on \"video_projects\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"video_projects_status_lease_expires_at_idx\"",
+          "i",
+          "I",
+          "\"public\".\"video_projects\"",
+          "btree",
+          "[\"status\",\"lease_expires_at\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.video_projects.video_projects_user_id_created_at_idx",
+    "label": "Create index \"video_projects_user_id_created_at_idx\" on \"video_projects\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "video_projects_user_id_created_at_idx",
+        "table": "video_projects"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"video_projects_user_id_created_at_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"video_projects_user_id_created_at_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"video_projects_user_id_created_at_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"video_projects_user_id_created_at_idx\"",
+        "sql": "CREATE INDEX \"video_projects_user_id_created_at_idx\" ON \"public\".\"video_projects\" (\"user_id\", \"created_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"video_projects_user_id_created_at_idx\" exists on \"video_projects\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"video_projects_user_id_created_at_idx\"",
+          "i",
+          "I",
+          "\"public\".\"video_projects\"",
+          "btree",
+          "[\"user_id\",\"created_at\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.video_projects.video_projects_user_id_idempotency_key_key",
+    "label": "Create index \"video_projects_user_id_idempotency_key_key\" on \"video_projects\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "video_projects_user_id_idempotency_key_key",
+        "table": "video_projects"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"video_projects_user_id_idempotency_key_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"video_projects_user_id_idempotency_key_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"video_projects_user_id_idempotency_key_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"video_projects_user_id_idempotency_key_key\"",
+        "sql": "CREATE UNIQUE INDEX \"video_projects_user_id_idempotency_key_key\" ON \"public\".\"video_projects\" (\"user_id\", \"idempotency_key\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"video_projects_user_id_idempotency_key_key\" exists on \"video_projects\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"video_projects_user_id_idempotency_key_key\"",
+          "i",
+          "I",
+          "\"public\".\"video_projects\"",
+          "btree",
+          "[\"user_id\",\"idempotency_key\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.video_projects.video_projects_user_id_status_idx",
+    "label": "Create index \"video_projects_user_id_status_idx\" on \"video_projects\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "video_projects_user_id_status_idx",
+        "table": "video_projects"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"video_projects_user_id_status_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"video_projects_user_id_status_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"video_projects_user_id_status_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"video_projects_user_id_status_idx\"",
+        "sql": "CREATE INDEX \"video_projects_user_id_status_idx\" ON \"public\".\"video_projects\" (\"user_id\", \"status\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"video_projects_user_id_status_idx\" exists on \"video_projects\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"video_projects_user_id_status_idx\"",
+          "i",
+          "I",
+          "\"public\".\"video_projects\"",
+          "btree",
+          "[\"user_id\",\"status\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.video_shots.video_shots_keep_until_idx",
+    "label": "Create index \"video_shots_keep_until_idx\" on \"video_shots\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "video_shots_keep_until_idx",
+        "table": "video_shots"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"video_shots_keep_until_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"video_shots_keep_until_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"video_shots_keep_until_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"video_shots_keep_until_idx\"",
+        "sql": "CREATE INDEX \"video_shots_keep_until_idx\" ON \"public\".\"video_shots\" (\"keep_until\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"video_shots_keep_until_idx\" exists on \"video_shots\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"video_shots_keep_until_idx\"",
+          "i",
+          "I",
+          "\"public\".\"video_shots\"",
+          "btree",
+          "[\"keep_until\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.video_shots.video_shots_project_id_position_idx",
+    "label": "Create index \"video_shots_project_id_position_idx\" on \"video_shots\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "video_shots_project_id_position_idx",
+        "table": "video_shots"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"video_shots_project_id_position_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"video_shots_project_id_position_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"video_shots_project_id_position_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"video_shots_project_id_position_idx\"",
+        "sql": "CREATE INDEX \"video_shots_project_id_position_idx\" ON \"public\".\"video_shots\" (\"project_id\", \"position\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"video_shots_project_id_position_idx\" exists on \"video_shots\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"video_shots_project_id_position_idx\"",
+          "i",
+          "I",
+          "\"public\".\"video_shots\"",
+          "btree",
+          "[\"project_id\",\"position\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.video_shots.video_shots_project_id_scene_id_kind_key",
+    "label": "Create index \"video_shots_project_id_scene_id_kind_key\" on \"video_shots\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "video_shots_project_id_scene_id_kind_key",
+        "table": "video_shots"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"video_shots_project_id_scene_id_kind_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"video_shots_project_id_scene_id_kind_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"video_shots_project_id_scene_id_kind_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"video_shots_project_id_scene_id_kind_key\"",
+        "sql": "CREATE UNIQUE INDEX \"video_shots_project_id_scene_id_kind_key\" ON \"public\".\"video_shots\" (\"project_id\", \"scene_id\", \"kind\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"video_shots_project_id_scene_id_kind_key\" exists on \"video_shots\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"video_shots_project_id_scene_id_kind_key\"",
+          "i",
+          "I",
+          "\"public\".\"video_shots\"",
+          "btree",
+          "[\"project_id\",\"scene_id\",\"kind\"]",
+          "[0,0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.video_shots.video_shots_status_hold_expires_at_idx",
+    "label": "Create index \"video_shots_status_hold_expires_at_idx\" on \"video_shots\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "video_shots_status_hold_expires_at_idx",
+        "table": "video_shots"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"video_shots_status_hold_expires_at_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"video_shots_status_hold_expires_at_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"video_shots_status_hold_expires_at_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"video_shots_status_hold_expires_at_idx\"",
+        "sql": "CREATE INDEX \"video_shots_status_hold_expires_at_idx\" ON \"public\".\"video_shots\" (\"status\", \"hold_expires_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"video_shots_status_hold_expires_at_idx\" exists on \"video_shots\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"video_shots_status_hold_expires_at_idx\"",
+          "i",
+          "I",
+          "\"public\".\"video_shots\"",
+          "btree",
+          "[\"status\",\"hold_expires_at\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.video_shots.video_shots_user_id_idx",
+    "label": "Create index \"video_shots_user_id_idx\" on \"video_shots\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "video_shots_user_id_idx",
+        "table": "video_shots"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"video_shots_user_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"video_shots_user_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"video_shots_user_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"video_shots_user_id_idx\"",
+        "sql": "CREATE INDEX \"video_shots_user_id_idx\" ON \"public\".\"video_shots\" (\"user_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"video_shots_user_id_idx\" exists on \"video_shots\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"video_shots_user_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"video_shots\"",
+          "btree",
+          "[\"user_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.audio_generation_assets.audio_generation_assets_generation_id_fkey",
+    "label": "Add foreign key \"audio_generation_assets_generation_id_fkey\" on \"audio_generation_assets\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "audio_generation_assets_generation_id_fkey",
+        "table": "audio_generation_assets"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"audio_generation_assets_generation_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "audio_generation_assets_generation_id_fkey",
+          "public",
+          "\"public\".\"audio_generation_assets\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"audio_generation_assets_generation_id_fkey\" on \"audio_generation_assets\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"audio_generation_assets_generation_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"audio_generation_assets\"\nADD CONSTRAINT \"audio_generation_assets_generation_id_fkey\"\nFOREIGN KEY (\"generation_id\")\nREFERENCES \"public\".\"audio_generations\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"audio_generation_assets_generation_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "audio_generation_assets_generation_id_fkey",
+          "public",
+          "\"public\".\"audio_generation_assets\"",
+          "f",
+          "[\"generation_id\"]",
+          "\"public\".\"audio_generations\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.image_generation_assets.image_generation_assets_generation_id_fkey",
+    "label": "Add foreign key \"image_generation_assets_generation_id_fkey\" on \"image_generation_assets\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "image_generation_assets_generation_id_fkey",
+        "table": "image_generation_assets"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"image_generation_assets_generation_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "image_generation_assets_generation_id_fkey",
+          "public",
+          "\"public\".\"image_generation_assets\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"image_generation_assets_generation_id_fkey\" on \"image_generation_assets\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"image_generation_assets_generation_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"image_generation_assets\"\nADD CONSTRAINT \"image_generation_assets_generation_id_fkey\"\nFOREIGN KEY (\"generation_id\")\nREFERENCES \"public\".\"image_generations\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"image_generation_assets_generation_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "image_generation_assets_generation_id_fkey",
+          "public",
+          "\"public\".\"image_generation_assets\"",
+          "f",
+          "[\"generation_id\"]",
+          "\"public\".\"image_generations\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.image_generation_events.image_generation_events_generation_id_fkey",
+    "label": "Add foreign key \"image_generation_events_generation_id_fkey\" on \"image_generation_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "image_generation_events_generation_id_fkey",
+        "table": "image_generation_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"image_generation_events_generation_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "image_generation_events_generation_id_fkey",
+          "public",
+          "\"public\".\"image_generation_events\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"image_generation_events_generation_id_fkey\" on \"image_generation_events\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"image_generation_events_generation_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"image_generation_events\"\nADD CONSTRAINT \"image_generation_events_generation_id_fkey\"\nFOREIGN KEY (\"generation_id\")\nREFERENCES \"public\".\"image_generations\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"image_generation_events_generation_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "image_generation_events_generation_id_fkey",
+          "public",
+          "\"public\".\"image_generation_events\"",
+          "f",
+          "[\"generation_id\"]",
+          "\"public\".\"image_generations\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.video_generation_assets.video_generation_assets_generation_id_fkey",
+    "label": "Add foreign key \"video_generation_assets_generation_id_fkey\" on \"video_generation_assets\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "video_generation_assets_generation_id_fkey",
+        "table": "video_generation_assets"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"video_generation_assets_generation_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "video_generation_assets_generation_id_fkey",
+          "public",
+          "\"public\".\"video_generation_assets\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"video_generation_assets_generation_id_fkey\" on \"video_generation_assets\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"video_generation_assets_generation_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"video_generation_assets\"\nADD CONSTRAINT \"video_generation_assets_generation_id_fkey\"\nFOREIGN KEY (\"generation_id\")\nREFERENCES \"public\".\"video_generations\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"video_generation_assets_generation_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "video_generation_assets_generation_id_fkey",
+          "public",
+          "\"public\".\"video_generation_assets\"",
+          "f",
+          "[\"generation_id\"]",
+          "\"public\".\"video_generations\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.video_shots.video_shots_project_id_fkey",
+    "label": "Add foreign key \"video_shots_project_id_fkey\" on \"video_shots\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "video_shots_project_id_fkey",
+        "table": "video_shots"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"video_shots_project_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "video_shots_project_id_fkey",
+          "public",
+          "\"public\".\"video_shots\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"video_shots_project_id_fkey\" on \"video_shots\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"video_shots_project_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"video_shots\"\nADD CONSTRAINT \"video_shots_project_id_fkey\"\nFOREIGN KEY (\"project_id\")\nREFERENCES \"public\".\"video_projects\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"video_shots_project_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "video_shots_project_id_fkey",
+          "public",
+          "\"public\".\"video_shots\"",
+          "f",
+          "[\"project_id\"]",
+          "\"public\".\"video_projects\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  }
+]

@@ -1,13 +1,11 @@
+import { requireRow } from '@claw/shared-utilities';
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
 import { EventPattern } from '@claw/shared-types';
 import { AppConfig } from '../../../app/config/app.config';
 import { BusinessException, EntityNotFoundException } from '../../../common/errors';
-import {
-  type ContextPack,
-  type ContextPackItem,
-  type ContextPackVersion,
-} from '../../../generated/prisma';
+import { type ContextPack, type ContextPackVersion } from '../../../generated/prisma';
+import type { ContextPackItem } from '../../../infrastructure/database/prisma/visible-columns.types';
 import { ContextPacksRepository } from '../../context-packs/repositories/context-packs.repository';
 import type { ContextPackWithItems } from '../../context-packs/types/context-packs.types';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
@@ -112,33 +110,31 @@ export class ContextPackVersionService {
 
   private async applyPayload(packId: string, payload: VersionPayload): Promise<ContextPackVersion> {
     // Clear current items then re-insert from the snapshot inside one transaction.
-    await this.prisma.$transaction(async (tx) => {
-      await tx.contextPackItem.deleteMany({ where: { contextPackId: packId } });
+    await this.prisma.transaction(async (tx) => {
+      await tx.orm.public.ContextPackItem.where({ contextPackId: packId }).deleteAndCount();
       for (const it of payload.items) {
-        await tx.contextPackItem.create({
-          data: {
-            contextPackId: packId,
-            itemType: it.itemType,
-            content: it.content,
-            fileId: it.fileId,
-            url: it.url,
-            memoryRefId: it.memoryRefId,
-            sortOrder: it.sortOrder,
-            isEnabled: it.isEnabled,
-            pinned: it.pinned,
-            tokenCountEstimate: it.tokenCountEstimate,
-          },
+        await tx.orm.public.ContextPackItem.create({
+          contextPackId: packId,
+          itemType: it.itemType,
+          content: it.content,
+          fileId: it.fileId,
+          url: it.url,
+          memoryRefId: it.memoryRefId,
+          sortOrder: it.sortOrder,
+          isEnabled: it.isEnabled,
+          pinned: it.pinned,
+          tokenCountEstimate: it.tokenCountEstimate,
         });
       }
-      await tx.contextPack.update({
-        where: { id: packId },
-        data: {
+      requireRow(
+        await tx.orm.public.ContextPack.where({ id: packId }).updateFirst((pack, { fns }) => ({
           name: payload.name,
           description: payload.description,
           tags: payload.tags,
-          version: { increment: 1 },
-        },
-      });
+          version: fns.raw`${pack.version} + ${1}`.returns('pg/int4@1'),
+        })),
+        'ContextPack',
+      );
     });
     const refreshed = await this.assertExists(packId);
     const newVersion = refreshed.version;
@@ -192,7 +188,7 @@ export class ContextPackVersionService {
     return {
       name: pack.name,
       description: pack.description,
-      tags: pack.tags,
+      tags: [...pack.tags],
       items: items.map<VersionedItemSnapshot>((it) => ({
         id: it.id,
         itemType: it.itemType,

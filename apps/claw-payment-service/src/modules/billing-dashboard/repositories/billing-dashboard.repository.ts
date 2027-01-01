@@ -1,3 +1,4 @@
+import { and, or } from '@prisma/orm-postgres/orm-client';
 import { Injectable } from '@nestjs/common';
 import { PaymentTransactionStatus, PaymentTransactionType } from '@claw/shared-types';
 
@@ -13,86 +14,85 @@ export class BillingDashboardRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async transactionMetrics(from: Date): Promise<TransactionMetricRow[]> {
-    const rows = await this.prisma.paymentTransaction.groupBy({
-      by: ['currency', 'type', 'status'],
-      where: {
-        createdAt: { gte: from },
-        OR: [
-          {
-            type: {
-              in: [
-                PaymentTransactionType.CHARGE,
-                PaymentTransactionType.RENEWAL,
-                PaymentTransactionType.PRORATION_CHARGE,
-              ],
-            },
-            status: PaymentTransactionStatus.CAPTURED,
-          },
-          {
-            type: {
-              in: [PaymentTransactionType.REFUND, PaymentTransactionType.CHARGEBACK],
-            },
-            status: {
-              in: [PaymentTransactionStatus.REFUNDED, PaymentTransactionStatus.REVERSED],
-            },
-          },
-        ],
-      },
-      _sum: { amountMinor: true },
-      _count: { _all: true },
-    });
+    const rows = await this.prisma.orm.public.PaymentTransaction.where((transaction) =>
+      and(
+        transaction.createdAt.gte(from),
+        or(
+          and(
+            transaction.type.in([
+              PaymentTransactionType.CHARGE,
+              PaymentTransactionType.RENEWAL,
+              PaymentTransactionType.PRORATION_CHARGE,
+            ]),
+            transaction.status.eq(PaymentTransactionStatus.CAPTURED),
+          ),
+          and(
+            transaction.type.in([PaymentTransactionType.REFUND, PaymentTransactionType.CHARGEBACK]),
+            transaction.status.in([
+              PaymentTransactionStatus.REFUNDED,
+              PaymentTransactionStatus.REVERSED,
+            ]),
+          ),
+        ),
+      ),
+    )
+      .groupBy('currency', 'type', 'status')
+      .aggregate((agg) => ({ amountMinor: agg.sum('amountMinor'), count: agg.count() }));
     return rows.map((row) => ({
       currency: row.currency,
       type: row.type,
       status: row.status,
-      amountMinor: row._sum.amountMinor ?? 0,
-      count: row._count._all,
+      amountMinor: row.amountMinor ?? 0,
+      count: row.count,
     }));
   }
 
   async subscriptionMetrics(): Promise<SubscriptionMetricRow[]> {
-    const rows = await this.prisma.subscription.groupBy({
-      by: ['planId', 'planSlug', 'planPriceVersionId', 'status'],
-      _count: { _all: true },
-      orderBy: [{ planSlug: 'asc' }, { status: 'asc' }],
-    });
+    const rows = await this.prisma.orm.public.Subscription.groupBy(
+      'planId',
+      'planSlug',
+      'planPriceVersionId',
+      'status',
+    )
+      .orderBy([(group) => group.planSlug.asc(), (group) => group.status.asc()])
+      .aggregate((agg) => ({ count: agg.count() }));
     return rows.map((row) => ({
       planId: row.planId,
       planSlug: row.planSlug,
       planPriceVersionId: row.planPriceVersionId,
       status: row.status,
-      count: row._count._all,
+      count: row.count,
     }));
   }
 
   async countChurned(from: Date): Promise<number> {
-    return this.prisma.subscription.count({
-      where: {
-        updatedAt: { gte: from },
-        status: { in: ['CANCELLED', 'EXPIRED', 'REFUNDED', 'CHARGEBACK'] },
-      },
-    });
+    return this.prisma.orm.public.Subscription.where((subscription) =>
+      and(
+        subscription.updatedAt.gte(from),
+        subscription.status.in(['CANCELLED', 'EXPIRED', 'REFUNDED', 'CHARGEBACK']),
+      ),
+    )
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 
   async countFailedPayments(from: Date): Promise<number> {
-    return this.prisma.paymentTransaction.count({
-      where: {
-        createdAt: { gte: from },
-        status: PaymentTransactionStatus.FAILED,
-      },
-    });
+    return this.prisma.orm.public.PaymentTransaction.where({
+      status: PaymentTransactionStatus.FAILED,
+    })
+      .where((transaction) => transaction.createdAt.gte(from))
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 
   async priceVersionSubscriberCounts(planId: string): Promise<PriceVersionSubscriberCount[]> {
-    const rows = await this.prisma.subscription.groupBy({
-      by: ['planPriceVersionId'],
-      where: { planId },
-      _count: { _all: true },
-      orderBy: { planPriceVersionId: 'asc' },
-    });
+    const rows = await this.prisma.orm.public.Subscription.where({ planId })
+      .groupBy('planPriceVersionId')
+      .orderBy((group) => group.planPriceVersionId.asc())
+      .aggregate((agg) => ({ count: agg.count() }));
     return rows.map((row) => ({
       planPriceVersionId: row.planPriceVersionId,
-      count: row._count._all,
+      count: row.count,
     }));
   }
 }

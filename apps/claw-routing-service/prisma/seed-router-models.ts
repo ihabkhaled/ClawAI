@@ -1,4 +1,5 @@
 /* eslint-disable no-console */
+import { BigNumber } from '@prisma/orm-postgres/runtime';
 import {
   CostClass,
   CostConfidence,
@@ -6,12 +7,12 @@ import {
   LatencyClass,
   ModalityKind,
   ModelLifecycle,
-  PrismaClient,
   PrivacyClass,
   QualityTier,
-} from '../src/generated/prisma';
+} from '../src/generated/prisma/index.ts';
+import { createSeedClient } from './seed-client.cjs';
 
-const prisma = new PrismaClient();
+const prisma = createSeedClient();
 
 type SeedProfile = {
   provider: string;
@@ -576,11 +577,14 @@ const PROFILES: SeedProfile[] = [
   },
 ];
 
+const toCost = (value: number | undefined): BigNumber | null =>
+  value === undefined ? null : new BigNumber(String(value));
+
 async function main(): Promise<void> {
   console.log(`Seeding ${PROFILES.length} RouterModelRegistry profiles...`);
   for (const profile of PROFILES) {
-    await prisma.routerModelRegistry.upsert({
-      where: { provider_modelKey: { provider: profile.provider, modelKey: profile.modelKey } },
+    await prisma.orm.public.RouterModelRegistry.upsert({
+      conflictOn: ['provider', 'modelKey'],
       create: {
         provider: profile.provider,
         modelKey: profile.modelKey,
@@ -596,8 +600,8 @@ async function main(): Promise<void> {
         maxOutputTokens: profile.maxOutputTokens ?? null,
         domainTags: profile.domainTags ?? [DomainTag.GENERAL],
         notRecommendedFor: profile.notRecommendedFor ?? [],
-        inputCostPer1M: profile.inputCostPer1M ?? null,
-        outputCostPer1M: profile.outputCostPer1M ?? null,
+        inputCostPer1M: toCost(profile.inputCostPer1M),
+        outputCostPer1M: toCost(profile.outputCostPer1M),
         costConfidence: profile.costConfidence ?? CostConfidence.UNKNOWN,
         costClass: profile.costClass ?? null,
         latencyP95Ms: profile.latencyP95Ms ?? null,
@@ -623,15 +627,15 @@ async function main(): Promise<void> {
       },
     });
   }
-  const count = await prisma.routerModelRegistry.count();
+  const { count } = await prisma.orm.public.RouterModelRegistry.aggregate((agg) => ({
+    count: agg.count(),
+  }));
   console.log(`Seed complete. Registry contains ${count} profiles.`);
 }
 
 main()
   .catch((err) => {
     console.error(err);
-    process.exit(1);
+    process.exitCode = 1;
   })
-  .finally(() => {
-    void prisma.$disconnect();
-  });
+  .finally(() => prisma.close());

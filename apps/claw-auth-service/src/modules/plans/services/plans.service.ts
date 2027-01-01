@@ -768,7 +768,7 @@ export class PlansService {
       ...this.toPriceShares(plan),
       ...this.toFeatureGates(plan),
       modelAccessMode: plan.modelAccessMode,
-      allowedCostClasses: plan.allowedCostClasses,
+      allowedCostClasses: [...plan.allowedCostClasses],
       modelAccess: plan.modelAccess.map((m) => this.toModelAccessView(m)),
       createdAt: plan.createdAt,
       updatedAt: plan.updatedAt,

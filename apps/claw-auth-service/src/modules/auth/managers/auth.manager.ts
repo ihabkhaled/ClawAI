@@ -95,7 +95,7 @@ export class AuthManager {
         registrationCountryCode: origin.countryCode,
         registrationNetwork: toRegistrationNetwork(origin.ip),
         role: UserRole.USER,
-        ...(roleId ? { roleRef: { connect: { id: roleId } } } : {}),
+        ...(roleId ? { roleId } : {}),
         status: UserStatus.PENDING,
         mustChangePassword: false,
         ...(dto.languagePreference ? { languagePreference: dto.languagePreference } : {}),

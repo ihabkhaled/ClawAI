@@ -3,7 +3,6 @@
 // Real users service and repositories over the in-memory database.
 import { Permission } from '@claw/shared-types';
 import { BanDurationUnit, UserStatus } from '../../../common/enums';
-import { type PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { UserAdminActionsService } from '../services/user-admin-actions.service';
 import { UsersRepository } from '../repositories/users.repository';
 import {
@@ -13,6 +12,7 @@ import {
   type RbacHarness,
   SUPER_ID,
 } from './support/rbac-harness';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 vi.mock('@common/utilities', () => ({
   hashPassword: vi.fn().mockResolvedValue('hashed-password'),
@@ -30,7 +30,7 @@ describe('administrator-class accounts held through a custom role', () => {
   beforeEach(() => {
     h = buildRbacHarness();
     actions = new UserAdminActionsService(
-      new UsersRepository(h.db as unknown as PrismaService),
+      new UsersRepository(prismaDouble(h.db)),
       h.users,
       { revoke: h.revoke, requirePasswordChange: vi.fn() } as never,
       { publish: h.publish } as never,

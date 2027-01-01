@@ -1,10 +1,4 @@
-export const INSTALL_INCLUDE = {
-  plugin: true,
-  version: { select: { id: true, version: true, manifest: true } },
-  credential: { select: { kind: true, updatedAt: true } },
-  consents: true,
-} as const;
+/** What an install read takes from its pinned version and its credential. The ciphertext is never read. */
+export const INSTALL_VERSION_COLUMNS = ['id', 'version', 'manifest'] as const;
 
-export const INSTALL_ENTRY_INCLUDE = {
-  versions: { select: { id: true, version: true, manifest: true } },
-} as const;
+export const INSTALL_CREDENTIAL_COLUMNS = ['kind', 'updatedAt'] as const;

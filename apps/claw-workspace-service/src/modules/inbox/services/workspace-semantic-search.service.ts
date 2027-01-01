@@ -65,10 +65,9 @@ export class WorkspaceSemanticSearchService {
   ): Promise<SearchResultItem[]> {
     if (rawHits.length === 0) return [];
     const ids = rawHits.map((h) => h.workspaceObjectId);
-    const rows = await this.prisma.workspaceObject.findMany({
-      where: { id: { in: ids } },
-      select: { id: true, title: true, url: true, authorId: true },
-    });
+    const rows = await this.prisma.orm.public.WorkspaceObject.where((object) => object.id.in(ids))
+      .select('id', 'title', 'url', 'authorId')
+      .all();
     const byId = new Map(rows.map((r) => [r.id, r]));
     return rawHits.map((hit) => {
       const row = byId.get(hit.workspaceObjectId);

@@ -15,27 +15,31 @@ export class IncidentConfigRepository {
   ) {}
 
   async findAll(): Promise<IncidentConfigRow[]> {
-    return this.prisma.incidentConfig.findMany();
+    return this.prisma.orm.public.IncidentConfig.all();
   }
 
   /** Compare-and-set with its audit row in one transaction. Null when the version is not the expected one. */
   change(change: IncidentConfigChange): Promise<IncidentConfigRow | null> {
     const { key, value, expectedVersion, actorId, reason } = change;
-    return this.prisma.$transaction(async (transaction) => {
-      const current = await transaction.incidentConfig.findUnique({ where: { key } });
+    return this.prisma.transaction(async (transaction) => {
+      const current = await transaction.orm.public.IncidentConfig.where({ key }).first();
       if ((current?.version ?? 0) !== expectedVersion) return null;
       // Both writes are conditional, so of two admins who read the same version only one changes the row.
       const written =
         current === null
-          ? await transaction.incidentConfig.createMany({
-              data: [{ key, value, updatedBy: actorId }],
-              skipDuplicates: true,
-            })
-          : await transaction.incidentConfig.updateMany({
-              where: { key, version: expectedVersion },
-              data: { value, version: { increment: 1 }, updatedBy: actorId },
-            });
-      if (written.count !== 1) return null;
+          ? await transaction.orm.public.IncidentConfig.createAndCount(
+              [{ key, value, updatedBy: actorId }],
+              { onConflict: 'skip' },
+            )
+          : await transaction.orm.public.IncidentConfig.where({
+              key,
+              version: expectedVersion,
+            }).updateAndCount((config, { fns }) => ({
+              value,
+              version: fns.raw`${config.version} + ${1}`.returns('pg/int4@1'),
+              updatedBy: actorId,
+            }));
+      if (written !== 1) return null;
       await this.audit.record(
         {
           actorId,
@@ -47,7 +51,7 @@ export class IncidentConfigRepository {
         },
         transaction,
       );
-      return transaction.incidentConfig.findUnique({ where: { key } });
+      return transaction.orm.public.IncidentConfig.where({ key }).first();
     });
   }
 }

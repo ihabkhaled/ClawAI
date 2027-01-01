@@ -3,6 +3,8 @@
 // not safe to run twice fails here.
 import { randomUUID } from 'node:crypto';
 
+import { prismaDouble } from '../../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
+
 export type FakeRow = Record<string, unknown>;
 type Args = Record<string, unknown>;
 
@@ -54,9 +56,12 @@ export class HighlightAnalysisFakeDb {
     return row;
   }
 
-  readonly client = Object.fromEntries(
+  /** The handlers behind `client`, for a spec that makes one call fail. */
+  readonly delegates = Object.fromEntries(
     Object.keys(UNIQUE).map((table) => [table, this.delegate(table)]),
-  ) as never;
+  );
+
+  readonly client = prismaDouble(this.delegates) as never;
 
   private collides(table: string, data: FakeRow): boolean {
     return (new Map(Object.entries(UNIQUE)).get(table) ?? []).some((keys) =>

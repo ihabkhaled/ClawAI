@@ -19,7 +19,7 @@ import {
   type CreditTopupActivationResult,
   type ReverseCreditTopupInput,
 } from '../types/credit-topup-lifecycle.types';
-import { type Prisma } from '../../../generated/prisma';
+import { type PrismaSession } from '../../../generated/prisma/client';
 
 /**
  * Commits a PAYG credit purchase — the charge, the invoice and the event that
@@ -56,7 +56,7 @@ export class CreditTopupLifecycleService {
       throw new BillingException(BillingErrorCode.PAYMENT_NOT_VERIFIED);
     }
 
-    return this.prisma.$transaction(async (tx) => {
+    return this.prisma.transaction(async (tx) => {
       await claimSessionCompletion(tx, input.checkoutSessionId);
 
       const charge = await this.recordTopupCharge(tx, input);
@@ -84,7 +84,7 @@ export class CreditTopupLifecycleService {
    */
   async reverseCreditTopup(input: ReverseCreditTopupInput): Promise<boolean> {
     this.logger.warn(`reverseCreditTopup: source=${input.sourcePaymentTransactionId}`);
-    return this.prisma.$transaction(async (tx) => {
+    return this.prisma.transaction(async (tx) => {
       const reversalId = await this.records.recordReversal(tx, {
         userId: input.userId,
         subscriptionId: null,
@@ -115,7 +115,7 @@ export class CreditTopupLifecycleService {
    * `RefundCompletionService`; re-recording it here would be a second refund.
    */
   async enqueueReversalInTransaction(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     input: ReverseCreditTopupInput,
     reversalTransactionId: string,
   ): Promise<void> {
@@ -123,7 +123,7 @@ export class CreditTopupLifecycleService {
   }
 
   private async recordTopupCharge(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     input: ActivateCreditTopupInput,
   ): Promise<{ transactionId: string; invoiceNumber: string }> {
     const charge = await this.records.recordCharge(tx, {
@@ -164,7 +164,7 @@ export class CreditTopupLifecycleService {
   }
 
   private async enqueueGrant(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     input: ActivateCreditTopupInput,
     paymentTransactionId: string,
   ): Promise<string> {
@@ -196,7 +196,7 @@ export class CreditTopupLifecycleService {
   }
 
   private async enqueueReversal(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     input: ReverseCreditTopupInput,
     reversalTransactionId: string,
   ): Promise<void> {

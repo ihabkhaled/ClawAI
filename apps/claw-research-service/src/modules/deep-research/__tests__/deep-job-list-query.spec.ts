@@ -1,12 +1,8 @@
 import { describe, expect, it } from 'vitest';
 
 import { listDeepJobsSchema } from '../dto/deep-job-list.dto';
-import {
-  cleanSearchText,
-  jobListCountSql,
-  jobListPageSql,
-  likeContains,
-} from '../utilities/deep-job-list-query.utility';
+import { cleanSearchText, likeContains } from '../utilities/deep-job-list-query.utility';
+import { jobListCountSql, jobListPageSql } from './deep-sql-render';
 import { toSourceView } from '../utilities/deep-job-source-view.utility';
 import { hasWrittenReport } from '../utilities/deep-job-view.utility';
 import type { ResearchJobSource } from '../../../generated/prisma';

@@ -2,6 +2,10 @@
 
 > **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../rules/65-akinator-runs-on-every-change.md)).**
 
+> **Migrations, VERY STRICT:** `deprecated-prisma7-migrations/` is REFERENCE ONLY: never used, run, edited, added to,
+> copied or named by a script (old migration names below are that history). Change `prisma/contract.prisma`, then
+> `npm run migrate:dev -- --name x` (`prisma/migrations/app`). [Rule 52](../../rules/52-every-schema-ships-a-migration.md), [ADR-360](../../docs/13-adr/adr-360-every-service-runs-on-prisma-8.md).
+
 ## Service Overview
 
 Connector microservice for the Claw platform. Manages AI provider connectors, models, health events, and sync runs. Runs on port 4003 with its own PostgreSQL database (claw_connectors).
@@ -48,13 +52,13 @@ npm run build        # Production build
 npm run typecheck    # TypeScript type check
 npm run validate     # typecheck + lint:strict + format:check
 npm run test         # Run unit tests
-npm run migrate:dev  # Create and run migration
+npm run migrate:dev  # Plan a migration (npm run migrate applies it)
 npm run prisma:generate  # Regenerate Prisma client
 ```
 
 ## LLAMACPP provider
 
-`LLAMACPP` is registered as a `ConnectorProvider` enum value (shared-types + Prisma migration `20260501000000_add_llamacpp_provider`). `LlamacppAdapter` (`src/modules/connectors/managers/adapters/llamacpp.adapter.ts`) calls `claw-llamacpp-service` directly:
+`LLAMACPP` is registered as a `ConnectorProvider` enum value (shared-types + `contract.prisma`). `LlamacppAdapter` (`src/modules/connectors/managers/adapters/llamacpp.adapter.ts`) calls `claw-llamacpp-service` directly:
 
 - `healthCheck` → `GET ${baseUrl}/health` — HEALTHY when `binary.installed=true`, DEGRADED when binary missing, DOWN on non-200/network error.
 - `syncModels` → `GET ${baseUrl}/catalog?downloadStatus=READY&limit=100` — maps each row to `NormalizedModel` with per-model `supportsTools`/`supportsVision` derived from `entry.capabilities`.
@@ -171,7 +175,7 @@ toggle unenforceable without a six-container rebuild (ADR-082).
 
 **The backfill lives in the migration, not a seeder.** This service has no seed
 infrastructure at all — no `prisma/seed.js`, no `SeedExecution` model, no
-`prisma.seed` package.json entry — and `tools/release/seed-versioned.mjs` skips
+`seed` script — and `tools/release/seed-versioned.mjs` skips
 it. A seeder here is a file nothing runs.
 
 ## OpenAI-compatible connector presets (ADR-117)

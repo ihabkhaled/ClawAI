@@ -197,7 +197,7 @@ User can now have AI suggest a draft and have it saved to Gmail as a draft
 - New enum value `WorkspaceActionType.CREATE_DRAFT` in
   `apps/claw-workspace-service/src/common/enums/workspace-action-type.enum.ts`
 - New Prisma enum value + migration
-  `prisma/migrations/20260511000000_add_create_draft_action_type/`
+  `apps/claw-workspace-service/deprecated-prisma7-migrations/20260511000000_add_create_draft_action_type/`
 - New adapter method `GmailAdapter.createDraft()` that posts to
   `POST /gmail/v1/users/me/drafts` and returns `{ draftId, messageId, threadId }`
   metadata plus a `#drafts` URL the user can click to review
@@ -301,7 +301,7 @@ click "Apply suggestion" in the GitLab UI.
 
 - New enum value `WorkspaceActionType.ADD_MR_SUGGESTION` in both the TS enum
   and the Prisma enum + forward migration
-  `prisma/migrations/20260512000000_add_mr_suggestion_action_type/`.
+  `apps/claw-workspace-service/deprecated-prisma7-migrations/20260512000000_add_mr_suggestion_action_type/`.
 - New helper method `GitLabWriteActionsHelper.addMrSuggestion()` posts to
   `POST /projects/:id/merge_requests/:iid/discussions` with the GitLab
   `position` object (`base_sha`, `start_sha`, `head_sha`, `old_path`,

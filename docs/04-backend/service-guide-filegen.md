@@ -6,7 +6,7 @@
 | ----------- | ------------------------------------ |
 | Port        | 4013                                 |
 | Database    | PostgreSQL (`claw_file_generations`) |
-| ORM         | Prisma 5.22                          |
+| ORM         | Prisma 8                             |
 | Env prefix  | `FILE_GENERATION_`                   |
 | Nginx route | `/api/v1/file-generations`           |
 

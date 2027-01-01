@@ -76,7 +76,7 @@ export class SchedulerManager {
     const expiresAt = new Date(Date.now() + COMMAND_EXPIRY_MS);
     const status = resolveInitialStatus(assessment);
     const created = await this.commandRepo.create({
-      session: { connect: { id: session.id } },
+      sessionId: session.id,
       userId: scheduled.userId,
       command: scheduled.command,
       workingDir: scheduled.workingDir,
@@ -89,10 +89,7 @@ export class SchedulerManager {
         : null,
       riskScore: assessment.riskScore,
       riskLabel: assessment.riskLabel,
-      matchedPolicy:
-        assessment.matchedPolicyId === null
-          ? undefined
-          : { connect: { id: assessment.matchedPolicyId } },
+      matchedPolicyId: assessment.matchedPolicyId,
       riskReasons: assessment.reasons.length > 0 ? assessment.reasons.join(' | ') : null,
       autoApproved: assessment.autoApproved && !assessment.blockedByPolicy,
       blockedByPolicy: assessment.blockedByPolicy,

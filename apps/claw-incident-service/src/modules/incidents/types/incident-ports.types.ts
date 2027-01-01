@@ -1,4 +1,4 @@
-import type { Prisma } from '../../../generated/prisma';
+import type { PrismaSession } from '../../../generated/prisma/client';
 import type { IncidentConfigKey } from '../enums/incident-config-key.enum';
 import type { IncidentChallengeOutcome } from '../enums/incident-decision.enum';
 import type { IncidentMetric } from '../enums/incident-metric.enum';
@@ -52,7 +52,7 @@ export interface IncidentConfigPort {
 
 /** Token INCIDENT_AUDIT. Pass the transaction client to write the row with the change it describes. */
 export interface IncidentAuditPort {
-  record(entry: IncidentAuditEntry, transaction?: Prisma.TransactionClient): Promise<void>;
+  record(entry: IncidentAuditEntry, transaction?: PrismaSession): Promise<void>;
 }
 
 /** Token INCIDENT_KEYS. */

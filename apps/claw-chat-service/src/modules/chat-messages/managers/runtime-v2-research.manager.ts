@@ -5,7 +5,7 @@ import { NarrationKind } from '../../../common/enums/narration-kind.enum';
 import { ResearchMode } from '../../../common/enums/research-mode.enum';
 import { RuntimeRunStoppedException } from '../../../common/errors';
 import { detectPromptUrls } from '../../../common/utilities/prompt-url.utility';
-import { MessageRole, type Prisma } from '../../../generated/prisma';
+import { MessageRole } from '../../../generated/prisma';
 import { ChatThreadsRepository } from '../../chat-threads/repositories/chat-threads.repository';
 import {
   RUNTIME_V2_RESEARCH_CALLER,
@@ -33,6 +33,7 @@ import { pluginRefsFor } from '../utilities/plugin-refs.utility';
 import { bundleOf } from '../utilities/research-orchestration.utility';
 import { storedResearchRequest } from '../utilities/runtime-v2-research.utility';
 import type { RuntimeV2ResearchRequest } from '../types/runtime-v2-research-request.types';
+import type { JsonObject } from '../../../common/types/database-json.types';
 
 /**
  * Runs the web research a Runtime V2 run asked for, before its first model turn.
@@ -229,7 +230,7 @@ export class RuntimeV2ResearchManager {
         ...metadata,
         ...(run === null ? {} : this.runner().buildResearchMetadata(run, undefined)),
         runtimeV2Research: outcome,
-      } as Prisma.InputJsonObject);
+      } as JsonObject);
     } catch (error: unknown) {
       this.logger.warn(
         `run ${binding.runId}: research not kept - ${error instanceof Error ? error.message : 'error'}`,

@@ -25,8 +25,10 @@ export async function tryAcquireAdvisoryLock(
   namespace: string,
 ): Promise<boolean> {
   const key = hashAdvisoryKey(namespace);
-  const rows = await prisma.$queryRawUnsafe<Array<{ locked: boolean }>>(
-    `SELECT pg_try_advisory_lock(${key.toString()}) AS locked`,
+  const rows = await prisma.query(
+    prisma.raw.sql`SELECT pg_try_advisory_lock(${key.toString()}::bigint) AS locked`
+      .returnsRow({ locked: 'pg/bool@1' })
+      .build(),
   );
   return rows[0]?.locked ?? false;
 }
@@ -36,8 +38,10 @@ export async function releaseAdvisoryLock(
   namespace: string,
 ): Promise<boolean> {
   const key = hashAdvisoryKey(namespace);
-  const rows = await prisma.$queryRawUnsafe<Array<{ released: boolean }>>(
-    `SELECT pg_advisory_unlock(${key.toString()}) AS released`,
+  const rows = await prisma.query(
+    prisma.raw.sql`SELECT pg_advisory_unlock(${key.toString()}::bigint) AS released`
+      .returnsRow({ released: 'pg/bool@1' })
+      .build(),
   );
   return rows[0]?.released ?? false;
 }

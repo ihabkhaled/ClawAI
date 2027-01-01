@@ -1,5 +1,6 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import { AutoSuggestSchedulerManager } from '../auto-suggest-scheduler.manager';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 beforeAll(() => {
   process.env['WORKSPACE_DATABASE_URL'] = 'postgres://localhost/test';
@@ -53,7 +54,7 @@ describe('AutoSuggestSchedulerManager.collectInboxReplyCandidates (12.2)', () =>
       },
     ]);
     const manager = new AutoSuggestSchedulerManager(
-      prisma as any,
+      prismaDouble(prisma),
 
       orchestrator as any,
     );
@@ -83,7 +84,7 @@ describe('AutoSuggestSchedulerManager.collectInboxReplyCandidates (12.2)', () =>
       },
     ]);
     const manager = new AutoSuggestSchedulerManager(
-      prisma as any,
+      prismaDouble(prisma),
 
       orchestrator as any,
     );
@@ -107,7 +108,7 @@ describe('AutoSuggestSchedulerManager.collectInboxReplyCandidates (12.2)', () =>
       },
     ]);
     const manager = new AutoSuggestSchedulerManager(
-      prisma as any,
+      prismaDouble(prisma),
 
       orchestrator as any,
     );
@@ -121,7 +122,7 @@ describe('AutoSuggestSchedulerManager.collectInboxReplyCandidates (12.2)', () =>
     const orchestrator = makeOrchestrator();
     const prisma = makePrisma([]);
     const manager = new AutoSuggestSchedulerManager(
-      prisma as any,
+      prismaDouble(prisma),
 
       orchestrator as any,
     );

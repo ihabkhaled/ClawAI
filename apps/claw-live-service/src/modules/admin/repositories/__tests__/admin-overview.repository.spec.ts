@@ -1,5 +1,6 @@
 import { LiveRunStatus } from '../../../../generated/prisma';
 import { AdminOverviewRepository } from '../admin-overview.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('AdminOverviewRepository', () => {
   it('maps the per-stage aggregate and the money aggregate to plain numbers', async () => {
@@ -20,7 +21,7 @@ describe('AdminOverviewRepository', () => {
         ])
         .mockResolvedValueOnce([]),
     };
-    const repository = new AdminOverviewRepository(prisma as never);
+    const repository = new AdminOverviewRepository(prismaDouble(prisma));
     const since = new Date('2026-11-21T00:00:00Z');
     await expect(repository.stageStats(since)).resolves.toEqual([
       { stage: 'STT', calls: 4, failed: 1, p50: 10, p95: 20 },
@@ -48,13 +49,13 @@ describe('AdminOverviewRepository', () => {
         ]),
       },
     };
-    const viewers = await new AdminOverviewRepository(prisma as never).viewersByRun(['r1']);
+    const viewers = await new AdminOverviewRepository(prismaDouble(prisma)).viewersByRun(['r1']);
     expect([...viewers]).toEqual([['r1', 2]]);
   });
 
   it('stops only runs that are still running and clears the active key', async () => {
     const prisma = { liveProcessingRun: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) } };
-    const repository = new AdminOverviewRepository(prisma as never);
+    const repository = new AdminOverviewRepository(prismaDouble(prisma));
     await expect(repository.stopRun('r1')).resolves.toBe(1);
     expect(prisma.liveProcessingRun.updateMany).toHaveBeenCalledWith({
       where: { id: 'r1', status: { in: ['PENDING', 'ACTIVE', 'DELAYED'] } },

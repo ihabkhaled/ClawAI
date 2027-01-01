@@ -15,6 +15,7 @@ import { resolvePriceBasis } from '../utilities/model-cost-catalog.utility';
 import { buildSyncedPriceInput, isRejection } from '../utilities/synced-model-price.utility';
 import { paginateUnpriced } from '../utilities/unpriced-model-page.utility';
 import { routingSettingsRegistry } from '../../tunable-settings/settings/routing.settings';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 vi.mock('../utilities/connector-exposed-models.utility', () => ({
   fetchExposedConnectorModels: vi.fn().mockResolvedValue([]),
@@ -358,9 +359,7 @@ describe('ModelCostRepository.findMostExpensiveForProvider ranking', () => {
       outputPerMillionMicroUsd: 8_000_000n,
     });
     const findMany = vi.fn().mockResolvedValue([dearInputCheapOutput, cheapInputDearOutput]);
-    const repository = new ModelCostRepository({
-      modelCostVersion: { findMany },
-    } as unknown as ConstructorParameters<typeof ModelCostRepository>[0]);
+    const repository = new ModelCostRepository(prismaDouble({ modelCostVersion: { findMany } }));
 
     const dearest = await repository.findMostExpensiveForProvider('OPENAI');
 
@@ -381,9 +380,9 @@ describe('ModelCostRepository.findMostExpensiveForProvider ranking', () => {
 
   it('returns null when the provider has no chat-priced row', async () => {
     const { ModelCostRepository } = await import('../repositories/model-cost.repository');
-    const repository = new ModelCostRepository({
-      modelCostVersion: { findMany: vi.fn().mockResolvedValue([]) },
-    } as unknown as ConstructorParameters<typeof ModelCostRepository>[0]);
+    const repository = new ModelCostRepository(
+      prismaDouble({ modelCostVersion: { findMany: vi.fn().mockResolvedValue([]) } }),
+    );
 
     await expect(repository.findMostExpensiveForProvider('GROQ')).resolves.toBeNull();
   });

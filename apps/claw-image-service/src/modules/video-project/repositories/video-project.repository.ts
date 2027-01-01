@@ -1,7 +1,8 @@
+import { and, or } from '@prisma/orm-postgres/orm-client';
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 
 import {
-  type Prisma,
   type VideoProject,
   VideoProjectStatus,
   VideoProjectStep,
@@ -9,6 +10,8 @@ import {
   VideoShotKind,
   VideoShotStatus,
 } from '../../../generated/prisma';
+import type { InputJsonValue } from '../../../common/types/database-json.types';
+import type { VisibleSession } from '../../../infrastructure/database/prisma/visible-columns.types';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import {
   ACCOUNT_DELETION_BATCH_SIZE,
@@ -17,7 +20,6 @@ import {
 import type { PurgeOutcome } from '../../account-deletion/types/account-deletion.types';
 import { purgeInBatches } from '../../account-deletion/utilities/purge-in-batches.utility';
 import {
-  SHOTS_IN_ORDER,
   VIDEO_PROJECT_LEASABLE_STATUSES,
   VIDEO_SHOT_KEPT_STATUSES,
 } from '../constants/video-project.constants';
@@ -38,7 +40,14 @@ import { shotStatusesThatMoveTo } from '../utilities/video-project-transitions.u
 
 @Injectable()
 export class VideoProjectRepository implements VideoProjectStore {
-  constructor(private readonly prisma: PrismaService) {}
+  /** Every read of a project loads its shots in their order. */
+  private readonly projects;
+
+  constructor(private readonly prisma: PrismaService) {
+    this.projects = prisma.orm.public.VideoProject.include('shots', (shots) =>
+      shots.orderBy((shot) => shot.position.asc()),
+    );
+  }
 
   /** A second create with the same user and key returns the first project (a double tap). */
   async create(data: NewProject): Promise<VideoProjectWithShots> {
@@ -48,55 +57,58 @@ export class VideoProjectRepository implements VideoProjectStore {
       return existing;
     }
     try {
-      return await this.prisma.videoProject.create({
-        data: {
-          userId: data.userId,
-          workspaceId: data.workspaceId ?? null,
-          threadId: data.threadId ?? null,
-          messageId: data.messageId ?? null,
-          assistantMessageId: data.assistantMessageId ?? null,
-          idempotencyKey: key,
-          kind: data.kind,
-          spec: data.spec as Prisma.InputJsonValue,
-          shape: data.shape,
-          height: data.height,
-          fps: data.fps,
-          targetSeconds: data.targetSeconds,
-          language: data.language ?? null,
-          quotedMicroUsd: data.quotedMicroUsd,
-          quoteExpiresAt: data.quoteExpiresAt,
-          title: data.title ?? null,
-          captions: data.captions ?? false,
-          retryOfId: data.retryOfId ?? null,
-          payer: data.payer ?? null,
-          endCard: data.endCard ?? false,
-          shots: {
-            create: data.shots.map((shot) => ({
-              ...(shot.reused === undefined
-                ? {}
-                : {
-                    status: VideoShotStatus.SETTLED,
-                    outputFileId: shot.reused.outputFileId,
-                    outputBytes: shot.reused.outputBytes,
-                    outputMs: shot.reused.outputMs,
-                    keepUntil: shot.reused.keepUntil,
-                  }),
-              userId: data.userId,
-              sceneId: shot.sceneId,
-              position: shot.position,
-              kind: shot.kind,
-              provider: shot.provider ?? null,
-              model: shot.model ?? null,
-              priceKey: shot.priceKey ?? null,
-              seconds: shot.seconds,
-              height: shot.height ?? null,
-              prompt: shot.prompt ?? null,
-              referenceFileIds: shot.referenceFileIds ?? [],
-              quotedMicroUsd: shot.quotedMicroUsd,
-            })),
-          },
-        },
-        include: SHOTS_IN_ORDER,
+      return await this.projects.create({
+        userId: data.userId,
+        workspaceId: data.workspaceId ?? null,
+        threadId: data.threadId ?? null,
+        messageId: data.messageId ?? null,
+        assistantMessageId: data.assistantMessageId ?? null,
+        idempotencyKey: key,
+        kind: data.kind,
+        spec: data.spec as InputJsonValue,
+        shape: data.shape,
+        height: data.height,
+        fps: data.fps,
+        targetSeconds: data.targetSeconds,
+        language: data.language ?? null,
+        quotedMicroUsd: data.quotedMicroUsd,
+        quoteExpiresAt: data.quoteExpiresAt,
+        title: data.title ?? null,
+        captions: data.captions ?? false,
+        retryOfId: data.retryOfId ?? null,
+        payer: data.payer ?? null,
+        endCard: data.endCard ?? false,
+        // An insert of no rows is refused, so a project without shots names no relation.
+        ...(data.shots.length === 0
+          ? {}
+          : {
+              shots: (shots) =>
+                shots.create(
+                  data.shots.map((shot) => ({
+                    ...(shot.reused === undefined
+                      ? {}
+                      : {
+                          status: VideoShotStatus.SETTLED,
+                          outputFileId: shot.reused.outputFileId,
+                          outputBytes: shot.reused.outputBytes,
+                          outputMs: shot.reused.outputMs,
+                          keepUntil: shot.reused.keepUntil,
+                        }),
+                    userId: data.userId,
+                    sceneId: shot.sceneId,
+                    position: shot.position,
+                    kind: shot.kind,
+                    provider: shot.provider ?? null,
+                    model: shot.model ?? null,
+                    priceKey: shot.priceKey ?? null,
+                    seconds: shot.seconds,
+                    height: shot.height ?? null,
+                    prompt: shot.prompt ?? null,
+                    referenceFileIds: shot.referenceFileIds ?? [],
+                    quotedMicroUsd: shot.quotedMicroUsd,
+                  })),
+                ),
+            }),
       });
     } catch (error: unknown) {
       const winner = key === null ? null : await this.findByKey(data.userId, key);
@@ -106,31 +118,27 @@ export class VideoProjectRepository implements VideoProjectStore {
   }
 
   async findByKey(userId: string, key: string): Promise<VideoProjectWithShots | null> {
-    return this.prisma.videoProject.findUnique({
-      where: { userId_idempotencyKey: { userId, idempotencyKey: key } },
-      include: SHOTS_IN_ORDER,
-    });
+    return this.projects.where({ userId, idempotencyKey: key }).first();
   }
 
   /** A stranger's id reads as missing (null), the same as an id that does not exist. */
   async findByIdForUser(id: string, userId: string): Promise<VideoProjectWithShots | null> {
-    return this.prisma.videoProject.findFirst({
-      where: { id, userId },
-      include: SHOTS_IN_ORDER,
-    });
+    return this.projects.where({ id, userId }).first();
   }
 
   async findById(id: string): Promise<VideoProjectWithShots | null> {
-    return this.prisma.videoProject.findUnique({ where: { id }, include: SHOTS_IN_ORDER });
+    return this.projects.where({ id }).first();
   }
 
   async listForUser(userId: string, take: number, afterId?: string): Promise<VideoProject[]> {
-    return this.prisma.videoProject.findMany({
-      where: { userId },
-      orderBy: [{ createdAt: 'desc' }, { id: 'desc' }],
-      take,
-      ...(afterId === undefined ? {} : { cursor: { id: afterId }, skip: 1 }),
-    });
+    const cursor = afterId === undefined ? undefined : await this.cursorOf(afterId);
+    return cursor === null
+      ? []
+      : this.prisma.orm.public.VideoProject.where({ userId })
+          .orderBy([(project) => project.createdAt.desc(), (project) => project.id.desc()])
+          .with((query) => cursor !== undefined && query.cursor(cursor))
+          .limit(take)
+          .all();
   }
 
   /**
@@ -138,64 +146,70 @@ export class VideoProjectRepository implements VideoProjectStore {
    * are counted again here under one lock per user, so videos started at the same moment cannot all pass them.
    */
   confirmStart(id: string, userId: string, now: Date, limits: StartLimits): Promise<StartOutcome> {
-    const draft = { id, userId, status: VideoProjectStatus.DRAFT, quoteExpiresAt: { gt: now } };
-    return this.prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`video-start:${userId}`}, 0))`;
-      const project = await tx.videoProject.findFirst({ where: draft, select: { payer: true } });
+    return this.prisma.transaction(async (tx) => {
+      await tx.query(
+        tx.raw
+          .sql`SELECT pg_advisory_xact_lock(hashtextextended(${`video-start:${userId}`}, 0))::text AS "locked"`
+          .returnsRow({ locked: 'pg/text@1' })
+          .build(),
+      );
+      const draft = tx.orm.public.VideoProject.where({
+        id,
+        userId,
+        status: VideoProjectStatus.DRAFT,
+      }).where((project) => project.quoteExpiresAt.gt(now));
+      const project = await draft.select('payer').first();
       if (project === null) return 'unchanged';
-      const active = await tx.videoProject.count({ where: this.activeOf(userId) });
+      const active = await this.count(this.activeOf(tx, userId));
       if (active >= limits.perUserAtOnce) return 'busy';
       if (project.payer === 'PLAN_FREE_COUNT') {
-        const used = await tx.videoProject.count({
-          where: this.freeOf(userId, limits.freeSince),
-        });
+        const used = await this.count(this.freeOf(tx, userId, limits.freeSince));
         if (used >= limits.freePerMonth) return 'freeUsed';
       }
-      await tx.videoProject.updateMany({
-        where: draft,
-        data: { status: VideoProjectStatus.QUEUED, confirmedAt: now },
-      });
+      await draft.updateAndCount({ status: VideoProjectStatus.QUEUED, confirmedAt: now });
       return 'started';
     });
   }
 
   /** One writer at a time: succeeds when nobody holds the lease, it ran out, or the caller holds it. */
   async claimLease(id: string, owner: string, now: Date, ttlSeconds: number): Promise<boolean> {
-    const result = await this.prisma.videoProject.updateMany({
-      where: {
-        id,
-        status: { in: [...VIDEO_PROJECT_LEASABLE_STATUSES] },
-        OR: [{ leaseOwner: null }, { leaseExpiresAt: { lte: now } }, { leaseOwner: owner }],
-      },
-      data: {
+    const result = await this.prisma.orm.public.VideoProject.where({ id })
+      .where((project) =>
+        and(
+          project.status.in([...VIDEO_PROJECT_LEASABLE_STATUSES]),
+          or(
+            project.leaseOwner.isNull(),
+            project.leaseExpiresAt.lte(now),
+            project.leaseOwner.eq(owner),
+          ),
+        ),
+      )
+      .updateAndCount((project, { fns }) => ({
         leaseOwner: owner,
         leaseExpiresAt: leaseExpiry(now, ttlSeconds),
         status: VideoProjectStatus.RUNNING,
-        resumeCount: { increment: 1 },
-      },
-    });
-    if (result.count === 0) {
+        resumeCount: fns.raw`${project.resumeCount} + ${1}`.returns('pg/int4@1'),
+      }));
+    if (result === 0) {
       return false;
     }
-    await this.prisma.videoProject.updateMany({
-      where: { id, startedAt: null },
-      data: { startedAt: now },
+    await this.prisma.orm.public.VideoProject.where({ id, startedAt: null }).updateAndCount({
+      startedAt: now,
     });
     return true;
   }
 
   async renewLease(id: string, owner: string, now: Date, ttlSeconds: number): Promise<boolean> {
-    const result = await this.prisma.videoProject.updateMany({
-      where: { id, leaseOwner: owner, leaseExpiresAt: { gt: now } },
-      data: { leaseExpiresAt: leaseExpiry(now, ttlSeconds) },
-    });
-    return result.count > 0;
+    const result = await this.prisma.orm.public.VideoProject.where({ id, leaseOwner: owner })
+      .where((project) => project.leaseExpiresAt.gt(now))
+      .updateAndCount({ leaseExpiresAt: leaseExpiry(now, ttlSeconds) });
+    return result > 0;
   }
 
   async releaseLease(id: string, owner: string): Promise<void> {
-    await this.prisma.videoProject.updateMany({
-      where: { id, leaseOwner: owner },
-      data: { leaseOwner: null, leaseExpiresAt: null },
+    await this.prisma.orm.public.VideoProject.where({ id, leaseOwner: owner }).updateAndCount({
+      leaseOwner: null,
+      leaseExpiresAt: null,
     });
   }
 
@@ -207,98 +221,108 @@ export class VideoProjectRepository implements VideoProjectStore {
     from: VideoProjectStep,
     to: VideoProjectStep,
   ): Promise<boolean> {
-    const result = await this.prisma.videoProject.updateMany({
-      where: { id, leaseOwner: owner, leaseExpiresAt: { gt: now }, step: from },
-      data: { step: to },
-    });
-    return result.count > 0;
+    const result = await this.prisma.orm.public.VideoProject.where({
+      id,
+      leaseOwner: owner,
+      step: from,
+    })
+      .where((project) => project.leaseExpiresAt.gt(now))
+      .updateAndCount({ step: to });
+    return result > 0;
   }
 
   /** Ends a RUNNING project and frees the lease. Never revives a finished one. */
   async finish(id: string, owner: string, now: Date, outcome: ProjectOutcome): Promise<boolean> {
-    const result = await this.prisma.videoProject.updateMany({
-      where: { id, leaseOwner: owner, status: VideoProjectStatus.RUNNING },
-      data: {
-        status: outcome.status,
-        errorCode: outcome.errorCode ?? null,
-        errorMessage: outcome.errorMessage ?? null,
-        outputFileId: outcome.outputFileId ?? null,
-        outputMs: outcome.outputMs ?? null,
-        shotsKeepUntil: outcome.shotsKeepUntil ?? null,
-        completedAt: now,
-        leaseOwner: null,
-        leaseExpiresAt: null,
-      },
+    const result = await this.prisma.orm.public.VideoProject.where({
+      id,
+      leaseOwner: owner,
+      status: VideoProjectStatus.RUNNING,
+    }).updateAndCount({
+      status: outcome.status,
+      errorCode: outcome.errorCode ?? null,
+      errorMessage: outcome.errorMessage ?? null,
+      outputFileId: outcome.outputFileId ?? null,
+      outputMs: outcome.outputMs ?? null,
+      shotsKeepUntil: outcome.shotsKeepUntil ?? null,
+      completedAt: now,
+      leaseOwner: null,
+      leaseExpiresAt: null,
     });
-    return result.count > 0;
+    return result > 0;
   }
 
   /** A draft stops at once; a queued or running job is told to stop and its worker winds it down. */
   async requestStop(id: string, userId: string, now: Date): Promise<boolean> {
-    const draft = await this.prisma.videoProject.updateMany({
-      where: { id, userId, status: VideoProjectStatus.DRAFT },
-      data: { status: VideoProjectStatus.STOPPED, completedAt: now },
-    });
-    if (draft.count > 0) {
+    const draft = await this.prisma.orm.public.VideoProject.where({
+      id,
+      userId,
+      status: VideoProjectStatus.DRAFT,
+    }).updateAndCount({ status: VideoProjectStatus.STOPPED, completedAt: now });
+    if (draft > 0) {
       return true;
     }
-    const active = await this.prisma.videoProject.updateMany({
-      where: {
-        id,
-        userId,
-        status: { in: [...VIDEO_PROJECT_LEASABLE_STATUSES] },
-        stopRequestedAt: null,
-      },
-      data: { stopRequestedAt: now },
-    });
-    if (active.count > 0) {
+    const active = await this.prisma.orm.public.VideoProject.where({
+      id,
+      userId,
+      stopRequestedAt: null,
+    })
+      .where((project) => project.status.in([...VIDEO_PROJECT_LEASABLE_STATUSES]))
+      .updateAndCount({ stopRequestedAt: now });
+    if (active > 0) {
       return true;
     }
-    const already = await this.prisma.videoProject.findFirst({
-      where: {
-        id,
-        userId,
-        status: { in: [...VIDEO_PROJECT_LEASABLE_STATUSES] },
-        stopRequestedAt: { not: null },
-      },
-      select: { id: true },
-    });
+    const already = await this.prisma.orm.public.VideoProject.where({ id, userId })
+      .where((project) =>
+        and(
+          project.status.in([...VIDEO_PROJECT_LEASABLE_STATUSES]),
+          project.stopRequestedAt.isNotNull(),
+        ),
+      )
+      .select('id')
+      .first();
     return already !== null;
   }
 
   async findNeedingWorker(now: Date, take: number): Promise<VideoProjectWithShots[]> {
-    return this.prisma.videoProject.findMany({
-      where: {
-        status: { in: [...VIDEO_PROJECT_LEASABLE_STATUSES] },
-        OR: [{ leaseExpiresAt: null }, { leaseExpiresAt: { lte: now } }],
-      },
-      orderBy: { createdAt: 'asc' },
-      take,
-      include: SHOTS_IN_ORDER,
-    });
+    return this.projects
+      .where((project) =>
+        and(
+          project.status.in([...VIDEO_PROJECT_LEASABLE_STATUSES]),
+          or(project.leaseExpiresAt.isNull(), project.leaseExpiresAt.lte(now)),
+        ),
+      )
+      .orderBy((project) => project.createdAt.asc())
+      .limit(take)
+      .all();
   }
 
   async incrementAssembleAttempts(id: string): Promise<void> {
-    await this.prisma.videoProject.update({
-      where: { id },
-      data: { assembleAttempts: { increment: 1 } },
-    });
+    requireRow(
+      await this.prisma.orm.public.VideoProject.where({ id }).updateFirst((project, { fns }) => ({
+        assembleAttempts: fns.raw`${project.assembleAttempts} + ${1}`.returns('pg/int4@1'),
+      })),
+      'VideoProject',
+    );
   }
 
   async addPlatformCost(id: string, microUsd: number): Promise<void> {
-    await this.prisma.videoProject.update({
-      where: { id },
-      data: { platformCostMicroUsd: { increment: microUsd } },
-    });
+    requireRow(
+      await this.prisma.orm.public.VideoProject.where({ id }).updateFirst((project, { fns }) => ({
+        platformCostMicroUsd: fns.raw`${project.platformCostMicroUsd} + ${microUsd}`.returns(
+          'pg/int4@1',
+        ),
+      })),
+      'VideoProject',
+    );
   }
 
   /** Books one refund, once. A second call finds the reason already set and changes nothing. */
   async recordRefund(id: string, refundMicroUsd: number, reason: string): Promise<boolean> {
-    const result = await this.prisma.videoProject.updateMany({
-      where: { id, refundReason: null },
-      data: { refundedMicroUsd: refundMicroUsd, refundReason: reason },
-    });
-    return result.count > 0;
+    const result = await this.prisma.orm.public.VideoProject.where({
+      id,
+      refundReason: null,
+    }).updateAndCount({ refundedMicroUsd: refundMicroUsd, refundReason: reason });
+    return result > 0;
   }
 
   async takeHold(
@@ -316,26 +340,30 @@ export class VideoProjectRepository implements VideoProjectStore {
 
   /** vendorCalledAt is written BEFORE the vendor call, so a restart knows a call may have been made. */
   async markRunning(shotId: string, now: Date): Promise<boolean> {
-    return this.moveShot(shotId, VideoShotStatus.RUNNING, {
-      vendorCalledAt: now,
-      attempts: { increment: 1 },
-    });
+    const result = await this.movableShot(shotId, VideoShotStatus.RUNNING).updateAndCount(
+      (shot, { fns }) => ({
+        vendorCalledAt: now,
+        attempts: fns.raw`${shot.attempts} + ${1}`.returns('pg/int4@1'),
+        status: VideoShotStatus.RUNNING,
+      }),
+    );
+    return result > 0;
   }
 
   async setProviderOperation(shotId: string, operationId: string): Promise<boolean> {
-    const result = await this.prisma.videoShot.updateMany({
-      where: { id: shotId, status: VideoShotStatus.RUNNING },
-      data: { providerOperationId: operationId },
-    });
-    return result.count > 0;
+    const result = await this.prisma.orm.public.VideoShot.where({
+      id: shotId,
+      status: VideoShotStatus.RUNNING,
+    }).updateAndCount({ providerOperationId: operationId });
+    return result > 0;
   }
 
   async setHold(shotId: string, reservationId: string): Promise<boolean> {
-    const result = await this.prisma.videoShot.updateMany({
-      where: { id: shotId, status: VideoShotStatus.RUNNING },
-      data: { holdReservationId: reservationId },
-    });
-    return result.count > 0;
+    const result = await this.prisma.orm.public.VideoShot.where({
+      id: shotId,
+      status: VideoShotStatus.RUNNING,
+    }).updateAndCount({ holdReservationId: reservationId });
+    return result > 0;
   }
 
   async markStored(shotId: string, stored: ShotStored): Promise<boolean> {
@@ -353,17 +381,19 @@ export class VideoProjectRepository implements VideoProjectStore {
 
   /** FAILED back to PENDING as a counted remake, only below the cap. */
   async remake(shotId: string, maxRemakes: number): Promise<boolean> {
-    const result = await this.prisma.videoShot.updateMany({
-      where: { id: shotId, status: VideoShotStatus.FAILED, remakes: { lt: maxRemakes } },
-      data: {
+    const result = await this.prisma.orm.public.VideoShot.where({
+      id: shotId,
+      status: VideoShotStatus.FAILED,
+    })
+      .where((shot) => shot.remakes.lt(maxRemakes))
+      .updateAndCount((shot, { fns }) => ({
         status: VideoShotStatus.PENDING,
-        remakes: { increment: 1 },
+        remakes: fns.raw`${shot.remakes} + ${1}`.returns('pg/int4@1'),
         errorCode: null,
         providerOperationId: null,
         vendorCalledAt: null,
-      },
-    });
-    return result.count > 0;
+      }));
+    return result > 0;
   }
 
   async skip(shotId: string, errorCode?: string | null): Promise<boolean> {
@@ -376,11 +406,11 @@ export class VideoProjectRepository implements VideoProjectStore {
 
   /** The hold of a stored shot ran out before it was booked; a new one replaces it. */
   async reserveAgain(shotId: string, reservationId: string, holdExpiresAt: Date): Promise<boolean> {
-    const result = await this.prisma.videoShot.updateMany({
-      where: { id: shotId, status: VideoShotStatus.STORED },
-      data: { holdReservationId: reservationId, holdExpiresAt },
-    });
-    return result.count > 0;
+    const result = await this.prisma.orm.public.VideoShot.where({
+      id: shotId,
+      status: VideoShotStatus.STORED,
+    }).updateAndCount({ holdReservationId: reservationId, holdExpiresAt });
+    return result > 0;
   }
 
   /**
@@ -393,24 +423,31 @@ export class VideoProjectRepository implements VideoProjectStore {
     chargedMicroUsd: number,
     vendorCostMicroUsd: number,
   ): Promise<boolean> {
-    return this.prisma.$transaction(async (tx) => {
-      const moved = await tx.videoShot.updateMany({
-        where: { id: shotId, projectId, status: VideoShotStatus.STORED },
-        data: {
-          status: VideoShotStatus.SETTLED,
-          chargedMicroUsd,
-          vendorCostMicroUsd,
-          holdReservationId: null,
-          holdExpiresAt: null,
-        },
+    return this.prisma.transaction(async (tx) => {
+      const moved = await tx.orm.public.VideoShot.where({
+        id: shotId,
+        projectId,
+        status: VideoShotStatus.STORED,
+      }).updateAndCount({
+        status: VideoShotStatus.SETTLED,
+        chargedMicroUsd,
+        vendorCostMicroUsd,
+        holdReservationId: null,
+        holdExpiresAt: null,
       });
-      if (moved.count === 0) {
+      if (moved === 0) {
         return false;
       }
-      await tx.videoProject.update({
-        where: { id: projectId },
-        data: { chargedMicroUsd: { increment: chargedMicroUsd } },
-      });
+      requireRow(
+        await tx.orm.public.VideoProject.where({ id: projectId }).updateFirst(
+          (project, { fns }) => ({
+            chargedMicroUsd: fns.raw`${project.chargedMicroUsd} + ${chargedMicroUsd}`.returns(
+              'pg/int4@1',
+            ),
+          }),
+        ),
+        'VideoProject',
+      );
       return true;
     });
   }
@@ -418,67 +455,93 @@ export class VideoProjectRepository implements VideoProjectStore {
   // -- The runner (every paid step holds and settles on its own; the project keeps the payer and the cost book) ---------------------------------
 
   async setOutput(id: string, owner: string, fileId: string, ms: number | null): Promise<boolean> {
-    const result = await this.prisma.videoProject.updateMany({
-      where: { id, leaseOwner: owner, status: VideoProjectStatus.RUNNING },
-      data: { outputFileId: fileId, outputMs: ms },
-    });
-    return result.count > 0;
+    const result = await this.prisma.orm.public.VideoProject.where({
+      id,
+      leaseOwner: owner,
+      status: VideoProjectStatus.RUNNING,
+    }).updateAndCount({ outputFileId: fileId, outputMs: ms });
+    return result > 0;
   }
 
   /** A draft nobody started and nobody paid for: closed so it is not listed forever. */
   async closeExpiredDraft(id: string, now: Date): Promise<boolean> {
-    const result = await this.prisma.videoProject.updateMany({
-      where: { id, status: VideoProjectStatus.DRAFT },
-      data: { status: VideoProjectStatus.STOPPED, completedAt: now, errorCode: 'EXPIRED' },
+    const result = await this.prisma.orm.public.VideoProject.where({
+      id,
+      status: VideoProjectStatus.DRAFT,
+    }).updateAndCount({
+      status: VideoProjectStatus.STOPPED,
+      completedAt: now,
+      errorCode: 'EXPIRED',
     });
-    return result.count > 0;
+    return result > 0;
   }
 
   async findExpiredDrafts(cutoff: Date, take: number): Promise<VideoProject[]> {
-    return this.prisma.videoProject.findMany({
-      where: { status: VideoProjectStatus.DRAFT, quoteExpiresAt: { lt: cutoff } },
-      orderBy: { quoteExpiresAt: 'asc' },
-      take,
-    });
+    return this.prisma.orm.public.VideoProject.where({ status: VideoProjectStatus.DRAFT })
+      .where((project) => project.quoteExpiresAt.lt(cutoff))
+      .orderBy((project) => project.quoteExpiresAt.asc())
+      .limit(take)
+      .all();
   }
 
   async countActiveForUser(userId: string): Promise<number> {
-    return this.prisma.videoProject.count({ where: this.activeOf(userId) });
+    return this.count(this.activeOf(this.prisma, userId));
   }
 
   /** Free monthly videos this user has used since a moment: delivered or still in the making. A failed or stopped one gives its place back. */
   async countFreeSince(userId: string, since: Date): Promise<number> {
-    return this.prisma.videoProject.count({ where: this.freeOf(userId, since) });
+    return this.count(this.freeOf(this.prisma, userId, since));
   }
 
-  private activeOf(userId: string): Prisma.VideoProjectWhereInput {
-    return { userId, status: { in: [...VIDEO_PROJECT_LEASABLE_STATUSES] } };
+  private activeOf(
+    session: VisibleSession,
+    userId: string,
+  ): VisibleSession['orm']['public']['VideoProject'] {
+    return session.orm.public.VideoProject.where({ userId }).where((project) =>
+      project.status.in([...VIDEO_PROJECT_LEASABLE_STATUSES]),
+    );
   }
 
-  private freeOf(userId: string, since: Date): Prisma.VideoProjectWhereInput {
-    return {
-      userId,
-      payer: 'PLAN_FREE_COUNT',
-      createdAt: { gte: since },
-      status: {
-        in: [VideoProjectStatus.QUEUED, VideoProjectStatus.RUNNING, VideoProjectStatus.COMPLETED],
-      },
-    };
+  private freeOf(
+    session: VisibleSession,
+    userId: string,
+    since: Date,
+  ): VisibleSession['orm']['public']['VideoProject'] {
+    return session.orm.public.VideoProject.where({ userId, payer: 'PLAN_FREE_COUNT' }).where(
+      (project) =>
+        and(
+          project.createdAt.gte(since),
+          project.status.in([
+            VideoProjectStatus.QUEUED,
+            VideoProjectStatus.RUNNING,
+            VideoProjectStatus.COMPLETED,
+          ]),
+        ),
+    );
+  }
+
+  private async count(projects: VisibleSession['orm']['public']['VideoProject']): Promise<number> {
+    return (await projects.aggregate((agg) => ({ total: agg.count() }))).total;
+  }
+
+  /** The sort position of the row a page starts after; null when it no longer exists. */
+  private async cursorOf(id: string): Promise<{ createdAt: Date; id: string } | null> {
+    return this.prisma.orm.public.VideoProject.where({ id }).select('createdAt', 'id').first();
   }
 
   async countQueued(): Promise<number> {
-    return this.prisma.videoProject.count({ where: { status: VideoProjectStatus.QUEUED } });
+    return this.prisma.orm.public.VideoProject.where({ status: VideoProjectStatus.QUEUED })
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 
   /** 1 is next: the projects confirmed before this one that are still waiting for a worker. */
   async queuePositionOf(id: string, confirmedAt: Date): Promise<number> {
-    const ahead = await this.prisma.videoProject.count({
-      where: {
-        status: VideoProjectStatus.QUEUED,
-        id: { not: id },
-        confirmedAt: { lt: confirmedAt },
-      },
-    });
+    const ahead = (
+      await this.prisma.orm.public.VideoProject.where({ status: VideoProjectStatus.QUEUED })
+        .where((project) => and(project.id.neq(id), project.confirmedAt.lt(confirmedAt)))
+        .aggregate((agg) => ({ total: agg.count() }))
+    ).total;
     return ahead + 1;
   }
 
@@ -488,42 +551,44 @@ export class VideoProjectRepository implements VideoProjectStore {
    */
   async platformSpendMicroSince(since: Date): Promise<number> {
     const [booked, free] = await Promise.all([
-      this.prisma.videoProject.aggregate({
-        _sum: { platformCostMicroUsd: true },
-        where: { createdAt: { gte: since } },
-      }),
-      this.prisma.videoProject.aggregate({
-        _sum: { vendorCostMicroUsd: true },
-        where: { createdAt: { gte: since }, payer: 'PLAN_FREE_COUNT' },
-      }),
+      this.prisma.orm.public.VideoProject.where((project) =>
+        project.createdAt.gte(since),
+      ).aggregate((agg) => ({ sumPlatformCostMicroUsd: agg.sum('platformCostMicroUsd') })),
+      this.prisma.orm.public.VideoProject.where({ payer: 'PLAN_FREE_COUNT' })
+        .where((project) => project.createdAt.gte(since))
+        .aggregate((agg) => ({ sumVendorCostMicroUsd: agg.sum('vendorCostMicroUsd') })),
     ]);
-    return (booked._sum.platformCostMicroUsd ?? 0) + (free._sum.vendorCostMicroUsd ?? 0);
+    return (booked.sumPlatformCostMicroUsd ?? 0) + (free.sumVendorCostMicroUsd ?? 0);
   }
 
   /** Filmed shots that were sent to one vendor since a moment: the vendor's own daily limit. */
   async countVendorShotsSince(provider: string, since: Date): Promise<number> {
-    return this.prisma.videoShot.count({
-      where: {
-        provider,
-        kind: VideoShotKind.FILMED,
-        vendorCalledAt: { gte: since },
-      },
-    });
+    return this.prisma.orm.public.VideoShot.where({ provider, kind: VideoShotKind.FILMED })
+      .where((shot) => shot.vendorCalledAt.gte(since))
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 
   async addVendorCost(id: string, microUsd: number): Promise<void> {
-    await this.prisma.videoProject.update({
-      where: { id },
-      data: { vendorCostMicroUsd: { increment: microUsd } },
-    });
+    requireRow(
+      await this.prisma.orm.public.VideoProject.where({ id }).updateFirst((project, { fns }) => ({
+        vendorCostMicroUsd: fns.raw`${project.vendorCostMicroUsd} + ${microUsd}`.returns(
+          'pg/int4@1',
+        ),
+      })),
+      'VideoProject',
+    );
   }
 
   /** The end of the money: what was kept and what came back, from auth's own answer. */
   async recordMoney(id: string, chargedMicroUsd: number, refundedMicroUsd: number): Promise<void> {
-    await this.prisma.videoProject.update({
-      where: { id },
-      data: { chargedMicroUsd, refundedMicroUsd },
-    });
+    requireRow(
+      await this.prisma.orm.public.VideoProject.where({ id }).updateFirst({
+        chargedMicroUsd,
+        refundedMicroUsd,
+      }),
+      'VideoProject',
+    );
   }
 
   async linkAssistantMessage(
@@ -531,11 +596,12 @@ export class VideoProjectRepository implements VideoProjectStore {
     userId: string,
     assistantMessageId: string,
   ): Promise<boolean> {
-    const result = await this.prisma.videoProject.updateMany({
-      where: { id, userId, assistantMessageId: null },
-      data: { assistantMessageId },
-    });
-    return result.count > 0;
+    const result = await this.prisma.orm.public.VideoProject.where({
+      id,
+      userId,
+      assistantMessageId: null,
+    }).updateAndCount({ assistantMessageId });
+    return result > 0;
   }
 
   /** PENDING to HELD: this worker took the shot. The money is the project's, so there is no hold to take. */
@@ -548,21 +614,21 @@ export class VideoProjectRepository implements VideoProjectStore {
     shotId: string,
     rung: { rung: number; provider: string; model: string; priceKey: string; height: number },
   ): Promise<boolean> {
-    const result = await this.prisma.videoShot.updateMany({
-      where: { id: shotId, status: VideoShotStatus.FAILED },
-      data: {
-        status: VideoShotStatus.PENDING,
-        rung: rung.rung,
-        provider: rung.provider,
-        model: rung.model,
-        priceKey: rung.priceKey,
-        height: rung.height,
-        errorCode: null,
-        providerOperationId: null,
-        vendorCalledAt: null,
-      },
+    const result = await this.prisma.orm.public.VideoShot.where({
+      id: shotId,
+      status: VideoShotStatus.FAILED,
+    }).updateAndCount({
+      status: VideoShotStatus.PENDING,
+      rung: rung.rung,
+      provider: rung.provider,
+      model: rung.model,
+      priceKey: rung.priceKey,
+      height: rung.height,
+      errorCode: null,
+      providerOperationId: null,
+      vendorCalledAt: null,
     });
-    return result.count > 0;
+    return result > 0;
   }
 
   /** The drawn scene that takes the place of a filmed shot that could not be made. */
@@ -571,10 +637,7 @@ export class VideoProjectRepository implements VideoProjectStore {
     userId: string,
     from: { sceneId: string; position: number; seconds: number; height: number | null },
   ): Promise<VideoShot> {
-    return this.prisma.videoShot.upsert({
-      where: {
-        projectId_sceneId_kind: { projectId, sceneId: from.sceneId, kind: VideoShotKind.DRAWN },
-      },
+    return this.prisma.orm.public.VideoShot.upsert({
       create: {
         projectId,
         userId,
@@ -585,6 +648,7 @@ export class VideoProjectRepository implements VideoProjectStore {
         height: from.height,
       },
       update: {},
+      conflictOn: ['projectId', 'sceneId', 'kind'],
     });
   }
 
@@ -592,24 +656,24 @@ export class VideoProjectRepository implements VideoProjectStore {
     now: Date,
     take: number,
   ): Promise<{ id: string; userId: string; outputFileId: string | null }[]> {
-    return this.prisma.videoShot.findMany({
-      where: {
-        keepUntil: { lte: now },
-        outputFileId: { not: null },
-        status: { in: [...VIDEO_SHOT_KEPT_STATUSES] },
-      },
-      select: { id: true, userId: true, outputFileId: true },
-      orderBy: { keepUntil: 'asc' },
-      take,
-    });
+    return this.prisma.orm.public.VideoShot.where((shot) =>
+      and(
+        shot.keepUntil.lte(now),
+        shot.outputFileId.isNotNull(),
+        shot.status.in([...VIDEO_SHOT_KEPT_STATUSES]),
+      ),
+    )
+      .select('id', 'userId', 'outputFileId')
+      .orderBy((shot) => shot.keepUntil.asc())
+      .limit(take)
+      .all();
   }
 
   async forgetPurgedShots(shotIds: readonly string[]): Promise<number> {
-    const result = await this.prisma.videoShot.updateMany({
-      where: { id: { in: [...shotIds] } },
-      data: { outputFileId: null, keepUntil: null },
-    });
-    return result.count;
+    const result = await this.prisma.orm.public.VideoShot.where((shot) =>
+      shot.id.in([...shotIds]),
+    ).updateAndCount({ outputFileId: null, keepUntil: null });
+    return result;
   }
 
   async exportPageForUser(
@@ -618,13 +682,16 @@ export class VideoProjectRepository implements VideoProjectStore {
     now: Date,
     afterId?: string,
   ): Promise<{ data: VideoProjectExport; nextAfterId: string | null }> {
-    const rows = await this.prisma.videoProject.findMany({
-      where: { userId },
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      take,
-      ...(afterId === undefined ? {} : { cursor: { id: afterId }, skip: 1 }),
-      include: SHOTS_IN_ORDER,
-    });
+    const cursor = afterId === undefined ? undefined : await this.cursorOf(afterId);
+    const rows =
+      cursor === null
+        ? []
+        : await this.projects
+            .where({ userId })
+            .orderBy([(project) => project.createdAt.asc(), (project) => project.id.asc()])
+            .with((query) => cursor !== undefined && query.cursor(cursor))
+            .limit(take)
+            .all();
     const last = rows.at(-1);
     return {
       data: buildVideoProjectExport(rows, now),
@@ -637,14 +704,12 @@ export class VideoProjectRepository implements VideoProjectStore {
     return purgeInBatches(
       async (take) =>
         (
-          await this.prisma.videoProject.findMany({
-            where: { userId },
-            select: { id: true },
-            take,
-          })
+          await this.prisma.orm.public.VideoProject.where({ userId }).select('id').limit(take).all()
         ).map((row) => row.id),
       async (ids) =>
-        (await this.prisma.videoProject.deleteMany({ where: { userId, id: { in: ids } } })).count,
+        this.prisma.orm.public.VideoProject.where({ userId })
+          .where((project) => project.id.in(ids))
+          .deleteAndCount(),
       ACCOUNT_DELETION_BATCH_SIZE,
       ACCOUNT_DELETION_MAX_BATCHES,
     );
@@ -655,10 +720,17 @@ export class VideoProjectRepository implements VideoProjectStore {
     to: VideoShotStatus,
     change: ShotChange,
   ): Promise<boolean> {
-    const result = await this.prisma.videoShot.updateMany({
-      where: { id: shotId, status: { in: shotStatusesThatMoveTo(to) } },
-      data: { ...change, status: to },
-    });
-    return result.count > 0;
+    const result = await this.movableShot(shotId, to).updateAndCount({ ...change, status: to });
+    return result > 0;
+  }
+
+  /** The shot, only while it is in a state that may move to `to`. */
+  private movableShot(
+    shotId: string,
+    to: VideoShotStatus,
+  ): ReturnType<PrismaService['orm']['public']['VideoShot']['where']> {
+    return this.prisma.orm.public.VideoShot.where({ id: shotId }).where((shot) =>
+      shot.status.in(shotStatusesThatMoveTo(to)),
+    );
   }
 }

@@ -60,7 +60,7 @@ export class HighlightPublicationControlService {
     }
     return this.apply(userId, row, {
       ...highlightEndedPatch(HighlightPublicationStatus.CANCELLED, null, new Date()),
-      generation: { increment: 1 },
+      generation: row.generation + 1,
     });
   }
 
@@ -87,7 +87,7 @@ export class HighlightPublicationControlService {
     const { policy } = await this.gate.requirePublishing();
     const account = await this.admission.requireAccount(userId, row.accountId);
     const text = await this.retryText(userId, row);
-    const patch = highlightRetryPatch(text, highlightActiveKey(row.renditionId, account.id));
+    const patch = highlightRetryPatch(row, text, highlightActiveKey(row.renditionId, account.id));
     if (!(await this.schedule.requeue(row, patch, policy))) {
       throw new HighlightError(HighlightErrorCode.HIGHLIGHT_YOUTUBE_DUPLICATE_PUBLICATION);
     }

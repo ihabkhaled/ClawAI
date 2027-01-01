@@ -82,17 +82,17 @@ exactly), migration `20260925230000_add_tts_voice_role`.
 
 ### 1. routing-service — the role
 
-1. Add the value to `enum AssistantModelRole` in `prisma/schema.prisma`, with a
-   `///` comment saying what it does.
-2. Migration: `prisma/migrations/<ts>_add_<role>_role/migration.sql` with
-   `ALTER TYPE "AssistantModelRole" ADD VALUE IF NOT EXISTS '<ROLE>';`.
+1. Add the value to `native_enum AssistantModelRole` in `prisma/contract.prisma`, with a
+   `//` comment saying what it does.
+2. Migration: `npm run migrate:dev -- --name add_<role>_role`; check that it adds the value to
+   `AssistantModelRole`.
    Without it every replica's boot seed fails on an unknown enum label.
 3. Seed rows in `src/modules/assistant-models/constants/assistant-model-seed.constants.ts`.
    `seedOnce` fills **each role only while it has no rows**, so a new role
    seeds on existing installs and never overrides an admin's choice. Name only
    aliases the catalog really holds; order first the provider a typical install
    has configured.
-4. `npx prisma generate`, then a spec in `__tests__/assistant-model-seed.constants.spec.ts`
+4. `npm run prisma:generate`, then a spec in `__tests__/assistant-model-seed.constants.spec.ts`
    asserting the seeded list and that the migration file exists.
 
 Nothing else in routing changes: `GET/PUT /routing/assistant-models/:role`

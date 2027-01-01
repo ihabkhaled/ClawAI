@@ -21,7 +21,8 @@ type Args = {
 type Relations = Record<string, (row: FakeRow) => unknown>;
 
 class UniqueViolation extends Error {
-  readonly code = 'P2002';
+  readonly sqlState = '23505';
+  readonly constraint = 'fake_unique';
 }
 
 function plain(value: unknown): value is FakeRow {

@@ -1,4 +1,4 @@
-import type { Prisma, ResearchJobStatus } from '../../../generated/prisma';
+import type { ResearchJob, ResearchJobStatus } from '../../../generated/prisma';
 import type { adminJobSelect } from '../utilities/deep-dashboard-query.utility';
 import type { DeepResearchAvailability } from '../enums/deep-research-availability.enum';
 import type { DeepVendorSpendSource } from '../enums/deep-vendor-spend-source.enum';
@@ -163,7 +163,7 @@ export type DeepDashboardSwitchesInput = {
 };
 
 export type DeepAdminJobsPageRows = {
-  rows: Prisma.ResearchJobGetPayload<{ select: typeof adminJobSelect }>[];
+  rows: Pick<ResearchJob, (typeof adminJobSelect)[number]>[];
   total: number;
 };
 

@@ -1,3 +1,4 @@
+import { InMemorySettingsDatabase } from '@claw/shared-settings-nest/testing';
 import {
   type DynamicModule,
   Global,
@@ -27,7 +28,6 @@ import { FILE_GENERATION_SETTINGS } from '../../file-generation/constants/file-g
 import { MetricsModule } from '../../metrics/metrics.module';
 import { fileGenerationHostRegistry } from '../settings/file-generation-host.settings';
 import { FileGenerationTunableSettingsModule } from '../tunable-settings.module';
-import { InMemoryPrisma } from './support/in-memory-prisma.helper';
 
 const BASE = 'file-generations/admin/tunable-settings';
 const KEY = 'filegen.maxConcurrentJobs';
@@ -35,13 +35,13 @@ const KEY = 'filegen.maxConcurrentJobs';
 type Booted = {
   app: INestApplication;
   url: string;
-  prisma: InMemoryPrisma;
+  prisma: InMemorySettingsDatabase;
   publish: ReturnType<typeof vi.fn>;
 };
 
 /** `permissions`: what auth-service says the caller holds; then only the permissions decide. */
 async function boot(permissions?: readonly Permission[]): Promise<Booted> {
-  const prisma = new InMemoryPrisma();
+  const prisma = new InMemorySettingsDatabase();
   const publish = vi.fn();
   const getEntitlements = async (): Promise<object> => ({ isAdmin: false, permissions });
 
@@ -102,7 +102,7 @@ async function call(
   return { status: response.status, body: (await response.json()) as Record<string, unknown> };
 }
 
-describe('FileGenerationTunableSettingsModule (a real Nest app over an in-memory Prisma)', () => {
+describe('FileGenerationTunableSettingsModule (a real Nest app over an in-memory database)', () => {
   let booted: Booted;
 
   beforeEach(async () => {

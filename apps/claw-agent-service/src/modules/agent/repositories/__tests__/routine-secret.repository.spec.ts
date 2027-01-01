@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { RoutineSecretRepository } from '../routine-secret.repository';
-import type { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const sealed = {
   routineId: 'routine-1',
@@ -30,7 +30,7 @@ function build() {
     $transaction: vi.fn().mockImplementation((work: (t: typeof tx) => unknown) => work(tx)),
   };
   return {
-    repo: new RoutineSecretRepository(prisma as unknown as PrismaService),
+    repo: new RoutineSecretRepository(prismaDouble(prisma)),
     tx,
     routineSecret,
     prisma,
@@ -91,9 +91,9 @@ describe('RoutineSecretRepository', () => {
   });
 
   it('maps a unique violation and a serialization failure to exists, and rethrows anything else', async () => {
-    for (const code of ['P2002', 'P2034']) {
+    for (const sqlState of ['23505', '40001']) {
       const { repo, prisma } = build();
-      prisma.$transaction.mockRejectedValueOnce(Object.assign(new Error('x'), { code }));
+      prisma.$transaction.mockRejectedValueOnce(Object.assign(new Error('x'), { sqlState }));
       expect(await repo.createWithinLimit(sealed, 20)).toEqual({ status: 'exists' });
     }
     const { repo, prisma } = build();

@@ -1,5 +1,6 @@
 import { GenerationJobsRepository } from '../generation-jobs.repository';
 import { repositoryDeps } from './support/repository-deps.helper';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 type Reply = {
   role: string;
@@ -20,7 +21,8 @@ function build(options: {
   } | null;
   replies?: Reply[];
 }) {
-  const update = vi.fn().mockResolvedValue(undefined);
+  const update = vi.fn().mockResolvedValue({ id: 'job-new' });
+  const updateMany = vi.fn().mockResolvedValue({ count: 2 });
   const createMany = vi.fn().mockResolvedValue({ count: 3 });
   const findUnique = vi
     .fn()
@@ -39,12 +41,14 @@ function build(options: {
     threadModelCommunication: {
       findMany: vi.fn().mockResolvedValue(options.replies ?? []),
       createMany,
+      updateMany,
     },
   };
   const prisma = { $transaction: (fn: (client: unknown) => unknown) => fn(tx) };
   return {
-    repository: new GenerationJobsRepository(prisma as never, ...repositoryDeps()),
+    repository: new GenerationJobsRepository(prismaDouble(prisma), ...repositoryDeps()),
     update,
+    updateMany,
     createMany,
   };
 }
@@ -61,7 +65,7 @@ const reply = (role: string): Reply => ({
 
 describe('GenerationJobsRepository.inheritCheckpoints (ADR-181)', () => {
   it('copies the evidence and every reply except the changed roles and their consensus votes', async () => {
-    const { repository, update, createMany } = build({
+    const { repository, update, updateMany, createMany } = build({
       replies: [
         reply('author-1'),
         reply('author-2'),
@@ -85,6 +89,11 @@ describe('GenerationJobsRepository.inheritCheckpoints (ADR-181)', () => {
     expect(rows.every(({ jobId }) => jobId === 'job-new')).toBe(true);
     expect(createMany.mock.calls[0]?.[0]).toMatchObject({ skipDuplicates: true });
     expect(copied).toBe(3);
+    // A reply without usage is stored as a JSON null, not SQL NULL.
+    expect(updateMany).toHaveBeenCalledWith({
+      where: { jobId: 'job-new', usage: null },
+      data: { usage: expect.anything() },
+    });
   });
 
   it('copies nothing at all when the owner asked for more research (ADR-193)', async () => {
@@ -131,9 +140,9 @@ describe('last successful role model', () => {
   it('reads the newest saved response for the exact author and its vote roles', async () => {
     const findFirst = vi.fn().mockResolvedValue({ providerKey: 'GROK', modelKey: 'grok' });
     const repository = new GenerationJobsRepository(
-      {
+      prismaDouble({
         threadModelCommunication: { findFirst },
-      } as never,
+      }),
       ...repositoryDeps(),
     );
 
@@ -161,9 +170,9 @@ describe('GenerationJobsRepository.saveMergedEvidence (ADR-193)', () => {
   it('replaces the bundle and its hash, fenced on the running attempt', async () => {
     const updateMany = vi.fn().mockResolvedValue({ count: 1 });
     const repository = new GenerationJobsRepository(
-      {
+      prismaDouble({
         threadGenerationJob: { updateMany },
-      } as never,
+      }),
       ...repositoryDeps(),
     );
 
@@ -177,9 +186,9 @@ describe('GenerationJobsRepository.saveMergedEvidence (ADR-193)', () => {
   it('reports a lost lease when no row matched', async () => {
     const updateMany = vi.fn().mockResolvedValue({ count: 0 });
     const repository = new GenerationJobsRepository(
-      {
+      prismaDouble({
         threadGenerationJob: { updateMany },
-      } as never,
+      }),
       ...repositoryDeps(),
     );
 

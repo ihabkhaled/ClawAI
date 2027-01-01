@@ -1,8 +1,9 @@
 import type { PaygSurface } from '@claw/shared-types';
 import type { z } from 'zod';
 
-import type { HighlightStage, Prisma } from '../../../../generated/prisma';
-import type { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import type { HighlightStage } from '../../../../generated/prisma';
+import type { PrismaSession } from '../../../../generated/prisma/client';
+import type { InputJsonValue } from '../../contracts/types/highlight-json.types';
 import type { HighlightSpendTicket } from '../../contracts/types/highlight-charge.types';
 import type {
   HighlightModelImage,
@@ -109,7 +110,7 @@ export type HighlightRecordedCallInput = {
   stage: HighlightStage;
   provider: string;
   model: string;
-  reply: Prisma.InputJsonValue;
+  reply: InputJsonValue;
   inputTokens: number | null;
   outputTokens: number | null;
   chargedMicroUsd: bigint;
@@ -198,7 +199,7 @@ export type HighlightBudgetSettlement = {
   unusableReply?: boolean;
 };
 
-export type HighlightBudgetClient = Pick<PrismaService, 'highlightProviderCost'>;
+export type HighlightBudgetClient = PrismaSession;
 
 export type HighlightPlatformSpend = {
   knownMicroUsd: bigint;

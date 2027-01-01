@@ -44,12 +44,15 @@ describe('the youtube.download policy switch', () => {
   // An older image refuses a stored version with an unknown key, so a migration must never insert one.
   it('is written by no migration', () => {
     // eslint-disable-next-line security/detect-non-literal-fs-filename -- this service's own migrations folder
-    const folders = readdirSync(MIGRATIONS, { withFileTypes: true });
-    const offenders = folders
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => join(MIGRATIONS, entry.name, 'migration.sql'))
-      // eslint-disable-next-line security/detect-non-literal-fs-filename -- this service's own migration files
-      .filter((file) => readFileSync(file, 'utf8').includes(KEY));
+    const folders = readdirSync(join(MIGRATIONS, 'app'), { withFileTypes: true });
+    const files = folders
+      .filter((entry) => entry.isDirectory() && entry.name !== 'refs')
+      .flatMap((entry) =>
+        ['migration.ts', 'ops.json'].map((name) => join(MIGRATIONS, 'app', entry.name, name)),
+      );
+    expect(files.length).toBeGreaterThan(0);
+    // eslint-disable-next-line security/detect-non-literal-fs-filename -- this service's own migration files
+    const offenders = files.filter((file) => readFileSync(file, 'utf8').includes(KEY));
     expect(offenders).toEqual([]);
   });
 });

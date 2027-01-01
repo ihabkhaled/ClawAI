@@ -51,36 +51,28 @@ const ALLOWANCES = [
 // combined WHERE would skip a plan where an operator had edited just one of the
 // four, leaving the other three stranded at values that no longer agree —
 // which is precisely the incoherent state this seeder exists to end.
-async function applyColumn(prisma, slug, column, fromValue, toValue) {
-  const result = await prisma.plan.updateMany({
-    where: { slug, [column]: fromValue },
-    data: { [column]: toValue },
-  });
-  return result.count;
+async function applyColumn(db, slug, column, fromValue, toValue) {
+  return db.orm.public.Plan.where({ slug })
+    .where((plan) => (fromValue === null ? plan[column].isNull() : plan[column].eq(fromValue)))
+    .updateAndCount({ [column]: toValue });
 }
 
-async function applyPlan(prisma, entry) {
+async function applyPlan(db, entry) {
   const [fromDaily, fromWeekly, fromMonthly, fromCeiling] = entry.from;
   const [toDaily, toWeekly, toMonthly] = entry.to;
 
   const counts = {
-    dailyTokenQuota: await applyColumn(prisma, entry.slug, 'dailyTokenQuota', fromDaily, toDaily),
-    weeklyTokenQuota: await applyColumn(
-      prisma,
-      entry.slug,
-      'weeklyTokenQuota',
-      fromWeekly,
-      toWeekly,
-    ),
+    dailyTokenQuota: await applyColumn(db, entry.slug, 'dailyTokenQuota', fromDaily, toDaily),
+    weeklyTokenQuota: await applyColumn(db, entry.slug, 'weeklyTokenQuota', fromWeekly, toWeekly),
     monthlyTokenQuota: await applyColumn(
-      prisma,
+      db,
       entry.slug,
       'monthlyTokenQuota',
       fromMonthly,
       toMonthly,
     ),
     monthlyProviderCostCeilingMicroUsd: await applyColumn(
-      prisma,
+      db,
       entry.slug,
       'monthlyProviderCostCeilingMicroUsd',
       BigInt(fromCeiling),
@@ -96,10 +88,10 @@ async function applyPlan(prisma, entry) {
   return { slug: entry.slug, counts, updated };
 }
 
-async function run(prisma) {
+async function run(db) {
   const results = [];
   for (const entry of ALLOWANCES) {
-    results.push(await applyPlan(prisma, entry));
+    results.push(await applyPlan(db, entry));
   }
   const changed = results.filter((result) => result.updated > 0).map((result) => result.slug);
   const untouched = results.filter((result) => result.updated === 0).map((result) => result.slug);

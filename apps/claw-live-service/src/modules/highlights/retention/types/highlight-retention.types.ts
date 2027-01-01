@@ -1,4 +1,9 @@
-import type { HighlightAssetKind, HighlightJobStatus } from '../../../../generated/prisma';
+import type {
+  HighlightAssetKind,
+  HighlightJob,
+  HighlightJobStatus,
+} from '../../../../generated/prisma';
+import type { HighlightJobCondition } from '../../contracts/types/highlight-result-retention.types';
 
 export type HighlightPurgeCandidate = {
   id: string;
@@ -46,3 +51,7 @@ export type HighlightSweepStep = {
   name: string;
   run: () => Promise<number>;
 };
+
+/** What the job must still be for a purge to take it. */
+export type HighlightPurgeFence =
+  Partial<Pick<HighlightJob, 'userId' | 'status' | 'generation'>> | HighlightJobCondition;

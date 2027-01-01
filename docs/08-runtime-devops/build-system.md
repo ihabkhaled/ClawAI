@@ -55,16 +55,19 @@ Two TypeScript versions coexist on purpose:
 
 ---
 
-## 3. After the compiler: aliases and the Prisma client (why a second step)
+## 3. After the compiler: aliases (why a second step)
 
 The compiler emits `.ts` → `.js` but does **not** rewrite path aliases. After it
 runs, `dist/` still contains imports of `@app/...` / `@common/...` / `@modules/...`.
 `tools/typescript/build.mjs` runs the native compiler and then, in the same process,
-`finish-build.mjs`: it copies the generated Prisma client into `dist/`, rewrites the
+`finish-build.mjs`: it rewrites the
 `paths` aliases of `tsconfig.build.json` to relative paths and adds the `.js`
 extensions ESM needs, so `node dist/main.js` resolves with no runtime path-mapping
 loader. Its output is byte-identical to `tsc-alias -f`, which remains the fallback for a
-tsconfig shape the in-process step does not support.
+tsconfig shape the in-process step does not support. The Prisma 8 client is TypeScript plus
+`contract.json`, so the compiler emits it and nothing is copied.
+
+Images copy `prisma/`, never `deprecated-prisma7-migrations/`: that folder is reference only ([ADR-360](../13-adr/adr-360-every-service-runs-on-prisma-8.md)).
 
 ---
 
@@ -83,8 +86,7 @@ Backend services (`apps/claw-auth-service/package.json` is representative):
 `tools/dev/serve-dev.mjs` builds and then serves in the process nodemon forked, so exactly
 one server process exists
 ([why](hot-reload-matrix.md#why-an-old-node-kept-answering-after-an-edit-eaddrinuse-fixed-2026-11-30)).
-The 1500ms nodemon delay debounces bursts of saves. (Services without Prisma have
-no generated client to copy; the build step skips it.)
+The 1500ms nodemon delay debounces bursts of saves.
 
 Polling (`--legacy-watch`) is required: on Docker Desktop for Windows, file events
 from a bind-mounted host folder never reach the container (checked with
@@ -166,7 +168,7 @@ All images use **`node:<.nvmrc>-bookworm-slim`** (Debian/glibc), **never Alpine*
 the native compiler and llama.cpp release binaries are glibc-linked and will not
 run on musl. Dev `Dockerfile.dev` installs deps at the **workspace root**
 (`npm install --ignore-scripts`), builds each shared package the service uses
-with `RUN cd packages/<pkg> && npm run build`, runs `prisma generate`, then the
+with `RUN cd packages/<pkg> && npm run build`, runs `npm run prisma:generate`, then the
 entrypoint runs migrations and `npm run dev`. Prod backend Dockerfiles are
 multi-stage (base → manifests → deps and prod-deps → builder → runner): both
 installs are `npm ci` from `package-lock.json`, the builder runs `npm run build`,
@@ -182,8 +184,8 @@ stores and no running stack ([rule 44](../../rules/44-live-verification-before-d
 A **setup** job installs once (`npm ci --ignore-scripts`, cached), verifies the
 compiler (`node tools/typescript/run-ts7.mjs --version`), builds the shared
 packages in dependency order (`node tools/affected/index.mjs shared-build` — the
-order is derived from each `package.json`, never hard-coded), generates every
-Prisma client, and uploads `packages/*/dist` + `apps/*/src/generated` as an
+order is derived from each `package.json`, never hard-coded), emits every
+Prisma contract and client (`npm run prisma:generate`), and uploads `packages/*/dist` + `apps/*/src/generated` as an
 artifact. The lint, typecheck, test and build jobs
 run over the **affected** matrix only and restore that artifact through
 `.github/actions/prepare`. Job by job:

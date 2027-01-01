@@ -43,10 +43,10 @@ This document defines the test data fixtures, seed scripts, and data strategies 
 ### Seed Script
 
 ```bash
-cd apps/claw-auth-service && npx prisma db seed
+cd apps/claw-auth-service && npm run seed
 ```
 
-**Location:** `apps/claw-auth-service/prisma/seed.cjs` (with `prisma/seeders/`); `npx prisma db seed` runs it through `prisma.config.ts`, and so does `npm run seed`.
+**Location:** `apps/claw-auth-service/prisma/seed.cjs` (with `prisma/seeders/`); `npm run seed` runs it.
 
 **Behavior:**
 
@@ -95,10 +95,10 @@ Each message fixture includes:
 ### Seed Script
 
 ```bash
-cd apps/claw-chat-service && npx prisma db seed
+cd apps/claw-chat-service && npm run seed
 ```
 
-**Status:** not built. `apps/claw-chat-service` has no seed script today; the fixtures above are the target set, and `npx prisma db seed` there reports that no seed command is configured.
+**Status:** not built. `apps/claw-chat-service` has no seed script today; the fixtures above are the target set, and `npm run seed` there reports a missing script.
 
 ---
 
@@ -138,10 +138,10 @@ Each model fixture includes capability flags: `supportsStreaming`, `supportsTool
 ### Seed Script
 
 ```bash
-cd apps/claw-connector-service && npx prisma db seed
+cd apps/claw-connector-service && npm run seed
 ```
 
-**Status:** not built. `apps/claw-connector-service` has no seed script today; the fixtures above are the target set, and `npx prisma db seed` there reports that no seed command is configured.
+**Status:** not built. `apps/claw-connector-service` has no seed script today; the fixtures above are the target set, and `npm run seed` there reports a missing script.
 
 **Important:** Connector configs contain encrypted API keys. The seed uses the `ENCRYPTION_KEY` from `.env` to encrypt placeholder keys. These are not real API keys -- they are test values that will fail if used against real providers.
 
@@ -177,10 +177,10 @@ Each decision includes: `selectedProvider`, `selectedModel`, `confidence`, `reas
 ### Seed Script
 
 ```bash
-cd apps/claw-routing-service && npx prisma db seed
+cd apps/claw-routing-service && npm run seed
 ```
 
-**Location:** `apps/claw-routing-service/prisma/seed.cjs` (run by `npx prisma db seed` through `prisma.config.ts`, or `npm run seed`).
+**Location:** `apps/claw-routing-service/prisma/seed.cjs` (run by `npm run seed`).
 
 ---
 
@@ -223,10 +223,10 @@ This seed is idempotent and populates the full catalog as defined in CLAUDE.md (
 ### Seed Script
 
 ```bash
-cd apps/claw-ollama-service && npx prisma db seed
+cd apps/claw-ollama-service && npm run seed
 ```
 
-**Status:** not built. `apps/claw-ollama-service` has no seed script today; the fixtures above are the target set, and `npx prisma db seed` there reports that no seed command is configured.
+**Status:** not built. `apps/claw-ollama-service` has no seed script today; the fixtures above are the target set, and `npm run seed` there reports a missing script.
 
 ---
 
@@ -264,10 +264,10 @@ Target location: a `test/fixtures/` folder in `apps/claw-file-service` (not crea
 ### Seed Script
 
 ```bash
-cd apps/claw-file-service && npx prisma db seed
+cd apps/claw-file-service && npm run seed
 ```
 
-**Status:** not built. `apps/claw-file-service` has no seed script today; the fixtures above are the target set, and `npx prisma db seed` there reports that no seed command is configured.
+**Status:** not built. `apps/claw-file-service` has no seed script today; the fixtures above are the target set, and `npm run seed` there reports a missing script.
 
 **Note:** The seed creates database records and dummy chunk content. It does not create actual files on disk. For integration tests that need real files, use the test fixtures directory.
 
@@ -309,10 +309,10 @@ Each pack contains items of mixed types:
 ### Seed Script
 
 ```bash
-cd apps/claw-memory-service && npx prisma db seed
+cd apps/claw-memory-service && npm run seed
 ```
 
-**Status:** not built. `apps/claw-memory-service` has no seed script today; the fixtures above are the target set, and `npx prisma db seed` there reports that no seed command is configured.
+**Status:** not built. `apps/claw-memory-service` has no seed script today; the fixtures above are the target set, and `npm run seed` there reports a missing script.
 
 ---
 
@@ -350,10 +350,10 @@ Seed 20 usage entries:
 ### Seed Script
 
 ```bash
-cd apps/claw-audit-service && npx prisma db seed
+cd apps/claw-audit-service && npm run seed
 ```
 
-**Status:** not built. audit-service uses Mongoose, not Prisma, so `npx prisma db seed` does not apply; there is no seed script.
+**Status:** not built. audit-service uses Mongoose, not Prisma, so no Prisma seed applies; there is no seed script.
 
 ---
 
@@ -390,8 +390,8 @@ All log entries include `requestId`, `traceId`, and `timestamp` fields.
 ### Seed Scripts
 
 ```bash
-cd apps/claw-client-logs-service && npx prisma db seed
-cd apps/claw-server-logs-service && npx prisma db seed
+cd apps/claw-client-logs-service && npm run seed
+cd apps/claw-server-logs-service && npm run seed
 ```
 
 ---
@@ -511,10 +511,11 @@ npm run seed:catalog --workspace=claw-ollama-service   # also runs at boot
 To start from a clean state:
 
 ```bash
-# Reset all databases (WARNING: destroys all data)
-cd apps/claw-auth-service && npx prisma migrate reset --force && cd ../..
-cd apps/claw-chat-service && npx prisma migrate reset --force && cd ../..
-# ... repeat for all Prisma services
+# Reset all databases (WARNING: destroys all data): remove the database volumes, then start again.
+# Containers migrate on start.
+./scripts/claw.sh down
+docker volume ls -q --filter name=claw_pg | xargs -r docker volume rm
+./scripts/claw.sh up -d
 
 # Then run the full seed command above
 ```

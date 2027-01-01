@@ -1,3 +1,4 @@
+import { type JsonValue } from '@prisma/orm-postgres/contract-types';
 import { HttpStatus, Injectable, Logger, NotFoundException } from '@nestjs/common';
 
 import { BusinessException } from '../../../common/errors/business.exception';
@@ -6,7 +7,6 @@ import { ORGANIZATION_NOT_FOUND_MESSAGE } from '../constants/organization-access
 import { OrganizationRepository } from '../repositories/organization.repository';
 import { OrganizationAccessService } from './organization-access.service';
 import { parseSamlResponse, verifySamlSignature } from '../utilities/saml-verifier.utility';
-import { Prisma } from '../../../generated/prisma';
 import type { SamlCallbackDto, SetOrgSsoMetadataDto } from '../dto/saml.dto';
 import type { OrgSsoMetadata, SamlVerificationResult } from '../types/saml.types';
 
@@ -31,7 +31,7 @@ export class SamlService {
     await this.access.requireAdministrator(org.id, userId);
     await this.orgRepo.updateMetadata(org.id, {
       ssoEnabled: true,
-      ssoMetadataJson: dto as Prisma.InputJsonValue,
+      ssoMetadataJson: dto as JsonValue,
     });
     this.logger.log(`setMetadata: org ${slug} sso enabled`);
   }
@@ -42,7 +42,7 @@ export class SamlService {
   ): Promise<{ nameId: string; orgId: string; attributes: { name: string; values: string[] }[] }> {
     this.assertSlugMatch(organizationSlug, dto.organizationSlug);
     const org = await this.loadEnabledOrg(organizationSlug);
-    const meta = this.requireSsoMetadata(org.ssoMetadataJson as Prisma.JsonValue, organizationSlug);
+    const meta = this.requireSsoMetadata(org.ssoMetadataJson as JsonValue, organizationSlug);
     const parsed = parseSamlResponse(dto.SAMLResponse);
     const result: SamlVerificationResult = verifySamlSignature(parsed, meta);
     if (!result.ok) {
@@ -89,7 +89,7 @@ export class SamlService {
     return org;
   }
 
-  private requireSsoMetadata(metadataJson: Prisma.JsonValue, slug: string): OrgSsoMetadata {
+  private requireSsoMetadata(metadataJson: JsonValue, slug: string): OrgSsoMetadata {
     const meta = metadataJson as OrgSsoMetadata | null;
     if (meta === null) {
       throw new BusinessException(

@@ -16,8 +16,8 @@ Use when a new format goes into the "Download as" menu on chat answers
 
 ## Server format (file-generation-service)
 
-1. Add the value to `enum FileFormat` in `prisma/schema.prisma`, and add a
-   migration: `npx prisma migrate dev --name add_<fmt>_format`. **Every schema
+1. Add the value to `native_enum FileFormat` in `prisma/contract.prisma`, and add a
+   migration: `npm run migrate:dev -- --name add_<fmt>_format`. **Every schema
    change ships a migration**
    ([rules/52](../rules/52-every-schema-ships-a-migration.md)); production
    once had no tables at all because this was skipped.

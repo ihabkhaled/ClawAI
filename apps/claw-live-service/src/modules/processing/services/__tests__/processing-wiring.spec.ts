@@ -9,6 +9,7 @@ import { ProcessingRunRepository } from '../../repositories/processing-run.repos
 import { RunWorker } from '../../workers/run-worker';
 import { RunEventEmitter } from '../run-event-emitter.service';
 import { RunWorkerFactory } from '../run-worker-factory.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('RunEventEmitter', () => {
   it('publishes each event and swallows a fan-out failure', async () => {
@@ -200,7 +201,7 @@ describe('ProcessingRunRepository', () => {
     liveViewerSession: { count: vi.fn() },
     liveProviderCost: { aggregate: vi.fn() },
   };
-  const repository = new ProcessingRunRepository(prisma as never);
+  const repository = new ProcessingRunRepository(prismaDouble(prisma));
 
   it('claims with one atomic UPDATE … FOR UPDATE SKIP LOCKED that bumps the generation', async () => {
     prisma.$queryRaw.mockResolvedValueOnce([{ id: 'run-1', generation: 4 }]);

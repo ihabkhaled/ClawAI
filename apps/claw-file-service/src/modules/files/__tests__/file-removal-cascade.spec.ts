@@ -16,11 +16,11 @@ import { FileRetentionSweeperManager } from '../managers/file-retention-sweeper.
 import { ZipExpansionManager } from '../managers/zip-expansion.manager';
 import { FilesRepository } from '../repositories/files.repository';
 import { type FileChunksRepository } from '../repositories/file-chunks.repository';
-import { type PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { validateAndExtractArchive } from '../../../common/utilities/archive-extraction.utility';
 import { type FileRow } from '../types/files.types';
 import { type ZipExtractionResult } from '../types/zip-expansion.types';
 import { createDefaultSettingsReader } from '../../tunable-settings/__tests__/support/settings-reader.helper';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const { dirs } = vi.hoisted(() => ({ dirs: { storage: '', staging: '' } }));
 
@@ -150,7 +150,7 @@ const fileModel = {
 const prisma = {
   file: fileModel,
   // The account lock and tombstone read every write makes (ADR-266): nobody is deleted here.
-  $executeRaw: async (): Promise<number> => 1,
+  $queryRaw: async (): Promise<unknown[]> => [],
   deletedAccount: { count: async (): Promise<number> => 0 },
   $transaction: async <T>(task: (client: unknown) => Promise<T>): Promise<T> => task(prisma),
 };
@@ -191,7 +191,7 @@ describe('removing a file removes everything extracted from it', () => {
     rows.clear();
     dirs.storage = fs.mkdtempSync(path.join(os.tmpdir(), 'claw-remove-storage-'));
     dirs.staging = fs.mkdtempSync(path.join(os.tmpdir(), 'claw-remove-staging-'));
-    repository = new FilesRepository(prisma as unknown as PrismaService);
+    repository = new FilesRepository(prismaDouble(prisma));
     chunks = { deleteByFileId: vi.fn().mockResolvedValue(0) };
     rabbit = { publish: vi.fn() };
     removal = new FileRemovalManager(repository, chunks as unknown as FileChunksRepository);

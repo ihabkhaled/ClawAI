@@ -7,7 +7,8 @@ import { ChainTemplateRepository } from '../repositories/chain-template.reposito
 import type { ChainDsl, InstantiateTemplateInput } from '../types/chain.types';
 import { parseProviderPlaceholder } from '../utilities/chain-template-placeholder.utility';
 import { ChainService } from './chain.service';
-import type { Prisma, WorkspaceChain, WorkspaceChainTemplate } from '../../../generated/prisma';
+import type { InputJsonValue } from '../../../common/types/database-json.types';
+import type { WorkspaceChain, WorkspaceChainTemplate } from '../../../generated/prisma';
 
 /**
  * Phase 07 (scoped slice) — seeds and serves the chain template catalog,
@@ -38,7 +39,7 @@ export class ChainTemplateService implements OnModuleInit {
           description: seed.description,
           category: seed.category,
           requiredProviders: seed.requiredProviders,
-          dslTemplate: seed.dslTemplate as unknown as Prisma.InputJsonValue,
+          dslTemplate: seed.dslTemplate as unknown as InputJsonValue,
           version: seed.version,
         });
         seeded += 1;
@@ -107,7 +108,7 @@ export class ChainTemplateService implements OnModuleInit {
   ): Promise<Map<string, string>> {
     const resolved = new Map<string, string>();
     for (const provider of template.requiredProviders) {
-      const connectorId = connectorSelections[provider];
+      const connectorId = Reflect.get(connectorSelections, provider);
       if (connectorId === undefined) {
         throw new BusinessException(
           'workspace.chain_template.missing_connector',

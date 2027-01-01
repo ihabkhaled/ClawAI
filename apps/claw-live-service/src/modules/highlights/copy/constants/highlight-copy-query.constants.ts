@@ -6,14 +6,13 @@ export const HIGHLIGHT_COPY_GONE_CLIP_STATUSES: readonly HighlightClipStatus[] =
   HighlightClipStatus.EXPIRED,
 ];
 
-export const HIGHLIGHT_COPY_CLIP_SELECT = {
-  id: true,
-  rank: true,
-  startMs: true,
-  endMs: true,
-  category: true,
-  status: true,
-  editedByUser: true,
-  explanation: true,
-  candidate: { select: { reason: true } },
-} as const;
+export const HIGHLIGHT_COPY_CLIP_FIELDS = [
+  'id',
+  'rank',
+  'startMs',
+  'endMs',
+  'category',
+  'status',
+  'editedByUser',
+  'explanation',
+] as const;

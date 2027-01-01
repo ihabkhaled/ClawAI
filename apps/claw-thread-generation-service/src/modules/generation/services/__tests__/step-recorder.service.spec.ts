@@ -1,7 +1,7 @@
-import { Prisma } from '../../../../generated/prisma';
 import { GenerationStepsRepository } from '../../repositories/generation-steps.repository';
 import { GenerationProgressService } from '../generation-progress.service';
 import { StepRecorder } from '../step-recorder.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('StepRecorder', () => {
   it('stores a step with defaults and a redacted excerpt', async () => {
@@ -68,8 +68,7 @@ describe('GenerationStepsRepository', () => {
     outputTokens: null,
     excerpt: null,
   };
-  const raced = () =>
-    new Prisma.PrismaClientKnownRequestError('unique', { code: 'P2002', clientVersion: 'x' });
+  const raced = () => Object.assign(new Error('unique'), { sqlState: '23505' });
 
   it('appends with the next sequence number', async () => {
     const prisma = {
@@ -79,7 +78,7 @@ describe('GenerationStepsRepository', () => {
       },
     };
     await expect(
-      new GenerationStepsRepository(prisma as never).append('job-1', data),
+      new GenerationStepsRepository(prismaDouble(prisma)).append('job-1', data),
     ).resolves.toBe(true);
     expect(prisma.threadGenerationStep.create).toHaveBeenCalledWith({
       data: { jobId: 'job-1', seq: 5, ...data },
@@ -94,7 +93,7 @@ describe('GenerationStepsRepository', () => {
       },
     };
     await expect(
-      new GenerationStepsRepository(prisma as never).append('job-1', data),
+      new GenerationStepsRepository(prismaDouble(prisma)).append('job-1', data),
     ).resolves.toBe(true);
     expect(prisma.threadGenerationStep.create).toHaveBeenCalledTimes(2);
   });
@@ -107,7 +106,7 @@ describe('GenerationStepsRepository', () => {
       },
     };
     await expect(
-      new GenerationStepsRepository(prisma as never).append('job-1', data),
+      new GenerationStepsRepository(prismaDouble(prisma)).append('job-1', data),
     ).resolves.toBe(false);
     expect(prisma.threadGenerationStep.create).toHaveBeenCalledTimes(5);
   });
@@ -120,7 +119,7 @@ describe('GenerationStepsRepository', () => {
       },
     };
     await expect(
-      new GenerationStepsRepository(prisma as never).append('job-1', data),
+      new GenerationStepsRepository(prismaDouble(prisma)).append('job-1', data),
     ).resolves.toBe(false);
     expect(prisma.threadGenerationStep.create).toHaveBeenCalledOnce();
   });
@@ -134,7 +133,7 @@ describe('GenerationStepsRepository', () => {
         findFirst: vi.fn(),
       },
     };
-    const result = await new GenerationStepsRepository(prisma as never).list('job-1');
+    const result = await new GenerationStepsRepository(prismaDouble(prisma)).list('job-1');
     expect(prisma.threadGenerationStep.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { jobId: 'job-1' }, orderBy: { seq: 'desc' }, take: 500 }),
     );
@@ -150,7 +149,7 @@ describe('GenerationStepsRepository', () => {
         findFirst: vi.fn().mockResolvedValue(stepRow(1)),
       },
     };
-    const result = await new GenerationStepsRepository(prisma as never).list('job-1');
+    const result = await new GenerationStepsRepository(prismaDouble(prisma)).list('job-1');
     expect(result).toHaveLength(500);
     expect(result[0]?.seq).toBe(1);
     expect(result.at(-1)?.seq).toBe(700);
@@ -165,7 +164,7 @@ describe('GenerationStepsRepository', () => {
         findFirst: vi.fn().mockResolvedValue(stepRow(1)),
       },
     };
-    const result = await new GenerationStepsRepository(prisma as never).list('job-1');
+    const result = await new GenerationStepsRepository(prismaDouble(prisma)).list('job-1');
     expect(result.map((row) => row.seq)).toEqual(Array.from({ length: 500 }, (_, i) => i + 1));
   });
 });

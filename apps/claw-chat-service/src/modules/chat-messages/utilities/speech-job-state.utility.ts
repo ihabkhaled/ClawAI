@@ -1,5 +1,4 @@
 import { SpeechJobStatus } from '../../../common/enums';
-import type { Prisma } from '../../../generated/prisma';
 import {
   SPEECH_JOB_LOCK_TTL_MS,
   SPEECH_STATE_VERSION,
@@ -10,6 +9,7 @@ import type {
   SpeechJobState,
   StoredSpeechSegment,
 } from '../types/speech.types';
+import type { JsonObject, JsonValue } from '../../../common/types/database-json.types';
 
 /**
  * `metadata.speech` — the durable state of one reply's progressive "Read
@@ -67,11 +67,8 @@ export function isSameSpeechReading(
 }
 
 /** The message's metadata with `speech` replaced; every other key kept. */
-export function withSpeechJobState(
-  metadata: Prisma.JsonValue | null,
-  state: SpeechJobState,
-): Prisma.InputJsonObject {
-  const kept: Prisma.JsonObject = isJsonObject(metadata) ? metadata : {};
+export function withSpeechJobState(metadata: JsonValue | null, state: SpeechJobState): JsonObject {
+  const kept: JsonObject = isJsonObject(metadata) ? metadata : {};
   return {
     ...kept,
     speech: {
@@ -208,12 +205,12 @@ function toStatus(value: unknown): SpeechJobStatus | null {
 }
 
 function textOf(record: Record<string, unknown>, key: string): string | null {
-  const value = record[key];
+  const value: unknown = Reflect.get(record, key);
   return typeof value === 'string' ? value : null;
 }
 
 function countOf(record: Record<string, unknown>, key: string): number | null {
-  const value = record[key];
+  const value: unknown = Reflect.get(record, key);
   return typeof value === 'number' && Number.isInteger(value) ? value : null;
 }
 
@@ -221,6 +218,6 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function isJsonObject(value: Prisma.JsonValue | null): value is Prisma.JsonObject {
+function isJsonObject(value: JsonValue | null): value is JsonObject {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }

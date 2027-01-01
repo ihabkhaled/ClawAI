@@ -9,10 +9,9 @@ export class LiveSseSessionRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async findOwned(sessionId: string, userId: string): Promise<LiveSseSessionView | null> {
-    const row = await this.prisma.liveViewerSession.findFirst({
-      where: { id: sessionId, userId },
-      select: { id: true, userId: true, runId: true, language: true, state: true },
-    });
+    const row = await this.prisma.orm.public.LiveViewerSession.where({ id: sessionId, userId })
+      .select('id', 'userId', 'runId', 'language', 'state')
+      .first();
     if (!row) return null;
     return {
       sessionId: row.id,

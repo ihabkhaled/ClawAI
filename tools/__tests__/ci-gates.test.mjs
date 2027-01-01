@@ -172,6 +172,14 @@ test('lint-staged never spawns a tool through an npm .cmd shim, and skips genera
   }
 });
 
+test('both CI test jobs give the repository specs a real PostgreSQL', () => {
+  // Without it those specs skip, and a query nobody ever ran passes (file-service, 2026-12-31: every upload failed).
+  const workflow = readFileSync(repoPath('.github/workflows/ci.yml'), 'utf8');
+  assert.match(workflow, /services: &spec-postgres\n/u);
+  assert.match(workflow, /env: &test-env\n\s+CLAW_TEST_PG_URL: postgresql:/u);
+  assert.match(workflow, /services: \*spec-postgres\n\s+env: \*test-env\n/u);
+});
+
 test('the secret scan uses the staged git mode on gitleaks 8.19 and later', () => {
   assert.equal(supportsStagedScan('8.30.1'), true);
   assert.equal(supportsStagedScan('8.19.0'), true);

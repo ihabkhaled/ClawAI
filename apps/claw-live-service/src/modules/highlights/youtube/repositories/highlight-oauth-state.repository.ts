@@ -13,10 +13,10 @@ export class HighlightOauthStateRepository {
 
   /** A new sign-in replaces the user's earlier ones. */
   async replaceForUser(state: HighlightNewOauthState): Promise<void> {
-    await this.prisma.$transaction([
-      this.prisma.highlightOauthState.deleteMany({ where: { userId: state.userId } }),
-      this.prisma.highlightOauthState.create({ data: state }),
-    ]);
+    await this.prisma.transaction(async (tx) => {
+      await tx.orm.public.HighlightOauthState.where({ userId: state.userId }).deleteAndCount();
+      await tx.orm.public.HighlightOauthState.create(state);
+    });
   }
 
   /**
@@ -28,12 +28,15 @@ export class HighlightOauthStateRepository {
     userId: string,
     now: Date,
   ): Promise<HighlightStoredOauthState | null> {
-    const spent = await this.prisma.highlightOauthState.updateMany({
-      where: { stateHash, userId, usedAt: null, expiresAt: { gt: now } },
-      data: { usedAt: now },
-    });
-    return spent.count === 1
-      ? this.prisma.highlightOauthState.findUnique({ where: { stateHash } })
+    const spent = await this.prisma.orm.public.HighlightOauthState.where({
+      stateHash,
+      userId,
+      usedAt: null,
+    })
+      .where((state) => state.expiresAt.gt(now))
+      .updateAndCount({ usedAt: now });
+    return spent === 1
+      ? this.prisma.orm.public.HighlightOauthState.where({ stateHash }).first()
       : null;
   }
 }

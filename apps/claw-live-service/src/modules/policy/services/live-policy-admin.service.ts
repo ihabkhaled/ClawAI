@@ -1,3 +1,4 @@
+import { isUniqueViolation } from '@claw/shared-utilities';
 import {
   BadRequestException,
   ConflictException,
@@ -11,7 +12,7 @@ import { LiveHistoryErrorCode } from '../../../common/enums/live-history-error-c
 import { PlatformModelChoiceProblem } from '../../model-choice/enums/platform-model-choice-problem.enum';
 import { PlatformModelChoiceService } from '../../model-choice/services/platform-model-choice.service';
 import type { PlatformModelChoiceRefusal } from '../../model-choice/types/platform-model-choice.types';
-import { POLICY_HISTORY_LIMIT, UNIQUE_VIOLATION } from '../constants/live-policy-admin.constants';
+import { POLICY_HISTORY_LIMIT } from '../constants/live-policy-admin.constants';
 import { LIVE_POLICY_ACTIVE_KEY } from '../constants/live-policy.constants';
 import { LIVE_POLICY_MODEL_ERROR_CODES } from '../constants/live-policy-model-errors.constants';
 import { LivePolicyAdminRepository } from '../repositories/live-policy-admin.repository';
@@ -130,7 +131,7 @@ export class LivePolicyAdminService {
       this.policy.invalidate();
       return this.toView(row);
     } catch (error) {
-      if ((error as { code?: string }).code === UNIQUE_VIOLATION) {
+      if (isUniqueViolation(error)) {
         throw new ConflictException(LiveHistoryErrorCode.POLICY_CONFLICT);
       }
       throw error;

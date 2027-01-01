@@ -146,7 +146,7 @@
       "defects": [],
       "deliverables": [
         "apps/claw-connector-service/prisma/schema.prisma",
-        "apps/claw-connector-service/prisma/migrations/20260822232000_add_model_exposure_and_kind/migration.sql",
+        "apps/claw-connector-service/deprecated-prisma7-migrations/20260822232000_add_model_exposure_and_kind/migration.sql",
         "docs/implementation/model-exposure-entitlements/batch-03-schema-note.md"
       ],
       "migrationEvidence": "Executed against claw-pg-connector (PostgreSQL 16.13) inside a transaction and rolled back. All statements succeeded; 160 existing connector_models rows, 160 defaulted to UNEXPOSED. Nothing was persisted."

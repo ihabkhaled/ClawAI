@@ -1,10 +1,11 @@
+import { openPgDatabase, type PgDatabase } from '../../__tests__/support/highlight-pg.helper';
+import { requireRow } from '@claw/shared-utilities';
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 
-import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { HighlightChargeKind, PrismaClient } from '../../../../generated/prisma';
+import { HighlightChargeKind } from '../../../../generated/prisma';
 import { HighlightPlatformChargeCategory } from '../../contracts/enums/highlight-platform-charge-category.enum';
 import { highlightPlatformChargeKey } from '../../contracts/utilities/highlight-platform-charge.utility';
 import { seedJob } from '../../engine/__tests__/support/highlight-engine-world';
@@ -19,27 +20,24 @@ const OWNER_URL = process.env['HIGHLIGHT_PG_SPEC_OWNER_URL'] ?? '';
 const CLAIM = { take: 50, settleSeconds: 60, retrySeconds: 300 };
 const OLD = new Date(Date.now() - 3_600_000);
 
-const client = (): PrismaClient =>
-  new PrismaClient({ adapter: new PrismaPg({ connectionString: OWNER_URL }) });
+const client = (): PgDatabase => openPgDatabase(OWNER_URL);
 
-let owner: PrismaClient;
-const replicas: PrismaClient[] = [];
+let owner: PgDatabase;
+const replicas: PgDatabase[] = [];
 
-const repository = (prisma: PrismaClient): HighlightCostRecordRepository =>
+const repository = (prisma: PgDatabase): HighlightCostRecordRepository =>
   new HighlightCostRecordRepository(prisma as never);
 
 async function cost(jobId: string, overrides: Record<string, unknown> = {}): Promise<string> {
-  const created = await owner.highlightProviderCost.create({
-    data: {
-      idempotencyKey: `k:${randomUUID()}`,
-      jobId,
-      provider: 'P',
-      model: 'm',
-      costMicroUsd: 10n,
-      latencyMs: 1,
-      createdAt: OLD,
-      ...overrides,
-    },
+  const created = await owner.orm.public.HighlightProviderCost.create({
+    idempotencyKey: `k:${randomUUID()}`,
+    jobId,
+    provider: 'P',
+    model: 'm',
+    costMicroUsd: 10n,
+    latencyMs: 1,
+    createdAt: OLD,
+    ...overrides,
   });
   return created.id;
 }
@@ -51,14 +49,18 @@ describe.skipIf(OWNER_URL === '')('the cost-record claim on Postgres', () => {
   });
 
   afterAll(async () => {
-    await Promise.all([owner, ...replicas].map((prisma) => prisma.$disconnect()));
+    await Promise.all([owner, ...replicas].map((prisma) => prisma.close()));
   });
 
   beforeEach(async () => {
-    await owner.highlightProviderCost.deleteMany({});
-    await owner.highlightUsageCharge.deleteMany({});
-    await owner.highlightTombstone.deleteMany({});
-    await owner.highlightJob.deleteMany({});
+    await owner.orm.public.HighlightProviderCost.where((row) =>
+      row.id.isNotNull(),
+    ).deleteAndCount();
+    await owner.orm.public.HighlightUsageCharge.where((row) => row.id.isNotNull()).deleteAndCount();
+    await owner.orm.public.HighlightTombstone.where((row) =>
+      row.jobId.isNotNull(),
+    ).deleteAndCount();
+    await owner.orm.public.HighlightJob.where((row) => row.id.isNotNull()).deleteAndCount();
   });
 
   it('gives every row to exactly one of several replicas claiming at once', async () => {
@@ -86,8 +88,10 @@ describe.skipIf(OWNER_URL === '')('the cost-record claim on Postgres', () => {
     await cost(done, { createdAt: new Date() });
     await cost(done, { platformRecordDue: false });
     await cost('unknown-job');
-    await owner.highlightTombstone.create({
-      data: { jobId: 'gone', userId: 'user-9', jobCreatedAt: OLD },
+    await owner.orm.public.HighlightTombstone.create({
+      jobId: 'gone',
+      userId: 'user-9',
+      jobCreatedAt: OLD,
     });
     const deleted = await cost('gone');
     const claimed = await repository(owner).claim(CLAIM);
@@ -100,7 +104,7 @@ describe.skipIf(OWNER_URL === '')('the cost-record claim on Postgres', () => {
 
   it('reads the job facts', async () => {
     const jobId = await seedJob(owner, { status: 'FAILED' });
-    await owner.highlightJob.update({ where: { id: jobId }, data: { failureCode: 'X' } });
+    await owner.orm.public.HighlightJob.where({ id: jobId }).updateFirst({ failureCode: 'X' });
     await cost(jobId);
     const [found] = await repository(owner).claim(CLAIM);
     expect(found).toMatchObject({
@@ -116,13 +120,14 @@ describe.skipIf(OWNER_URL === '')('the cost-record claim on Postgres', () => {
     const rows = repository(owner);
     expect(await rows.claim(CLAIM)).toHaveLength(1);
     expect(await rows.claim(CLAIM)).toHaveLength(0);
-    await owner.highlightProviderCost.update({
-      where: { id },
-      data: { platformRecordClaimedUntil: OLD },
+    await owner.orm.public.HighlightProviderCost.where({ id }).updateFirst({
+      platformRecordClaimedUntil: OLD,
     });
     expect(await rows.claim(CLAIM)).toHaveLength(1);
     await rows.markRecorded(id);
-    const stored = await owner.highlightProviderCost.findUniqueOrThrow({ where: { id } });
+    const stored = await owner.orm.public.HighlightProviderCost.where({ id })
+      .first()
+      .then((row) => requireRow(row, 'HighlightProviderCost'));
     expect(stored.platformRecordDue).toBe(false);
     expect(Math.abs((stored.platformRecordedAt?.getTime() ?? 0) - Date.now())).toBeLessThan(60_000);
     expect(await rows.claim(CLAIM)).toHaveLength(0);
@@ -132,14 +137,16 @@ describe.skipIf(OWNER_URL === '')('the cost-record claim on Postgres', () => {
     const jobId = await seedJob(owner, { status: 'COMPLETED' });
     const id = await cost(jobId);
     await repository(owner).markSkipped(id, 'PLATFORM_COST_CONFLICT');
-    const stored = await owner.highlightProviderCost.findUniqueOrThrow({ where: { id } });
+    const stored = await owner.orm.public.HighlightProviderCost.where({ id })
+      .first()
+      .then((row) => requireRow(row, 'HighlightProviderCost'));
     expect(stored.platformRecordSkip).toBe('PLATFORM_COST_CONFLICT');
     expect(await repository(owner).claim(CLAIM)).toHaveLength(0);
   });
 
   type Sent = { requestId: string; costMicroUsd: number };
   const sent: Sent[] = [];
-  const service = (prisma: PrismaClient, status = 'RECORDED'): HighlightCostRecordService =>
+  const service = (prisma: PgDatabase, status = 'RECORDED'): HighlightCostRecordService =>
     new HighlightCostRecordService(
       repository(prisma),
       {
@@ -156,8 +163,13 @@ describe.skipIf(OWNER_URL === '')('the cost-record claim on Postgres', () => {
     microUsd: bigint,
     key: string = randomUUID(),
   ) =>
-    owner.highlightUsageCharge.create({
-      data: { idempotencyKey: key, userId: 'user-1', jobId, kind, microUsd, policyVersion: 1 },
+    owner.orm.public.HighlightUsageCharge.create({
+      idempotencyKey: key,
+      userId: 'user-1',
+      jobId,
+      kind,
+      microUsd,
+      policyVersion: 1,
     });
   const speech = (jobId: string, order: number) =>
     cost(jobId, {
@@ -165,10 +177,15 @@ describe.skipIf(OWNER_URL === '')('the cost-record claim on Postgres', () => {
       createdAt: new Date(Date.now() - 7_200_000 + order * 1000),
     });
   const total = (): number => sent.reduce((sum, input) => sum + input.costMicroUsd, 0);
-  const rowOf = (id: string) => owner.highlightProviderCost.findUniqueOrThrow({ where: { id } });
+  const rowOf = (id: string) =>
+    owner.orm.public.HighlightProviderCost.where({ id })
+      .first()
+      .then((row) => requireRow(row, 'HighlightProviderCost'));
   /** The default settle age is half an hour: every row here is two hours old. */
   const lapse = () =>
-    owner.highlightProviderCost.updateMany({ data: { platformRecordClaimedUntil: OLD } });
+    owner.orm.public.HighlightProviderCost.where((row) => row.id.isNotNull()).updateAndCount({
+      platformRecordClaimedUntil: OLD,
+    });
 
   it('sends the costs of a job whose picked-model charge took no money from credit', async () => {
     sent.length = 0;

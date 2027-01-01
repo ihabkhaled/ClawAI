@@ -1,8 +1,9 @@
+import { isUniqueViolation } from '@claw/shared-utilities';
 import { Injectable, Logger } from '@nestjs/common';
 
 import { LiveChargeKind } from '../../../generated/prisma';
 import { LiveBillingRepository } from '../repositories/live-billing.repository';
-import { isUniqueViolation, liveUsageMonth } from '../utilities/live-billing.utility';
+import { liveUsageMonth } from '../utilities/live-billing.utility';
 
 /**
  * A run that FAILED gives back the free seconds of every viewer whose product never arrived

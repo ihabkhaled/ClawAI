@@ -10,7 +10,8 @@
 
 const ACTIVE_KEY = 'active';
 const SEED_NOTE = 'seed v1 (owner and lead decisions 2026-11-29): feature off';
-const UNIQUE_VIOLATION = 'P2002';
+// PostgreSQL's SQLSTATE for a unique violation.
+const UNIQUE_VIOLATION = '23505';
 
 const GIB = 1024 * 1024 * 1024;
 
@@ -120,15 +121,19 @@ const DEFAULT_POLICY_CONFIG = {
 
 /** @param {any} prisma */
 async function run(prisma) {
-  const existing = await prisma.highlightPolicyVersion.count();
+  const versions = prisma.orm.public.HighlightPolicyVersion;
+  const { total: existing } = await versions.aggregate((agg) => ({ total: agg.count() }));
   if (existing > 0) return { inserted: false, reason: 'highlight policy rows already exist' };
   try {
-    await prisma.highlightPolicyVersion.create({
-      data: { version: 1, activeKey: ACTIVE_KEY, config: DEFAULT_POLICY_CONFIG, note: SEED_NOTE },
+    await versions.create({
+      version: 1,
+      activeKey: ACTIVE_KEY,
+      config: DEFAULT_POLICY_CONFIG,
+      note: SEED_NOTE,
     });
   } catch (error) {
     // Another replica seeded between the count and the insert: version is unique.
-    if (error && error.code === UNIQUE_VIOLATION) {
+    if (error && error.sqlState === UNIQUE_VIOLATION) {
       return { inserted: false, reason: 'highlight policy was seeded by another process' };
     }
     throw error;

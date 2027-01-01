@@ -1,6 +1,7 @@
 import { AuthKind } from '../../../../common/enums/auth-kind.enum';
 import { RiskLevel } from '../../../../common/enums/risk-level.enum';
 import { InstallSecretsRepository } from '../install-secrets.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 type ConsentUpsertArgs = {
   where: unknown;
@@ -26,7 +27,7 @@ function buildRepository() {
     $transaction: undefined as unknown,
   };
   prisma.$transaction = async (work: (tx: typeof prisma) => Promise<unknown>) => work(prisma);
-  return { prisma, repository: new InstallSecretsRepository(prisma as never) };
+  return { prisma, repository: new InstallSecretsRepository(prismaDouble(prisma)) };
 }
 
 const INPUT = {
@@ -94,9 +95,7 @@ describe('InstallSecretsRepository', () => {
 
       const args = prisma.pluginToolConsent.upsert.mock.calls[0]?.[0];
       if (args === undefined) throw new Error('upsert was not called');
-      expect(args.where).toEqual({
-        installId_toolName: { installId: 'install-1', toolName: 'send' },
-      });
+      expect(args.where).toEqual({ installId: 'install-1', toolName: 'send' });
       expect(args.update.level).toBe('WRITE');
       expect(args.update.grantedAt).toBeInstanceOf(Date);
       expect(saved).toMatchObject({ toolName: 'send', level: RiskLevel.WRITE });

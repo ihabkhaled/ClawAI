@@ -1,5 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { type Prisma } from '../../../generated/prisma';
+import type { InputJsonValue } from '../../../common/types/database-json.types';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { type RouterAdminOverrideRecord } from '../types/router-model-registry.types';
 import { mapPrismaOverrideToRecord } from '../utilities/router-admin-override-record.utility';
@@ -15,12 +15,10 @@ export class RouterAdminOverrideRepository {
     onlyActive = true,
   ): Promise<RouterAdminOverrideRecord[]> {
     this.logger.debug(`listByProfileId profileId=${profileId} onlyActive=${onlyActive}`);
-    const where: Prisma.RouterAdminOverrideWhereInput = { profileId };
-    if (onlyActive) where.isActive = true;
-    const rows = await this.prisma.routerAdminOverride.findMany({
-      where,
-      orderBy: { setAt: 'desc' },
-    });
+    const rows = await this.prisma.orm.public.RouterAdminOverride.where({ profileId })
+      .with((query) => (onlyActive ? query.where({ isActive: true }) : query))
+      .orderBy((override) => override.setAt.desc())
+      .all();
     return rows.map(mapPrismaOverrideToRecord);
   }
 
@@ -28,11 +26,12 @@ export class RouterAdminOverrideRepository {
   async listActiveFields(
     profileIds: readonly string[],
   ): Promise<Array<{ profileId: string; fieldName: string }>> {
-    if (profileIds.length === 0) return [];
-    return this.prisma.routerAdminOverride.findMany({
-      where: { profileId: { in: [...profileIds] }, isActive: true },
-      select: { profileId: true, fieldName: true },
-    });
+    return profileIds.length === 0
+      ? []
+      : this.prisma.orm.public.RouterAdminOverride.where({ isActive: true })
+          .where((override) => override.profileId.in([...profileIds]))
+          .select('profileId', 'fieldName')
+          .all();
   }
 
   async upsertOverride(input: {
@@ -45,34 +44,31 @@ export class RouterAdminOverrideRepository {
     this.logger.log(
       `upsertOverride profileId=${input.profileId} fieldName=${input.fieldName} setBy=${input.setBy}`,
     );
-    const row = await this.prisma.routerAdminOverride.upsert({
-      where: {
-        profileId_fieldName: { profileId: input.profileId, fieldName: input.fieldName },
-      },
+    const row = await this.prisma.orm.public.RouterAdminOverride.upsert({
       create: {
         profileId: input.profileId,
         fieldName: input.fieldName,
-        fieldValue: input.fieldValue as Prisma.InputJsonValue,
+        fieldValue: input.fieldValue as InputJsonValue,
         reason: input.reason ?? null,
         setBy: input.setBy,
         isActive: true,
       },
       update: {
-        fieldValue: input.fieldValue as Prisma.InputJsonValue,
+        fieldValue: input.fieldValue as InputJsonValue,
         reason: input.reason ?? null,
         setBy: input.setBy,
         isActive: true,
         setAt: new Date(),
       },
+      conflictOn: ['profileId', 'fieldName'],
     });
     return mapPrismaOverrideToRecord(row);
   }
 
   async deactivate(profileId: string, fieldName: string): Promise<void> {
     this.logger.log(`deactivate profileId=${profileId} fieldName=${fieldName}`);
-    await this.prisma.routerAdminOverride.updateMany({
-      where: { profileId, fieldName },
-      data: { isActive: false },
-    });
+    await this.prisma.orm.public.RouterAdminOverride.where({ profileId, fieldName }).updateAndCount(
+      { isActive: false },
+    );
   }
 }

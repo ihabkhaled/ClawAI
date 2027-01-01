@@ -1,5 +1,8 @@
 # Service Guide: claw-image-service
 
+> Migrations named here with a 14-digit date are Prisma 7 history, in `apps/claw-image-service/deprecated-prisma7-migrations/`: reference
+> only, never run, edit or add to it. The schema is `prisma/contract.prisma` ([ADR-360](../13-adr/adr-360-every-service-runs-on-prisma-8.md)).
+
 ## Ended or never granted trial
 
 An account that chat refuses with `PLAN_TRIAL_EXPIRED` also starts no new video project (the free drawn one included) or draft start here. The check is the entitlements
@@ -12,7 +15,7 @@ nothing, and the answer carries the same code. Running work finishes and saved r
 | ----------- | -------------------------- |
 | Port        | 4012                       |
 | Database    | PostgreSQL (`claw_images`) |
-| ORM         | Prisma 5.22                |
+| ORM         | Prisma 8                   |
 | Env prefix  | `IMAGE_`                   |
 | Nginx route | `/api/v1/images`           |
 
@@ -129,9 +132,9 @@ auth-service's sweeper reclaimed it (`PAYG_RESERVATION_TTL_MS`, 15 min, plus a
   `image_generation_events` row, the SSE event and `image.failed`. No AUTO
   successor is spawned (the chain state died with the process).
 - The hold id reaches the row through `ExecuteImageInput.onHoldReserved` →
-  `recordPaygReservation`, right after `reserve`. `PrismaService` omits
-  `paygReservationId` globally (`PRISMA_GLOBAL_OMIT`) because rows are sent to
-  the browser as-is; only `findStaleActive` selects it.
+  `recordPaygReservation`, right after `reserve`. `PrismaService` leaves
+  `paygReservationId` out of the columns it returns (`visible-columns.utility.ts`)
+  because rows are sent to the browser as-is; only a query that names it reads it.
 
 Log: `imageStaleRecovery generationId=… fromStatus=… outcome=TIMED_OUT holdReleased=…`
 and `imageSettlement reservationId=… outcome=RELEASED reason=PROCESS_DIED`.

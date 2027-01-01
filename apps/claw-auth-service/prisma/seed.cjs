@@ -1,6 +1,6 @@
 // Plain-JS seed so it runs in both dev (after `npm run build`) and prod
-// without needing ts-node or the src/ tree. Imports the compiled Prisma
-// client from dist/, where it lands in both modes after the build step.
+// without needing ts-node or the src/ tree. Reads the contract from
+// dist/ when it is built, else from src/ (see seed-client.cjs).
 //
 // Idempotent: safe to run repeatedly. Seeds the two system roles + their
 // permission grants, backfills roleId on existing users, and reconciles the
@@ -11,9 +11,8 @@
 // duplicated here as plain strings because this file runs under plain `node`
 // in the prod image where the @claw/shared-types workspace isn't resolvable.
 
-const { PrismaPg } = require('@prisma/adapter-pg');
 const argon2 = require('argon2');
-const path = require('path');
+const { createSeedClient, planColumnValues } = require('./seed-client.cjs');
 const { runVersionedSeeder } = require('./seed-runner.cjs');
 const { reconcileExistingSuperAdmin } = require('./seed-super-admin.cjs');
 const { reconcileRolePermissions } = require('./role-permission-reconcile.cjs');
@@ -31,9 +30,6 @@ const abuseDefenseSeeder = require('./seeders/abuse-defense.seeder.cjs');
 const priceVersionShares = require('./seeders/price-version-shares.seeder.cjs');
 
 const { assertAdminPassword } = require('./admin-password.cjs');
-
-const distPrismaPath = path.resolve(__dirname, '..', 'dist', 'generated', 'prisma');
-const { PrismaClient } = require(distPrismaPath);
 
 const ADMIN_EMAIL = process.env.ADMIN_EMAIL || 'admin@claw.local';
 const ADMIN_USERNAME = process.env.ADMIN_USERNAME || 'admin';
@@ -298,10 +294,10 @@ const SYSTEM_PLANS = [
 
 const connectionString = process.env.AUTH_DATABASE_URL;
 if (!connectionString) {
-  throw new Error('AUTH_DATABASE_URL must be set when running prisma db seed');
+  throw new Error('AUTH_DATABASE_URL must be set when running the seed');
 }
 
-const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+const db = createSeedClient(connectionString);
 
 async function upsertSystemPlan(def) {
   // Plans are ADMIN-tunable in /admin/plans (unlike system roles, which are
@@ -309,46 +305,46 @@ async function upsertSystemPlan(def) {
   // doesn't exist yet — it must never overwrite an existing row's mutable
   // fields (dailyTokenQuota, allowCompareMode, allowJudgeMode, displayOrder,
   // pricing, name, description), or container restarts would clobber every
-  // dashboard edit. Empty `update` makes the upsert a no-op on existing rows.
-  return prisma.plan.upsert({
-    where: { slug: def.slug },
-    update: {},
-    create: {
-      slug: def.slug,
-      name: def.name,
-      description: def.description,
-      displayOrder: def.displayOrder,
-      isDefault: def.isDefault,
-      isActive: true,
-      isPublic: true,
-      dailyTokenQuota: def.dailyTokenQuota,
-      allowCompareMode: def.allowCompareMode,
-      allowJudgeMode: def.allowJudgeMode,
-      allowResearchMode: def.allowResearchMode,
-      allowCriticReview: def.allowCriticReview,
-      allowImageGeneration: def.allowImageGeneration,
-      allowHelperVision: def.allowHelperVision,
-      allowTextToSpeech: def.allowTextToSpeech,
-      maxVideoSeconds: def.maxVideoSeconds,
-      allowPlugins: def.allowPlugins,
-      maxInstalledPlugins: def.maxInstalledPlugins,
-      maxUserMcpServers: def.maxUserMcpServers,
-      maxPluginCallsPerDay: def.maxPluginCallsPerDay,
-      // Paid plans omit it: 0, so they never give provider spend away (ADR-142).
-      creditConnectorFreeRequestsPerMonth: def.creditConnectorFreeRequestsPerMonth ?? 0,
-      creditConnectorFreeBudgetMicroUsd: def.creditConnectorFreeBudgetMicroUsd ?? null,
-      creditConnectorFreeMaxModelOutputMicroUsd:
-        def.creditConnectorFreeMaxModelOutputMicroUsd ?? null,
-      priceMonthly: def.priceMonthly,
-      currency: 'USD',
-    },
-  });
+  // dashboard edit. A conflicting row is skipped, so an existing plan is left as it is.
+  await db.orm.public.Plan.createAndCount(
+    [
+      planColumnValues({
+        slug: def.slug,
+        name: def.name,
+        description: def.description,
+        displayOrder: def.displayOrder,
+        isDefault: def.isDefault,
+        isActive: true,
+        isPublic: true,
+        dailyTokenQuota: def.dailyTokenQuota,
+        allowCompareMode: def.allowCompareMode,
+        allowJudgeMode: def.allowJudgeMode,
+        allowResearchMode: def.allowResearchMode,
+        allowCriticReview: def.allowCriticReview,
+        allowImageGeneration: def.allowImageGeneration,
+        allowHelperVision: def.allowHelperVision,
+        allowTextToSpeech: def.allowTextToSpeech,
+        maxVideoSeconds: def.maxVideoSeconds,
+        allowPlugins: def.allowPlugins,
+        maxInstalledPlugins: def.maxInstalledPlugins,
+        maxUserMcpServers: def.maxUserMcpServers,
+        maxPluginCallsPerDay: def.maxPluginCallsPerDay,
+        // Paid plans omit it: 0, so they never give provider spend away (ADR-142).
+        creditConnectorFreeRequestsPerMonth: def.creditConnectorFreeRequestsPerMonth ?? 0,
+        creditConnectorFreeBudgetMicroUsd: def.creditConnectorFreeBudgetMicroUsd ?? null,
+        creditConnectorFreeMaxModelOutputMicroUsd:
+          def.creditConnectorFreeMaxModelOutputMicroUsd ?? null,
+        priceMonthly: def.priceMonthly,
+        currency: 'USD',
+      }),
+    ],
+    { onConflict: 'skip' },
+  );
+  return db.orm.public.Plan.where({ slug: def.slug }).first();
 }
 
 async function upsertSystemRole(def) {
-  const role = await prisma.role.upsert({
-    where: { slug: def.slug },
-    update: { name: def.name, description: def.description, isSystem: true },
+  const role = await db.orm.public.Role.upsert({
     create: {
       slug: def.slug,
       name: def.name,
@@ -356,6 +352,8 @@ async function upsertSystemRole(def) {
       isSystem: true,
       isAssignable: true,
     },
+    update: { name: def.name, description: def.description, isSystem: true },
+    conflictOn: ['slug'],
   });
   // ADD-ONLY by default, like seed-permissions.cjs and PermissionsSeederService.
   //
@@ -373,7 +371,7 @@ async function upsertSystemRole(def) {
   // (Role.offeredPermissions).
   const hardReconcile =
     (process.env.SEED_RECONCILE_PERMISSIONS ?? 'false').toLowerCase() === 'true';
-  const { added, removed, finalGrantCount } = await reconcileRolePermissions(prisma, {
+  const { added, removed, finalGrantCount } = await reconcileRolePermissions(db, {
     roleId: role.id,
     wanted: def.permissions,
     hardReconcile,
@@ -397,16 +395,14 @@ async function seed() {
   //    map to the ADMIN role; everyone else (USER/OPERATOR/VIEWER) maps to USER.
   const adminRoleId = roleBySlug['ADMIN'].id;
   const userRoleId = roleBySlug['USER'].id;
-  const adminBackfill = await prisma.user.updateMany({
-    where: { roleId: null, role: 'ADMIN' },
-    data: { roleId: adminRoleId },
-  });
-  const userBackfill = await prisma.user.updateMany({
-    where: { roleId: null, role: { not: 'ADMIN' } },
-    data: { roleId: userRoleId },
-  });
-  if (adminBackfill.count + userBackfill.count > 0) {
-    console.warn(`Backfilled roleId on ${adminBackfill.count + userBackfill.count} user(s)`);
+  const adminBackfill = await db.orm.public.User.where((user) => user.roleId.isNull())
+    .where({ role: 'ADMIN' })
+    .updateAndCount({ roleId: adminRoleId });
+  const userBackfill = await db.orm.public.User.where((user) => user.roleId.isNull())
+    .where((user) => user.role.neq('ADMIN'))
+    .updateAndCount({ roleId: userRoleId });
+  if (adminBackfill + userBackfill > 0) {
+    console.warn(`Backfilled roleId on ${adminBackfill + userBackfill} user(s)`);
   }
 
   // 3. System plans (idempotent) + backfill activePlanId on plan-less non-admin
@@ -420,7 +416,7 @@ async function seed() {
   //     model-access policy, feature rules). Guarded by SeedExecution + an
   //     advisory lock, so it runs exactly once no matter how many replicas boot
   //     together or how often a container restarts.
-  await runVersionedSeeder(prisma, planCatalogSeeder);
+  await runVersionedSeeder(db, planCatalogSeeder);
 
   // 3b-2. QUARTERLY/SEMIANNUAL PlanPriceVersion backfill for the 4-way
   //     checkout term selector, on installs where plan-catalog v2 already
@@ -428,13 +424,13 @@ async function seed() {
   //     right after planCatalogSeeder, since it depends on the plans existing
   //     and on each plan's active MONTHLY price. See the seeder file for why
   //     this could not be a plan-catalog version bump instead.
-  await runVersionedSeeder(prisma, planQuarterlySemiannualPricingSeeder);
+  await runVersionedSeeder(db, planQuarterlySemiannualPricingSeeder);
 
   // 3b-3. Term discounts: 10% quarterly / 15% semiannual / 20% yearly, derived
   //     from each plan's live MONTHLY price. Re-mints the longer-term versions
   //     the two seeders above created at their old figures (append-only: the old
   //     version is retired, never edited). MUST run after both of them.
-  await runVersionedSeeder(prisma, planIntervalDiscountsSeeder);
+  await runVersionedSeeder(db, planIntervalDiscountsSeeder);
 
   // 3c. PAYG credit allowances on EXISTING installs. Deliberately a separate
   //     seeder rather than a plan-catalog version bump: on an install where
@@ -442,42 +438,44 @@ async function seed() {
   //     its run() and only modelAccessMode is written, so a v3 bump would apply
   //     the new allowances to ZERO rows. This one targets the OLD value per
   //     column, so an administrator's tuned figure is preserved.
-  await runVersionedSeeder(prisma, planPaygAllowanceSeeder);
+  await runVersionedSeeder(db, planPaygAllowanceSeeder);
 
   // 3c-2. Team plan description on EXISTING installs: text only, keyed on the
   //     old wording so an administrator's own text survives (REQ-POS-005).
-  await runVersionedSeeder(prisma, planTeamDescriptionSeeder);
+  await runVersionedSeeder(db, planTeamDescriptionSeeder);
 
   // 3d. The five purchasable top-up packages and their first immutable price
   //     versions. Skips any package that already has an ACTIVE version, so an
   //     operator reprice through /admin/credit survives every restart.
-  await runVersionedSeeder(prisma, creditPackagesSeeder);
+  await runVersionedSeeder(db, creditPackagesSeeder);
   // Order matters: the percent seeder needs the plans, and the repricing
   // seeder needs the packages the one above creates.
-  await runVersionedSeeder(prisma, planPaygPercentSeeder);
-  await runVersionedSeeder(prisma, planCallLimitsSeeder);
-  await runVersionedSeeder(prisma, creditPackageRepricingSeeder);
+  await runVersionedSeeder(db, planPaygPercentSeeder);
+  await runVersionedSeeder(db, planCallLimitsSeeder);
+  await runVersionedSeeder(db, creditPackageRepricingSeeder);
 
   // 3e. Abuse auto-suspension settings (visible, editable rows) and the device marks of accounts
   //     already banned for life (ADR-233). Creates only what is missing; edited values survive.
-  await runVersionedSeeder(prisma, abuseDefenseSeeder);
+  await runVersionedSeeder(db, abuseDefenseSeeder);
 
   // 3e-2. The two Deep research plan facts (may start under the price policy, report retention). After the
   //     catalogue, so the plans exist; fills only empty columns, so an administrator's value survives.
-  await runVersionedSeeder(prisma, planDeepResearchAccessSeeder);
+  await runVersionedSeeder(db, planDeepResearchAccessSeeder);
 
   // 3f. The seeders above publish price versions without their frozen shares. Fills only empty ones.
-  await priceVersionShares.run(prisma);
+  await priceVersionShares.run(db);
 
   const freePlanId = planBySlug['free'].id;
-  const planless = await prisma.user.findMany({
-    where: { activePlanId: null, role: { not: 'ADMIN' } },
-    select: { id: true },
-  });
+  const planless = await db.orm.public.User.where((user) => user.activePlanId.isNull())
+    .where((user) => user.role.neq('ADMIN'))
+    .select('id')
+    .all();
   for (const u of planless) {
-    await prisma.user.update({ where: { id: u.id }, data: { activePlanId: freePlanId } });
-    await prisma.userPlanAssignment.create({
-      data: { userId: u.id, planId: freePlanId, status: 'ACTIVE' },
+    await db.orm.public.User.where({ id: u.id }).updateFirst({ activePlanId: freePlanId });
+    await db.orm.public.UserPlanAssignment.create({
+      userId: u.id,
+      planId: freePlanId,
+      status: 'ACTIVE',
     });
   }
   if (planless.length > 0) {
@@ -489,7 +487,7 @@ async function seed() {
   // already-established super administrator.
   const verifiedAt = new Date();
   const superAdminHandled = await reconcileExistingSuperAdmin({
-    prisma,
+    db,
     adminEmail: ADMIN_EMAIL,
     adminRoleId,
     verifiedAt,
@@ -509,20 +507,18 @@ async function seed() {
     parallelism: ARGON2_PARALLELISM,
   });
 
-  const admin = await prisma.user.create({
-    data: {
-      email: ADMIN_EMAIL,
-      username: ADMIN_USERNAME,
-      firstName: 'Claw',
-      lastName: 'Administrator',
-      passwordHash,
-      role: 'ADMIN',
-      roleId: adminRoleId,
-      status: 'ACTIVE',
-      mustChangePassword: true,
-      isSuperAdmin: true,
-      emailVerifiedAt: verifiedAt,
-    },
+  const admin = await db.orm.public.User.create({
+    email: ADMIN_EMAIL,
+    username: ADMIN_USERNAME,
+    firstName: 'Claw',
+    lastName: 'Administrator',
+    passwordHash,
+    role: 'ADMIN',
+    roleId: adminRoleId,
+    status: 'ACTIVE',
+    mustChangePassword: true,
+    isSuperAdmin: true,
+    emailVerifiedAt: verifiedAt,
   });
 
   console.warn(`Seeded default admin user: ${admin.email} (id: ${admin.id})`);
@@ -535,5 +531,5 @@ seed()
     process.exit(1);
   })
   .finally(() => {
-    void prisma.$disconnect();
+    void db.close();
   });

@@ -54,8 +54,8 @@ export type CatalogSourceView = {
   name: string;
   homeUrl: string;
   sourceType: ResearchSourceType;
-  countries: string[];
-  languages: string[];
+  countries: readonly string[];
+  languages: readonly string[];
   ownershipLabel: ResearchOwnershipLabel;
   ownershipSource: string | null;
   feedUrl: string | null;
@@ -75,8 +75,8 @@ export type CatalogSourceBrief = {
   name: string;
   homeUrl: string;
   sourceType: ResearchSourceType;
-  countries: string[];
-  languages: string[];
+  countries: readonly string[];
+  languages: readonly string[];
   ownershipLabel: ResearchOwnershipLabel;
   ownershipSource: string | null;
   feedUrl: string | null;
@@ -92,8 +92,8 @@ export type CatalogDiscoveryCandidate = {
   snippet: string | null;
   sourceId: string;
   domain: string;
-  countries: string[];
-  languages: string[];
+  countries: readonly string[];
+  languages: readonly string[];
   sourceType: ResearchSourceType;
   ownershipLabel: ResearchOwnershipLabel;
   discoveredVia: 'CATALOG_FEED';

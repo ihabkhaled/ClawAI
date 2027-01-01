@@ -36,7 +36,8 @@ export const BACKEND_LAYER_POLICY = {
 
 /** Third-party package → single owning layer/location. Business code imports facades. */
 export const PACKAGE_OWNERSHIP = {
-  '@prisma/client': 'repository',
+  '@prisma/orm-postgres': 'repository',
+  '@prisma/orm-family-sql': 'repository',
   prisma: 'repository',
   mongoose: 'repository',
   amqplib: 'packages/shared-rabbitmq',

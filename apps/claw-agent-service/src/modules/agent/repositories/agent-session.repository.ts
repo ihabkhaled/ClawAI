@@ -1,7 +1,13 @@
+import { and, optionalFilters, or } from '@prisma/orm-postgres/orm-client';
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { AgentSessionStatus } from '../../../common/enums/agent-session-status.enum';
-import type { AgentSession, Prisma } from '../../../generated/prisma';
+import type {
+  AgentSession,
+  AgentSessionCreateInput,
+  AgentSessionUpdateInput,
+} from '../../../generated/prisma';
 import type { AgentSessionWithCounts, PaginatedAgentSessions } from '../types/agent.types';
 import type { ListSessionsQueryDto } from '../dto/list-sessions-query.dto';
 
@@ -9,25 +15,21 @@ import type { ListSessionsQueryDto } from '../dto/list-sessions-query.dto';
 export class AgentSessionRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(data: Prisma.AgentSessionCreateInput): Promise<AgentSession> {
-    return this.prisma.agentSession.create({ data });
+  async create(data: AgentSessionCreateInput): Promise<AgentSession> {
+    return this.prisma.orm.public.AgentSession.create(data);
   }
 
   async findById(id: string): Promise<AgentSessionWithCounts | null> {
-    const result = await this.prisma.agentSession.findUnique({
-      where: { id },
-      include: {
-        _count: { select: { commands: true, repos: true, fileEvents: true } },
-      },
-    });
-    if (result === null) return null;
-
-    const { sessionKey: _sk, ...rest } = result;
-    return rest as AgentSessionWithCounts;
+    const result = await this.prisma.orm.public.AgentSession.where({ id })
+      .include('commands', (commands) => commands.count())
+      .include('repos', (repos) => repos.count())
+      .include('fileEvents', (events) => events.count())
+      .first();
+    return result === null ? null : this.toPublicWithCounts(result);
   }
 
   async findBySessionKey(sessionKey: string): Promise<AgentSession | null> {
-    return this.prisma.agentSession.findUnique({ where: { sessionKey } });
+    return this.prisma.orm.public.AgentSession.where({ sessionKey }).first();
   }
 
   async findAllByUser(
@@ -35,61 +37,73 @@ export class AgentSessionRepository {
     query: ListSessionsQueryDto,
   ): Promise<PaginatedAgentSessions> {
     const skip = (query.page - 1) * query.pageSize;
-    const where: Prisma.AgentSessionWhereInput = {
-      userId,
-      ...(query.status !== undefined ? { status: query.status } : {}),
-    };
-    const [data, total] = await this.prisma.$transaction([
-      this.prisma.agentSession.findMany({
-        where,
-        skip,
-        take: query.pageSize,
-        orderBy: { connectedAt: 'desc' },
-        include: { _count: { select: { commands: true, repos: true, fileEvents: true } } },
-      }),
-      this.prisma.agentSession.count({ where }),
-    ]);
-    // Strip sessionKey from every record — never expose in list responses
-    const safeData = data.map(({ sessionKey: _sk, ...rest }) => rest) as AgentSessionWithCounts[];
+    const [data, total] = await this.prisma.transaction(async (tx) => {
+      const matching = tx.orm.public.AgentSession.where({ userId }).with(
+        optionalFilters({ status: query.status }),
+      );
+      const rows = await matching
+        .include('commands', (commands) => commands.count())
+        .include('repos', (repos) => repos.count())
+        .include('fileEvents', (events) => events.count())
+        .orderBy((session) => session.connectedAt.desc())
+        .offset(skip)
+        .limit(query.pageSize)
+        .all();
+      const count = await matching.aggregate((agg) => ({ total: agg.count() }));
+      return [rows, count.total] as const;
+    });
+    // Strip sessionKey from every record: never expose in list responses
+    const safeData = data.map((row) => this.toPublicWithCounts(row));
     return { data: safeData, total, page: query.page, pageSize: query.pageSize };
   }
 
-  async update(id: string, data: Prisma.AgentSessionUpdateInput): Promise<AgentSession> {
-    return this.prisma.agentSession.update({ where: { id }, data });
+  async update(id: string, data: AgentSessionUpdateInput): Promise<AgentSession> {
+    return this.prisma.orm.public.AgentSession.where({ id })
+      .updateFirst(data)
+      .then((row) => requireRow(row, 'AgentSession'));
   }
 
   async updateHeartbeat(id: string): Promise<AgentSession> {
-    return this.prisma.agentSession.update({
-      where: { id },
-      data: { lastHeartbeatAt: new Date() },
-    });
+    return this.prisma.orm.public.AgentSession.where({ id })
+      .updateFirst({ lastHeartbeatAt: new Date() })
+      .then((row) => requireRow(row, 'AgentSession'));
   }
 
   async findStaleSessions(cutoff: Date): Promise<AgentSession[]> {
-    return this.prisma.agentSession.findMany({
-      where: {
-        status: AgentSessionStatus.CONNECTED,
-        OR: [
-          { lastHeartbeatAt: { lt: cutoff } },
-          { lastHeartbeatAt: null, connectedAt: { lt: cutoff } },
-        ],
-      },
-      select: { id: true } as Prisma.AgentSessionSelect,
-    }) as Promise<AgentSession[]>;
+    const rows = await this.prisma.orm.public.AgentSession.where({
+      status: AgentSessionStatus.CONNECTED,
+    })
+      .where((session) =>
+        or(
+          session.lastHeartbeatAt.lt(cutoff),
+          and(session.lastHeartbeatAt.isNull(), session.connectedAt.lt(cutoff)),
+        ),
+      )
+      .select('id')
+      .all();
+    return rows as AgentSession[];
   }
 
   async markExpired(ids: string[]): Promise<number> {
-    const result = await this.prisma.agentSession.updateMany({
-      where: { id: { in: ids } },
-      data: { status: AgentSessionStatus.EXPIRED, disconnectedAt: new Date() },
-    });
-    return result.count;
+    const result = await this.prisma.orm.public.AgentSession.where((session) =>
+      session.id.in(ids),
+    ).updateAndCount({ status: AgentSessionStatus.EXPIRED, disconnectedAt: new Date() });
+    return result;
   }
 
   async findConnectedForDevice(deviceId: string): Promise<AgentSession[]> {
-    return this.prisma.agentSession.findMany({
-      where: { deviceId, status: AgentSessionStatus.CONNECTED },
-      orderBy: { lastHeartbeatAt: 'desc' },
-    });
+    return this.prisma.orm.public.AgentSession.where({
+      deviceId,
+      status: AgentSessionStatus.CONNECTED,
+    })
+      .orderBy((session) => session.lastHeartbeatAt.desc())
+      .all();
+  }
+
+  private toPublicWithCounts(
+    row: AgentSession & { commands: number; repos: number; fileEvents: number },
+  ): AgentSessionWithCounts {
+    const { sessionKey: _sk, commands, repos, fileEvents, ...rest } = row;
+    return { ...rest, _count: { commands, repos, fileEvents } };
   }
 }

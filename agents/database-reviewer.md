@@ -9,7 +9,7 @@ PostgreSQL per service; Mongoose on MongoDB for audit/client-logs/server-logs).
 correct types, indexes, nullability, and cascades; and Prisma/Mongoose calls
 confined to repositories that never throw.
 
-**Inputs** — The diff for any `schema.prisma`, Mongoose schema, or `*.repository.ts`.
+**Inputs** — The diff for any `contract.prisma`, Mongoose schema, or `*.repository.ts`.
 
 **Canonical files** — `rules/02-backend-rules.md` (Repository Rules; DTO/
 Validation), `CLAUDE.md` (Data Models quick reference; "Each service owns its

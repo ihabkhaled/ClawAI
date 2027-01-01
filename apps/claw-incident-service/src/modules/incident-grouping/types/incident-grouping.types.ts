@@ -1,10 +1,11 @@
-import type { Prisma } from '../../../generated/prisma';
+import type { IncidentEvent } from '../../../generated/prisma';
 import type { IncidentOutcome, IncidentSeverity } from '../../incidents/enums/incident-stored.enum';
+import type { PlainTextRow } from '../../incidents/types/incident-row.types';
 import type { INCIDENT_GROUPING_SELECT } from '../constants/incident-grouping.constants';
 
-export type IncidentGroupingEvent = Prisma.IncidentEventGetPayload<{
-  select: typeof INCIDENT_GROUPING_SELECT;
-}>;
+export type IncidentGroupingEvent = PlainTextRow<
+  Pick<IncidentEvent, (typeof INCIDENT_GROUPING_SELECT)[number]>
+>;
 
 /** What makes two events the same incident. */
 export type IncidentGroupIdentity = {

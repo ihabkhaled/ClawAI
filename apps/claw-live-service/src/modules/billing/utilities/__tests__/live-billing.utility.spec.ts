@@ -1,5 +1,6 @@
+import { isUniqueViolation } from '@claw/shared-utilities';
+
 import {
-  isUniqueViolation,
   liveBlockCostMicroUsd,
   liveBlockKey,
   liveUsageMonth,
@@ -28,8 +29,8 @@ describe('live billing utilities', () => {
     expect(withinSpendingCap(10n, 6n, 15n)).toBe(false);
   });
 
-  it('recognizes a Prisma unique violation', () => {
-    expect(isUniqueViolation({ code: 'P2002' })).toBe(true);
+  it('recognizes a database unique violation', () => {
+    expect(isUniqueViolation({ sqlState: '23505' })).toBe(true);
     expect(isUniqueViolation(new Error('x'))).toBe(false);
     expect(isUniqueViolation(null)).toBe(false);
   });

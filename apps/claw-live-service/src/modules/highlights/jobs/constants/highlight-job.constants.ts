@@ -1,4 +1,4 @@
-import { HighlightAssetKind, HighlightJobStatus, type Prisma } from '../../../../generated/prisma';
+import { HighlightAssetKind, HighlightJobStatus } from '../../../../generated/prisma';
 
 /** Non-terminal jobs that count against a plan's concurrentJobs. A DELETING job is on its way out. */
 export const HIGHLIGHT_ACTIVE_JOB_STATUSES: readonly HighlightJobStatus[] = [
@@ -55,19 +55,6 @@ export const HIGHLIGHT_ESTIMATE_THROTTLE = { default: { limit: 20, ttl: 60_000 }
 export const HIGHLIGHT_CREATE_THROTTLE = { default: { limit: 10, ttl: 60_000 } };
 /** `GET /highlights/jobs/:id/retry-draft`: per client and minute (it may sign a source token). */
 export const HIGHLIGHT_RETRY_DRAFT_THROTTLE = { default: { limit: 20, ttl: 60_000 } };
-
-export const HIGHLIGHT_JOB_SUMMARY_INCLUDE = {
-  _count: { select: { clips: { where: { status: 'READY' } } } },
-} satisfies Prisma.HighlightJobInclude;
-
-export const HIGHLIGHT_JOB_DETAIL_INCLUDE = {
-  ...HIGHLIGHT_JOB_SUMMARY_INCLUDE,
-  models: { orderBy: { position: 'asc' } },
-  // ADR-255: a pick that was replaced is shown as the model that really answered.
-  pickReplacements: { orderBy: [{ position: 'asc' }, { sequence: 'asc' }] },
-  stageRuns: true,
-  researchNotes: { orderBy: { createdAt: 'asc' }, take: HIGHLIGHT_RESEARCH_NOTE_LIMIT },
-} satisfies Prisma.HighlightJobInclude;
 
 /** connector-service answers at most this many pairs a question. */
 export const HIGHLIGHT_ELIGIBILITY_MAX_MODELS = 200;

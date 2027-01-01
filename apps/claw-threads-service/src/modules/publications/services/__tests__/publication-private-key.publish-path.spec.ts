@@ -1,3 +1,4 @@
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import { allowedAccess } from '../../../generation-access/__tests__/access.fixture';
 import { PublicationSafetyRepository } from '../../repositories/publication-safety.repository';
 import { PublicationsRepository } from '../../repositories/publications.repository';
@@ -46,9 +47,11 @@ async function storeDraft(markdown: string): Promise<{ safetyStatus: string }> {
     },
     threadPublicationRevision: { upsert },
   };
-  const repository = new PublicationsRepository({
-    $transaction: vi.fn((operation: (transaction: unknown) => unknown) => operation(tx)),
-  } as never);
+  const repository = new PublicationsRepository(
+    prismaDouble({
+      $transaction: vi.fn((operation: (transaction: unknown) => unknown) => operation(tx)),
+    }),
+  );
   await repository.savePrivateDraft('p1', {
     markdown,
     citations: [],
@@ -78,11 +81,13 @@ async function hideDetails(markdown: string): Promise<{ title: string; content: 
     },
     threadPublication: { updateMany: vi.fn().mockResolvedValue({ count: 1 }) },
   };
-  const repository = new PublicationSafetyRepository({
-    threadPublicationRevision: { findFirst: vi.fn().mockResolvedValue(row) },
-    threadPublication: { findFirst: vi.fn().mockResolvedValue({ safetyConsents: [] }) },
-    $transaction: vi.fn((operation: (transaction: unknown) => unknown) => operation(tx)),
-  } as never);
+  const repository = new PublicationSafetyRepository(
+    prismaDouble({
+      threadPublicationRevision: { findFirst: vi.fn().mockResolvedValue(row) },
+      threadPublication: { findFirst: vi.fn().mockResolvedValue({ safetyConsents: [] }) },
+      $transaction: vi.fn((operation: (transaction: unknown) => unknown) => operation(tx)),
+    }),
+  );
   const service = new PublicationSafetyResolutionService(
     repository,
     { syncBoard: vi.fn() } as never,
@@ -99,21 +104,23 @@ async function hideDetails(markdown: string): Promise<{ title: string; content: 
 
 /** What an anonymous reader gets for that stored revision. */
 async function readPublic(stored: { title: string; content: object }): Promise<string> {
-  const repository = new PublicationsRepository({
-    threadPublication: {
-      findFirst: vi.fn().mockResolvedValue({
-        id: 'p1',
-        slug: 's',
-        ownerId: 'o1',
-        contentLocale: 'en',
-        publicationType: 'article',
-        publishedAt: new Date(),
-        viewCount: 0,
-        readerCount: 0,
-        revisions: [{ revision: 2, ...stored }],
-      }),
-    },
-  } as never);
+  const repository = new PublicationsRepository(
+    prismaDouble({
+      threadPublication: {
+        findFirst: vi.fn().mockResolvedValue({
+          id: 'p1',
+          slug: 's',
+          ownerId: 'o1',
+          contentLocale: 'en',
+          publicationType: 'article',
+          publishedAt: new Date(),
+          viewCount: 0,
+          readerCount: 0,
+          revisions: [{ revision: 2, ...stored }],
+        }),
+      },
+    }),
+  );
   const found = await repository.findPublic('s');
   return JSON.stringify(found);
 }

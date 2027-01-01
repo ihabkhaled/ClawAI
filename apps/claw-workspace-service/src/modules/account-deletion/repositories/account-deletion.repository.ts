@@ -1,3 +1,4 @@
+import { and } from '@prisma/orm-postgres/orm-client';
 import { Injectable } from '@nestjs/common';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
@@ -17,13 +18,12 @@ export class AccountDeletionRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   /** The next connectors the user still owns. Deleted ones no longer match, so this always advances. */
-  findConnectorBatch(userId: string, take: number): Promise<DeletableConnector[]> {
-    return this.prisma.workspaceConnector.findMany({
-      where: { userId },
-      select: { id: true, provider: true, encryptedTokens: true },
-      orderBy: { id: 'asc' },
-      take,
-    });
+  async findConnectorBatch(userId: string, take: number): Promise<DeletableConnector[]> {
+    return this.prisma.orm.public.WorkspaceConnector.where({ userId })
+      .select('id', 'provider', 'encryptedTokens')
+      .orderBy((connector) => connector.id.asc())
+      .limit(take)
+      .all();
   }
 
   /**
@@ -33,66 +33,97 @@ export class AccountDeletionRepository {
    * last, so a failed run still finds the ids on retry.
    */
   async purgeConnectors(userId: string, connectorIds: string[]): Promise<PurgeTally> {
-    const byConnector = { connectorId: { in: connectorIds } };
     const tally: PurgeTally = { removed: 0, complete: true };
     await this.drain(
       tally,
       (take) =>
-        this.prisma.webhookDelivery.findMany({ where: byConnector, select: { id: true }, take }),
+        this.prisma.orm.public.WebhookDelivery.where((delivery) =>
+          delivery.connectorId.in(connectorIds),
+        )
+          .select('id')
+          .limit(take)
+          .all(),
       (ids) =>
-        this.prisma.webhookDelivery.deleteMany({ where: { id: { in: ids }, ...byConnector } }),
+        this.prisma.orm.public.WebhookDelivery.where((delivery) =>
+          and(delivery.id.in(ids), delivery.connectorId.in(connectorIds)),
+        ).deleteAndCount(),
     );
     await this.drain(
       tally,
       (take) =>
-        this.prisma.workspaceEvent.findMany({ where: byConnector, select: { id: true }, take }),
+        this.prisma.orm.public.WorkspaceEvent.where((event) => event.connectorId.in(connectorIds))
+          .select('id')
+          .limit(take)
+          .all(),
       (ids) =>
-        this.prisma.workspaceEvent.deleteMany({ where: { id: { in: ids }, ...byConnector } }),
+        this.prisma.orm.public.WorkspaceEvent.where((event) =>
+          and(event.id.in(ids), event.connectorId.in(connectorIds)),
+        ).deleteAndCount(),
     );
-    tally.removed += (
-      await this.prisma.workspaceConnectorGrant.deleteMany({ where: byConnector })
-    ).count;
-    tally.removed += (
-      await this.prisma.workspaceConnectorGrantAuditLog.deleteMany({ where: byConnector })
-    ).count;
+    tally.removed += await this.prisma.orm.public.WorkspaceConnectorGrant.where((grant) =>
+      grant.connectorId.in(connectorIds),
+    ).deleteAndCount();
+    tally.removed += await this.prisma.orm.public.WorkspaceConnectorGrantAuditLog.where((log) =>
+      log.connectorId.in(connectorIds),
+    ).deleteAndCount();
     await this.drain(
       tally,
       (take) =>
-        this.prisma.workspaceObject.findMany({ where: byConnector, select: { id: true }, take }),
+        this.prisma.orm.public.WorkspaceObject.where((object) =>
+          object.connectorId.in(connectorIds),
+        )
+          .select('id')
+          .limit(take)
+          .all(),
       (ids) =>
-        this.prisma.workspaceObject.deleteMany({ where: { id: { in: ids }, ...byConnector } }),
-    );
-    await this.drain(
-      tally,
-      (take) =>
-        this.prisma.workspaceAction.findMany({ where: byConnector, select: { id: true }, take }),
-      (ids) =>
-        this.prisma.workspaceAction.deleteMany({ where: { id: { in: ids }, ...byConnector } }),
-    );
-    await this.drain(
-      tally,
-      (take) =>
-        this.prisma.workspaceSyncRun.findMany({ where: byConnector, select: { id: true }, take }),
-      (ids) =>
-        this.prisma.workspaceSyncRun.deleteMany({ where: { id: { in: ids }, ...byConnector } }),
+        this.prisma.orm.public.WorkspaceObject.where((object) =>
+          and(object.id.in(ids), object.connectorId.in(connectorIds)),
+        ).deleteAndCount(),
     );
     await this.drain(
       tally,
       (take) =>
-        this.prisma.workspaceHealthEvent.findMany({
-          where: byConnector,
-          select: { id: true },
-          take,
-        }),
+        this.prisma.orm.public.WorkspaceAction.where((action) =>
+          action.connectorId.in(connectorIds),
+        )
+          .select('id')
+          .limit(take)
+          .all(),
       (ids) =>
-        this.prisma.workspaceHealthEvent.deleteMany({ where: { id: { in: ids }, ...byConnector } }),
+        this.prisma.orm.public.WorkspaceAction.where((action) =>
+          and(action.id.in(ids), action.connectorId.in(connectorIds)),
+        ).deleteAndCount(),
+    );
+    await this.drain(
+      tally,
+      (take) =>
+        this.prisma.orm.public.WorkspaceSyncRun.where((run) => run.connectorId.in(connectorIds))
+          .select('id')
+          .limit(take)
+          .all(),
+      (ids) =>
+        this.prisma.orm.public.WorkspaceSyncRun.where((run) =>
+          and(run.id.in(ids), run.connectorId.in(connectorIds)),
+        ).deleteAndCount(),
+    );
+    await this.drain(
+      tally,
+      (take) =>
+        this.prisma.orm.public.WorkspaceHealthEvent.where((event) =>
+          event.connectorId.in(connectorIds),
+        )
+          .select('id')
+          .limit(take)
+          .all(),
+      (ids) =>
+        this.prisma.orm.public.WorkspaceHealthEvent.where((event) =>
+          and(event.id.in(ids), event.connectorId.in(connectorIds)),
+        ).deleteAndCount(),
     );
     if (!tally.complete) return tally;
-    tally.removed += (
-      await this.prisma.workspaceConnector.deleteMany({
-        where: { id: { in: connectorIds }, userId },
-      })
-    ).count;
+    tally.removed += await this.prisma.orm.public.WorkspaceConnector.where({ userId })
+      .where((connector) => connector.id.in(connectorIds))
+      .deleteAndCount();
     return tally;
   }
 
@@ -102,79 +133,102 @@ export class AccountDeletionRepository {
     await this.drain(
       tally,
       (take) =>
-        this.prisma.workspaceChainRun.findMany({ where: { userId }, select: { id: true }, take }),
-      (ids) => this.prisma.workspaceChainRun.deleteMany({ where: { id: { in: ids }, userId } }),
-    );
-    await this.drain(
-      tally,
-      (take) =>
-        this.prisma.workspaceChain.findMany({ where: { userId }, select: { id: true }, take }),
-      (ids) => this.prisma.workspaceChain.deleteMany({ where: { id: { in: ids }, userId } }),
-    );
-    await this.drain(
-      tally,
-      (take) =>
-        this.prisma.aiActionApprovalQueue.findMany({
-          where: { userId },
-          select: { id: true },
-          take,
-        }),
-      (ids) => this.prisma.aiActionApprovalQueue.deleteMany({ where: { id: { in: ids }, userId } }),
-    );
-    await this.drain(
-      tally,
-      (take) =>
-        this.prisma.workspaceAction.findMany({ where: { userId }, select: { id: true }, take }),
-      (ids) => this.prisma.workspaceAction.deleteMany({ where: { id: { in: ids }, userId } }),
-    );
-    await this.drain(
-      tally,
-      (take) =>
-        this.prisma.workspaceObject.findMany({ where: { userId }, select: { id: true }, take }),
-      (ids) => this.prisma.workspaceObject.deleteMany({ where: { id: { in: ids }, userId } }),
-    );
-    await this.drain(
-      tally,
-      (take) =>
-        this.prisma.suggestionDeduplication.findMany({
-          where: { userId },
-          select: { id: true },
-          take,
-        }),
+        this.prisma.orm.public.WorkspaceChainRun.where({ userId }).select('id').limit(take).all(),
       (ids) =>
-        this.prisma.suggestionDeduplication.deleteMany({ where: { id: { in: ids }, userId } }),
+        this.prisma.orm.public.WorkspaceChainRun.where({ userId })
+          .where((run) => run.id.in(ids))
+          .deleteAndCount(),
     );
     await this.drain(
       tally,
       (take) =>
-        this.prisma.implPromptHandoff.findMany({ where: { userId }, select: { id: true }, take }),
-      (ids) => this.prisma.implPromptHandoff.deleteMany({ where: { id: { in: ids }, userId } }),
+        this.prisma.orm.public.WorkspaceChain.where({ userId }).select('id').limit(take).all(),
+      (ids) =>
+        this.prisma.orm.public.WorkspaceChain.where({ userId })
+          .where((chain) => chain.id.in(ids))
+          .deleteAndCount(),
     );
     await this.drain(
       tally,
       (take) =>
-        this.prisma.digestSnapshot.findMany({ where: { userId }, select: { id: true }, take }),
-      (ids) => this.prisma.digestSnapshot.deleteMany({ where: { id: { in: ids }, userId } }),
+        this.prisma.orm.public.AiActionApprovalQueue.where({ userId })
+          .select('id')
+          .limit(take)
+          .all(),
+      (ids) =>
+        this.prisma.orm.public.AiActionApprovalQueue.where({ userId })
+          .where((queue) => queue.id.in(ids))
+          .deleteAndCount(),
     );
-    tally.removed += (
-      await this.prisma.userDigestPreference.deleteMany({ where: { userId } })
-    ).count;
-    tally.removed += (
-      await this.prisma.userAutomationPreference.deleteMany({ where: { userId } })
-    ).count;
-    tally.removed += (await this.prisma.userEmailSignature.deleteMany({ where: { userId } })).count;
-    tally.removed += (await this.prisma.userEmailTemplate.deleteMany({ where: { userId } })).count;
-    tally.removed += (
-      await this.prisma.fileDeliveryReceipt.deleteMany({ where: { userId } })
-    ).count;
-    tally.removed += (
-      await this.prisma.workspaceConnectorGrant.deleteMany({ where: { userId } })
-    ).count;
-    tally.removed += (
-      await this.prisma.workspaceConnectorGrantAuditLog.deleteMany({
-        where: { granteeUserId: userId },
-      })
-    ).count;
+    await this.drain(
+      tally,
+      (take) =>
+        this.prisma.orm.public.WorkspaceAction.where({ userId }).select('id').limit(take).all(),
+      (ids) =>
+        this.prisma.orm.public.WorkspaceAction.where({ userId })
+          .where((action) => action.id.in(ids))
+          .deleteAndCount(),
+    );
+    await this.drain(
+      tally,
+      (take) =>
+        this.prisma.orm.public.WorkspaceObject.where({ userId }).select('id').limit(take).all(),
+      (ids) =>
+        this.prisma.orm.public.WorkspaceObject.where({ userId })
+          .where((object) => object.id.in(ids))
+          .deleteAndCount(),
+    );
+    await this.drain(
+      tally,
+      (take) =>
+        this.prisma.orm.public.SuggestionDeduplication.where({ userId })
+          .select('id')
+          .limit(take)
+          .all(),
+      (ids) =>
+        this.prisma.orm.public.SuggestionDeduplication.where({ userId })
+          .where((deduplication) => deduplication.id.in(ids))
+          .deleteAndCount(),
+    );
+    await this.drain(
+      tally,
+      (take) =>
+        this.prisma.orm.public.ImplPromptHandoff.where({ userId }).select('id').limit(take).all(),
+      (ids) =>
+        this.prisma.orm.public.ImplPromptHandoff.where({ userId })
+          .where((handoff) => handoff.id.in(ids))
+          .deleteAndCount(),
+    );
+    await this.drain(
+      tally,
+      (take) =>
+        this.prisma.orm.public.DigestSnapshot.where({ userId }).select('id').limit(take).all(),
+      (ids) =>
+        this.prisma.orm.public.DigestSnapshot.where({ userId })
+          .where((snapshot) => snapshot.id.in(ids))
+          .deleteAndCount(),
+    );
+    tally.removed += await this.prisma.orm.public.UserDigestPreference.where({
+      userId,
+    }).deleteAndCount();
+    tally.removed += await this.prisma.orm.public.UserAutomationPreference.where({
+      userId,
+    }).deleteAndCount();
+    tally.removed += await this.prisma.orm.public.UserEmailSignature.where({
+      userId,
+    }).deleteAndCount();
+    tally.removed += await this.prisma.orm.public.UserEmailTemplate.where({
+      userId,
+    }).deleteAndCount();
+    tally.removed += await this.prisma.orm.public.FileDeliveryReceipt.where({
+      userId,
+    }).deleteAndCount();
+    tally.removed += await this.prisma.orm.public.WorkspaceConnectorGrant.where({
+      userId,
+    }).deleteAndCount();
+    tally.removed += await this.prisma.orm.public.WorkspaceConnectorGrantAuditLog.where({
+      granteeUserId: userId,
+    }).deleteAndCount();
     return tally;
   }
 
@@ -184,36 +238,29 @@ export class AccountDeletionRepository {
    */
   async detachUserReferences(userId: string, placeholder: string): Promise<number> {
     const results = [
-      await this.prisma.aiActionPolicy.updateMany({
-        where: { createdBy: userId },
-        data: { createdBy: null },
+      await this.prisma.orm.public.AiActionPolicy.where({ createdBy: userId }).updateAndCount({
+        createdBy: null,
       }),
-      await this.prisma.suggestionTriggerRule.updateMany({
-        where: { createdBy: userId },
-        data: { createdBy: null },
+      await this.prisma.orm.public.SuggestionTriggerRule.where({
+        createdBy: userId,
+      }).updateAndCount({ createdBy: null }),
+      await this.prisma.orm.public.WorkspaceAction.where({ reviewedBy: userId }).updateAndCount({
+        reviewedBy: null,
       }),
-      await this.prisma.workspaceAction.updateMany({
-        where: { reviewedBy: userId },
-        data: { reviewedBy: null },
-      }),
-      await this.prisma.workspaceProviderAppConfig.updateMany({
-        where: { createdBy: userId },
-        data: { createdBy: placeholder },
-      }),
-      await this.prisma.workspaceConnectorGrant.updateMany({
-        where: { grantedBy: userId },
-        data: { grantedBy: placeholder },
-      }),
-      await this.prisma.workspaceConnectorGrantAuditLog.updateMany({
-        where: { grantedBy: userId },
-        data: { grantedBy: placeholder },
-      }),
-      await this.prisma.workspaceConnectorGrantAuditLog.updateMany({
-        where: { revokedBy: userId },
-        data: { revokedBy: placeholder },
-      }),
+      await this.prisma.orm.public.WorkspaceProviderAppConfig.where({
+        createdBy: userId,
+      }).updateAndCount({ createdBy: placeholder }),
+      await this.prisma.orm.public.WorkspaceConnectorGrant.where({
+        grantedBy: userId,
+      }).updateAndCount({ grantedBy: placeholder }),
+      await this.prisma.orm.public.WorkspaceConnectorGrantAuditLog.where({
+        grantedBy: userId,
+      }).updateAndCount({ grantedBy: placeholder }),
+      await this.prisma.orm.public.WorkspaceConnectorGrantAuditLog.where({
+        revokedBy: userId,
+      }).updateAndCount({ revokedBy: placeholder }),
     ];
-    return results.reduce((total, result) => total + result.count, 0);
+    return results.reduce((total, count) => total + count, 0);
   }
 
   /**
@@ -223,13 +270,13 @@ export class AccountDeletionRepository {
    */
   private async drain(
     tally: PurgeTally,
-    findIds: (take: number) => Promise<IdRow[]>,
-    deleteIds: (ids: string[]) => Promise<{ count: number }>,
+    findIds: (take: number) => PromiseLike<IdRow[]>,
+    deleteIds: (ids: string[]) => PromiseLike<number>,
   ): Promise<void> {
     for (let iteration = 0; iteration < ACCOUNT_DELETION_MAX_ITERATIONS; iteration += 1) {
       const rows = await findIds(ACCOUNT_DELETION_BATCH_SIZE);
       if (rows.length === 0) return;
-      tally.removed += (await deleteIds(rows.map((row) => row.id))).count;
+      tally.removed += await deleteIds(rows.map((row) => row.id));
       if (rows.length < ACCOUNT_DELETION_BATCH_SIZE) return;
     }
     tally.complete = false;

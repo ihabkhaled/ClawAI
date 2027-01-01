@@ -1,3 +1,5 @@
+-- Only for a database still on Prisma 7: once Prisma 8 has signed it, forgetting the migration does not run it again
+-- (docs/11-runbooks/runbook-prisma-8-migration.md).
 -- For auth-service going back to an image from before the WALLET billing value. The release just before the one that
 -- first writes it knows the value and needs nothing. A person runs it, once the older image is up:
 -- docs/11-runbooks/runbook-deep-research-storage-rollback.md. scripts/deploy-prod.sh names it and never runs it.

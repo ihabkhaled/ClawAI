@@ -5,7 +5,7 @@ import {
   ENTITLEMENT_GRANTING_PATTERNS,
   ENTITLEMENT_REVOKING_PATTERNS,
 } from '../../constants/entitlement-inbox.constants';
-import { type PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const DAY = 86_400_000;
 
@@ -25,10 +25,10 @@ function build(trialDurationDays: number | null) {
     $queryRaw: vi.fn().mockResolvedValue([]),
   };
   Object.assign(tx.userPlanAssignment, { findFirst: vi.fn().mockResolvedValue(null) });
-  const prisma = {
+  const prisma = prismaDouble({
     plan: { findUnique: vi.fn().mockResolvedValue({ id: 'free', trialDurationDays }) },
     $transaction: vi.fn(async (fn: (client: typeof tx) => Promise<void>) => fn(tx)),
-  } as unknown as PrismaService;
+  });
   return { service: new EntitlementApplierService(prisma, {} as never), redemptionCreate };
 }
 
@@ -82,9 +82,9 @@ describe('EntitlementApplierService price version', () => {
       user: { update: vi.fn().mockResolvedValue({}) },
       $queryRaw: vi.fn().mockResolvedValue([]),
     };
-    const prisma = {
+    const prisma = prismaDouble({
       $transaction: vi.fn(async (fn: (client: typeof tx) => Promise<boolean>) => fn(tx)),
-    } as unknown as PrismaService;
+    });
     await new EntitlementApplierService(prisma, {} as never).apply({
       userId: 'u1',
       pattern: ENTITLEMENT_GRANTING_PATTERNS[0],
@@ -148,10 +148,10 @@ describe('what a payment revocation may end', () => {
       user: { update: vi.fn().mockResolvedValue({}) },
       $queryRaw: vi.fn().mockResolvedValue([]),
     };
-    const prisma = {
+    const prisma = prismaDouble({
       plan: { findUnique: vi.fn().mockResolvedValue({ id: 'free', trialDurationDays: 30 }) },
       $transaction: vi.fn(async (fn: (client: typeof tx) => Promise<boolean>) => fn(tx)),
-    } as unknown as PrismaService;
+    });
     const applied = await new EntitlementApplierService(prisma, {} as never).apply({
       pattern,
       userId: 'u1',

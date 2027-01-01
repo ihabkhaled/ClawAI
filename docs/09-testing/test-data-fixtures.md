@@ -206,8 +206,11 @@ const mockPaginatedResponse = {
 
 ### Full Mock Pattern
 
+Keep one plain handler object per model and wrap it with the service's `prismaDouble` helper
+(`createPrismaDouble` from `@claw/shared-utilities/prisma-testing`):
+
 ```typescript
-const mockPrismaService = {
+const handlers = {
   chatThread: {
     create: vi.fn(),
     findUnique: vi.fn(),
@@ -231,10 +234,8 @@ const mockPrismaService = {
     findMany: vi.fn(),
     deleteMany: vi.fn(),
   },
-  $transaction: vi.fn(async (fn) => fn(mockPrismaService)),
-  $connect: vi.fn(),
-  $disconnect: vi.fn(),
 };
+const prisma = prismaDouble(handlers); // useValue in the testing module
 ```
 
 ### Per-Test Setup
@@ -243,8 +244,8 @@ const mockPrismaService = {
 beforeEach(() => {
   vi.clearAllMocks();
   // Reset to default return values
-  mockPrismaService.chatThread.findMany.mockResolvedValue([]);
-  mockPrismaService.chatThread.count.mockResolvedValue(0);
+  handlers.chatThread.findMany.mockResolvedValue([]);
+  handlers.chatThread.count.mockResolvedValue(0);
 });
 ```
 
@@ -291,8 +292,8 @@ cd apps/claw-ollama-service && npm run seed:catalog
 # Seed catalog (ollama service): restart it — the catalog seeds at boot
 docker restart claw-ollama-service
 
-# Run the Prisma seed (migrations.seed in prisma.config.ts)
-docker exec claw-auth-service npx prisma db seed
+# Run the auth seed
+docker exec claw-auth-service npm run seed
 ```
 
 ---

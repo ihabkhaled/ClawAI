@@ -1,13 +1,16 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { FeatureUsageRepository } from '../feature-usage.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 function build() {
   const updateMany = vi.fn().mockResolvedValue({ count: 1 });
   const findMany = vi.fn().mockResolvedValue([]);
-  const repository = new FeatureUsageRepository({
-    featureUsageRecord: { updateMany, findMany },
-  } as never);
+  const repository = new FeatureUsageRepository(
+    prismaDouble({
+      featureUsageRecord: { updateMany, findMany },
+    }),
+  );
   return { repository, updateMany, findMany };
 }
 
@@ -94,9 +97,11 @@ describe('FeatureUsageRepository: how a try ended (ADR-319)', () => {
         updateMany: vi.fn(),
       },
     };
-    const repository = new FeatureUsageRepository({
-      $transaction: (run: (client: unknown) => unknown) => run(tx),
-    } as never);
+    const repository = new FeatureUsageRepository(
+      prismaDouble({
+        $transaction: (run: (client: unknown) => unknown) => run(tx),
+      }),
+    );
     const claim = (limit: number) =>
       repository.claimTryRefundPlace({ userId: 'u1', ids: ['h9'], since: new Date(), limit });
 

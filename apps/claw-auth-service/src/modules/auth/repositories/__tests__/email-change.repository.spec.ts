@@ -3,6 +3,7 @@ import { Test, type TestingModule } from '@nestjs/testing';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { EmailChangeStage } from '../../enums/email-change-stage.enum';
 import { EmailChangeRepository } from '../email-change.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('EmailChangeRepository', () => {
   const transaction = {
@@ -29,7 +30,10 @@ describe('EmailChangeRepository', () => {
       async (callback: (client: typeof transaction) => unknown) => callback(transaction),
     );
     const module: TestingModule = await Test.createTestingModule({
-      providers: [EmailChangeRepository, { provide: PrismaService, useValue: prisma }],
+      providers: [
+        EmailChangeRepository,
+        { provide: PrismaService, useValue: prismaDouble(prisma) },
+      ],
     }).compile();
     repository = module.get(EmailChangeRepository);
   });
@@ -62,6 +66,7 @@ describe('EmailChangeRepository', () => {
       .mockResolvedValueOnce(null)
       .mockResolvedValueOnce({ email: 'old@example.com' });
     transaction.emailChangeRequest.updateMany.mockResolvedValue({ count: 1 });
+    transaction.user.update.mockResolvedValue({ id: 'user-1' });
 
     await expect(repository.consumeAndApplyEmailChange('token-hash')).resolves.toEqual({
       changed: true,

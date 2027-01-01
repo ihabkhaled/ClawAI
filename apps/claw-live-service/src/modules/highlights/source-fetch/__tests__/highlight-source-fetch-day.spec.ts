@@ -2,6 +2,7 @@ import { HighlightSourceFetchDayRepository } from '../repositories/highlight-sou
 import { highlightSourceFetchTokenAad } from '../utilities/highlight-source-fetch-aad.utility';
 import { highlightSourceFetchDay } from '../utilities/highlight-source-fetch-day.utility';
 import { highlightSourceFetchStoredQuality } from '../utilities/highlight-source-fetch-stored-quality.utility';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('highlightSourceFetchDay', () => {
   it('is the UTC date, whatever the local clock says', () => {
@@ -36,12 +37,11 @@ describe('highlightSourceFetchStoredQuality', () => {
 function fakePrisma() {
   const rows = new Map<string, { facts: number; link: number }>();
   const sqlSeen: string[] = [];
-  const queryRaw = vi.fn(async (query: { strings: string[]; values: unknown[] }) => {
-    const text = query.strings.join('?');
-    sqlSeen.push(text);
-    const day = String(query.values[0]);
-    const isFacts = text.includes('facts_calls = highlight_source_fetch_days.facts_calls + 1');
-    const cap = Number(query.values.at(-1));
+  const queryRaw = vi.fn(async (strings: readonly string[], ...values: unknown[]) => {
+    sqlSeen.push(strings.join('?'));
+    const day = String(values[0]);
+    const isFacts = values[1] === 1;
+    const cap = Number(values.at(-1));
     const row = rows.get(day);
     if (row === undefined) {
       if (cap <= 0) return [];
@@ -65,7 +65,7 @@ function fakePrisma() {
 describe('HighlightSourceFetchDayRepository', () => {
   it('admits calls of both kinds up to the cap together, then no more', async () => {
     const { prisma } = fakePrisma();
-    const repository = new HighlightSourceFetchDayRepository(prisma as never);
+    const repository = new HighlightSourceFetchDayRepository(prismaDouble(prisma));
 
     expect(await repository.admit('2026-12-13', 'facts', 3)).toBe(true);
     expect(await repository.admit('2026-12-13', 'link', 3)).toBe(true);
@@ -76,7 +76,7 @@ describe('HighlightSourceFetchDayRepository', () => {
 
   it('admits nothing at a cap of 0, not even the first call of the day', async () => {
     const { prisma } = fakePrisma();
-    const repository = new HighlightSourceFetchDayRepository(prisma as never);
+    const repository = new HighlightSourceFetchDayRepository(prismaDouble(prisma));
 
     expect(await repository.admit('2026-12-13', 'link', 0)).toBe(false);
     expect(await repository.count('2026-12-13')).toBe(0);
@@ -84,7 +84,7 @@ describe('HighlightSourceFetchDayRepository', () => {
 
   it('counts each UTC day on its own', async () => {
     const { prisma } = fakePrisma();
-    const repository = new HighlightSourceFetchDayRepository(prisma as never);
+    const repository = new HighlightSourceFetchDayRepository(prismaDouble(prisma));
 
     await repository.admit('2026-12-13', 'facts', 1);
 
@@ -94,14 +94,14 @@ describe('HighlightSourceFetchDayRepository', () => {
 
   it('is ONE statement that checks the cap and takes the call, with every value a parameter', async () => {
     const { prisma, sqlSeen } = fakePrisma();
-    const repository = new HighlightSourceFetchDayRepository(prisma as never);
+    const repository = new HighlightSourceFetchDayRepository(prismaDouble(prisma));
 
     await repository.admit('2026-12-13', 'link', 5);
 
     expect(prisma.$queryRaw).toHaveBeenCalledTimes(1);
     expect(sqlSeen[0]).toMatch(/INSERT INTO highlight_source_fetch_days/u);
     expect(sqlSeen[0]).toMatch(/ON CONFLICT \(day\) DO UPDATE/u);
-    expect(sqlSeen[0]).toMatch(/link_calls = highlight_source_fetch_days\.link_calls \+ 1/u);
+    expect(sqlSeen[0]).toMatch(/link_calls = highlight_source_fetch_days\.link_calls \+ \?::int/u);
     expect(sqlSeen[0]).toMatch(/facts_calls \+ highlight_source_fetch_days\.link_calls < /u);
     expect(sqlSeen[0]).toMatch(/RETURNING day/u);
     expect(sqlSeen[0]).not.toContain('2026-12-13');

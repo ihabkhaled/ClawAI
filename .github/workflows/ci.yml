@@ -130,6 +130,11 @@ jobs:
           set -euo pipefail
           if [[ "$BASE" =~ ^0+$ ]]; then BASE="$(git rev-parse HEAD^)"; fi
           node tools/gates/commit-quality.mjs "$BASE" "$HEAD_SHA" ${MODE:+"$MODE"}
+      # Required here: the tooling-tests workflow that also runs it is advisory. Fails on any added, edited or
+      # removed file of the frozen Prisma 7 history (ADR-360).
+      - name: Check the old Prisma 7 history is untouched and unused
+        if: ${{ !cancelled() }}
+        run: node --test tools/__tests__/prisma-migrations-present.test.mjs
       # A squash merge commits the title and body, not the branch's own messages. The text is read
       # now, so a corrected body passes on "re-run", and goes to a file, never into the script.
       - name: Check the squash merge message of the pull request
@@ -248,7 +253,23 @@ jobs:
       # One job per workspace: suites are long, and one failing suite must not
       # touch another. The sharded workspaces run in `test-shard`.
       matrix: ${{ fromJSON(needs.changes.outputs.test_matrix) }}
+    # Repository specs run their real SQL here (tools/vitest/spec-database.setup.mjs). A port of its own:
+    # the *_DATABASE_URL values below name no server, on purpose.
+    # Below 32768: Linux hands out 32768-60999 to outgoing connections, and one of them can already hold the port.
+    services: &spec-postgres
+      postgres:
+        image: pgvector/pgvector:pg16-bookworm
+        env:
+          POSTGRES_PASSWORD: spec
+        ports:
+          - 15432:5432
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 2s
+          --health-timeout 2s
+          --health-retries 30
     env: &test-env
+      CLAW_TEST_PG_URL: postgresql://postgres:spec@127.0.0.1:15432/postgres
       NODE_OPTIONS: --max-old-space-size=8192
       JWT_SECRET: this_is_a_test_secret_that_is_32chars_long
       ENCRYPTION_KEY: 0123456789abcdef0123456789abcdef0123456789abcdef0123456789abcdef
@@ -318,6 +339,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix: ${{ fromJSON(needs.changes.outputs.shard_matrix) }}
+    services: *spec-postgres
     env: *test-env
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -693,6 +715,11 @@ jobs:
           exit-code: '1'
           # research-service ships Chromium: its scan needs longer than Trivy's 5 minute default.
           timeout: 20m
+      - name: Refuse an image that carries the old Prisma 7 history
+        if: ${{ !cancelled() && steps.image.outcome == 'success' }}
+        env:
+          IMAGE: claw-scan:ci
+        run: bash tools/docker/check-image-has-no-old-migrations.sh "$IMAGE"
       # The only place CI meets the worker's real programs (ffmpeg, qpdf, poppler, tesseract, 7zz): every engine
       # once, over the real protocol, inside the limits and the lockdown of docker-compose.prod.services.yml.
       - name: Run every conversion engine inside the image

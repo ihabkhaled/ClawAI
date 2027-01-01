@@ -1,4 +1,5 @@
 import { AccountDeletionRepository } from '../account-deletion.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 function build(created = 1, updated = 2) {
   const updateMany = vi
@@ -16,7 +17,7 @@ function build(created = 1, updated = 2) {
     updateMany,
     history,
     setting,
-    repository: new AccountDeletionRepository(prisma as never),
+    repository: new AccountDeletionRepository(prismaDouble(prisma)),
   };
 }
 

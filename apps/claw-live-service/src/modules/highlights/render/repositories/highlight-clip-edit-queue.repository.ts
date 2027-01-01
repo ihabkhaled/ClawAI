@@ -1,13 +1,15 @@
+import { and, or } from '@prisma/orm-postgres/orm-client';
+import { withRelation } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 
 import { HighlightClipEditStatus, HighlightJobStatus } from '../../../../generated/prisma';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import type { FencedTx } from '../../contracts/types/highlight-stage.types';
-import { highlightLiveResultsWhere } from '../../contracts/utilities/highlight-result-retention.utility';
+import { highlightLiveResultsCondition } from '../../contracts/utilities/highlight-result-retention.utility';
 import { HIGHLIGHT_CLIP_EDIT_LEASE_MS } from '../constants/highlight-clip-edit.constants';
 import {
   HIGHLIGHT_GONE_CLIP_STATUSES,
-  HIGHLIGHT_RENDER_CLIP_SELECT,
+  HIGHLIGHT_RENDER_CLIP_FIELDS,
 } from '../constants/highlight-render-query.constants';
 import type { HighlightClaimedEdit, HighlightEditTarget } from '../types/highlight-clip-edit.types';
 
@@ -21,15 +23,14 @@ export class HighlightClipEditQueueRepository {
 
   /** The oldest queued re-cut, or one whose worker is gone; null when there is none to take. */
   async claimNext(now: Date): Promise<HighlightClaimedEdit | null> {
-    const next = await this.prisma.highlightClipEdit.findFirst({
-      where: {
-        OR: [
-          { status: HighlightClipEditStatus.QUEUED },
-          { status: HighlightClipEditStatus.RENDERING, leaseExpiresAt: { lt: now } },
-        ],
-      },
-      orderBy: { createdAt: 'asc' },
-    });
+    const next = await this.prisma.orm.public.HighlightClipEdit.where((edit) =>
+      or(
+        edit.status.eq(HighlightClipEditStatus.QUEUED),
+        and(edit.status.eq(HighlightClipEditStatus.RENDERING), edit.leaseExpiresAt.lt(now)),
+      ),
+    )
+      .orderBy((edit) => edit.createdAt.asc())
+      .first();
     if (next === null) return null;
     const claim = {
       status: HighlightClipEditStatus.RENDERING,
@@ -37,93 +38,88 @@ export class HighlightClipEditQueueRepository {
       attempts: next.attempts + 1,
       leaseExpiresAt: this.leaseFrom(now),
     };
-    const taken = await this.prisma.highlightClipEdit.updateMany({
-      where: {
-        id: next.id,
-        status: next.status,
-        generation: next.generation,
-        leaseExpiresAt: next.leaseExpiresAt,
-      },
-      data: claim,
-    });
-    return taken.count === 1 ? { ...next, ...claim } : null;
+    const taken = await this.prisma.orm.public.HighlightClipEdit.where({
+      id: next.id,
+      status: next.status,
+      generation: next.generation,
+      leaseExpiresAt: next.leaseExpiresAt,
+    }).updateAndCount(claim);
+    return taken === 1 ? { ...next, ...claim } : null;
   }
 
   /** False when the claim was lost. */
   async renew(edit: HighlightClaimedEdit, now: Date): Promise<boolean> {
-    const result = await this.prisma.highlightClipEdit.updateMany({
-      where: this.held(edit),
-      data: { leaseExpiresAt: this.leaseFrom(now) },
-    });
-    return result.count === 1;
+    const result = await this.prisma.orm.public.HighlightClipEdit.where(
+      this.held(edit),
+    ).updateAndCount({ leaseExpiresAt: this.leaseFrom(now) });
+    return result === 1;
   }
 
   /** Back to the queue, for another try. */
   async release(edit: HighlightClaimedEdit): Promise<void> {
-    await this.prisma.highlightClipEdit.updateMany({
-      where: this.held(edit),
-      data: { status: HighlightClipEditStatus.QUEUED, leaseExpiresAt: null },
+    await this.prisma.orm.public.HighlightClipEdit.where(this.held(edit)).updateAndCount({
+      status: HighlightClipEditStatus.QUEUED,
+      leaseExpiresAt: null,
     });
   }
 
   async fail(edit: HighlightClaimedEdit, errorCode: string): Promise<void> {
-    await this.prisma.highlightClipEdit.updateMany({
-      where: this.held(edit),
-      data: {
-        status: HighlightClipEditStatus.FAILED,
-        errorCode,
-        activeKey: null,
-        leaseExpiresAt: null,
-      },
+    await this.prisma.orm.public.HighlightClipEdit.where(this.held(edit)).updateAndCount({
+      status: HighlightClipEditStatus.FAILED,
+      errorCode,
+      activeKey: null,
+      leaseExpiresAt: null,
     });
   }
 
   /** The clip, when it can still be re-cut: not removed, its job ended well and its results live. */
-  findTarget(edit: HighlightClaimedEdit, now: Date): Promise<HighlightEditTarget | null> {
-    return this.prisma.highlightClip.findFirst({
-      where: {
-        id: edit.clipId,
-        jobId: edit.jobId,
-        status: { notIn: [...HIGHLIGHT_GONE_CLIP_STATUSES] },
-        job: {
-          status: { in: [HighlightJobStatus.COMPLETED, HighlightJobStatus.COMPLETED_PARTIAL] },
-          ...highlightLiveResultsWhere(now),
-        },
-      },
-      select: {
-        ...HIGHLIGHT_RENDER_CLIP_SELECT,
-        job: {
-          select: {
-            userId: true,
-            status: true,
-            durationMs: true,
-            outputLanguage: true,
-            policyVersion: true,
-            planSlug: true,
-            clipsExpireAt: true,
-            resultsWipedAt: true,
-          },
-        },
-      },
-    });
+  async findTarget(edit: HighlightClaimedEdit, now: Date): Promise<HighlightEditTarget | null> {
+    const live = highlightLiveResultsCondition(now);
+    const clip = await this.prisma.orm.public.HighlightClip.where({
+      id: edit.clipId,
+      jobId: edit.jobId,
+    })
+      .where((row) =>
+        and(
+          row.status.notIn([...HIGHLIGHT_GONE_CLIP_STATUSES]),
+          row.job.some((job) =>
+            and(
+              job.status.in([HighlightJobStatus.COMPLETED, HighlightJobStatus.COMPLETED_PARTIAL]),
+              live(job),
+            ),
+          ),
+        ),
+      )
+      .select(...HIGHLIGHT_RENDER_CLIP_FIELDS)
+      .include('job', (job) =>
+        job.select(
+          'userId',
+          'status',
+          'durationMs',
+          'outputLanguage',
+          'policyVersion',
+          'planSlug',
+          'clipsExpireAt',
+          'resultsWipedAt',
+        ),
+      )
+      .first();
+    return clip === null ? null : withRelation(clip, 'job');
   }
 
   /** The fence of the write that records the result: false when the claim was lost. */
   async markReady(tx: FencedTx, edit: HighlightClaimedEdit): Promise<boolean> {
-    const result = await tx.highlightClipEdit.updateMany({
-      where: this.held(edit),
-      data: {
-        status: HighlightClipEditStatus.READY,
-        errorCode: null,
-        activeKey: null,
-        leaseExpiresAt: null,
-      },
+    const result = await tx.orm.public.HighlightClipEdit.where(this.held(edit)).updateAndCount({
+      status: HighlightClipEditStatus.READY,
+      errorCode: null,
+      activeKey: null,
+      leaseExpiresAt: null,
     });
-    return result.count === 1;
+    return result === 1;
   }
 
   transaction<T>(work: (tx: FencedTx) => Promise<T>): Promise<T> {
-    return this.prisma.$transaction(work);
+    return this.prisma.transaction(work);
   }
 
   private held(edit: HighlightClaimedEdit): {

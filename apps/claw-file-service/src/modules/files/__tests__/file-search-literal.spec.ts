@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import { type PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import { listFilesQuerySchema } from '../dto/list-files-query.dto';
 import { FilesRepository } from '../repositories/files.repository';
 
@@ -15,7 +15,7 @@ describe('file name search', () => {
 
   it('reads % and _ as the characters typed', async () => {
     const count = vi.fn().mockResolvedValue(0);
-    const repository = new FilesRepository({ file: { count } } as unknown as PrismaService);
+    const repository = new FilesRepository(prismaDouble({ file: { count } }));
 
     await repository.countAll({ userId: 'u', search: '50%_x' });
 

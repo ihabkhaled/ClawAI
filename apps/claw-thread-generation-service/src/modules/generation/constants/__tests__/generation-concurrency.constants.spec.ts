@@ -1,7 +1,5 @@
-import concurrencyMigration from '../../../../../prisma/migrations/20261014120000_threads_generation_concurrency/migration.sql?raw';
-import recoveryMigration from '../../../../../prisma/migrations/20261005120000_threads_generation_recovery/migration.sql?raw';
-import slotsMigration from '../../../../../prisma/migrations/20261014180000_threads_generation_more_slots/migration.sql?raw';
-import prismaSchema from '../../../../../prisma/schema.prisma?raw';
+import contract from '../../../../../prisma/contract.prisma?raw';
+import baseline from '../../../../../prisma/migrations/app/20261231T1348_baseline/migration.ts?raw';
 import { threadGenerationSettingsRegistry } from '../../../tunable-settings/settings/thread-generation.settings';
 import {
   BUDGET_CLOSE_BASE_DELAY_MS,
@@ -44,25 +42,19 @@ describe('generation concurrency numbers', () => {
   });
 
   it('seeds every slot id in a migration, idempotently', () => {
-    const migrations = [recoveryMigration, concurrencyMigration, slotsMigration].join('\n');
-
     for (const slotId of GENERATION_WORKER_SLOT_IDS) {
-      expect(migrations).toContain(`'${slotId}'`);
+      expect(baseline).toContain(`'${slotId}', NULL, NULL, NULL, NULL) ON CONFLICT DO NOTHING`);
     }
-    expect(migrations).toContain('ON CONFLICT ("slot_id") DO NOTHING');
   });
 
-  it('adds the retry bookkeeping columns additively and idempotently', () => {
-    const sql = concurrencyMigration;
-
-    expect(sql).toContain(
-      'ADD COLUMN IF NOT EXISTS "budget_close_attempts" INTEGER NOT NULL DEFAULT 0',
+  it('keeps the retry bookkeeping columns and their sweep index', () => {
+    expect(baseline).toMatch(
+      /col\('budget_close_attempts', 'int4', \{\s+notNull: true,\s+default: lit\(0\),/u,
     );
-    expect(sql).toContain('ADD COLUMN IF NOT EXISTS "budget_close_next_at" TIMESTAMP(3)');
-    expect(sql).toMatch(/CREATE INDEX IF NOT EXISTS/u);
-    expect(sql).not.toMatch(/DROP |ALTER COLUMN|DELETE FROM|UPDATE /u);
-    expect(prismaSchema).toContain('@map("budget_close_attempts")');
-    expect(prismaSchema).toContain('@map("budget_close_next_at")');
+    expect(baseline).toMatch(/col\('budget_close_next_at', 'timestamp\(3\)'/u);
+    expect(baseline).toContain('thread_generation_jobs_budget_close_sweep_idx');
+    expect(contract).toContain('@map("budget_close_attempts")');
+    expect(contract).toContain('@map("budget_close_next_at")');
   });
 
   it('bounds the budget close retries to about half an hour of back-off', () => {

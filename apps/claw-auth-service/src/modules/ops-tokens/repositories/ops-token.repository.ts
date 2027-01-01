@@ -1,6 +1,7 @@
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable, Logger } from '@nestjs/common';
 
-import { type OpsAccessToken, type Prisma } from '../../../generated/prisma';
+import { type OpsAccessToken, type OpsAccessTokenCreateInput } from '../../../generated/prisma';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 
 /** Pure data access. Never logs a token or a hash. */
@@ -10,37 +11,41 @@ export class OpsTokenRepository {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  async create(data: Prisma.OpsAccessTokenCreateInput): Promise<OpsAccessToken> {
+  async create(data: OpsAccessTokenCreateInput): Promise<OpsAccessToken> {
     this.logger.debug(`create: name=${data.name}`);
-    return this.prisma.opsAccessToken.create({ data });
+    return this.prisma.orm.public.OpsAccessToken.create(data);
   }
 
   async listAll(): Promise<OpsAccessToken[]> {
-    return this.prisma.opsAccessToken.findMany({ orderBy: { createdAt: 'desc' } });
+    return this.prisma.orm.public.OpsAccessToken.orderBy((token) => token.createdAt.desc()).all();
   }
 
   async countActiveForUser(userId: string, now: Date): Promise<number> {
-    return this.prisma.opsAccessToken.count({
-      where: { createdByUserId: userId, revokedAt: null, expiresAt: { gt: now } },
-    });
+    return this.prisma.orm.public.OpsAccessToken.where({ createdByUserId: userId, revokedAt: null })
+      .where((token) => token.expiresAt.gt(now))
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 
   async findByHash(tokenHash: string): Promise<OpsAccessToken | null> {
-    return this.prisma.opsAccessToken.findUnique({ where: { tokenHash } });
+    return this.prisma.orm.public.OpsAccessToken.where({ tokenHash }).first();
   }
 
   async recordUse(id: string, now: Date): Promise<void> {
-    await this.prisma.opsAccessToken.update({
-      where: { id },
-      data: { lastUsedAt: now, useCount: { increment: 1 } },
-    });
+    requireRow(
+      await this.prisma.orm.public.OpsAccessToken.where({ id }).updateFirst((token, { fns }) => ({
+        lastUsedAt: now,
+        useCount: fns.add(token.useCount, 1),
+      })),
+      'OpsAccessToken',
+    );
   }
 
   async revoke(id: string, now: Date): Promise<OpsAccessToken | null> {
-    const result = await this.prisma.opsAccessToken.updateMany({
-      where: { id, revokedAt: null },
-      data: { revokedAt: now },
-    });
-    return result.count === 0 ? null : this.prisma.opsAccessToken.findUnique({ where: { id } });
+    const result = await this.prisma.orm.public.OpsAccessToken.where({
+      id,
+      revokedAt: null,
+    }).updateAndCount({ revokedAt: now });
+    return result === 0 ? null : this.prisma.orm.public.OpsAccessToken.where({ id }).first();
   }
 }

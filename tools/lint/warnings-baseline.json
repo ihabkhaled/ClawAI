@@ -6,32 +6,11 @@
     "apps/claw-agent-service/src/common/utilities/token.utility.ts": {
       "unicorn/prefer-ternary": 1
     },
-    "apps/claw-agent-service/src/modules/agent/repositories/agent-command.repository.ts": {
-      "unicorn/prefer-ternary": 1
-    },
-    "apps/claw-agent-service/src/modules/agent/repositories/capability-invocation.repository.ts": {
-      "unicorn/prefer-ternary": 1
-    },
-    "apps/claw-agent-service/src/modules/agent/repositories/device-code-request.repository.ts": {
-      "unicorn/prefer-ternary": 2
-    },
-    "apps/claw-agent-service/src/modules/agent/repositories/pairing-request.repository.ts": {
-      "unicorn/prefer-ternary": 2
-    },
-    "apps/claw-agent-service/src/modules/agent/repositories/policy.repository.ts": {
-      "unicorn/prefer-ternary": 1
-    },
     "apps/claw-agent-service/src/modules/agent/services/__tests__/command-risk.service.spec.ts": {
       "sort-imports": 1
     },
     "apps/claw-agent-service/src/modules/fleet/constants/runner-policy.constants.ts": {
       "security/detect-unsafe-regex": 1
-    },
-    "apps/claw-agent-service/src/modules/marketplace/repositories/marketplace.repository.ts": {
-      "unicorn/prefer-ternary": 1
-    },
-    "apps/claw-agent-service/src/modules/recipes/services/__tests__/recipe.service.spec.ts": {
-      "sort-imports": 1
     },
     "apps/claw-audit-service/src/__tests__/audits.service.spec.ts": {
       "sort-imports": 1
@@ -91,12 +70,6 @@
     "apps/claw-auth-service/src/modules/auth/managers/__tests__/device-authorization.manager.spec.ts": {
       "sort-imports": 1
     },
-    "apps/claw-auth-service/src/modules/auth/repositories/__tests__/device-authorization.repository.spec.ts": {
-      "sort-imports": 1
-    },
-    "apps/claw-auth-service/src/modules/auth/repositories/email-change.repository.ts": {
-      "unicorn/prefer-ternary": 1
-    },
     "apps/claw-auth-service/src/modules/auth/services/__tests__/auth-email-recipient.service.spec.ts": {
       "sort-imports": 1
     },
@@ -124,14 +97,8 @@
     "apps/claw-auth-service/src/modules/entitlements/__tests__/billing-entitlement.consumer.spec.ts": {
       "sort-imports": 1
     },
-    "apps/claw-auth-service/src/modules/health/services/__tests__/health.service.spec.ts": {
-      "sort-imports": 1
-    },
     "apps/claw-auth-service/src/modules/notifications/utilities/push-message.utility.ts": {
       "security/detect-object-injection": 2
-    },
-    "apps/claw-auth-service/src/modules/plans/__tests__/media-plan-gates.spec.ts": {
-      "security/detect-non-literal-fs-filename": 1
     },
     "apps/claw-auth-service/src/modules/plans/utilities/plan-interval-price.utility.ts": {
       "security/detect-object-injection": 1
@@ -190,9 +157,6 @@
     "apps/claw-chat-service/src/modules/chat-messages/managers/__tests__/lab-modes-research-grounding.spec.ts": {
       "security/detect-non-literal-fs-filename": 2
     },
-    "apps/claw-chat-service/src/modules/chat-messages/repositories/__tests__/file-delivery-record.repository.spec.ts": {
-      "sort-imports": 1
-    },
     "apps/claw-chat-service/src/modules/chat-messages/services/model-authorization-metrics.service.ts": {
       "security/detect-object-injection": 2
     },
@@ -228,9 +192,6 @@
       "unicorn/prefer-ternary": 2
     },
     "apps/claw-chat-service/src/modules/chat-messages/utilities/save-confirmation.utility.ts": {
-      "security/detect-object-injection": 2
-    },
-    "apps/claw-chat-service/src/modules/chat-messages/utilities/speech-job-state.utility.ts": {
       "security/detect-object-injection": 2
     },
     "apps/claw-chat-service/src/modules/chat-messages/utilities/thinking-fragment-scanner.utility.ts": {
@@ -284,18 +245,6 @@
     "apps/claw-connector-service/src/modules/connectors/constants/model-price.constants.ts": {
       "security/detect-unsafe-regex": 1
     },
-    "apps/claw-connector-service/src/modules/connectors/repositories/__tests__/health-events.repository.spec.ts": {
-      "sort-imports": 1
-    },
-    "apps/claw-connector-service/src/modules/connectors/repositories/__tests__/sync-runs.repository.spec.ts": {
-      "sort-imports": 1
-    },
-    "apps/claw-connector-service/src/modules/connectors/services/provider-definitions.service.ts": {
-      "@typescript-eslint/prefer-nullish-coalescing": 2
-    },
-    "apps/claw-connector-service/src/modules/health/services/__tests__/health.service.spec.ts": {
-      "sort-imports": 1
-    },
     "apps/claw-file-generation-service/src/app/guards/auth.guard.ts": {
       "unicorn/prefer-ternary": 1
     },
@@ -320,9 +269,6 @@
     "apps/claw-file-service/src/common/utilities/archive-format.utility.ts": {
       "security/detect-non-literal-fs-filename": 1,
       "security/detect-object-injection": 1
-    },
-    "apps/claw-file-service/src/modules/files/repositories/__tests__/file-chunks.repository.spec.ts": {
-      "sort-imports": 1
     },
     "apps/claw-health-service/src/modules/health/utilities/prometheus-text.utility.ts": {
       "unicorn/prefer-ternary": 1
@@ -404,9 +350,6 @@
       "@typescript-eslint/prefer-nullish-coalescing": 1,
       "sort-imports": 1
     },
-    "apps/claw-memory-service/src/modules/health/services/__tests__/health.service.spec.ts": {
-      "sort-imports": 1
-    },
     "apps/claw-ollama-service/src/app/config/app.config.ts": {
       "@typescript-eslint/prefer-nullish-coalescing": 1
     },
@@ -415,12 +358,6 @@
     },
     "apps/claw-ollama-service/src/app/pipes/zod-validation.pipe.ts": {
       "security/detect-object-injection": 1
-    },
-    "apps/claw-ollama-service/src/modules/ollama/repositories/local-models.repository.ts": {
-      "unicorn/prefer-ternary": 1
-    },
-    "apps/claw-ollama-service/src/modules/ollama/repositories/model-catalog.repository.ts": {
-      "unicorn/prefer-ternary": 1
     },
     "apps/claw-ollama-service/src/modules/ollama/services/__tests__/catalog-remote-metadata.service.spec.ts": {
       "sort-imports": 1
@@ -452,23 +389,8 @@
     "apps/claw-payment-service/src/common/utilities/env-blank.utility.ts": {
       "security/detect-object-injection": 1
     },
-    "apps/claw-payment-service/src/infrastructure/redis/__tests__/redis.service.spec.ts": {
-      "sort-imports": 1
-    },
     "apps/claw-payment-service/src/modules/admin-user-billing/utilities/admin-user-billing-view.utility.ts": {
       "unicorn/prefer-ternary": 1
-    },
-    "apps/claw-payment-service/src/modules/billing/__tests__/proration.service.spec.ts": {
-      "sort-imports": 1
-    },
-    "apps/claw-payment-service/src/modules/checkout/services/__tests__/credit-charge-resolver.service.spec.ts": {
-      "sort-imports": 1
-    },
-    "apps/claw-payment-service/src/modules/checkout/services/__tests__/credit-topup-migration.spec.ts": {
-      "security/detect-non-literal-fs-filename": 1
-    },
-    "apps/claw-payment-service/src/modules/checkout/services/__tests__/payment-method-setup-migration.spec.ts": {
-      "security/detect-non-literal-fs-filename": 2
     },
     "apps/claw-payment-service/src/modules/checkout/services/credit-charge-resolver.service.ts": {
       "unicorn/prefer-ternary": 1
@@ -476,9 +398,6 @@
     "apps/claw-payment-service/src/modules/checkout/services/paymob-checkout-completion.service.ts": {
       "complexity": 1,
       "max-lines-per-function": 1
-    },
-    "apps/claw-payment-service/src/modules/display-fx/__tests__/display-fx.service.spec.ts": {
-      "sort-imports": 1
     },
     "apps/claw-payment-service/src/modules/display-fx/providers/fawaz-exchange.provider.ts": {
       "security/detect-object-injection": 2
@@ -498,12 +417,6 @@
       "security/detect-unsafe-regex": 1,
       "unicorn/prefer-ternary": 1
     },
-    "apps/claw-payment-service/src/modules/gateway-config/services/gateway-config-bootstrap.service.ts": {
-      "security/detect-object-injection": 1
-    },
-    "apps/claw-payment-service/src/modules/gateway-config/services/gateway-config.service.ts": {
-      "security/detect-object-injection": 7
-    },
     "apps/claw-payment-service/src/modules/gateway-config/services/gateway-runtime-config.service.ts": {
       "security/detect-object-injection": 1
     },
@@ -513,47 +426,14 @@
     "apps/claw-payment-service/src/modules/gateways/paypal/utilities/paypal-amount.utility.ts": {
       "security/detect-unsafe-regex": 1
     },
-    "apps/claw-payment-service/src/modules/idempotency/repositories/__tests__/idempotency.repository.spec.ts": {
-      "sort-imports": 1
-    },
-    "apps/claw-payment-service/src/modules/outbox/repositories/__tests__/outbox.repository.spec.ts": {
-      "sort-imports": 1
-    },
     "apps/claw-payment-service/src/modules/outbox/utilities/outbox-envelope.utility.ts": {
       "unicorn/prefer-ternary": 1
     },
     "apps/claw-payment-service/src/modules/reconciliation/clients/__tests__/plan-retirement.client.spec.ts": {
       "sort-imports": 1
     },
-    "apps/claw-payment-service/src/modules/reconciliation/repositories/__tests__/reconciliation.repository.spec.ts": {
-      "sort-imports": 1
-    },
-    "apps/claw-payment-service/src/modules/reconciliation/services/__tests__/lifecycle-reconciliation.service.spec.ts": {
-      "sort-imports": 1
-    },
-    "apps/claw-payment-service/src/modules/reconciliation/services/__tests__/plan-retirement-reconciliation.service.spec.ts": {
-      "sort-imports": 1
-    },
-    "apps/claw-payment-service/src/modules/reconciliation/services/__tests__/provider-subscription-reconciliation.service.spec.ts": {
-      "sort-imports": 1
-    },
-    "apps/claw-payment-service/src/modules/reconciliation/services/__tests__/transaction-reconciliation.service.spec.ts": {
-      "sort-imports": 1
-    },
     "apps/claw-payment-service/src/modules/reconciliation/services/plan-retirement-reconciliation.service.ts": {
       "unicorn/prefer-ternary": 1
-    },
-    "apps/claw-payment-service/src/modules/subscriptions/repositories/__tests__/scheduled-plan-change-reason-migration.spec.ts": {
-      "security/detect-non-literal-fs-filename": 1
-    },
-    "apps/claw-payment-service/src/modules/subscriptions/services/__tests__/subscription-cancel.service.spec.ts": {
-      "sort-imports": 1
-    },
-    "apps/claw-payment-service/src/modules/webhooks/repositories/__tests__/webhook-event.repository.spec.ts": {
-      "sort-imports": 1
-    },
-    "apps/claw-payment-service/src/modules/webhooks/services/__tests__/paymob-card-token.service.spec.ts": {
-      "sort-imports": 1
     },
     "apps/claw-payment-service/src/modules/webhooks/services/payment-reversal.service.ts": {
       "unicorn/prefer-ternary": 1
@@ -643,25 +523,11 @@
     "apps/claw-routing-service/src/modules/observability/utilities/count-by.utility.ts": {
       "security/detect-object-injection": 2
     },
-    "apps/claw-routing-service/src/modules/router-models/__tests__/deployment-seed.repository.spec.ts": {
-      "sort-imports": 1
-    },
     "apps/claw-routing-service/src/modules/router-models/__tests__/deployment-seed.service.spec.ts": {
-      "sort-imports": 1
-    },
-    "apps/claw-routing-service/src/modules/router-models/__tests__/model-deployment-schema.spec.ts": {
-      "security/detect-non-literal-fs-filename": 3
-    },
-    "apps/claw-routing-service/src/modules/router-models/__tests__/router-admin-override.repository.spec.ts": {
       "sort-imports": 1
     },
     "apps/claw-routing-service/src/modules/router-models/__tests__/router-model-registry.manager.spec.ts": {
       "sort-imports": 1
-    },
-    "apps/claw-routing-service/src/modules/router-models/services/model-intelligence.service.ts": {
-      "@typescript-eslint/prefer-optional-chain": 1,
-      "security/detect-object-injection": 3,
-      "unicorn/prefer-ternary": 1
     },
     "apps/claw-routing-service/src/modules/router-models/utilities/deployment-derivation.utility.ts": {
       "unicorn/prefer-ternary": 1
@@ -690,20 +556,10 @@
     "apps/claw-routing-service/src/modules/routing/__tests__/replay.manager.spec.ts": {
       "sort-imports": 1
     },
-    "apps/claw-routing-service/src/modules/routing/__tests__/router-attempt.repository.spec.ts": {
-      "sort-imports": 1
-    },
-    "apps/claw-routing-service/src/modules/routing/__tests__/router-configuration.repository.spec.ts": {
-      "sort-imports": 1,
-      "unicorn/prefer-ternary": 1
-    },
     "apps/claw-routing-service/src/modules/routing/__tests__/router-shadow-evaluation.manager.spec.ts": {
       "sort-imports": 1
     },
     "apps/claw-routing-service/src/modules/routing/__tests__/router-trace.service.spec.ts": {
-      "sort-imports": 1
-    },
-    "apps/claw-routing-service/src/modules/routing/__tests__/routing-education.repository.spec.ts": {
       "sort-imports": 1
     },
     "apps/claw-routing-service/src/modules/routing/constants/high-risk-detector.constants.ts": {
@@ -792,17 +648,8 @@
     "apps/claw-workspace-service/src/modules/ai-actions/utilities/multi-model-review-markdown.utility.ts": {
       "@typescript-eslint/prefer-optional-chain": 1
     },
-    "apps/claw-workspace-service/src/modules/auto-suggest/managers/__tests__/auto-suggest-scheduler.manager.spec.ts": {
-      "sort-imports": 1
-    },
     "apps/claw-workspace-service/src/modules/chains/services/__tests__/chain-template.service.spec.ts": {
       "sort-imports": 1
-    },
-    "apps/claw-workspace-service/src/modules/chains/services/chain-template.service.ts": {
-      "security/detect-object-injection": 1
-    },
-    "apps/claw-workspace-service/src/modules/chains/services/chain.service.ts": {
-      "complexity": 1
     },
     "apps/claw-workspace-service/src/modules/chains/utilities/chain-placeholder-resolver.utility.ts": {
       "security/detect-object-injection": 3,
@@ -819,14 +666,8 @@
     "apps/claw-workspace-service/src/modules/digest/managers/digest-action-item-extractor.manager.ts": {
       "unicorn/prefer-ternary": 1
     },
-    "apps/claw-workspace-service/src/modules/digest/services/digest.service.ts": {
-      "unicorn/prefer-ternary": 2
-    },
     "apps/claw-workspace-service/src/modules/email-signatures/services/__tests__/email-signature.service.spec.ts": {
       "sort-imports": 1
-    },
-    "apps/claw-workspace-service/src/modules/inbox/services/inbox.service.ts": {
-      "unicorn/prefer-ternary": 1
     },
     "apps/claw-workspace-service/src/modules/learning/managers/preference-classifier.manager.ts": {
       "unicorn/prefer-ternary": 1
@@ -836,15 +677,6 @@
     },
     "apps/claw-workspace-service/src/modules/suggestion-factory/services/__tests__/suggestion-trigger-rule.service.spec.ts": {
       "sort-imports": 1
-    },
-    "apps/claw-workspace-service/src/modules/ticket-planning/managers/decompose-fanout.manager.ts": {
-      "unicorn/prefer-ternary": 1
-    },
-    "apps/claw-workspace-service/src/modules/webhooks/managers/__tests__/webhook-receiver.manager.spec.ts": {
-      "sort-imports": 1
-    },
-    "apps/claw-workspace-service/src/modules/webhooks/managers/webhook-receiver.manager.ts": {
-      "unicorn/prefer-ternary": 4
     },
     "apps/claw-workspace-service/src/modules/webhooks/utilities/webhook-signature-verifiers.utility.ts": {
       "unicorn/prefer-ternary": 2
@@ -886,15 +718,6 @@
       "security/detect-object-injection": 1
     },
     "apps/claw-workspace-service/src/modules/workspace/managers/workspace-sync-scheduler.manager.ts": {
-      "unicorn/prefer-ternary": 1
-    },
-    "apps/claw-workspace-service/src/modules/workspace/repositories/workspace-connector.repository.ts": {
-      "unicorn/prefer-ternary": 2
-    },
-    "apps/claw-workspace-service/src/modules/workspace/services/provider-app-config.service.ts": {
-      "unicorn/no-useless-undefined": 1
-    },
-    "apps/claw-workspace-service/src/modules/workspace/services/workspace-object.service.ts": {
       "unicorn/prefer-ternary": 1
     },
     "apps/claw-workspace-service/src/modules/workspace/utilities/file-content-stream.utility.ts": {

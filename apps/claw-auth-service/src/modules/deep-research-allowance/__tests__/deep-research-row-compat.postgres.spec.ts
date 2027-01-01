@@ -13,6 +13,7 @@ import {
   DeepResearchPricePolicyVersion as Policy,
   DeepResearchSettlement as Settle,
 } from '@claw/shared-types';
+import { requireRow } from '@claw/shared-utilities';
 import { afterAll, afterEach, beforeAll, describe, expect, it } from 'vitest';
 
 import { authSettingsRegistry } from '../../tunable-settings/settings/auth.settings';
@@ -80,24 +81,31 @@ describe.skipIf(!enabled)('two releases on one admissions table', () => {
     ];
     const dump: Record<string, unknown> = {};
     for (const table of tables) {
-      dump[table] = await now.prisma.$queryRawUnsafe(
-        `SELECT to_jsonb(t) AS row FROM ${table} t WHERE user_id = $1 ORDER BY id`,
-        userId,
+      // The table name is one of the fixed names above; only the user id is a value.
+      const text = [`SELECT to_jsonb(t) AS row FROM ${table} t WHERE user_id = `, ' ORDER BY id'];
+      dump[table] = await now.prisma.query(
+        now.prisma.raw
+          .sql(Object.assign(text, { raw: text }), userId)
+          .returnsRow({ row: 'pg/jsonb@1' })
+          .build(),
       );
     }
     return dump;
   };
-  const rowOf = (userId: string, requestId: string) =>
-    now.prisma.deepResearchAdmission.findUniqueOrThrow({
-      where: { userId_requestId: { userId, requestId } },
-    });
+  const rowOf = async (userId: string, requestId: string) =>
+    requireRow(
+      await now.prisma.orm.public.DeepResearchAdmission.where({ userId, requestId }).first(),
+      'DeepResearchAdmission',
+    );
   const person = async (credit = 10n * DOLLAR, slug = 'starter'): Promise<string> => {
     const userId = await createUser(now);
     const planId = await assignPlan(now, userId, slug);
-    await now.prisma.plan.update({
-      where: { id: planId },
-      data: { deepResearchStartAllowed: true },
-    });
+    requireRow(
+      await now.prisma.orm.public.Plan.where({ id: planId }).updateFirst({
+        deepResearchStartAllowed: true,
+      }),
+      'Plan',
+    );
     await topUp(now, userId, credit);
     await now.grants.ensureCurrentPeriod(userId);
     return userId;
@@ -119,7 +127,7 @@ describe.skipIf(!enabled)('two releases on one admissions table', () => {
     }
   }, 120_000);
   afterEach(async () => {
-    await now.prisma.systemSetting.deleteMany({ where: { key: CUTOVER } });
+    await now.prisma.orm.public.SystemSetting.where({ key: CUTOVER }).deleteAndCount();
   });
   afterAll(async () => {
     await now?.stop();
@@ -199,9 +207,11 @@ describe.skipIf(!enabled)('two releases on one admissions table', () => {
       const userId = await person();
       const service = now.build(WALLET_SETTINGS, BOTH);
       await service.admit(ask(userId, 'job', WALLET));
-      await now.prisma.deepResearchAdmission.updateMany({
-        where: { userId },
-        data: { priceFormula: 'old', grossMarginBps: 1, maxCostMicroUsd: 5n, settleReason: 'old' },
+      await now.prisma.orm.public.DeepResearchAdmission.where({ userId }).updateAndCount({
+        priceFormula: 'old',
+        grossMarginBps: 1,
+        maxCostMicroUsd: 5n,
+        settleReason: 'old',
       });
       await service.settle(end(userId, 'job', Settle.RELEASE));
 
@@ -253,7 +263,7 @@ describe.skipIf(!enabled)('two releases on one admissions table', () => {
 
   describe('after the stored cutover', () => {
     const cutOver = () =>
-      now.prisma.systemSetting.create({ data: { key: CUTOVER, value: '2027-01-01T00:00:00Z' } });
+      now.prisma.orm.public.SystemSetting.create({ key: CUTOVER, value: '2027-01-01T00:00:00Z' });
 
     it('refuses every start by the older rule on every replica, after a restart too, and takes nothing', async () => {
       const people = [await person(), await person(0n, 'free'), await person(10n * DOLLAR, 'pro')];
@@ -376,10 +386,10 @@ describe.skipIf(!enabled)('two releases on one admissions table', () => {
           .build(WALLET_SETTINGS, BOTH)
           .admit(ask(userId, 'job', { ...WALLET, confirmedPaid: true }));
         if (state === 'PENDING') {
-          await now.prisma.deepResearchAdmission.updateMany({
-            where: { userId, requestId: 'job' },
-            data: { state },
-          });
+          await now.prisma.orm.public.DeepResearchAdmission.where({
+            userId,
+            requestId: 'job',
+          }).updateAndCount({ state });
         }
         expect(await rowOf(userId, 'job')).toMatchObject({ billing: 'WALLET', state });
         const before = await stored(userId);

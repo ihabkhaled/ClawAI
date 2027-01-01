@@ -18,7 +18,8 @@ import { resolveChainPayload } from '../utilities/chain-placeholder-resolver.uti
 import type { WorkspaceAdapter } from '../../workspace/adapters/workspace-adapter.interface';
 import type { WriteActionResult } from '../../workspace/types/workspace.types';
 import type { ChainDsl, ChainRunView, ChainStep, ChainStepOutputs } from '../types/chain.types';
-import type { Prisma, WorkspaceProvider } from '../../../generated/prisma';
+import type { InputJsonValue } from '../../../common/types/database-json.types';
+import type { WorkspaceProvider } from '../../../generated/prisma';
 import type { WorkspaceProvider as ProviderEnum } from '../../../common/enums/workspace-provider.enum';
 
 // v3 round 12 (2026-05-14) — Prompt 11: cross-workspace chain executor.
@@ -68,7 +69,7 @@ export class ChainExecutorManager {
       chainId,
       userId,
       status: 'RUNNING',
-      dslSnapshot: chain.dsl as Prisma.InputJsonValue,
+      dslSnapshot: chain.dsl as InputJsonValue,
       startedAt: new Date(),
     });
 
@@ -268,7 +269,7 @@ export class ChainExecutorManager {
       const errorMessage = result?.errorMessage ?? 'adapter returned success=false';
       await this.chainRepo.updateStep(stepRow.id, {
         status: 'FAILED',
-        resolvedPayload: payload as Prisma.InputJsonValue,
+        resolvedPayload: payload as InputJsonValue,
         error: errorMessage,
         errorClass: classifyChainStepError(errorMessage),
         finishedAt: new Date(),
@@ -283,8 +284,8 @@ export class ChainExecutorManager {
     };
     await this.chainRepo.updateStep(stepRow.id, {
       status: 'SUCCEEDED',
-      resolvedPayload: payload as Prisma.InputJsonValue,
-      output: output as Prisma.InputJsonValue,
+      resolvedPayload: payload as InputJsonValue,
+      output: output as InputJsonValue,
       finishedAt: new Date(),
     });
     return { ok: true, output };

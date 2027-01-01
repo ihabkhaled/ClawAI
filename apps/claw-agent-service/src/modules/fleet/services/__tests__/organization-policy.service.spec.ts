@@ -6,7 +6,7 @@ import { OrganizationAccessService } from '../organization-access.service';
 import { OrganizationPolicyService } from '../organization-policy.service';
 import { UNCONSTRAINED_POLICY } from '../../constants/organization-policy.constants';
 
-import { OrganizationRole, Prisma } from '../../../../generated/prisma';
+import { OrganizationRole } from '../../../../generated/prisma';
 import type { OrganizationRepository } from '../../repositories/organization.repository';
 
 function repository(overrides: Partial<OrganizationRepository> = {}): OrganizationRepository {
@@ -177,7 +177,7 @@ describe('OrganizationPolicyService', () => {
         allowedPluginMarketplaces: ['https://m.example'],
       });
       expect(upsertPolicy.mock.calls[1]?.[1]).toMatchObject({
-        allowedPluginMarketplaces: Prisma.DbNull,
+        allowedPluginMarketplaces: null,
       });
     });
 
@@ -313,7 +313,7 @@ describe('OrganizationPolicyService: runner policy (F100)', () => {
     });
     expect(upsertPolicy.mock.calls[1]?.[1]).toMatchObject({
       minRunnerVersion: null,
-      allowedRunnerPlatforms: Prisma.DbNull,
+      allowedRunnerPlatforms: null,
       runnerPolicyMode: 'off',
       requireVersionReport: false,
     });

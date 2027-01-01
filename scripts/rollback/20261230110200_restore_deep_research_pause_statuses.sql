@@ -1,3 +1,5 @@
+-- Only for a database still on Prisma 7: once Prisma 8 has signed it, forgetting the migration does not run it again
+-- (docs/11-runbooks/runbook-prisma-8-migration.md).
 -- For research-service (API and worker) going back to an image from before the job states PAUSED_BUDGET, EXTENDING,
 -- PAUSED_OWNER and WAITING_REMOTE. The release just before the one that first writes them knows them and needs nothing.
 -- A person runs it, once the older image is up: docs/11-runbooks/runbook-deep-research-storage-rollback.md.

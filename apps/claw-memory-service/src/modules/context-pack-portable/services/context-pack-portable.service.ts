@@ -33,7 +33,7 @@ export class ContextPackPortableService {
       version: pack.version,
       name: pack.name,
       description: pack.description,
-      tags: pack.tags,
+      tags: [...pack.tags],
       scope: pack.scope,
       visibility: pack.visibility,
       items: pack.items.map((it) => ({

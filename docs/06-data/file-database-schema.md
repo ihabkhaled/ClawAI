@@ -1,5 +1,8 @@
 # File Database Schema (claw_files)
 
+> Migrations named here with a 14-digit date are Prisma 7 history, in `apps/claw-file-service/deprecated-prisma7-migrations/`: reference
+> only, never run, edit or add to it. The schema is `prisma/contract.prisma` ([ADR-360](../13-adr/adr-360-every-service-runs-on-prisma-8.md)).
+
 PostgreSQL database for the file service (port 5446). Stores file metadata and text chunks.
 
 ---
@@ -10,7 +13,7 @@ PostgreSQL database for the file service (port 5446). Stores file metadata and t
 Database: claw_files
 Port: 5446 (host) / 5432 (container)
 URL: postgresql://claw:claw_secret@pg-files:5432/claw_files?schema=public
-Prisma schema: apps/claw-file-service/prisma/schema.prisma
+Prisma contract: apps/claw-file-service/prisma/contract.prisma
 ```
 
 ---

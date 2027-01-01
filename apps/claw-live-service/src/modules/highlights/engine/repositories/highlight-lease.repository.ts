@@ -1,4 +1,5 @@
 import { HighlightErrorCode } from '@claw/shared-types';
+import { param } from '@prisma/orm-postgres/runtime';
 import { Injectable } from '@nestjs/common';
 
 import { HighlightJobStatus, HighlightWorkUnitStatus } from '../../../../generated/prisma';
@@ -6,10 +7,10 @@ import { PrismaService } from '../../../../infrastructure/database/prisma/prisma
 import type { HighlightJobLease } from '../../contracts/types/highlight-job.types';
 import {
   HIGHLIGHT_LEASED_STATUSES,
-  HIGHLIGHT_TRANSACTION_MAX_WAIT_MS,
   HIGHLIGHT_TRANSACTION_TIMEOUT_MS,
 } from '../constants/highlight-engine-runtime.constants';
 import type { HighlightClaim, HighlightLeaseRelease } from '../types/highlight-engine.types';
+import { asEnum } from '../utilities/highlight-stored-enum.utility';
 
 /**
  * The lease columns of `highlight_jobs`: claim, heartbeat, hand-back and the sweep of expired
@@ -34,7 +35,7 @@ export class HighlightLeaseRepository {
     const { owner, ignoreResumeAt } = request;
     const statuses = [...request.statuses];
     const leaseSeconds = request.leaseMs / 1000;
-    const rows = await this.prisma.$queryRaw<HighlightClaim[]>`
+    const statement = this.prisma.raw.sql`
       UPDATE highlight_jobs
          SET generation = generation + 1,
              stale_claims = stale_claims + 1,
@@ -43,7 +44,7 @@ export class HighlightLeaseRepository {
              updated_at = timezone('utc', now())
        WHERE id = (
          SELECT id FROM highlight_jobs
-          WHERE status::text = ANY(${statuses}::text[])
+          WHERE status::text = ANY(${param(statuses, { codecId: 'pg/text@1' })}::text[])
             AND (lease_expires_at IS NULL OR lease_expires_at < timezone('utc', now()))
             AND (${ignoreResumeAt}::boolean OR resume_at IS NULL
                  OR resume_at <= timezone('utc', now()))
@@ -51,7 +52,18 @@ export class HighlightLeaseRepository {
           FOR UPDATE SKIP LOCKED
           LIMIT 1)
       RETURNING id, generation, status::text AS status, stale_claims AS "staleClaims"`;
-    return rows[0] ?? null;
+    const rows = await this.prisma.query(
+      statement
+        .returnsRow({
+          id: 'pg/text@1',
+          generation: 'pg/int4@1',
+          status: 'pg/text@1',
+          staleClaims: 'pg/int4@1',
+        })
+        .build(),
+    );
+    const [row] = rows;
+    return row === undefined ? null : { ...row, status: asEnum(HighlightJobStatus, row.status) };
   }
 
   /**
@@ -59,11 +71,10 @@ export class HighlightLeaseRepository {
    * (another generation, or a state nobody holds a lease in). It does not count as progress.
    */
   async renew(lease: HighlightJobLease, leaseMs: number): Promise<HighlightJobStatus | null> {
-    const rows = await this.prisma.highlightJob.updateManyAndReturn({
-      where: { ...this.held(lease), status: { in: [...HIGHLIGHT_LEASED_STATUSES] } },
-      data: { leaseExpiresAt: new Date(Date.now() + leaseMs) },
-      select: { status: true },
-    });
+    const rows = await this.prisma.orm.public.HighlightJob.where(this.held(lease))
+      .where((job) => job.status.in([...HIGHLIGHT_LEASED_STATUSES]))
+      .select('status')
+      .updateAll({ leaseExpiresAt: new Date(Date.now() + leaseMs) });
     return rows[0]?.status ?? null;
   }
 
@@ -73,71 +84,72 @@ export class HighlightLeaseRepository {
    */
   release(lease: HighlightJobLease, release: HighlightLeaseRelease): Promise<boolean> {
     const { clean, resumeAt } = release;
-    return this.prisma.$transaction(
+    return this.prisma.transaction(
       async (tx) => {
-        const freed = await tx.highlightJob.updateMany({
-          where: this.held(lease),
-          data: {
+        const freed = await tx.orm.public.HighlightJob.where(this.held(lease)).updateAndCount(
+          (job, { fns }) => ({
             leaseOwner: null,
             leaseExpiresAt: null,
-            generation: { increment: 1 },
+            generation: fns.add(job.generation, 1),
             ...(resumeAt === undefined ? {} : { resumeAt }),
-          },
-        });
-        if (freed.count === 0) return false;
-        await tx.highlightWorkUnit.updateMany({
-          where: { jobId: lease.jobId, status: HighlightWorkUnitStatus.RUNNING },
-          data: {
-            status: HighlightWorkUnitStatus.PENDING,
-            ...(clean ? { attempts: { decrement: 1 } } : {}),
-          },
-        });
+          }),
+        );
+        if (freed === 0) return false;
+        await tx.orm.public.HighlightWorkUnit.where({
+          jobId: lease.jobId,
+          status: HighlightWorkUnitStatus.RUNNING,
+        }).updateAndCount((unit, { fns }) => ({
+          status: HighlightWorkUnitStatus.PENDING,
+          ...(clean ? { attempts: fns.subtract(unit.attempts, 1) } : {}),
+        }));
         if (clean) {
-          await tx.highlightJob.updateMany({
-            where: { id: lease.jobId, staleClaims: { gt: 0 } },
-            data: { staleClaims: { decrement: 1 } },
-          });
+          await tx.orm.public.HighlightJob.where({ id: lease.jobId })
+            .where((job) => job.staleClaims.gt(0))
+            .updateAndCount((job, { fns }) => ({
+              staleClaims: fns.subtract(job.staleClaims, 1),
+            }));
         }
         return true;
         // The same patience as a fenced write: a hand-back that gives up on a slow database leaves
         // the job unclaimable until its lease expires.
       },
-      { maxWait: HIGHLIGHT_TRANSACTION_MAX_WAIT_MS, timeout: HIGHLIGHT_TRANSACTION_TIMEOUT_MS },
+      { timeout: HIGHLIGHT_TRANSACTION_TIMEOUT_MS },
     );
   }
 
   /** A cancel or delete that failed: nobody claims it again before `until`. */
   async deferCleanup(lease: HighlightJobLease, until: Date): Promise<void> {
-    await this.prisma.highlightJob.updateMany({
-      where: this.held(lease),
-      data: { leaseOwner: null, leaseExpiresAt: until, generation: { increment: 1 } },
-    });
+    await this.prisma.orm.public.HighlightJob.where(this.held(lease)).updateAndCount(
+      (job, { fns }) => ({
+        leaseOwner: null,
+        leaseExpiresAt: until,
+        generation: fns.add(job.generation, 1),
+      }),
+    );
   }
 
   /** Every lease this process still holds (the last step of a shutdown). */
   async heldBy(owner: string): Promise<HighlightJobLease[]> {
-    const rows = await this.prisma.highlightJob.findMany({
-      where: { leaseOwner: owner },
-      select: { id: true, generation: true },
-    });
+    const rows = await this.prisma.orm.public.HighlightJob.where({ leaseOwner: owner })
+      .select('id', 'generation')
+      .all();
     return rows.map((row) => ({ jobId: row.id, generation: row.generation, owner }));
   }
 
   /** The policy version a job is pinned to, or null when the job is gone. */
   async policyVersionOf(jobId: string): Promise<number | null> {
-    const row = await this.prisma.highlightJob.findUnique({
-      where: { id: jobId },
-      select: { policyVersion: true },
-    });
+    const row = await this.prisma.orm.public.HighlightJob.where({ id: jobId })
+      .select('policyVersion')
+      .first();
     return row?.policyVersion ?? null;
   }
 
   /** Pauses nobody resumed whose source expired. */
-  findExpiredPauses(now: Date): Promise<{ id: string; policyVersion: number }[]> {
-    return this.prisma.highlightJob.findMany({
-      where: { status: HighlightJobStatus.PAUSED_CREDITS, sourceExpiresAt: { lt: now } },
-      select: { id: true, policyVersion: true },
-    });
+  async findExpiredPauses(now: Date): Promise<{ id: string; policyVersion: number }[]> {
+    return this.prisma.orm.public.HighlightJob.where({ status: HighlightJobStatus.PAUSED_CREDITS })
+      .where((job) => job.sourceExpiresAt.lt(now))
+      .select('id', 'policyVersion')
+      .all();
   }
 
   /** Fails one such pause. Null when it was resumed, cancelled or failed in the meantime. */
@@ -146,13 +158,13 @@ export class HighlightLeaseRepository {
     now: Date,
     clipsExpireAt: Date,
   ): Promise<{ id: string; progressPercent: number } | null> {
-    const rows = await this.prisma.highlightJob.updateManyAndReturn({
-      where: {
-        id: jobId,
-        status: HighlightJobStatus.PAUSED_CREDITS,
-        sourceExpiresAt: { lt: now },
-      },
-      data: {
+    const rows = await this.prisma.orm.public.HighlightJob.where({
+      id: jobId,
+      status: HighlightJobStatus.PAUSED_CREDITS,
+    })
+      .where((job) => job.sourceExpiresAt.lt(now))
+      .select('id', 'progressPercent')
+      .updateAll((job, { fns }) => ({
         status: HighlightJobStatus.FAILED,
         failureCode: HighlightErrorCode.HIGHLIGHT_SOURCE_EXPIRED,
         pauseReason: null,
@@ -160,10 +172,8 @@ export class HighlightLeaseRepository {
         finishedAt: now,
         finishedEventPendingAt: now,
         clipsExpireAt,
-        generation: { increment: 1 },
-      },
-      select: { id: true, progressPercent: true },
-    });
+        generation: fns.add(job.generation, 1),
+      }));
     return rows[0] ?? null;
   }
 

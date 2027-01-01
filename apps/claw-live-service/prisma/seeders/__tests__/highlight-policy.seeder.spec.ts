@@ -1,6 +1,8 @@
 /// <reference types="vitest/globals" />
 import { createRequire } from 'node:module';
 
+import { prismaDouble } from '../../../src/infrastructure/database/prisma/__tests__/support/prisma-double.helper';
+
 const require = createRequire(import.meta.url);
 const seeder = require('../highlight-policy.seeder.cjs') as {
   run: (prisma: unknown) => Promise<{ inserted: boolean; reason: string }>;
@@ -14,7 +16,7 @@ describe('highlight policy seeder', () => {
       highlightPolicyVersion: { count: vi.fn().mockResolvedValue(0), create: vi.fn() },
     };
 
-    await expect(seeder.run(prisma)).resolves.toMatchObject({ inserted: true });
+    await expect(seeder.run(prismaDouble(prisma))).resolves.toMatchObject({ inserted: true });
     expect(prisma.highlightPolicyVersion.create).toHaveBeenCalledWith({
       data: {
         version: 1,
@@ -30,7 +32,7 @@ describe('highlight policy seeder', () => {
       highlightPolicyVersion: { count: vi.fn().mockResolvedValue(3), create: vi.fn() },
     };
 
-    await expect(seeder.run(prisma)).resolves.toMatchObject({ inserted: false });
+    await expect(seeder.run(prismaDouble(prisma))).resolves.toMatchObject({ inserted: false });
     expect(prisma.highlightPolicyVersion.create).not.toHaveBeenCalled();
   });
 
@@ -43,8 +45,8 @@ describe('highlight policy seeder', () => {
       },
     };
 
-    await seeder.run(prisma);
-    await seeder.run(prisma);
+    await seeder.run(prismaDouble(prisma));
+    await seeder.run(prismaDouble(prisma));
 
     expect(rows).toHaveLength(1);
   });
@@ -53,11 +55,13 @@ describe('highlight policy seeder', () => {
     const prisma = {
       highlightPolicyVersion: {
         count: vi.fn().mockResolvedValue(0),
-        create: vi.fn().mockRejectedValue(Object.assign(new Error('unique'), { code: 'P2002' })),
+        create: vi
+          .fn()
+          .mockRejectedValue(Object.assign(new Error('unique'), { sqlState: '23505' })),
       },
     };
 
-    await expect(seeder.run(prisma)).resolves.toMatchObject({ inserted: false });
+    await expect(seeder.run(prismaDouble(prisma))).resolves.toMatchObject({ inserted: false });
   });
 
   it('rethrows any other database error', async () => {
@@ -68,6 +72,6 @@ describe('highlight policy seeder', () => {
       },
     };
 
-    await expect(seeder.run(prisma)).rejects.toThrow('connection lost');
+    await expect(seeder.run(prismaDouble(prisma))).rejects.toThrow('connection lost');
   });
 });

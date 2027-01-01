@@ -1,3 +1,4 @@
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
@@ -12,44 +13,51 @@ export class AiActionPolicyRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async findActive(): Promise<AiActionPolicy[]> {
-    return this.prisma.aiActionPolicy.findMany({
-      where: { isActive: true },
-      orderBy: { priority: 'desc' },
-    });
+    return this.prisma.orm.public.AiActionPolicy.where({ isActive: true })
+      .orderBy((policy) => policy.priority.desc())
+      .all();
   }
 
   async findById(id: string): Promise<AiActionPolicy | null> {
-    return this.prisma.aiActionPolicy.findUnique({ where: { id } });
+    return this.prisma.orm.public.AiActionPolicy.where({ id }).first();
   }
 
   async findByName(name: string): Promise<AiActionPolicy | null> {
-    return this.prisma.aiActionPolicy.findUnique({ where: { name } });
+    return this.prisma.orm.public.AiActionPolicy.where({ name }).first();
   }
 
   async listAll(): Promise<AiActionPolicy[]> {
-    return this.prisma.aiActionPolicy.findMany({ orderBy: [{ priority: 'desc' }, { name: 'asc' }] });
+    return this.prisma.orm.public.AiActionPolicy.orderBy([
+      (policy) => policy.priority.desc(),
+      (policy) => policy.name.asc(),
+    ]).all();
   }
 
   async create(data: AiActionPolicyWriteInput): Promise<AiActionPolicy> {
-    return this.prisma.aiActionPolicy.create({ data });
+    return this.prisma.orm.public.AiActionPolicy.create(data);
   }
 
   async update(id: string, data: Partial<AiActionPolicyMutableFields>): Promise<AiActionPolicy> {
-    return this.prisma.aiActionPolicy.update({ where: { id }, data });
+    return this.prisma.orm.public.AiActionPolicy.where({ id })
+      .updateFirst(data)
+      .then((row) => requireRow(row, 'AiActionPolicy'));
   }
 
   async deleteById(id: string): Promise<void> {
-    await this.prisma.aiActionPolicy.delete({ where: { id } });
+    requireRow(
+      await this.prisma.orm.public.AiActionPolicy.where({ id }).deleteFirst(),
+      'AiActionPolicy',
+    );
   }
 
   async upsertSystemDefault(
     name: string,
     data: AiActionPolicyMutableFields,
   ): Promise<AiActionPolicy> {
-    return this.prisma.aiActionPolicy.upsert({
-      where: { name },
+    return this.prisma.orm.public.AiActionPolicy.upsert({
       create: { ...data, name },
       update: data,
+      conflictOn: ['name'],
     });
   }
 }

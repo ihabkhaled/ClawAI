@@ -1,5 +1,8 @@
 # Auth Database Schema (claw_auth)
 
+> Migrations named here with a 14-digit date are Prisma 7 history, in `apps/claw-auth-service/deprecated-prisma7-migrations/`: reference
+> only, never run, edit or add to it. The schema is `prisma/contract.prisma` ([ADR-360](../13-adr/adr-360-every-service-runs-on-prisma-8.md)).
+
 PostgreSQL database for the auth service (port 5441). Manages users, sessions, and system settings.
 
 ---
@@ -10,7 +13,7 @@ PostgreSQL database for the auth service (port 5441). Manages users, sessions, a
 Database: claw_auth
 Port: 5441 (host) / 5432 (container)
 URL: postgresql://claw:claw_secret@pg-auth:5432/claw_auth?schema=public
-Prisma schema: apps/claw-auth-service/prisma/schema.prisma
+Prisma contract: apps/claw-auth-service/prisma/contract.prisma
 ```
 
 ---
@@ -123,7 +126,7 @@ Migrations `20261013100000_add_plugins_plan_gate`, `20261013120000_add_plugin_ca
 Plus 150, Pro 500, Team, Scale and Unlimited 2000, any other plan 20. `ON CONFLICT DO NOTHING`: an existing rule is never rewritten.
 
 **Going back one release needs nothing:** the enum value is in the release before the rows, so that image reads them. **Going back to
-before `20261222100000`:** the older Prisma client refuses a value it does not know
+before `20261222100000` (Prisma 7 releases, only on a database Prisma 8 has not signed):** the older Prisma client refuses a value it does not know
 (`Value 'FILE_TRANSFORM' not found in enum`), so no plan can be read at all, and the administrators' usage page fails. The deployer names the file and does not run it: as
 soon as the older image is up, run `scripts/rollback/20261222100100_plan_file_transform_allowance.sql`
 ([commands](../11-runbooks/runbook-convert-worker.md#rollback)). It moves the rules and the usage rows with the new value to

@@ -1,5 +1,7 @@
+import { and, or } from '@prisma/orm-postgres/orm-client';
 import { Injectable } from '@nestjs/common';
 
+import type { PrismaModels } from '../../../generated/prisma/client';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import {
   IncidentTrustStatus,
@@ -13,29 +15,31 @@ export class IncidentRetentionRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async deleteExpiredEvents(now: Date, take: number): Promise<number> {
-    const rows = await this.prisma.incidentEvent.findMany({
-      where: { expiresAt: { lte: now } },
-      select: { eventId: true },
-      orderBy: { expiresAt: 'asc' },
-      take,
-    });
+    const rows = await this.prisma.orm.public.IncidentEvent.where((event) =>
+      event.expiresAt.lte(now),
+    )
+      .select('eventId')
+      .orderBy((event) => event.expiresAt.asc())
+      .limit(take)
+      .all();
     if (rows.length === 0) return 0;
-    const { count } = await this.prisma.incidentEvent.deleteMany({
-      where: { eventId: { in: rows.map(({ eventId }) => eventId) }, expiresAt: { lte: now } },
-    });
+    const count = await this.prisma.orm.public.IncidentEvent.where((event) =>
+      and(event.eventId.in(rows.map(({ eventId }) => eventId)), event.expiresAt.lte(now)),
+    ).deleteAndCount();
     return count;
   }
 
   async deleteOldCounters(before: Date, take: number): Promise<number> {
-    const rows = await this.prisma.incidentCounter.findMany({
-      where: { day: { lt: before } },
-      select: { id: true },
-      take,
-    });
+    const rows = await this.prisma.orm.public.IncidentCounter.where((counter) =>
+      counter.day.lt(before.toISOString().slice(0, 10)),
+    )
+      .select('id')
+      .limit(take)
+      .all();
     if (rows.length === 0) return 0;
-    const { count } = await this.prisma.incidentCounter.deleteMany({
-      where: { id: { in: rows.map(({ id }) => id) } },
-    });
+    const count = await this.prisma.orm.public.IncidentCounter.where((counter) =>
+      counter.id.in(rows.map(({ id }) => id)),
+    ).deleteAndCount();
     return count;
   }
 
@@ -44,37 +48,26 @@ export class IncidentRetentionRepository {
    * the grace period, or (when a key has neither) its creation. Active keys are never touched. The date is checked again.
    */
   async deleteInactiveKeys(before: Date, take: number): Promise<number> {
-    const where = {
-      OR: [
-        { status: InstallationKeyStatus.REVOKED, revokedAt: { lt: before } },
-        { status: InstallationKeyStatus.ROTATED, graceEndsAt: { lt: before } },
-        {
-          status: { in: [InstallationKeyStatus.REVOKED, InstallationKeyStatus.ROTATED] },
-          revokedAt: null,
-          graceEndsAt: null,
-          createdAt: { lt: before },
-        },
-      ],
-    };
-    const rows = await this.prisma.installationKey.findMany({ where, select: { id: true }, take });
-    if (rows.length === 0) return 0;
-    const { count } = await this.prisma.installationKey.deleteMany({
-      where: { AND: [{ id: { in: rows.map(({ id }) => id) } }, where] },
-    });
-    return count;
+    const rows = await this.inactiveKeys(before).select('id').limit(take).all();
+    return rows.length === 0
+      ? 0
+      : this.inactiveKeys(before)
+          .where((key) => key.id.in(rows.map(({ id }) => id)))
+          .deleteAndCount();
   }
 
   /** Groups nobody reported since `before`. The date is checked again: a group seen meanwhile stays. */
   async deleteOldIncidents(before: Date, take: number): Promise<number> {
-    const rows = await this.prisma.incident.findMany({
-      where: { lastSeenAt: { lt: before } },
-      select: { id: true },
-      take,
-    });
+    const rows = await this.prisma.orm.public.Incident.where((incident) =>
+      incident.lastSeenAt.lt(before),
+    )
+      .select('id')
+      .limit(take)
+      .all();
     if (rows.length === 0) return 0;
-    const { count } = await this.prisma.incident.deleteMany({
-      where: { id: { in: rows.map(({ id }) => id) }, lastSeenAt: { lt: before } },
-    });
+    const count = await this.prisma.orm.public.Incident.where((incident) =>
+      and(incident.id.in(rows.map(({ id }) => id)), incident.lastSeenAt.lt(before)),
+    ).deleteAndCount();
     return count;
   }
 
@@ -84,23 +77,39 @@ export class IncidentRetentionRepository {
     position: IncidentScanPosition | null,
     take: number,
   ): Promise<IncidentScanPosition[]> {
-    return this.prisma.incidentEvent.findMany({
-      where: {
-        groupedAt: null,
-        trustStatus: IncidentTrustStatus.VALIDATED,
-        receivedAt: { lt: before },
-        ...(position === null
-          ? {}
-          : {
-              OR: [
-                { receivedAt: { gt: position.receivedAt } },
-                { receivedAt: position.receivedAt, eventId: { gt: position.eventId } },
-              ],
-            }),
-      },
-      select: { eventId: true, receivedAt: true },
-      orderBy: [{ receivedAt: 'asc' }, { eventId: 'asc' }],
-      take,
-    });
+    return this.prisma.orm.public.IncidentEvent.where({
+      groupedAt: null,
+      trustStatus: IncidentTrustStatus.VALIDATED,
+    })
+      .where((event) => event.receivedAt.lt(before))
+      .with((query) =>
+        position === null
+          ? query
+          : query.where((event) =>
+              or(
+                event.receivedAt.gt(position.receivedAt),
+                and(event.receivedAt.eq(position.receivedAt), event.eventId.gt(position.eventId)),
+              ),
+            ),
+      )
+      .select('eventId', 'receivedAt')
+      .orderBy([(event) => event.receivedAt.asc(), (event) => event.eventId.asc()])
+      .limit(take)
+      .all();
+  }
+
+  private inactiveKeys(before: Date): ReturnType<PrismaModels['InstallationKey']['where']> {
+    return this.prisma.orm.public.InstallationKey.where((key) =>
+      or(
+        and(key.status.eq(InstallationKeyStatus.REVOKED), key.revokedAt.lt(before)),
+        and(key.status.eq(InstallationKeyStatus.ROTATED), key.graceEndsAt.lt(before)),
+        and(
+          key.status.in([InstallationKeyStatus.REVOKED, InstallationKeyStatus.ROTATED]),
+          key.revokedAt.isNull(),
+          key.graceEndsAt.isNull(),
+          key.createdAt.lt(before),
+        ),
+      ),
+    );
   }
 }

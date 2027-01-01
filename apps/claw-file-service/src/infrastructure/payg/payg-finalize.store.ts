@@ -23,8 +23,7 @@ function parsedOrNull(text: string): unknown {
 export function createPaygFinalizeStore(prisma: PrismaService): PaygFinalizeStore {
   return paygFinalizeStoreOver({
     upsert: async (row) => {
-      await prisma.paygPendingFinalize.upsert({
-        where: { reservationId: row.reservationId },
+      await prisma.orm.public.PaygPendingFinalize.upsert({
         create: {
           reservationId: row.reservationId,
           body: JSON.stringify(row.body),
@@ -33,16 +32,18 @@ export function createPaygFinalizeStore(prisma: PrismaService): PaygFinalizeStor
           firstFailedAt: row.firstFailedAt,
         },
         update: {},
+        conflictOn: ['reservationId'],
       });
     },
     delete: async (reservationId) => {
-      await prisma.paygPendingFinalize.deleteMany({ where: { reservationId } });
+      await prisma.orm.public.PaygPendingFinalize.where({ reservationId }).deleteAndCount();
     },
     listOldestFirst: async (limit): Promise<readonly PaygFinalizeRow[]> => {
-      const rows = await prisma.paygPendingFinalize.findMany({
-        orderBy: { createdAt: 'asc' },
-        take: limit,
-      });
+      const rows = await prisma.orm.public.PaygPendingFinalize.orderBy((finalize) =>
+        finalize.createdAt.asc(),
+      )
+        .limit(limit)
+        .all();
       return rows.map((row) => ({
         reservationId: row.reservationId,
         body: parsedOrNull(row.body),

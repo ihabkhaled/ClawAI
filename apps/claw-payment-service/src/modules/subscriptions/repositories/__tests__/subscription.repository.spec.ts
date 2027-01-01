@@ -4,6 +4,7 @@ import { SubscriptionStatus } from '@claw/shared-types';
 import type { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { SubscriptionRepository } from '../subscription.repository';
 import { ScheduledPlanChangeReason } from '../../enums/scheduled-plan-change-reason.enum';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 type SubscriptionDelegate = {
   create: Mock;
@@ -21,7 +22,7 @@ function buildPrisma(): { prisma: PrismaService; subscription: SubscriptionDeleg
     updateMany: vi.fn(async () => ({ count: 1 })),
     count: vi.fn(async () => 0),
   };
-  return { prisma: { subscription } as unknown as PrismaService, subscription };
+  return { prisma: prismaDouble({ subscription }), subscription };
 }
 
 const BASE_CREATE = {
@@ -116,10 +117,8 @@ describe('SubscriptionRepository', () => {
       await repository.findByGatewayLookupHash('PAYPAL', 'hash_abc');
       expect(subscription.findUnique).toHaveBeenCalledWith({
         where: {
-          gateway_gatewaySubscriptionLookupHash: {
-            gateway: 'PAYPAL',
-            gatewaySubscriptionLookupHash: 'hash_abc',
-          },
+          gateway: 'PAYPAL',
+          gatewaySubscriptionLookupHash: 'hash_abc',
         },
       });
     });

@@ -1,0 +1,1466 @@
+[
+  {
+    "id": "clean.router_model_registry.modalities_in",
+    "label": "Turn a NULL list in \"router_model_registry\".\"modalities_in\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"router_model_registry\" SET \"modalities_in\" = COALESCE(array_remove(\"modalities_in\", NULL), '{}') WHERE \"modalities_in\" IS NULL OR array_position(\"modalities_in\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"router_model_registry\" WHERE \"modalities_in\" IS NULL OR array_position(\"modalities_in\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.router_model_registry.modalities_out",
+    "label": "Turn a NULL list in \"router_model_registry\".\"modalities_out\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"router_model_registry\" SET \"modalities_out\" = COALESCE(array_remove(\"modalities_out\", NULL), '{}') WHERE \"modalities_out\" IS NULL OR array_position(\"modalities_out\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"router_model_registry\" WHERE \"modalities_out\" IS NULL OR array_position(\"modalities_out\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.router_model_registry.domain_tags",
+    "label": "Turn a NULL list in \"router_model_registry\".\"domain_tags\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"router_model_registry\" SET \"domain_tags\" = COALESCE(array_remove(\"domain_tags\", NULL), '{}') WHERE \"domain_tags\" IS NULL OR array_position(\"domain_tags\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"router_model_registry\" WHERE \"domain_tags\" IS NULL OR array_position(\"domain_tags\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.router_model_registry.not_recommended_for",
+    "label": "Turn a NULL list in \"router_model_registry\".\"not_recommended_for\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"router_model_registry\" SET \"not_recommended_for\" = COALESCE(array_remove(\"not_recommended_for\", NULL), '{}') WHERE \"not_recommended_for\" IS NULL OR array_position(\"not_recommended_for\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"router_model_registry\" WHERE \"not_recommended_for\" IS NULL OR array_position(\"not_recommended_for\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.router_model_registry.domain_strengths",
+    "label": "Turn a NULL list in \"router_model_registry\".\"domain_strengths\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"router_model_registry\" SET \"domain_strengths\" = COALESCE(array_remove(\"domain_strengths\", NULL), '{}') WHERE \"domain_strengths\" IS NULL OR array_position(\"domain_strengths\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"router_model_registry\" WHERE \"domain_strengths\" IS NULL OR array_position(\"domain_strengths\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.router_model_registry.role_strengths",
+    "label": "Turn a NULL list in \"router_model_registry\".\"role_strengths\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"router_model_registry\" SET \"role_strengths\" = COALESCE(array_remove(\"role_strengths\", NULL), '{}') WHERE \"role_strengths\" IS NULL OR array_position(\"role_strengths\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"router_model_registry\" WHERE \"role_strengths\" IS NULL OR array_position(\"role_strengths\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.router_model_registry.weak_domains",
+    "label": "Turn a NULL list in \"router_model_registry\".\"weak_domains\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"router_model_registry\" SET \"weak_domains\" = COALESCE(array_remove(\"weak_domains\", NULL), '{}') WHERE \"weak_domains\" IS NULL OR array_position(\"weak_domains\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"router_model_registry\" WHERE \"weak_domains\" IS NULL OR array_position(\"weak_domains\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.router_model_registry.best_for",
+    "label": "Turn a NULL list in \"router_model_registry\".\"best_for\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"router_model_registry\" SET \"best_for\" = COALESCE(array_remove(\"best_for\", NULL), '{}') WHERE \"best_for\" IS NULL OR array_position(\"best_for\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"router_model_registry\" WHERE \"best_for\" IS NULL OR array_position(\"best_for\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.router_model_registry.avoid_for",
+    "label": "Turn a NULL list in \"router_model_registry\".\"avoid_for\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"router_model_registry\" SET \"avoid_for\" = COALESCE(array_remove(\"avoid_for\", NULL), '{}') WHERE \"avoid_for\" IS NULL OR array_position(\"avoid_for\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"router_model_registry\" WHERE \"avoid_for\" IS NULL OR array_position(\"avoid_for\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.router_model_registry.language_strengths",
+    "label": "Turn a NULL list in \"router_model_registry\".\"language_strengths\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"router_model_registry\" SET \"language_strengths\" = COALESCE(array_remove(\"language_strengths\", NULL), '{}') WHERE \"language_strengths\" IS NULL OR array_position(\"language_strengths\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"router_model_registry\" WHERE \"language_strengths\" IS NULL OR array_position(\"language_strengths\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.replay_cases.suspicious_reasons",
+    "label": "Turn a NULL list in \"replay_cases\".\"suspicious_reasons\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"replay_cases\" SET \"suspicious_reasons\" = COALESCE(array_remove(\"suspicious_reasons\", NULL), '{}') WHERE \"suspicious_reasons\" IS NULL OR array_position(\"suspicious_reasons\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"replay_cases\" WHERE \"suspicious_reasons\" IS NULL OR array_position(\"suspicious_reasons\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.router_chain_entries.triggers",
+    "label": "Turn a NULL list in \"router_chain_entries\".\"triggers\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"router_chain_entries\" SET \"triggers\" = COALESCE(array_remove(\"triggers\", NULL), '{}') WHERE \"triggers\" IS NULL OR array_position(\"triggers\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"router_chain_entries\" WHERE \"triggers\" IS NULL OR array_position(\"triggers\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.router_model_profiles.evaluator_versions",
+    "label": "Turn a NULL list in \"router_model_profiles\".\"evaluator_versions\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"router_model_profiles\" SET \"evaluator_versions\" = COALESCE(array_remove(\"evaluator_versions\", NULL), '{}') WHERE \"evaluator_versions\" IS NULL OR array_position(\"evaluator_versions\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"router_model_profiles\" WHERE \"evaluator_versions\" IS NULL OR array_position(\"evaluator_versions\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.router_topic_profiles.evaluator_versions",
+    "label": "Turn a NULL list in \"router_topic_profiles\".\"evaluator_versions\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"router_topic_profiles\" SET \"evaluator_versions\" = COALESCE(array_remove(\"evaluator_versions\", NULL), '{}') WHERE \"evaluator_versions\" IS NULL OR array_position(\"evaluator_versions\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"router_topic_profiles\" WHERE \"evaluator_versions\" IS NULL OR array_position(\"evaluator_versions\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.routing_decisions.reason_tags",
+    "label": "Turn a NULL list in \"routing_decisions\".\"reason_tags\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"routing_decisions\" SET \"reason_tags\" = COALESCE(array_remove(\"reason_tags\", NULL), '{}') WHERE \"reason_tags\" IS NULL OR array_position(\"reason_tags\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"routing_decisions\" WHERE \"reason_tags\" IS NULL OR array_position(\"reason_tags\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.routing_outcome_records.issue_tags",
+    "label": "Turn a NULL list in \"routing_outcome_records\".\"issue_tags\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"routing_outcome_records\" SET \"issue_tags\" = COALESCE(array_remove(\"issue_tags\", NULL), '{}') WHERE \"issue_tags\" IS NULL OR array_position(\"issue_tags\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"routing_outcome_records\" WHERE \"issue_tags\" IS NULL OR array_position(\"issue_tags\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.taxonomy_roles.capabilities",
+    "label": "Turn a NULL list in \"taxonomy_roles\".\"capabilities\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"taxonomy_roles\" SET \"capabilities\" = COALESCE(array_remove(\"capabilities\", NULL), '{}') WHERE \"capabilities\" IS NULL OR array_position(\"capabilities\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"taxonomy_roles\" WHERE \"capabilities\" IS NULL OR array_position(\"capabilities\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.replay_cases.suspicious_reasons",
+    "label": "Set NOT NULL on \"replay_cases\".\"suspicious_reasons\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "suspicious_reasons",
+        "table": "replay_cases"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"suspicious_reasons\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "replay_cases",
+          "suspicious_reasons"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"suspicious_reasons\" on \"replay_cases\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"suspicious_reasons\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"replay_cases\" WHERE \"suspicious_reasons\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "replay_cases",
+            "column": "suspicious_reasons",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"suspicious_reasons\"",
+        "sql": "ALTER TABLE \"public\".\"replay_cases\" ALTER COLUMN \"suspicious_reasons\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"suspicious_reasons\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "replay_cases",
+          "suspicious_reasons",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "setDefault.replay_cases.suspicious_reasons",
+    "label": "Set default on \"replay_cases\".\"suspicious_reasons\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "suspicious_reasons",
+        "table": "replay_cases"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"suspicious_reasons\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "replay_cases",
+          "suspicious_reasons"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"suspicious_reasons\" on \"replay_cases\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set default on \"suspicious_reasons\"",
+        "sql": "ALTER TABLE \"public\".\"replay_cases\" ALTER COLUMN \"suspicious_reasons\" SET DEFAULT '{}'"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "alterNullability.setNotNull.router_chain_entries.triggers",
+    "label": "Set NOT NULL on \"router_chain_entries\".\"triggers\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "triggers",
+        "table": "router_chain_entries"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"triggers\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "router_chain_entries",
+          "triggers"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"triggers\" on \"router_chain_entries\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"triggers\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"router_chain_entries\" WHERE \"triggers\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "router_chain_entries",
+            "column": "triggers",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"triggers\"",
+        "sql": "ALTER TABLE \"public\".\"router_chain_entries\" ALTER COLUMN \"triggers\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"triggers\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "router_chain_entries",
+          "triggers",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.routing_decisions.reason_tags",
+    "label": "Set NOT NULL on \"routing_decisions\".\"reason_tags\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "reason_tags",
+        "table": "routing_decisions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"reason_tags\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "routing_decisions",
+          "reason_tags"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"reason_tags\" on \"routing_decisions\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"reason_tags\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"routing_decisions\" WHERE \"reason_tags\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "routing_decisions",
+            "column": "reason_tags",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"reason_tags\"",
+        "sql": "ALTER TABLE \"public\".\"routing_decisions\" ALTER COLUMN \"reason_tags\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"reason_tags\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "routing_decisions",
+          "reason_tags",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "setDefault.routing_decisions.reason_tags",
+    "label": "Set default on \"routing_decisions\".\"reason_tags\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "reason_tags",
+        "table": "routing_decisions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"reason_tags\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "routing_decisions",
+          "reason_tags"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"reason_tags\" on \"routing_decisions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set default on \"reason_tags\"",
+        "sql": "ALTER TABLE \"public\".\"routing_decisions\" ALTER COLUMN \"reason_tags\" SET DEFAULT '{}'"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "alterNullability.setNotNull.routing_outcome_records.issue_tags",
+    "label": "Set NOT NULL on \"routing_outcome_records\".\"issue_tags\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "issue_tags",
+        "table": "routing_outcome_records"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"issue_tags\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "routing_outcome_records",
+          "issue_tags"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"issue_tags\" on \"routing_outcome_records\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"issue_tags\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"routing_outcome_records\" WHERE \"issue_tags\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "routing_outcome_records",
+            "column": "issue_tags",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"issue_tags\"",
+        "sql": "ALTER TABLE \"public\".\"routing_outcome_records\" ALTER COLUMN \"issue_tags\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"issue_tags\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "routing_outcome_records",
+          "issue_tags",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.replay_cases.replay_cases_suspicious_reasons_elem_not_null_28c601d3",
+    "label": "Add check constraint \"replay_cases_suspicious_reasons_elem_not_null_28c601d3\" on \"replay_cases\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "replay_cases_suspicious_reasons_elem_not_null_28c601d3",
+        "table": "replay_cases"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"replay_cases_suspicious_reasons_elem_not_null_28c601d3\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "replay_cases_suspicious_reasons_elem_not_null_28c601d3",
+          "public",
+          "\"public\".\"replay_cases\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"replay_cases_suspicious_reasons_elem_not_null_28c601d3\" on \"replay_cases\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"replay_cases_suspicious_reasons_elem_not_null_28c601d3\"",
+        "sql": "ALTER TABLE \"public\".\"replay_cases\" ADD CONSTRAINT \"replay_cases_suspicious_reasons_elem_not_null_28c601d3\" CHECK (array_position(\"suspicious_reasons\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"replay_cases_suspicious_reasons_elem_not_null_28c601d3\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "replay_cases_suspicious_reasons_elem_not_null_28c601d3",
+          "public",
+          "\"public\".\"replay_cases\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.router_chain_entries.router_chain_entries_triggers_elem_not_null_a585421e",
+    "label": "Add check constraint \"router_chain_entries_triggers_elem_not_null_a585421e\" on \"router_chain_entries\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "router_chain_entries_triggers_elem_not_null_a585421e",
+        "table": "router_chain_entries"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"router_chain_entries_triggers_elem_not_null_a585421e\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "router_chain_entries_triggers_elem_not_null_a585421e",
+          "public",
+          "\"public\".\"router_chain_entries\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"router_chain_entries_triggers_elem_not_null_a585421e\" on \"router_chain_entries\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"router_chain_entries_triggers_elem_not_null_a585421e\"",
+        "sql": "ALTER TABLE \"public\".\"router_chain_entries\" ADD CONSTRAINT \"router_chain_entries_triggers_elem_not_null_a585421e\" CHECK (array_position(\"triggers\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"router_chain_entries_triggers_elem_not_null_a585421e\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "router_chain_entries_triggers_elem_not_null_a585421e",
+          "public",
+          "\"public\".\"router_chain_entries\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.router_model_profiles.router_model_profiles_evaluator_versions_elem_not_null_f7f63bd7",
+    "label": "Add check constraint \"router_model_profiles_evaluator_versions_elem_not_null_f7f63bd7\" on \"router_model_profiles\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "router_model_profiles_evaluator_versions_elem_not_null_f7f63bd7",
+        "table": "router_model_profiles"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"router_model_profiles_evaluator_versions_elem_not_null_f7f63bd7\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "router_model_profiles_evaluator_versions_elem_not_null_f7f63bd7",
+          "public",
+          "\"public\".\"router_model_profiles\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"router_model_profiles_evaluator_versions_elem_not_null_f7f63bd7\" on \"router_model_profiles\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"router_model_profiles_evaluator_versions_elem_not_null_f7f63bd7\"",
+        "sql": "ALTER TABLE \"public\".\"router_model_profiles\" ADD CONSTRAINT \"router_model_profiles_evaluator_versions_elem_not_null_f7f63bd7\" CHECK (array_position(\"evaluator_versions\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"router_model_profiles_evaluator_versions_elem_not_null_f7f63bd7\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "router_model_profiles_evaluator_versions_elem_not_null_f7f63bd7",
+          "public",
+          "\"public\".\"router_model_profiles\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.router_model_registry.router_model_registry_avoid_for_elem_not_null_6292feff",
+    "label": "Add check constraint \"router_model_registry_avoid_for_elem_not_null_6292feff\" on \"router_model_registry\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "router_model_registry_avoid_for_elem_not_null_6292feff",
+        "table": "router_model_registry"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"router_model_registry_avoid_for_elem_not_null_6292feff\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "router_model_registry_avoid_for_elem_not_null_6292feff",
+          "public",
+          "\"public\".\"router_model_registry\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"router_model_registry_avoid_for_elem_not_null_6292feff\" on \"router_model_registry\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"router_model_registry_avoid_for_elem_not_null_6292feff\"",
+        "sql": "ALTER TABLE \"public\".\"router_model_registry\" ADD CONSTRAINT \"router_model_registry_avoid_for_elem_not_null_6292feff\" CHECK (array_position(\"avoid_for\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"router_model_registry_avoid_for_elem_not_null_6292feff\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "router_model_registry_avoid_for_elem_not_null_6292feff",
+          "public",
+          "\"public\".\"router_model_registry\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.router_model_registry.router_model_registry_best_for_elem_not_null_5e353f10",
+    "label": "Add check constraint \"router_model_registry_best_for_elem_not_null_5e353f10\" on \"router_model_registry\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "router_model_registry_best_for_elem_not_null_5e353f10",
+        "table": "router_model_registry"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"router_model_registry_best_for_elem_not_null_5e353f10\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "router_model_registry_best_for_elem_not_null_5e353f10",
+          "public",
+          "\"public\".\"router_model_registry\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"router_model_registry_best_for_elem_not_null_5e353f10\" on \"router_model_registry\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"router_model_registry_best_for_elem_not_null_5e353f10\"",
+        "sql": "ALTER TABLE \"public\".\"router_model_registry\" ADD CONSTRAINT \"router_model_registry_best_for_elem_not_null_5e353f10\" CHECK (array_position(\"best_for\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"router_model_registry_best_for_elem_not_null_5e353f10\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "router_model_registry_best_for_elem_not_null_5e353f10",
+          "public",
+          "\"public\".\"router_model_registry\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.router_model_registry.router_model_registry_domain_strengths_elem_not_null_3ece052a",
+    "label": "Add check constraint \"router_model_registry_domain_strengths_elem_not_null_3ece052a\" on \"router_model_registry\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "router_model_registry_domain_strengths_elem_not_null_3ece052a",
+        "table": "router_model_registry"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"router_model_registry_domain_strengths_elem_not_null_3ece052a\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "router_model_registry_domain_strengths_elem_not_null_3ece052a",
+          "public",
+          "\"public\".\"router_model_registry\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"router_model_registry_domain_strengths_elem_not_null_3ece052a\" on \"router_model_registry\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"router_model_registry_domain_strengths_elem_not_null_3ece052a\"",
+        "sql": "ALTER TABLE \"public\".\"router_model_registry\" ADD CONSTRAINT \"router_model_registry_domain_strengths_elem_not_null_3ece052a\" CHECK (array_position(\"domain_strengths\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"router_model_registry_domain_strengths_elem_not_null_3ece052a\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "router_model_registry_domain_strengths_elem_not_null_3ece052a",
+          "public",
+          "\"public\".\"router_model_registry\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.router_model_registry.router_model_registry_domain_tags_elem_not_null_89d4bdc7",
+    "label": "Add check constraint \"router_model_registry_domain_tags_elem_not_null_89d4bdc7\" on \"router_model_registry\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "router_model_registry_domain_tags_elem_not_null_89d4bdc7",
+        "table": "router_model_registry"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"router_model_registry_domain_tags_elem_not_null_89d4bdc7\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "router_model_registry_domain_tags_elem_not_null_89d4bdc7",
+          "public",
+          "\"public\".\"router_model_registry\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"router_model_registry_domain_tags_elem_not_null_89d4bdc7\" on \"router_model_registry\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"router_model_registry_domain_tags_elem_not_null_89d4bdc7\"",
+        "sql": "ALTER TABLE \"public\".\"router_model_registry\" ADD CONSTRAINT \"router_model_registry_domain_tags_elem_not_null_89d4bdc7\" CHECK (array_position(\"domain_tags\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"router_model_registry_domain_tags_elem_not_null_89d4bdc7\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "router_model_registry_domain_tags_elem_not_null_89d4bdc7",
+          "public",
+          "\"public\".\"router_model_registry\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.router_model_registry.router_model_registry_language_strengths_elem_not_null_720f3642",
+    "label": "Add check constraint \"router_model_registry_language_strengths_elem_not_null_720f3642\" on \"router_model_registry\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "router_model_registry_language_strengths_elem_not_null_720f3642",
+        "table": "router_model_registry"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"router_model_registry_language_strengths_elem_not_null_720f3642\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "router_model_registry_language_strengths_elem_not_null_720f3642",
+          "public",
+          "\"public\".\"router_model_registry\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"router_model_registry_language_strengths_elem_not_null_720f3642\" on \"router_model_registry\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"router_model_registry_language_strengths_elem_not_null_720f3642\"",
+        "sql": "ALTER TABLE \"public\".\"router_model_registry\" ADD CONSTRAINT \"router_model_registry_language_strengths_elem_not_null_720f3642\" CHECK (array_position(\"language_strengths\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"router_model_registry_language_strengths_elem_not_null_720f3642\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "router_model_registry_language_strengths_elem_not_null_720f3642",
+          "public",
+          "\"public\".\"router_model_registry\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.router_model_registry.router_model_registry_modalities_in_elem_not_null_92ff39f8",
+    "label": "Add check constraint \"router_model_registry_modalities_in_elem_not_null_92ff39f8\" on \"router_model_registry\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "router_model_registry_modalities_in_elem_not_null_92ff39f8",
+        "table": "router_model_registry"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"router_model_registry_modalities_in_elem_not_null_92ff39f8\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "router_model_registry_modalities_in_elem_not_null_92ff39f8",
+          "public",
+          "\"public\".\"router_model_registry\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"router_model_registry_modalities_in_elem_not_null_92ff39f8\" on \"router_model_registry\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"router_model_registry_modalities_in_elem_not_null_92ff39f8\"",
+        "sql": "ALTER TABLE \"public\".\"router_model_registry\" ADD CONSTRAINT \"router_model_registry_modalities_in_elem_not_null_92ff39f8\" CHECK (array_position(\"modalities_in\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"router_model_registry_modalities_in_elem_not_null_92ff39f8\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "router_model_registry_modalities_in_elem_not_null_92ff39f8",
+          "public",
+          "\"public\".\"router_model_registry\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.router_model_registry.router_model_registry_modalities_out_elem_not_null_c37dc6bd",
+    "label": "Add check constraint \"router_model_registry_modalities_out_elem_not_null_c37dc6bd\" on \"router_model_registry\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "router_model_registry_modalities_out_elem_not_null_c37dc6bd",
+        "table": "router_model_registry"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"router_model_registry_modalities_out_elem_not_null_c37dc6bd\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "router_model_registry_modalities_out_elem_not_null_c37dc6bd",
+          "public",
+          "\"public\".\"router_model_registry\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"router_model_registry_modalities_out_elem_not_null_c37dc6bd\" on \"router_model_registry\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"router_model_registry_modalities_out_elem_not_null_c37dc6bd\"",
+        "sql": "ALTER TABLE \"public\".\"router_model_registry\" ADD CONSTRAINT \"router_model_registry_modalities_out_elem_not_null_c37dc6bd\" CHECK (array_position(\"modalities_out\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"router_model_registry_modalities_out_elem_not_null_c37dc6bd\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "router_model_registry_modalities_out_elem_not_null_c37dc6bd",
+          "public",
+          "\"public\".\"router_model_registry\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.router_model_registry.router_model_registry_not_recommended_for_elem_not_nul_99663962",
+    "label": "Add check constraint \"router_model_registry_not_recommended_for_elem_not_nul_99663962\" on \"router_model_registry\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "router_model_registry_not_recommended_for_elem_not_nul_99663962",
+        "table": "router_model_registry"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"router_model_registry_not_recommended_for_elem_not_nul_99663962\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "router_model_registry_not_recommended_for_elem_not_nul_99663962",
+          "public",
+          "\"public\".\"router_model_registry\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"router_model_registry_not_recommended_for_elem_not_nul_99663962\" on \"router_model_registry\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"router_model_registry_not_recommended_for_elem_not_nul_99663962\"",
+        "sql": "ALTER TABLE \"public\".\"router_model_registry\" ADD CONSTRAINT \"router_model_registry_not_recommended_for_elem_not_nul_99663962\" CHECK (array_position(\"not_recommended_for\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"router_model_registry_not_recommended_for_elem_not_nul_99663962\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "router_model_registry_not_recommended_for_elem_not_nul_99663962",
+          "public",
+          "\"public\".\"router_model_registry\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.router_model_registry.router_model_registry_role_strengths_elem_not_null_ee275403",
+    "label": "Add check constraint \"router_model_registry_role_strengths_elem_not_null_ee275403\" on \"router_model_registry\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "router_model_registry_role_strengths_elem_not_null_ee275403",
+        "table": "router_model_registry"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"router_model_registry_role_strengths_elem_not_null_ee275403\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "router_model_registry_role_strengths_elem_not_null_ee275403",
+          "public",
+          "\"public\".\"router_model_registry\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"router_model_registry_role_strengths_elem_not_null_ee275403\" on \"router_model_registry\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"router_model_registry_role_strengths_elem_not_null_ee275403\"",
+        "sql": "ALTER TABLE \"public\".\"router_model_registry\" ADD CONSTRAINT \"router_model_registry_role_strengths_elem_not_null_ee275403\" CHECK (array_position(\"role_strengths\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"router_model_registry_role_strengths_elem_not_null_ee275403\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "router_model_registry_role_strengths_elem_not_null_ee275403",
+          "public",
+          "\"public\".\"router_model_registry\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.router_model_registry.router_model_registry_weak_domains_elem_not_null_ffa749a1",
+    "label": "Add check constraint \"router_model_registry_weak_domains_elem_not_null_ffa749a1\" on \"router_model_registry\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "router_model_registry_weak_domains_elem_not_null_ffa749a1",
+        "table": "router_model_registry"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"router_model_registry_weak_domains_elem_not_null_ffa749a1\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "router_model_registry_weak_domains_elem_not_null_ffa749a1",
+          "public",
+          "\"public\".\"router_model_registry\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"router_model_registry_weak_domains_elem_not_null_ffa749a1\" on \"router_model_registry\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"router_model_registry_weak_domains_elem_not_null_ffa749a1\"",
+        "sql": "ALTER TABLE \"public\".\"router_model_registry\" ADD CONSTRAINT \"router_model_registry_weak_domains_elem_not_null_ffa749a1\" CHECK (array_position(\"weak_domains\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"router_model_registry_weak_domains_elem_not_null_ffa749a1\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "router_model_registry_weak_domains_elem_not_null_ffa749a1",
+          "public",
+          "\"public\".\"router_model_registry\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.router_topic_profiles.router_topic_profiles_evaluator_versions_elem_not_null_f7f63bd7",
+    "label": "Add check constraint \"router_topic_profiles_evaluator_versions_elem_not_null_f7f63bd7\" on \"router_topic_profiles\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "router_topic_profiles_evaluator_versions_elem_not_null_f7f63bd7",
+        "table": "router_topic_profiles"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"router_topic_profiles_evaluator_versions_elem_not_null_f7f63bd7\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "router_topic_profiles_evaluator_versions_elem_not_null_f7f63bd7",
+          "public",
+          "\"public\".\"router_topic_profiles\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"router_topic_profiles_evaluator_versions_elem_not_null_f7f63bd7\" on \"router_topic_profiles\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"router_topic_profiles_evaluator_versions_elem_not_null_f7f63bd7\"",
+        "sql": "ALTER TABLE \"public\".\"router_topic_profiles\" ADD CONSTRAINT \"router_topic_profiles_evaluator_versions_elem_not_null_f7f63bd7\" CHECK (array_position(\"evaluator_versions\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"router_topic_profiles_evaluator_versions_elem_not_null_f7f63bd7\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "router_topic_profiles_evaluator_versions_elem_not_null_f7f63bd7",
+          "public",
+          "\"public\".\"router_topic_profiles\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.routing_decisions.routing_decisions_reason_tags_elem_not_null_23cf16aa",
+    "label": "Add check constraint \"routing_decisions_reason_tags_elem_not_null_23cf16aa\" on \"routing_decisions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "routing_decisions_reason_tags_elem_not_null_23cf16aa",
+        "table": "routing_decisions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"routing_decisions_reason_tags_elem_not_null_23cf16aa\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "routing_decisions_reason_tags_elem_not_null_23cf16aa",
+          "public",
+          "\"public\".\"routing_decisions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"routing_decisions_reason_tags_elem_not_null_23cf16aa\" on \"routing_decisions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"routing_decisions_reason_tags_elem_not_null_23cf16aa\"",
+        "sql": "ALTER TABLE \"public\".\"routing_decisions\" ADD CONSTRAINT \"routing_decisions_reason_tags_elem_not_null_23cf16aa\" CHECK (array_position(\"reason_tags\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"routing_decisions_reason_tags_elem_not_null_23cf16aa\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "routing_decisions_reason_tags_elem_not_null_23cf16aa",
+          "public",
+          "\"public\".\"routing_decisions\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.routing_outcome_records.routing_outcome_records_issue_tags_elem_not_null_e5da5e6d",
+    "label": "Add check constraint \"routing_outcome_records_issue_tags_elem_not_null_e5da5e6d\" on \"routing_outcome_records\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "routing_outcome_records_issue_tags_elem_not_null_e5da5e6d",
+        "table": "routing_outcome_records"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"routing_outcome_records_issue_tags_elem_not_null_e5da5e6d\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "routing_outcome_records_issue_tags_elem_not_null_e5da5e6d",
+          "public",
+          "\"public\".\"routing_outcome_records\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"routing_outcome_records_issue_tags_elem_not_null_e5da5e6d\" on \"routing_outcome_records\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"routing_outcome_records_issue_tags_elem_not_null_e5da5e6d\"",
+        "sql": "ALTER TABLE \"public\".\"routing_outcome_records\" ADD CONSTRAINT \"routing_outcome_records_issue_tags_elem_not_null_e5da5e6d\" CHECK (array_position(\"issue_tags\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"routing_outcome_records_issue_tags_elem_not_null_e5da5e6d\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "routing_outcome_records_issue_tags_elem_not_null_e5da5e6d",
+          "public",
+          "\"public\".\"routing_outcome_records\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.taxonomy_roles.taxonomy_roles_capabilities_elem_not_null_7648f0ee",
+    "label": "Add check constraint \"taxonomy_roles_capabilities_elem_not_null_7648f0ee\" on \"taxonomy_roles\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "taxonomy_roles_capabilities_elem_not_null_7648f0ee",
+        "table": "taxonomy_roles"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"taxonomy_roles_capabilities_elem_not_null_7648f0ee\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "taxonomy_roles_capabilities_elem_not_null_7648f0ee",
+          "public",
+          "\"public\".\"taxonomy_roles\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"taxonomy_roles_capabilities_elem_not_null_7648f0ee\" on \"taxonomy_roles\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"taxonomy_roles_capabilities_elem_not_null_7648f0ee\"",
+        "sql": "ALTER TABLE \"public\".\"taxonomy_roles\" ADD CONSTRAINT \"taxonomy_roles_capabilities_elem_not_null_7648f0ee\" CHECK (array_position(\"capabilities\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"taxonomy_roles_capabilities_elem_not_null_7648f0ee\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "taxonomy_roles_capabilities_elem_not_null_7648f0ee",
+          "public",
+          "\"public\".\"taxonomy_roles\"",
+          "c"
+        ]
+      }
+    ]
+  }
+]

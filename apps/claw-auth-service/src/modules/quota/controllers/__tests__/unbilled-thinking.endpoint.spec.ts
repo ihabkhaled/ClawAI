@@ -14,6 +14,7 @@ import { FeatureUsageConsumptionService } from '../../services/feature-usage-con
 import { QuotaService } from '../../services/quota.service';
 import { UnbilledThinkingService } from '../../services/unbilled-thinking.service';
 import { QuotaInternalController } from '../quota-internal.controller';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 vi.mock('../../../../app/config/app.config', () => ({
   AppConfig: { get: () => ({ INTER_SERVICE_AUTH_TOKEN: 'test-token' }) },
@@ -42,7 +43,7 @@ describe('POST internal/quota/unbilled-thinking (ADR-267)', () => {
         UnbilledThinkingService,
         UnbilledThinkingRepository,
         // Only the new table exists here: touching any billing table would throw.
-        { provide: PrismaService, useValue: { unbilledThinkingRecord: { create } } },
+        { provide: PrismaService, useValue: prismaDouble({ unbilledThinkingRecord: { create } }) },
         { provide: QuotaService, useValue: quota },
         { provide: EntitlementsService, useValue: {} },
         { provide: FeatureUsageConsumptionService, useValue: {} },
@@ -127,7 +128,7 @@ describe('POST internal/quota/unbilled-thinking (ADR-267)', () => {
       .filter((path) => path.endsWith('.ts'))
       .filter((path) => !path.startsWith('generated/') && !path.includes('__tests__'))
       .filter((path) =>
-        /\.unbilledThinkingRecord\.|unbilled_thinking_records/.test(
+        /\.UnbilledThinkingRecord\b|unbilled_thinking_records/.test(
           // eslint-disable-next-line security/detect-non-literal-fs-filename -- this service's own source files
           readFileSync(join(root, path), 'utf8'),
         ),

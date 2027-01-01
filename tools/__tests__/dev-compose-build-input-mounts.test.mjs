@@ -66,11 +66,10 @@ test('every dev service that mounts src also mounts its TypeScript config', () =
 
 test('every dev service that mounts src also mounts the shared tools directory', () => {
   const compose = readFileSync(COMPOSE, 'utf8');
-  // The build command runs `node ../../tools/typescript/run-ts7.mjs` and
-  // `copy-generated-prisma.mjs`. The second was added after several images were
-  // built, so those containers died on `Cannot find module
-  // '/app/tools/typescript/copy-generated-prisma.mjs'` — the SECOND failure
-  // hiding behind the first.
+  // The build runs `tools/typescript/`, and generating and migrating run
+  // `tools/prisma/`. A script added after an image was built made those
+  // containers die on `Cannot find module '/app/tools/...'` — the SECOND
+  // failure hiding behind the first.
   const services = servicesMountingSource(compose);
   const toolsMounts = compose.split(TOOLS_MOUNT).length - 1;
 
@@ -83,10 +82,16 @@ test('every dev service that mounts src also mounts the shared tools directory',
 
 test('the build scripts the dev build command invokes actually exist', () => {
   // The mount is worthless if it points at a directory missing the scripts.
-  for (const script of ['run-ts7.mjs', 'copy-generated-prisma.mjs']) {
+  for (const script of [
+    'typescript/run-ts7.mjs',
+    'typescript/build.mjs',
+    'prisma/emit-client.mjs',
+    'prisma/migrate-service.mjs',
+    'prisma/orm-cli.mjs',
+  ]) {
     assert.ok(
-      existsSync(repoPath(`tools/typescript/${script}`)),
-      `tools/typescript/${script} is referenced by every service build command and is missing.`,
+      existsSync(repoPath(`tools/${script}`)),
+      `tools/${script} is referenced by a service build or start command and is missing.`,
     );
   }
 });

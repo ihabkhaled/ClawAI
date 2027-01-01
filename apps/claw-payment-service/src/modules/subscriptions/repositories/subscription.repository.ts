@@ -1,3 +1,4 @@
+import { and } from '@prisma/orm-postgres/orm-client';
 import { Injectable, Logger } from '@nestjs/common';
 import { SubscriptionStatus } from '@claw/shared-types';
 
@@ -21,70 +22,60 @@ export class SubscriptionRepository {
 
   async create(data: CreateSubscriptionData): Promise<Subscription> {
     this.logger.debug(`create: user=${data.userId} plan=${data.planSlug} gateway=${data.gateway}`);
-    return this.prisma.subscription.create({
-      data: {
-        ...data,
-        // Derived, never caller-supplied: this column is the database-level
-        // guarantee of one effective subscription per user.
-        uniqueActiveKey: resolveUniqueActiveKey(data.status as SubscriptionStatus, data.userId),
-      },
+    return this.prisma.orm.public.Subscription.create({
+      ...data,
+      // Derived, never caller-supplied: this column is the database-level
+      // guarantee of one effective subscription per user.
+      uniqueActiveKey: resolveUniqueActiveKey(data.status as SubscriptionStatus, data.userId),
     });
   }
 
   async findById(id: string): Promise<Subscription | null> {
     this.logger.debug(`findById: ${id}`);
-    return this.prisma.subscription.findUnique({ where: { id } });
+    return this.prisma.orm.public.Subscription.where({ id }).first();
   }
 
   // The user's one effective subscription, or null for a free user.
   async findActiveByUserId(userId: string): Promise<Subscription | null> {
     this.logger.debug(`findActiveByUserId: ${userId}`);
-    return this.prisma.subscription.findUnique({ where: { uniqueActiveKey: userId } });
+    return this.prisma.orm.public.Subscription.where({ uniqueActiveKey: userId }).first();
   }
 
   async findAllByUserId(userId: string): Promise<Subscription[]> {
     this.logger.debug(`findAllByUserId: ${userId}`);
-    return this.prisma.subscription.findMany({
-      where: { userId },
-      orderBy: { createdAt: 'desc' },
-    });
+    return this.prisma.orm.public.Subscription.where({ userId })
+      .orderBy((subscription) => subscription.createdAt.desc())
+      .all();
   }
 
   async schedulePlanRetirementIfUnchanged(input: SchedulePlanRetirementInput): Promise<boolean> {
     this.logger.debug(`schedulePlanRetirementIfUnchanged: id=${input.subscriptionId}`);
-    const result = await this.prisma.subscription.updateMany({
-      where: {
-        id: input.subscriptionId,
-        version: input.expectedVersion,
-        scheduledPlanId: null,
-        scheduledEffectiveAt: null,
-      },
-      data: {
-        scheduledPlanId: input.replacementPlanId,
-        scheduledPlanSlug: input.replacementPlanSlug,
-        scheduledPlanPriceVersionId: input.replacementPlanPriceVersionId,
-        scheduledAmountMinor: input.replacementAmountMinor,
-        scheduledBillingInterval: input.billingInterval,
-        scheduledEffectiveAt: input.effectiveAt,
-        scheduledChangeReason: input.reason,
-        version: { increment: 1 },
-      },
-    });
-    return result.count === 1;
+    const result = await this.prisma.orm.public.Subscription.where({
+      id: input.subscriptionId,
+      version: input.expectedVersion,
+      scheduledPlanId: null,
+      scheduledEffectiveAt: null,
+    }).updateAndCount((subscription, { fns }) => ({
+      scheduledPlanId: input.replacementPlanId,
+      scheduledPlanSlug: input.replacementPlanSlug,
+      scheduledPlanPriceVersionId: input.replacementPlanPriceVersionId,
+      scheduledAmountMinor: input.replacementAmountMinor,
+      scheduledBillingInterval: input.billingInterval,
+      scheduledEffectiveAt: input.effectiveAt,
+      scheduledChangeReason: input.reason,
+      version: fns.add(subscription.version, 1),
+    }));
+    return result === 1;
   }
 
   // Looks a subscription up from a webhook by the blind index of its gateway
   // id, so the plaintext provider id is never stored or queried.
   async findByGatewayLookupHash(gateway: string, lookupHash: string): Promise<Subscription | null> {
     this.logger.debug(`findByGatewayLookupHash: gateway=${gateway}`);
-    return this.prisma.subscription.findUnique({
-      where: {
-        gateway_gatewaySubscriptionLookupHash: {
-          gateway,
-          gatewaySubscriptionLookupHash: lookupHash,
-        },
-      },
-    });
+    return this.prisma.orm.public.Subscription.where({
+      gateway,
+      gatewaySubscriptionLookupHash: lookupHash,
+    }).first();
   }
 
   // Optimistic-concurrency update. Matching on the expected `version` is what
@@ -96,16 +87,16 @@ export class SubscriptionRepository {
     this.logger.debug(
       `updateStatusIfVersionMatches: id=${change.id} to=${change.status} v=${String(change.expectedVersion)}`,
     );
-    const result = await this.prisma.subscription.updateMany({
-      where: { id: change.id, version: change.expectedVersion },
-      data: {
-        ...change.data,
-        status: change.status,
-        uniqueActiveKey: resolveUniqueActiveKey(change.status, change.userId),
-        version: { increment: 1 },
-      },
-    });
-    if (result.count === 0) {
+    const result = await this.prisma.orm.public.Subscription.where({
+      id: change.id,
+      version: change.expectedVersion,
+    }).updateAndCount((subscription, { fns }) => ({
+      ...change.data,
+      status: change.status,
+      uniqueActiveKey: resolveUniqueActiveKey(change.status, change.userId),
+      version: fns.add(subscription.version, 1),
+    }));
+    if (result === 0) {
       this.logger.warn(`updateStatusIfVersionMatches: version conflict on ${change.id}`);
       return null;
     }
@@ -115,101 +106,112 @@ export class SubscriptionRepository {
   // Subscriptions whose grace window has closed, for the downgrade sweep.
   async findGraceExpired(now: Date, limit: number): Promise<Subscription[]> {
     this.logger.debug(`findGraceExpired: before=${now.toISOString()} limit=${String(limit)}`);
-    return this.prisma.subscription.findMany({
-      where: {
-        status: SubscriptionStatus.PAST_DUE,
-        gracePeriodEndsAt: { not: null, lte: now },
-      },
-      orderBy: { gracePeriodEndsAt: 'asc' },
-      take: limit,
-    });
+    return this.prisma.orm.public.Subscription.where({ status: SubscriptionStatus.PAST_DUE })
+      .where((subscription) =>
+        and(subscription.gracePeriodEndsAt.isNotNull(), subscription.gracePeriodEndsAt.lte(now)),
+      )
+      .orderBy((subscription) => subscription.gracePeriodEndsAt.asc())
+      .limit(limit)
+      .all();
   }
 
   async countGraceExpired(now: Date): Promise<number> {
-    return this.prisma.subscription.count({
-      where: {
-        status: SubscriptionStatus.PAST_DUE,
-        gracePeriodEndsAt: { not: null, lte: now },
-      },
-    });
+    return this.prisma.orm.public.Subscription.where({ status: SubscriptionStatus.PAST_DUE })
+      .where((subscription) =>
+        and(subscription.gracePeriodEndsAt.isNotNull(), subscription.gracePeriodEndsAt.lte(now)),
+      )
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 
   // Downgrades that have come due.
   async findDueScheduledChanges(now: Date, limit: number): Promise<Subscription[]> {
     this.logger.debug(`findDueScheduledChanges: before=${now.toISOString()}`);
-    return this.prisma.subscription.findMany({
-      where: { uniqueActiveKey: { not: null }, scheduledEffectiveAt: { not: null, lte: now } },
-      orderBy: { scheduledEffectiveAt: 'asc' },
-      take: limit,
-    });
+    return this.prisma.orm.public.Subscription.where((subscription) =>
+      and(
+        subscription.uniqueActiveKey.isNotNull(),
+        subscription.scheduledEffectiveAt.isNotNull(),
+        subscription.scheduledEffectiveAt.lte(now),
+      ),
+    )
+      .orderBy((subscription) => subscription.scheduledEffectiveAt.asc())
+      .limit(limit)
+      .all();
   }
 
   async countDueScheduledChanges(now: Date): Promise<number> {
-    return this.prisma.subscription.count({
-      where: { uniqueActiveKey: { not: null }, scheduledEffectiveAt: { not: null, lte: now } },
-    });
+    return this.prisma.orm.public.Subscription.where((subscription) =>
+      and(
+        subscription.uniqueActiveKey.isNotNull(),
+        subscription.scheduledEffectiveAt.isNotNull(),
+        subscription.scheduledEffectiveAt.lte(now),
+      ),
+    )
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 
   // Entitlement-bearing subscriptions whose window has lapsed without renewal —
   // the reconciliation job's "should this still be active?" query.
   async findLapsedEntitlements(now: Date, limit: number): Promise<Subscription[]> {
     this.logger.debug(`findLapsedEntitlements: before=${now.toISOString()}`);
-    return this.prisma.subscription.findMany({
-      where: {
-        uniqueActiveKey: { not: null },
-        entitlementValidUntil: { lte: now },
-      },
-      orderBy: { entitlementValidUntil: 'asc' },
-      take: limit,
-    });
+    return this.prisma.orm.public.Subscription.where((subscription) =>
+      and(subscription.uniqueActiveKey.isNotNull(), subscription.entitlementValidUntil.lte(now)),
+    )
+      .orderBy((subscription) => subscription.entitlementValidUntil.asc())
+      .limit(limit)
+      .all();
   }
 
   async countLapsedEntitlements(now: Date): Promise<number> {
-    return this.prisma.subscription.count({
-      where: { uniqueActiveKey: { not: null }, entitlementValidUntil: { lte: now } },
-    });
+    return this.prisma.orm.public.Subscription.where((subscription) =>
+      and(subscription.uniqueActiveKey.isNotNull(), subscription.entitlementValidUntil.lte(now)),
+    )
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 
   async countByStatus(status: SubscriptionStatus): Promise<number> {
     this.logger.debug(`countByStatus: ${status}`);
-    return this.prisma.subscription.count({ where: { status } });
+    return this.prisma.orm.public.Subscription.where({ status })
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 
   async findProviderBoundNonTerminal(limit: number): Promise<Subscription[]> {
-    return this.prisma.subscription.findMany({
-      where: {
-        encryptedGatewaySubscriptionId: { not: null },
-        status: {
-          in: [
-            SubscriptionStatus.PENDING,
-            SubscriptionStatus.INCOMPLETE,
-            SubscriptionStatus.ACTIVE,
-            SubscriptionStatus.PAST_DUE,
-            SubscriptionStatus.PAUSED,
-            SubscriptionStatus.CANCEL_AT_PERIOD_END,
-          ],
-        },
-      },
-      orderBy: { updatedAt: 'asc' },
-      take: limit,
-    });
+    return this.prisma.orm.public.Subscription.where((subscription) =>
+      and(
+        subscription.encryptedGatewaySubscriptionId.isNotNull(),
+        subscription.status.in([
+          SubscriptionStatus.PENDING,
+          SubscriptionStatus.INCOMPLETE,
+          SubscriptionStatus.ACTIVE,
+          SubscriptionStatus.PAST_DUE,
+          SubscriptionStatus.PAUSED,
+          SubscriptionStatus.CANCEL_AT_PERIOD_END,
+        ]),
+      ),
+    )
+      .orderBy((subscription) => subscription.updatedAt.asc())
+      .limit(limit)
+      .all();
   }
 
   async countProviderBoundNonTerminal(): Promise<number> {
-    return this.prisma.subscription.count({
-      where: {
-        encryptedGatewaySubscriptionId: { not: null },
-        status: {
-          in: [
-            SubscriptionStatus.PENDING,
-            SubscriptionStatus.INCOMPLETE,
-            SubscriptionStatus.ACTIVE,
-            SubscriptionStatus.PAST_DUE,
-            SubscriptionStatus.PAUSED,
-            SubscriptionStatus.CANCEL_AT_PERIOD_END,
-          ],
-        },
-      },
-    });
+    return this.prisma.orm.public.Subscription.where((subscription) =>
+      and(
+        subscription.encryptedGatewaySubscriptionId.isNotNull(),
+        subscription.status.in([
+          SubscriptionStatus.PENDING,
+          SubscriptionStatus.INCOMPLETE,
+          SubscriptionStatus.ACTIVE,
+          SubscriptionStatus.PAST_DUE,
+          SubscriptionStatus.PAUSED,
+          SubscriptionStatus.CANCEL_AT_PERIOD_END,
+        ]),
+      ),
+    )
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 }

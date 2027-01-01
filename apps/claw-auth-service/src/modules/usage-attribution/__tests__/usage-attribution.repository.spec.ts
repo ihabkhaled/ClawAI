@@ -3,6 +3,7 @@ import { vi } from 'vitest';
 import { Test } from '@nestjs/testing';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import { UsageAttributionRepository } from '../repositories/usage-attribution.repository';
 import { resolveUsageWindow } from '../utilities/usage-window.utility';
 
@@ -16,7 +17,7 @@ describe('UsageAttributionRepository', () => {
     const module = await Test.createTestingModule({
       providers: [
         UsageAttributionRepository,
-        { provide: PrismaService, useValue: { weightedUsageRecord: { groupBy } } },
+        { provide: PrismaService, useValue: prismaDouble({ weightedUsageRecord: { groupBy } }) },
       ],
     }).compile();
     repo = module.get(UsageAttributionRepository);

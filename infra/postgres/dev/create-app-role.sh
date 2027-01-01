@@ -14,11 +14,14 @@
 # SAME single <SERVICE>_DATABASE_URL env var (confirmed by reading both), so a real migrate/runtime
 # split would mean changing ~20 services' config and PrismaService in the same change — a much larger
 # and riskier edit than this security fix calls for. Owning its own schema (GRANT ... ON SCHEMA
-# public, not database-wide superuser) is still enough to run `prisma migrate deploy` AND to close the
+# public, not database-wide superuser) is still enough to run the migrations AND to close the
 # COPY PROGRAM / lo_import / untrusted-C-extension escalation, because none of those are available to
 # a non-superuser regardless of schema ownership. Extensions this instance's migrations need
 # (pgvector, pg_trgm, unaccent) are created HERE, by the superuser, before the app role ever connects,
 # so the app role's own `CREATE EXTENSION IF NOT EXISTS` calls are no-ops.
+#
+# CREATE on this one database lets the role create schemas in it: Prisma 8 keeps its signature and ledger
+# in a schema of its own, `prisma`. It gives no right on any other database and none of the powers above.
 #
 # Env vars (set per service in docker-compose.dev.databases.yml):
 #   APP_DB_USER       - the new role's name (default claw_app)
@@ -50,7 +53,7 @@ psql -v ON_ERROR_STOP=1 --username "$POSTGRES_USER" --dbname "$POSTGRES_DB" <<-E
   END
   \$\$;
 
-  GRANT CONNECT ON DATABASE "$POSTGRES_DB" TO "$APP_DB_USER";
+  GRANT CONNECT, CREATE ON DATABASE "$POSTGRES_DB" TO "$APP_DB_USER";
   GRANT USAGE, CREATE ON SCHEMA public TO "$APP_DB_USER";
   GRANT ALL PRIVILEGES ON ALL TABLES IN SCHEMA public TO "$APP_DB_USER";
   GRANT ALL PRIVILEGES ON ALL SEQUENCES IN SCHEMA public TO "$APP_DB_USER";

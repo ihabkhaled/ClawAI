@@ -7,6 +7,7 @@ import {
   splitFileAllowance,
   toFileAllowanceFields,
 } from '../utilities/file-allowance-rule.utility';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('plan file allowance', () => {
   it('keeps the two caps out of the plan row and turns them into daily rules', () => {
@@ -39,10 +40,12 @@ describe('plan file allowance', () => {
       plan: { update: vi.fn().mockResolvedValue({ id: 'p1', maxPluginCallsPerDay: null }) },
       planFeatureRule: { upsert: vi.fn(), deleteMany: vi.fn() },
     };
-    const repository = new PlansRepository({
-      $transaction: async (run: (client: typeof tx) => Promise<void>) => run(tx),
-      plan: { findUnique: vi.fn().mockResolvedValue({ id: 'p1' }) },
-    } as never);
+    const repository = new PlansRepository(
+      prismaDouble({
+        $transaction: async (run: (client: typeof tx) => Promise<void>) => run(tx),
+        plan: { findUnique: vi.fn().mockResolvedValue({ id: 'p1' }) },
+      }),
+    );
     const dto = updatePlanSchema.parse({
       name: 'Custom',
       maxFileTransformsPerDay: 'DEFAULT',

@@ -1,3 +1,5 @@
+import { and } from '@prisma/orm-postgres/orm-client';
+import { requireRow, withRelation } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 
 import {
@@ -23,11 +25,11 @@ export class ProcessingRunRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   findStream(streamId: string): Promise<LiveStream | null> {
-    return this.prisma.liveStream.findUnique({ where: { id: streamId } });
+    return this.prisma.orm.public.LiveStream.where({ id: streamId }).first();
   }
 
   findByActiveKey(activeKey: string): Promise<LiveProcessingRun | null> {
-    return this.prisma.liveProcessingRun.findUnique({ where: { activeKey } });
+    return this.prisma.orm.public.LiveProcessingRun.where({ activeKey }).first();
   }
 
   createRun(
@@ -36,44 +38,46 @@ export class ProcessingRunRepository {
     mode: LiveMode,
     pipelineVersion: number,
   ): Promise<LiveProcessingRun> {
-    return this.prisma.liveProcessingRun.create({
-      data: {
-        streamId,
-        processingKey,
-        activeKey: processingKey,
-        mode,
-        pipelineVersion,
-        status: LiveRunStatus.PENDING,
-      },
+    return this.prisma.orm.public.LiveProcessingRun.create({
+      streamId,
+      processingKey,
+      activeKey: processingKey,
+      mode,
+      pipelineVersion,
+      status: LiveRunStatus.PENDING,
     });
   }
 
   async setCaptureSession(runId: string, sessionId: string): Promise<void> {
-    await this.prisma.liveProcessingRun.update({
-      where: { id: runId },
-      data: { captureSessionId: sessionId },
-    });
+    requireRow(
+      await this.prisma.orm.public.LiveProcessingRun.where({ id: runId }).updateFirst({
+        captureSessionId: sessionId,
+      }),
+      'LiveProcessingRun',
+    );
   }
 
   countAttachedViewers(runId: string): Promise<number> {
-    return this.prisma.liveViewerSession.count({
-      where: { runId, state: { in: [...ATTACHED_SESSION_STATES] } },
-    });
+    return this.prisma.orm.public.LiveViewerSession.where({ runId })
+      .where((session) => session.state.in([...ATTACHED_SESSION_STATES]))
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 
   /** Last viewer gone: STOPPING immediately and free the activeKey for a fresh run. */
   async markStopping(runId: string): Promise<number> {
-    const result = await this.prisma.liveProcessingRun.updateMany({
-      where: { id: runId, status: { in: [...LIVE_RUN_STATUSES] } },
-      data: { status: LiveRunStatus.STOPPING, activeKey: null },
-    });
-    return result.count;
+    const result = await this.prisma.orm.public.LiveProcessingRun.where({ id: runId })
+      .where((run) => run.status.in([...LIVE_RUN_STATUSES]))
+      .updateAndCount({ status: LiveRunStatus.STOPPING, activeKey: null });
+    return result;
   }
 
   countRunningRuns(): Promise<number> {
-    return this.prisma.liveProcessingRun.count({
-      where: { status: { in: [LiveRunStatus.ACTIVE, LiveRunStatus.DELAYED] } },
-    });
+    return this.prisma.orm.public.LiveProcessingRun.where((run) =>
+      run.status.in([LiveRunStatus.ACTIVE, LiveRunStatus.DELAYED]),
+    )
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 
   /**
@@ -82,15 +86,14 @@ export class ProcessingRunRepository {
    * written. One statement, so a session that appears in the meantime keeps its run.
    */
   async stopViewerless(createdBefore: Date): Promise<number> {
-    const result = await this.prisma.liveProcessingRun.updateMany({
-      where: {
-        status: { in: [...LIVE_RUN_STATUSES] },
-        createdAt: { lt: createdBefore },
-        sessions: { none: { state: { in: [...LIVE_OPEN_SESSION_STATES] } } },
-      },
-      data: { status: LiveRunStatus.STOPPING, activeKey: null },
-    });
-    return result.count;
+    const result = await this.prisma.orm.public.LiveProcessingRun.where((run) =>
+      and(
+        run.status.in([...LIVE_RUN_STATUSES]),
+        run.createdAt.lt(createdBefore),
+        run.sessions.none((session) => session.state.in([...LIVE_OPEN_SESSION_STATES])),
+      ),
+    ).updateAndCount({ status: LiveRunStatus.STOPPING, activeKey: null });
+    return result;
   }
 
   /**
@@ -102,11 +105,10 @@ export class ProcessingRunRepository {
   }
 
   async providerCostSince(since: Date): Promise<number> {
-    const result = await this.prisma.liveProviderCost.aggregate({
-      where: { createdAt: { gte: since } },
-      _sum: { costMicroUsd: true },
-    });
-    return Number(result._sum.costMicroUsd ?? 0n);
+    const result = await this.prisma.orm.public.LiveProviderCost.where((cost) =>
+      cost.createdAt.gte(since),
+    ).aggregate((agg) => ({ sumCostMicroUsd: agg.sumBigInt('costMicroUsd') }));
+    return Number(result.sumCostMicroUsd ?? 0n);
   }
 
   /**
@@ -116,7 +118,7 @@ export class ProcessingRunRepository {
    * until the new worker delivers a result, the run's viewers are not billed.
    */
   async claimNext(owner: string): Promise<ClaimedRunRow | null> {
-    const rows = await this.prisma.$queryRaw<ClaimedRunRow[]>`
+    const plan = this.prisma.raw.sql`
       UPDATE live_processing_runs
          SET generation = generation + 1,
              lease_owner = ${owner},
@@ -131,15 +133,17 @@ export class ProcessingRunRepository {
           ORDER BY created_at
           FOR UPDATE SKIP LOCKED
           LIMIT 1)
-      RETURNING id, generation`;
+      RETURNING id, generation`
+      .returnsRow({ id: 'pg/text@1', generation: 'pg/int4@1' })
+      .build();
+    const rows: ClaimedRunRow[] = await this.prisma.query(plan);
     return rows[0] ?? null;
   }
 
   /** Lets another replica take this replica's runs at once (shutdown). */
   async releaseLeases(owner: string): Promise<void> {
-    await this.prisma.liveProcessingRun.updateMany({
-      where: { leaseOwner: owner },
-      data: { leaseExpiresAt: new Date(0) },
+    await this.prisma.orm.public.LiveProcessingRun.where({ leaseOwner: owner }).updateAndCount({
+      leaseExpiresAt: new Date(0),
     });
   }
 
@@ -151,23 +155,25 @@ export class ProcessingRunRepository {
     runId: string,
     minAccruedMediaSeconds: number | null = null,
   ): Promise<boolean> {
-    const count = await this.prisma.liveViewerSession.count({
-      where: {
-        runId,
-        state: { in: [...RECORDED_ADVANCING_STATES] },
-        // A summary run waits until its viewer's billing has caught up (security review 2026-11-25).
-        ...(minAccruedMediaSeconds === null
-          ? {}
-          : { accruedMediaSeconds: { gte: minAccruedMediaSeconds } }),
-      },
-    });
+    const count = (
+      await this.prisma.orm.public.LiveViewerSession.where({ runId })
+        .where((session) => session.state.in([...RECORDED_ADVANCING_STATES]))
+        .with((query) =>
+          minAccruedMediaSeconds === null
+            ? query
+            : query.where((session) => session.accruedMediaSeconds.gte(minAccruedMediaSeconds)),
+        )
+        .aggregate((agg) => ({ total: agg.count() }))
+    ).total;
     return count > 0;
   }
 
-  findRunWithStream(runId: string): Promise<(LiveProcessingRun & { stream: LiveStream }) | null> {
-    return this.prisma.liveProcessingRun.findUnique({
-      where: { id: runId },
-      include: { stream: true },
-    });
+  async findRunWithStream(
+    runId: string,
+  ): Promise<(LiveProcessingRun & { stream: LiveStream }) | null> {
+    const run = await this.prisma.orm.public.LiveProcessingRun.where({ id: runId })
+      .include('stream')
+      .first();
+    return run === null ? null : withRelation(run, 'stream');
   }
 }

@@ -15,28 +15,23 @@ export class FileDeliveryRecordRepository {
     if (records.length === 0) {
       return;
     }
-    await this.prisma.fileDeliveryRecord.createMany({
-      data: records,
-      skipDuplicates: true,
-    });
+    await this.prisma.orm.public.FileDeliveryRecord.createAndCount(records, { onConflict: 'skip' });
   }
 
   async findByMessageId(messageId: string): Promise<FileDeliveryRecord[]> {
-    return this.prisma.fileDeliveryRecord.findMany({
-      where: { messageId },
-      orderBy: { createdAt: 'asc' },
-    });
+    return this.prisma.orm.public.FileDeliveryRecord.where({ messageId })
+      .orderBy((record) => record.createdAt.asc())
+      .all();
   }
 
   async findByThreadId(threadId: string, limit: number): Promise<FileDeliveryRecord[]> {
-    return this.prisma.fileDeliveryRecord.findMany({
-      where: { threadId },
-      orderBy: { createdAt: 'desc' },
-      take: limit,
-    });
+    return this.prisma.orm.public.FileDeliveryRecord.where({ threadId })
+      .orderBy((record) => record.createdAt.desc())
+      .limit(limit)
+      .all();
   }
 
   async deleteByMessageId(messageId: string): Promise<void> {
-    await this.prisma.fileDeliveryRecord.deleteMany({ where: { messageId } });
+    await this.prisma.orm.public.FileDeliveryRecord.where({ messageId }).deleteAndCount();
   }
 }

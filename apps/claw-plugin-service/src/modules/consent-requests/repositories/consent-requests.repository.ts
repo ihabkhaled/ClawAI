@@ -1,3 +1,5 @@
+import { or } from '@prisma/orm-postgres/orm-client';
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 
 import { ConsentRequestState } from '../../../common/enums/consent-request-status.enum';
@@ -17,12 +19,12 @@ export class ConsentRequestsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async findOwned(userId: string, id: string): Promise<ConsentRequestRow | null> {
-    const row = await this.prisma.pluginConsentRequest.findFirst({ where: { id, userId } });
+    const row = await this.prisma.orm.public.PluginConsentRequest.where({ id, userId }).first();
     return row === null ? null : mapRequestRow(row);
   }
 
   async findByCall(userId: string, callId: string): Promise<ConsentRequestRow | null> {
-    const row = await this.prisma.pluginConsentRequest.findFirst({ where: { userId, callId } });
+    const row = await this.prisma.orm.public.PluginConsentRequest.where({ userId, callId }).first();
     return row === null ? null : mapRequestRow(row);
   }
 
@@ -48,33 +50,36 @@ export class ConsentRequestsRepository {
     if (!changed && !lapsed) return existing;
     const sibling = await this.openByKey(key, now);
     if (sibling !== null && sibling.id !== existing.id) return sibling;
-    await this.prisma.pluginConsentRequest.updateMany({
-      where: { id: existing.id, userId: input.userId, argsHash: existing.argsHash },
-      data: {
-        argsHash: input.argsHash,
-        argsPreview: input.argsPreview,
-        reason: input.reason,
-        status: ConsentRequestState.PENDING,
-        pendingKey: key,
-        choice: null,
-        decidedAt: null,
-        consumedAt: null,
-        createdAt: now,
-        expiresAt: input.expiresAt,
-      },
+    await this.prisma.orm.public.PluginConsentRequest.where({
+      id: existing.id,
+      userId: input.userId,
+      argsHash: existing.argsHash,
+    }).updateAndCount({
+      argsHash: input.argsHash,
+      argsPreview: input.argsPreview,
+      reason: input.reason,
+      status: ConsentRequestState.PENDING,
+      pendingKey: key,
+      choice: null,
+      decidedAt: null,
+      consumedAt: null,
+      createdAt: now,
+      expiresAt: input.expiresAt,
     });
     return (await this.findByCall(input.userId, input.callId)) ?? this.create(input, key, now);
   }
 
   /** The live open request holding this key; a lapsed one is closed so the key frees up. */
   private async openByKey(key: string, now: Date): Promise<ConsentRequestRow | null> {
-    const row = await this.prisma.pluginConsentRequest.findUnique({ where: { pendingKey: key } });
+    const row = await this.prisma.orm.public.PluginConsentRequest.where({
+      pendingKey: key,
+    }).first();
     if (row === null) return null;
     if (row.expiresAt > now) return mapRequestRow(row);
-    await this.prisma.pluginConsentRequest.updateMany({
-      where: { id: row.id, status: ConsentRequestState.PENDING },
-      data: { status: ConsentRequestState.EXPIRED, pendingKey: null },
-    });
+    await this.prisma.orm.public.PluginConsentRequest.where({
+      id: row.id,
+      status: ConsentRequestState.PENDING,
+    }).updateAndCount({ status: ConsentRequestState.EXPIRED, pendingKey: null });
     return null;
   }
 
@@ -87,15 +92,19 @@ export class ConsentRequestsRepository {
     key: string,
     now: Date,
   ): Promise<ConsentRequestRow> {
-    await this.prisma.pluginConsentRequest.createMany({
-      data: [{ ...input, pendingKey: key, createdAt: now }],
-      skipDuplicates: true,
-    });
+    await this.prisma.orm.public.PluginConsentRequest.createAndCount(
+      [{ ...input, pendingKey: key, createdAt: now }],
+      { onConflict: 'skip' },
+    );
     const row =
-      (await this.prisma.pluginConsentRequest.findFirst({
-        where: { userId: input.userId, callId: input.callId },
-      })) ??
-      (await this.prisma.pluginConsentRequest.findUniqueOrThrow({ where: { pendingKey: key } }));
+      (await this.prisma.orm.public.PluginConsentRequest.where({
+        userId: input.userId,
+        callId: input.callId,
+      }).first()) ??
+      requireRow(
+        await this.prisma.orm.public.PluginConsentRequest.where({ pendingKey: key }).first(),
+        'PluginConsentRequest',
+      );
     return mapRequestRow(row);
   }
 
@@ -105,37 +114,36 @@ export class ConsentRequestsRepository {
     limit: number,
     conversationId?: string,
   ): Promise<ConsentRequestRow[]> {
-    const rows = await this.prisma.pluginConsentRequest.findMany({
-      where: {
-        userId,
-        status: ConsentRequestState.PENDING,
-        expiresAt: { gt: now },
-        ...(conversationId === undefined ? {} : { conversationId }),
-      },
-      orderBy: { createdAt: 'asc' },
-      take: limit,
-    });
+    const rows = await this.prisma.orm.public.PluginConsentRequest.where({
+      userId,
+      status: ConsentRequestState.PENDING,
+    })
+      .where((request) => request.expiresAt.gt(now))
+      .with((query) => (conversationId === undefined ? query : query.where({ conversationId })))
+      .orderBy((request) => request.createdAt.asc())
+      .limit(limit)
+      .all();
     return rows.map(mapRequestRow);
   }
 
   /** Empties the stored argument preview of a settled request (a zero-retention turn). Never touches an open one. */
   async blankPreview(userId: string, id: string, now: Date): Promise<void> {
-    await this.prisma.pluginConsentRequest.updateMany({
-      where: {
-        id,
-        userId,
-        OR: [{ status: { not: ConsentRequestState.PENDING } }, { expiresAt: { lte: now } }],
-      },
-      data: { argsPreview: '' },
-    });
+    await this.prisma.orm.public.PluginConsentRequest.where({ id, userId })
+      .where((request) =>
+        or(request.status.neq(ConsentRequestState.PENDING), request.expiresAt.lte(now)),
+      )
+      .updateAndCount({ argsPreview: '' });
   }
 
   /** Moves a lapsed PENDING request to EXPIRED. Harmless to repeat. */
   async markExpired(userId: string, id: string, now: Date): Promise<void> {
-    await this.prisma.pluginConsentRequest.updateMany({
-      where: { id, userId, status: ConsentRequestState.PENDING, expiresAt: { lte: now } },
-      data: { status: ConsentRequestState.EXPIRED, pendingKey: null },
-    });
+    await this.prisma.orm.public.PluginConsentRequest.where({
+      id,
+      userId,
+      status: ConsentRequestState.PENDING,
+    })
+      .where((request) => request.expiresAt.lte(now))
+      .updateAndCount({ status: ConsentRequestState.EXPIRED, pendingKey: null });
   }
 
   /**
@@ -144,22 +152,20 @@ export class ConsentRequestsRepository {
    * loser gets false and writes nothing.
    */
   decide(input: DecideInput): Promise<boolean> {
-    return this.prisma.$transaction(async (tx) => {
-      const won = await tx.pluginConsentRequest.updateMany({
-        where: {
-          id: input.id,
-          userId: input.userId,
-          status: ConsentRequestState.PENDING,
-          expiresAt: { gt: input.now },
-        },
-        data: {
+    return this.prisma.transaction(async (tx) => {
+      const won = await tx.orm.public.PluginConsentRequest.where({
+        id: input.id,
+        userId: input.userId,
+        status: ConsentRequestState.PENDING,
+      })
+        .where((request) => request.expiresAt.gt(input.now))
+        .updateAndCount({
           status: input.status,
           pendingKey: null,
           choice: input.choice,
           decidedAt: input.now,
-        },
-      });
-      if (won.count !== 1) return false;
+        });
+      if (won !== 1) return false;
       const effect = input.effect;
       if (effect.kind === 'CHAT_GRANT') {
         const identity = {
@@ -168,8 +174,7 @@ export class ConsentRequestsRepository {
           targetKey: effect.targetKey,
           toolName: effect.toolName,
         };
-        await tx.pluginChatConsent.upsert({
-          where: { userId_conversationId_targetKey_toolName: identity },
+        await tx.orm.public.PluginChatConsent.upsert({
           create: {
             ...identity,
             pluginSlug: effect.pluginSlug,
@@ -178,10 +183,10 @@ export class ConsentRequestsRepository {
             expiresAt: effect.expiresAt,
           },
           update: { grantedAt: input.now, expiresAt: effect.expiresAt },
+          conflictOn: ['userId', 'conversationId', 'targetKey', 'toolName'],
         });
       } else if (effect.kind === 'INSTALL_CONSENT') {
-        await tx.pluginToolConsent.upsert({
-          where: { installId_toolName: { installId: effect.installId, toolName: effect.toolName } },
+        await tx.orm.public.PluginToolConsent.upsert({
           create: {
             installId: effect.installId,
             toolName: effect.toolName,
@@ -194,15 +199,12 @@ export class ConsentRequestsRepository {
             grantedAt: input.now,
             confirmedDestructive: effect.confirmedDestructive,
           },
+          conflictOn: ['installId', 'toolName'],
         });
       } else if (effect.kind === 'SERVER_TOOL') {
-        await tx.mcpServerTool.updateMany({
-          where: {
-            localName: effect.toolName,
-            server: { id: effect.serverId, ownerUserId: effect.userId },
-          },
-          data: { consentGranted: true },
-        });
+        await tx.orm.public.McpServerTool.where({ localName: effect.toolName })
+          .where((tool) => tool.server.some({ id: effect.serverId, ownerUserId: effect.userId }))
+          .updateAndCount({ consentGranted: true });
       }
       return true;
     });
@@ -213,21 +215,19 @@ export class ConsentRequestsRepository {
    * this user, call id, tool, target and argument hash. Exactly one caller can win it.
    */
   async consume(input: ConsumeInput): Promise<boolean> {
-    const result = await this.prisma.pluginConsentRequest.updateMany({
-      where: {
-        id: input.requestId,
-        userId: input.userId,
-        callId: input.callId,
-        argsHash: input.argsHash,
-        toolName: input.toolName,
-        installId: input.installId,
-        serverId: input.serverId,
-        status: ConsentRequestState.APPROVED,
-        consumedAt: null,
-        expiresAt: { gt: input.now },
-      },
-      data: { status: ConsentRequestState.CONSUMED, consumedAt: input.now },
-    });
-    return result.count === 1;
+    const result = await this.prisma.orm.public.PluginConsentRequest.where({
+      id: input.requestId,
+      userId: input.userId,
+      callId: input.callId,
+      argsHash: input.argsHash,
+      toolName: input.toolName,
+      installId: input.installId,
+      serverId: input.serverId,
+      status: ConsentRequestState.APPROVED,
+      consumedAt: null,
+    })
+      .where((request) => request.expiresAt.gt(input.now))
+      .updateAndCount({ status: ConsentRequestState.CONSUMED, consumedAt: input.now });
+    return result === 1;
   }
 }

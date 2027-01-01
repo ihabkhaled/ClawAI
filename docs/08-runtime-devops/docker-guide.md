@@ -264,7 +264,7 @@ Each PostgreSQL service uses `pg_isready` health checks (10s interval, 5 retries
 
 ### Host-Mounted Volumes (Hot Reload)
 
-Backend services mount their `src/` and `prisma/` directories from the host for hot reload:
+Backend services mount their `src/` and `prisma/` directories, and `tools/`, from the host for hot reload:
 
 ```
 ./apps/claw-<service>/src    → /app/apps/claw-<service>/src
@@ -304,7 +304,7 @@ docker volume rm claw_pg-auth-data
 | Change                | Action Required                                                   | Downtime |
 | --------------------- | ----------------------------------------------------------------- | -------- |
 | Source code (`src/`)  | Auto-detected by `node --watch` (backend) or Turbopack (frontend) | None     |
-| Prisma schema         | Rebuild container (`prisma migrate deploy` runs in entrypoint)    | ~30s     |
+| Prisma contract       | Restart container (the entrypoint emits and migrates)             | ~30s     |
 | `package.json` deps   | Rebuild container (`docker compose up -d --build <service>`)      | ~60s     |
 | Docker Compose config | `./scripts/claw.sh up -d` (recreate)                              | ~10s     |
 | `.env` values         | Restart containers (`docker compose restart <service>`)           | ~5s      |
@@ -314,9 +314,9 @@ docker volume rm claw_pg-auth-data
 
 ### How Hot Reload Works
 
-**Backend services** using Prisma (auth, chat, connector, routing, memory, file, ollama, image) run `docker-entrypoint.dev.sh` which executes `prisma migrate deploy` then starts the app with `node --watch`. Source file changes trigger automatic restart.
+**Backend services** using Prisma (auth, chat, connector, routing, memory, file, ollama, image) run `docker-entrypoint.dev.sh` which executes `npm run prisma:generate` and `npm run migrate`, then starts the app with `node --watch`. Source file changes trigger automatic restart.
 
-**A failed migration is never swallowed in dev.** Like `scripts/docker-entrypoint.prod.sh`, every `docker-entrypoint.dev.sh` retries `prisma migrate deploy` up to 10 times, 3 seconds apart (a bootstrap invariant, not a setting), then prints `[entrypoint] migrate deploy failed after 10 attempts — exiting` and exits 1, so the container restarts visibly instead of running on a stale schema. Read `docker logs <service>` for the Prisma error. `tools/__tests__/docker-entrypoint-migrate-fails-loud.test.mjs` fails if any entrypoint swallows it with `|| echo` or `|| true`.
+**A failed migration is never swallowed in dev.** Like `scripts/docker-entrypoint.prod.sh`, every `docker-entrypoint.dev.sh` retries `npm run migrate` up to 10 times, 3 seconds apart (a bootstrap invariant, not a setting), then prints `[entrypoint] migration failed after 10 attempts — exiting` and exits 1, so the container restarts visibly instead of running on a stale schema. Read `docker logs <service>` for the Prisma error. `tools/__tests__/docker-entrypoint-migrate-fails-loud.test.mjs` fails if any entrypoint swallows it with `|| echo` or `|| true`.
 
 **Backend services** without Prisma (audit, health, client-logs, server-logs) run `npm run dev` directly.
 
@@ -560,7 +560,7 @@ Every `apps/*/Dockerfile` follows [rules/72](../../rules/72-production-images-in
 | `base`      | `node:${NODE_VERSION}-bookworm-slim` (from `.nvmrc`, ADR-330) plus the Node version guard    |
 | `manifests` | Root `package.json`, `package-lock.json`, `.npmrc`, and the `package.json` of each workspace |
 | `deps`      | `npm ci` for this service and its shared packages, development tools included                |
-| `prod-deps` | `npm ci --omit=dev` for the same workspaces, plus Prisma's migration engine                  |
+| `prod-deps` | `npm ci --omit=dev` for the same workspaces (the `prisma` package is left out)               |
 | `builder`   | Deletes any host `dist/`, compiles the shared packages and the service                       |
 | `runner`    | `apt-get upgrade`, removes npm, copies `dist/` and `prod-deps`, checks every import resolves |
 
@@ -568,7 +568,7 @@ The frontend has `base`, `deps`, `builder` and `runner`, and ships the Next.js s
 
 Working inside a production container:
 
-- There is **no `npm` or `npx`**. From `/app`, use `./node_modules/.bin/prisma migrate status`.
+- There is **no `npm` or `npx`**. From `/app`, run `node tools/prisma/orm-cli.mjs migration status`.
 - A build that stops at `verify-runtime-imports: the runtime image cannot resolve` names a package that is only a
   development dependency. Add it to `dependencies` of the workspace that imports it and update the lockfile.
 - `npm ci` failing with "can only install packages when your package.json and package-lock.json are in sync"
@@ -673,7 +673,7 @@ docker rm claw-pg-auth
 # Remove the volume
 docker volume rm claw_pg-auth-data
 
-# Restart (will recreate from scratch; run prisma migrate)
+# Restart (will recreate from scratch; the entrypoint migrates)
 ./scripts/claw.sh db:up
 docker restart claw-auth-service
 ```
@@ -762,7 +762,7 @@ the repo moved every workspace to `moduleResolution: "bundler"`, services whose
 images were rebuilt afterwards picked it up and services whose images were not
 kept compiling `bundler`-style extensionless imports under `Node16`, where they
 are illegal. The same gap hides a second failure one step later: `Cannot find
-module '/app/tools/typescript/copy-generated-prisma.mjs'`, a build script added
+module` for a tool script added
 after the image was built.
 
 Confirm it in one command — the container's config, not the host's:

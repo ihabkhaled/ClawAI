@@ -1,5 +1,6 @@
 import { Injectable } from '@nestjs/common';
 
+import { byFetched } from '../utilities/deep-job-source-order.utility';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { DEFAULT_DEEP_JOB_RUN_LIMITS } from '../utilities/deep-job-run-limits.utility';
 import type { ResearchJobSource } from '../../../generated/prisma';
@@ -14,14 +15,13 @@ export class ResearchJobSourceViewRepository {
     jobId: string,
     limit: number = DEFAULT_DEEP_JOB_RUN_LIMITS.sourcesShownLimit,
   ): Promise<ResearchJobSource[]> {
-    return this.prisma.researchJobSource.findMany({
-      where: { jobId },
-      orderBy: [
-        { citationIndex: { sort: 'asc', nulls: 'last' } },
-        { fetched: 'desc' },
-        { score: 'desc' },
-      ],
-      take: limit,
-    });
+    return this.prisma.orm.public.ResearchJobSource.where({ jobId })
+      .orderBy([
+        (source) => source.citationIndex.asc({ nulls: 'last' }),
+        byFetched,
+        (source) => source.score.desc(),
+      ])
+      .limit(limit)
+      .all();
   }
 }

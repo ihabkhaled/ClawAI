@@ -1,10 +1,11 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import type { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import {
   IDEMPOTENCY_STATUS_COMPLETED,
   IDEMPOTENCY_STATUS_IN_PROGRESS,
 } from '../../constants/idempotency.constants';
 import { IdempotencyRepository } from '../idempotency.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 type IdempotencyDelegate = {
   createMany: Mock;
@@ -24,7 +25,7 @@ function buildPrisma(): { prisma: PrismaService; idempotencyRecord: IdempotencyD
     delete: vi.fn(async () => ({ id: 'idem_1' })),
     deleteMany: vi.fn(async () => ({ count: 0 })),
   };
-  return { prisma: { idempotencyRecord } as unknown as PrismaService, idempotencyRecord };
+  return { prisma: prismaDouble({ idempotencyRecord }), idempotencyRecord };
 }
 
 const CLAIM = {
@@ -79,11 +80,9 @@ describe('IdempotencyRepository', () => {
     await repository.find('user_1', 'createCheckoutSession', 'key_abc');
     expect(idempotencyRecord.findUnique).toHaveBeenCalledWith({
       where: {
-        userId_operation_key: {
-          userId: 'user_1',
-          operation: 'createCheckoutSession',
-          key: 'key_abc',
-        },
+        userId: 'user_1',
+        operation: 'createCheckoutSession',
+        key: 'key_abc',
       },
     });
   });

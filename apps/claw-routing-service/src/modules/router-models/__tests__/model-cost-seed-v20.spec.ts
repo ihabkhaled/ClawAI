@@ -1,6 +1,5 @@
 import { vi } from 'vitest';
 import { CostClass, ModelCostSource } from '../../../generated/prisma';
-import { type PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { MODEL_COST_SEED_ENTRIES } from '../constants/model-cost-seed.constants';
 import {
   MODEL_COST_CORRECTIONS_V20,
@@ -13,6 +12,7 @@ import { applySeedCorrections } from '../utilities/model-cost-seed-correction.ut
 
 // Seed v20: the production price corrections of 2026-11-30. The table, with a source URL per row,
 // is docs/changes/2026-11-30-production-price-corrections.md.
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const entry = (provider: string, modelKey: string): ModelCostSeedEntry | undefined =>
   MODEL_COST_SEED_ENTRIES.find((e) => e.provider === provider && e.modelKey === modelKey);
@@ -151,13 +151,13 @@ describe('superseding a seeded price', () => {
 
   const run = async (current: Record<string, unknown>) => {
     const create = vi.fn().mockResolvedValue(undefined);
-    const update = vi.fn().mockResolvedValue(undefined);
+    const update = vi.fn().mockResolvedValue({});
     const transaction = {
       $queryRaw: vi.fn().mockResolvedValue([]),
       seedExecution: {
         findUnique: vi.fn().mockResolvedValue(null),
         upsert: vi.fn(),
-        update: vi.fn(),
+        update: vi.fn().mockResolvedValue({}),
       },
       modelCostVersion: {
         findMany: vi.fn().mockResolvedValue([{ provider: 'OPENROUTER', modelKey: 'vendor/model' }]),
@@ -168,9 +168,11 @@ describe('superseding a seeded price', () => {
         create,
       },
     };
-    const repository = new ModelCostSeedRepository({
-      $transaction: async (work: (tx: unknown) => unknown) => work(transaction),
-    } as unknown as PrismaService);
+    const repository = new ModelCostSeedRepository(
+      prismaDouble({
+        $transaction: async (work: (tx: unknown) => unknown) => work(transaction),
+      }),
+    );
     const result = await repository.applyOnce({
       name: 'seed',
       version: 20,

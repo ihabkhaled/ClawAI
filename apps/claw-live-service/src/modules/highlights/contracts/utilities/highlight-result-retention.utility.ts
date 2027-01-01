@@ -2,8 +2,9 @@
 // they refuse at the same moment, whether or not the wipe has run yet.
 
 import type { HighlightPolicySettings } from '@claw/shared-types';
+import { and, type ModelAccessor, or } from '@prisma/orm-postgres/orm-client';
 
-import type { Prisma } from '../../../../generated/prisma';
+import type { Contract } from '../../../../generated/prisma';
 import {
   HIGHLIGHT_DEFAULT_RESULT_RETENTION_HOURS,
   HIGHLIGHT_MS_PER_HOUR,
@@ -26,6 +27,7 @@ export function isHighlightResultsExpired(job: HighlightResultsDeadline, now: Da
 }
 
 /** The same rule as a database filter: jobs whose results may still be read at `now`. */
-export function highlightLiveResultsWhere(now: Date): Prisma.HighlightJobWhereInput {
-  return { resultsWipedAt: null, OR: [{ clipsExpireAt: null }, { clipsExpireAt: { gt: now } }] };
+export function highlightLiveResultsCondition(now: Date) {
+  return (job: ModelAccessor<Contract, 'HighlightJob'>) =>
+    and(job.resultsWipedAt.isNull(), or(job.clipsExpireAt.isNull(), job.clipsExpireAt.gt(now)));
 }

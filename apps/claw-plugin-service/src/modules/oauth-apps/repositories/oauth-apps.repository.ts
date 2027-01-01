@@ -1,11 +1,14 @@
+import { requireRow, withRelation } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 
 import { type OAuthTokenAuthMethod } from '../../../common/enums/oauth-token-auth-method.enum';
 import { toJsonValue } from '../../../common/utilities/to-json-value.utility';
-import { type Prisma } from '../../../generated/prisma';
+import {
+  type PluginOAuthAppCreateInput,
+  type PluginOAuthAppUpdateInput,
+} from '../../../generated/prisma';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { OAUTH_APP_LIST_MAX } from '../constants/oauth-apps.constants';
-import { OAUTH_APP_WITH_SLUGS } from '../constants/oauth-apps-query.constants';
 import { type OAuthAppRow } from '../types/oauth-app-query.types';
 import {
   type OAuthAppRecord,
@@ -19,79 +22,85 @@ export class OAuthAppsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async list(): Promise<OAuthAppRecord[]> {
-    const rows = await this.prisma.pluginOAuthApp.findMany({
-      include: OAUTH_APP_WITH_SLUGS,
-      orderBy: { name: 'asc' },
-      take: OAUTH_APP_LIST_MAX,
-    });
+    const rows = await this.prisma.orm.public.PluginOAuthApp.include('slugs', (slugs) =>
+      slugs.select('slug').orderBy((slug) => slug.slug.asc()),
+    )
+      .orderBy((app) => app.name.asc())
+      .limit(OAUTH_APP_LIST_MAX)
+      .all();
     return rows.map((row) => this.toRecord(row));
   }
 
   async findByName(name: string): Promise<OAuthAppRecord | null> {
-    const row = await this.prisma.pluginOAuthApp.findUnique({
-      where: { name },
-      include: OAUTH_APP_WITH_SLUGS,
-    });
+    const row = await this.prisma.orm.public.PluginOAuthApp.where({ name })
+      .include('slugs', (slugs) => slugs.select('slug').orderBy((slug) => slug.slug.asc()))
+      .first();
     return row === null ? null : this.toRecord(row);
   }
 
   async findBySlug(slug: string): Promise<(OAuthAppRecord & { keyVersion: number }) | null> {
-    const binding = await this.prisma.pluginOAuthAppSlug.findUnique({
-      where: { slug },
-      select: { app: { include: OAUTH_APP_WITH_SLUGS } },
-    });
-    return binding === null
-      ? null
-      : { ...this.toRecord(binding.app), keyVersion: binding.app.keyVersion };
+    const binding = await this.prisma.orm.public.PluginOAuthAppSlug.where({ slug })
+      .include('app', (app) =>
+        app.include('slugs', (slugs) => slugs.select('slug').orderBy((row) => row.slug.asc())),
+      )
+      .first();
+    if (binding === null) return null;
+    const { app } = withRelation(binding, 'app');
+    return { ...this.toRecord(app), keyVersion: app.keyVersion };
   }
 
   /** Every slug that has an app, for "is this platform ready". */
   async boundSlugs(): Promise<string[]> {
-    const rows = await this.prisma.pluginOAuthAppSlug.findMany({
-      select: { slug: true },
-      orderBy: { slug: 'asc' },
-    });
+    const rows = await this.prisma.orm.public.PluginOAuthAppSlug.select('slug')
+      .orderBy((slug) => slug.slug.asc())
+      .all();
     return rows.map((row) => row.slug);
   }
 
   /** Saves the app and its slugs in one transaction; a slug that belongs to another app refuses the whole save. */
   async save(write: OAuthAppWrite): Promise<OAuthAppSaveResult> {
-    return this.prisma.$transaction(async (tx) => {
-      const existing = await tx.pluginOAuthApp.findUnique({ where: { name: write.name } });
-      const taken = await tx.pluginOAuthAppSlug.findFirst({
-        where: {
-          slug: { in: write.slugs },
-          ...(existing === null ? {} : { appId: { not: existing.id } }),
-        },
-        select: { slug: true },
-      });
+    return this.prisma.transaction(async (tx) => {
+      const existing = await tx.orm.public.PluginOAuthApp.where({ name: write.name }).first();
+      const taken = await tx.orm.public.PluginOAuthAppSlug.where((slug) =>
+        slug.slug.in(write.slugs),
+      )
+        .with((query) =>
+          existing === null ? query : query.where((slug) => slug.appId.neq(existing.id)),
+        )
+        .select('slug')
+        .first();
       if (taken !== null) return { kind: 'SLUG_TAKEN', slug: taken.slug } as const;
       const data = this.dataFrom(write);
       const app =
         existing === null
-          ? await tx.pluginOAuthApp.create({ data: this.createFrom(write) })
-          : await tx.pluginOAuthApp.update({ where: { id: existing.id }, data });
-      await tx.pluginOAuthAppSlug.deleteMany({
-        where: { appId: app.id, slug: { notIn: write.slugs } },
-      });
-      await tx.pluginOAuthAppSlug.createMany({
-        data: write.slugs.map((slug) => ({ slug, appId: app.id })),
-        skipDuplicates: true,
-      });
-      const saved = await tx.pluginOAuthApp.findUniqueOrThrow({
-        where: { id: app.id },
-        include: OAUTH_APP_WITH_SLUGS,
-      });
+          ? await tx.orm.public.PluginOAuthApp.create(this.createFrom(write))
+          : requireRow(
+              await tx.orm.public.PluginOAuthApp.where({ id: existing.id }).updateFirst(data),
+              'PluginOAuthApp',
+            );
+      await tx.orm.public.PluginOAuthAppSlug.where({ appId: app.id })
+        .where((slug) => slug.slug.notIn(write.slugs))
+        .deleteAndCount();
+      await tx.orm.public.PluginOAuthAppSlug.createAndCount(
+        write.slugs.map((slug) => ({ slug, appId: app.id })),
+        { onConflict: 'skip' },
+      );
+      const saved = requireRow(
+        await tx.orm.public.PluginOAuthApp.where({ id: app.id })
+          .include('slugs', (slugs) => slugs.select('slug').orderBy((slug) => slug.slug.asc()))
+          .first(),
+        'PluginOAuthApp',
+      );
       return { kind: 'SAVED', record: this.toRecord(saved), created: existing === null } as const;
     });
   }
 
   async deleteByName(name: string): Promise<boolean> {
-    const result = await this.prisma.pluginOAuthApp.deleteMany({ where: { name } });
-    return result.count === 1;
+    const result = await this.prisma.orm.public.PluginOAuthApp.where({ name }).deleteAndCount();
+    return result === 1;
   }
 
-  private createFrom(write: OAuthAppWrite): Prisma.PluginOAuthAppUncheckedCreateInput {
+  private createFrom(write: OAuthAppWrite): PluginOAuthAppCreateInput {
     return {
       name: write.name,
       clientId: write.clientId,
@@ -109,7 +118,7 @@ export class OAuthAppsRepository {
     };
   }
 
-  private dataFrom(write: OAuthAppWrite): Prisma.PluginOAuthAppUncheckedUpdateInput {
+  private dataFrom(write: OAuthAppWrite): PluginOAuthAppUpdateInput {
     return {
       clientId: write.clientId,
       ...(write.secretCiphertext === undefined

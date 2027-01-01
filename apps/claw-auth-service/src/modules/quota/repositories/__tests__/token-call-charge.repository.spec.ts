@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { type TokenCallCharge } from '../../../../generated/prisma';
 import { TokenCallChargeRepository } from '../token-call-charge.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const CHARGE = {
   id: 'c1',
@@ -15,7 +17,7 @@ const CHARGE = {
   monthKey: '2026-12',
   createdAt: new Date(),
   refundedAt: null,
-};
+} as TokenCallCharge;
 
 function build(claimed: number) {
   const updateMany = vi.fn().mockResolvedValue({ count: claimed });
@@ -26,7 +28,7 @@ function build(claimed: number) {
     tokenCallCharge: { findMany: vi.fn().mockResolvedValue([CHARGE]) },
   };
   return {
-    repository: new TokenCallChargeRepository(prisma as never),
+    repository: new TokenCallChargeRepository(prismaDouble(prisma)),
     updateMany,
     executeRaw,
     prisma,

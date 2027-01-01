@@ -1,8 +1,8 @@
 import { describe, expect, it, vi } from 'vitest';
 
-import type { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { FetchJobRepository } from '../fetch-job.repository';
 import { PageCacheRepository } from '../page-cache.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const CUTOFF = new Date('2026-12-01T00:00:00Z');
 
@@ -14,7 +14,7 @@ describe('retention batch deletes', () => {
         deleteMany: vi.fn(async () => ({ count: 2 })),
       },
     };
-    const repo = new PageCacheRepository(prisma as unknown as PrismaService);
+    const repo = new PageCacheRepository(prismaDouble(prisma));
     await expect(repo.deleteExpiredBatch(CUTOFF, 2)).resolves.toBe(2);
     expect(prisma.pageCache.findMany).toHaveBeenCalledWith({
       where: { expiresAt: { lt: CUTOFF } },
@@ -34,7 +34,7 @@ describe('retention batch deletes', () => {
         deleteMany: vi.fn(async () => ({ count: 1 })),
       },
     };
-    const repo = new FetchJobRepository(prisma as unknown as PrismaService);
+    const repo = new FetchJobRepository(prismaDouble(prisma));
     await expect(repo.deleteStartedBeforeBatch(CUTOFF, 10)).resolves.toBe(1);
     expect(prisma.fetchJob.findMany).toHaveBeenCalledWith({
       where: { startedAt: { lt: CUTOFF } },
@@ -51,13 +51,10 @@ describe('retention batch deletes', () => {
       fetchJob: { findMany: vi.fn(async () => []), deleteMany: vi.fn() },
     };
     await expect(
-      new PageCacheRepository(prisma as unknown as PrismaService).deleteExpiredBatch(CUTOFF, 5),
+      new PageCacheRepository(prismaDouble(prisma)).deleteExpiredBatch(CUTOFF, 5),
     ).resolves.toBe(0);
     await expect(
-      new FetchJobRepository(prisma as unknown as PrismaService).deleteStartedBeforeBatch(
-        CUTOFF,
-        5,
-      ),
+      new FetchJobRepository(prismaDouble(prisma)).deleteStartedBeforeBatch(CUTOFF, 5),
     ).resolves.toBe(0);
     expect(prisma.pageCache.deleteMany).not.toHaveBeenCalled();
     expect(prisma.fetchJob.deleteMany).not.toHaveBeenCalled();

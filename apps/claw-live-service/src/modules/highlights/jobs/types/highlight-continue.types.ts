@@ -1,6 +1,6 @@
 import type { HighlightErrorCode } from '@claw/shared-types';
 
-import type { HighlightStageRun } from '../../../../generated/prisma';
+import type { HighlightJobStatus, HighlightStageRun } from '../../../../generated/prisma';
 import type { HighlightPlanUsage, HighlightUsageWindow } from './highlight-job-records.types';
 
 /** What continuing a failed job reads of a stage run. */
@@ -8,6 +8,16 @@ export type HighlightContinueStageRun = Pick<
   HighlightStageRun,
   'id' | 'stage' | 'status' | 'finishedAt'
 >;
+
+/** The columns a job must still hold to be continued. */
+export type HighlightContinuableFilter = {
+  id: string;
+  userId: string;
+  status: HighlightJobStatus;
+  leaseOwner: null;
+  resultsWipedAt: null;
+  deleteRequestedAt: null;
+};
 
 export type HighlightContinueRequest = {
   userId: string;

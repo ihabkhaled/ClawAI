@@ -295,7 +295,7 @@ The same order is rehearsed in `tools/__tests__/deploy-prod-e2e.sh` (stub docker
 first, file-service alone before live-service, an unhealthy file-service stopping the release, file-service absent from the
 plan changing nothing.
 
-**Migrations (live-service, applied in order at live-service boot).** Prisma applies them when the new container starts,
+**Migrations (live-service, applied in order at live-service boot).** The migrations below shipped on Prisma 7 and are now part of the baseline. The entrypoint applies them when the new container starts,
 **after the old container has stopped** (compose recreates it), so the Highlight API and the Live API are down for the
 recreate plus the migration plus the boot, normally under a minute. `highlight-worker` is recreated in the same step and
 waits for the database role and the trigger that live-service writes at boot, so it turns healthy only after them.
@@ -322,7 +322,7 @@ docker exec claw-highlight-worker node -e "const s=require('node:net').connect(3
 docker exec claw-highlight-clamav find /var/lib/clamav -maxdepth 1 -name 'daily.c*' -mtime -1 -print   # a file: signatures updated within a day
 free -m                                                                                      # after the first freshclam update; compare with before
 docker logs claw-live-service 2>&1 | grep -c 'highlight worker database role is written'     # 1 per live-service start
-echo "select count(*) from _prisma_migrations where migration_name like '202612031%' and finished_at is not null" | docker exec -i claw-pg-live sh -c 'psql -U "$POSTGRES_USER" -d "$POSTGRES_DB" -At'   # 3
+docker logs claw-live-service 2>&1 | grep -c 'migrations applied'                               # at least 1
 docker exec claw-nginx nginx -t                                                              # syntax is ok
 docker exec claw-nginx nginx -T 2>/dev/null | grep -c 'client_max_body_size 4m'   # at least 1: the upload chunk cap
 docker exec claw-nginx nginx -T 2>/dev/null | grep -c 'location = /api/contact'   # 1

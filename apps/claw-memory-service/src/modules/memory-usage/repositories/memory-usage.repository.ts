@@ -13,8 +13,8 @@ export class MemoryUsageRepository {
     if (rows.length === 0) {
       return 0;
     }
-    const result = await this.prisma.memoryUsage.createMany({
-      data: rows.map((r) => ({
+    const result = await this.prisma.orm.public.MemoryUsage.createAndCount(
+      rows.map((r) => ({
         memoryId: r.memoryId,
         userId: r.userId,
         threadId: r.threadId,
@@ -22,19 +22,18 @@ export class MemoryUsageRepository {
         score: r.score,
         reason: r.reason ?? null,
       })),
-    });
-    return result.count;
+    );
+    return result;
   }
 
   async findByMemoryId(memoryId: string, limit = 50): Promise<MemoryUsage[]> {
-    return this.prisma.memoryUsage.findMany({
-      where: { memoryId },
-      orderBy: { createdAt: 'desc' },
-      take: limit,
-    });
+    return this.prisma.orm.public.MemoryUsage.where({ memoryId })
+      .orderBy((usage) => usage.createdAt.desc())
+      .limit(limit)
+      .all();
   }
 
   async findByMessageId(messageId: string): Promise<MemoryUsage[]> {
-    return this.prisma.memoryUsage.findMany({ where: { messageId } });
+    return this.prisma.orm.public.MemoryUsage.where({ messageId }).all();
   }
 }

@@ -12,6 +12,7 @@ import {
   insertSession,
   insertSubscription,
   insertTopupSession,
+  must,
   newUser,
   payment,
   PRICE_MINOR,
@@ -49,7 +50,7 @@ describe.skipIf(URL === undefined)('a refund call in flight', () => {
     world = await buildRealWorld(URL as string);
   }, 60_000);
 
-  afterAll(async () => world.prisma.$disconnect());
+  afterAll(async () => world.prisma.close());
 
   beforeEach(() => {
     world.paypal.refundCapture.mockReset().mockImplementation(async () => ({
@@ -66,14 +67,14 @@ describe.skipIf(URL === undefined)('a refund call in flight', () => {
     const userId = newUser();
     const session = await insertSession(world, userId, { gateway });
     await world.activation.activate(payment(session.id, `cap-${session.id}`));
-    return (await world.prisma.paymentTransaction.findFirstOrThrow({ where: { userId } })).id;
+    return (await must(world.prisma.orm.public.PaymentTransaction.where({ userId }).first())).id;
   };
 
   const topup = async (): Promise<string> => {
     const userId = newUser();
     const session = await insertTopupSession(world, userId);
     await world.activation.activate(payment(session.id, `cap-${session.id}`));
-    return (await world.prisma.paymentTransaction.findFirstOrThrow({ where: { userId } })).id;
+    return (await must(world.prisma.orm.public.PaymentTransaction.where({ userId }).first())).id;
   };
 
   const hand = (
@@ -90,7 +91,7 @@ describe.skipIf(URL === undefined)('a refund call in flight', () => {
     });
 
   const rows = async (chargeId: string): Promise<string[]> =>
-    (await world.prisma.refund.findMany({ where: { paymentTransactionId: chargeId } }))
+    (await world.prisma.orm.public.Refund.where({ paymentTransactionId: chargeId }).all())
       .map((row) => row.status)
       .sort();
 
@@ -100,9 +101,9 @@ describe.skipIf(URL === undefined)('a refund call in flight', () => {
 
   const age = async (chargeId: string, byMs: number): Promise<void> => {
     const past = new Date(Date.now() - byMs);
-    await world.prisma.refund.updateMany({
-      where: { paymentTransactionId: chargeId },
-      data: { updatedAt: past, createdAt: past },
+    await world.prisma.orm.public.Refund.where({ paymentTransactionId: chargeId }).updateAndCount({
+      updatedAt: past,
+      createdAt: past,
     });
   };
 
@@ -120,7 +121,7 @@ describe.skipIf(URL === undefined)('a refund call in flight', () => {
       .catch(() => undefined);
     return {
       chargeId: async () =>
-        (await world.prisma.paymentTransaction.findFirstOrThrow({ where: { userId } })).id,
+        (await must(world.prisma.orm.public.PaymentTransaction.where({ userId }).first())).id,
       go: () =>
         world.compensation.compensate({
           checkoutSessionId: session.id,

@@ -1,13 +1,13 @@
 import { vi } from 'vitest';
 
 import { MessageRole, ThreadOrigin } from '../../../generated/prisma';
-import { type PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { ChatMessagesRepository } from '../../chat-messages/repositories/chat-messages.repository';
 import { type ThreadShareRevocationService } from '../../chat-shares/services/thread-share-revocation.service';
 import { type DailyLimitService } from '../../chat-messages/services/daily-limit.service';
 import { ChatThreadsRepository } from '../repositories/chat-threads.repository';
 import { ChatThreadsService } from '../services/chat-threads.service';
 import { createDailyUsagePrismaFake } from './support/daily-usage-prisma.fake';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 /**
  * The daily chat and message limits count what the user did today, not what is
@@ -39,8 +39,8 @@ describe('daily chat and message usage survives deletes', () => {
 
   beforeEach(() => {
     prisma = createDailyUsagePrismaFake();
-    threads = new ChatThreadsRepository(prisma as unknown as PrismaService);
-    messages = new ChatMessagesRepository(prisma as unknown as PrismaService);
+    threads = new ChatThreadsRepository(prismaDouble(prisma));
+    messages = new ChatMessagesRepository(prismaDouble(prisma));
     service = new ChatThreadsService(
       threads,
       messages,

@@ -1,5 +1,8 @@
 # Service Guide: claw-plugin-service
 
+> Migrations named here with a 14-digit date are Prisma 7 history, in `apps/claw-plugin-service/deprecated-prisma7-migrations/`: reference
+> only, never run, edit or add to it. The schema is `prisma/contract.prisma` ([ADR-360](../13-adr/adr-360-every-service-runs-on-prisma-8.md)).
+
 ## Overview
 
 | Property   | Value                                                               |
@@ -123,7 +126,7 @@ Error codes: `PLUGIN_NOT_FOUND` 404, `PLUGIN_VERSION_NOT_FOUND` 404, `PLUGIN_UNA
   limits; unknown keys refused) after defaults are filled in.
 - Consent: `level` must equal the tool's declared risk. WRITE is remembered. DESTRUCTIVE is stored but the runtime
   (batch 3) asks on every call. Any non-READ call after untrusted content asks regardless.
-- A credential or consent write that loses a race with an uninstall (the install row is gone, Prisma `P2003`)
+- A credential or consent write that loses a race with an uninstall (the install row is gone, a foreign-key violation, SQLSTATE `23503`)
   answers `404 PLUGIN_INSTALL_NOT_FOUND`, not a 500.
 - The contract's `PluginInstallState`, `PluginToolRiskLevel` and `PluginAuthKindName` stay string-literal unions in
   `shared-types` (the frontend builds them from literals); the service maps its enums onto the same strings.

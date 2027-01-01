@@ -1,0 +1,1054 @@
+[
+  {
+    "id": "clean.discovery_sources.categories",
+    "label": "Turn a NULL list in \"discovery_sources\".\"categories\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"discovery_sources\" SET \"categories\" = COALESCE(array_remove(\"categories\", NULL), '{}') WHERE \"categories\" IS NULL OR array_position(\"categories\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"discovery_sources\" WHERE \"categories\" IS NULL OR array_position(\"categories\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.model_catalog_entries.capabilities",
+    "label": "Turn a NULL list in \"model_catalog_entries\".\"capabilities\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"model_catalog_entries\" SET \"capabilities\" = COALESCE(array_remove(\"capabilities\", NULL), '{}') WHERE \"capabilities\" IS NULL OR array_position(\"capabilities\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"model_catalog_entries\" WHERE \"capabilities\" IS NULL OR array_position(\"capabilities\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.model_catalog_entries.business_categories",
+    "label": "Turn a NULL list in \"model_catalog_entries\".\"business_categories\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"model_catalog_entries\" SET \"business_categories\" = COALESCE(array_remove(\"business_categories\", NULL), '{}') WHERE \"business_categories\" IS NULL OR array_position(\"business_categories\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"model_catalog_entries\" WHERE \"business_categories\" IS NULL OR array_position(\"business_categories\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.model_catalog_entries.hardware_profiles",
+    "label": "Turn a NULL list in \"model_catalog_entries\".\"hardware_profiles\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"model_catalog_entries\" SET \"hardware_profiles\" = COALESCE(array_remove(\"hardware_profiles\", NULL), '{}') WHERE \"hardware_profiles\" IS NULL OR array_position(\"hardware_profiles\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"model_catalog_entries\" WHERE \"hardware_profiles\" IS NULL OR array_position(\"hardware_profiles\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.model_catalog_entries.search_browser_reasons",
+    "label": "Turn a NULL list in \"model_catalog_entries\".\"search_browser_reasons\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"model_catalog_entries\" SET \"search_browser_reasons\" = COALESCE(array_remove(\"search_browser_reasons\", NULL), '{}') WHERE \"search_browser_reasons\" IS NULL OR array_position(\"search_browser_reasons\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"model_catalog_entries\" WHERE \"search_browser_reasons\" IS NULL OR array_position(\"search_browser_reasons\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.discovery_candidates.capabilities",
+    "label": "Turn a NULL list in \"discovery_candidates\".\"capabilities\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"discovery_candidates\" SET \"capabilities\" = COALESCE(array_remove(\"capabilities\", NULL), '{}') WHERE \"capabilities\" IS NULL OR array_position(\"capabilities\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"discovery_candidates\" WHERE \"capabilities\" IS NULL OR array_position(\"capabilities\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.discovery_candidates.business_categories",
+    "label": "Turn a NULL list in \"discovery_candidates\".\"business_categories\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"discovery_candidates\" SET \"business_categories\" = COALESCE(array_remove(\"business_categories\", NULL), '{}') WHERE \"business_categories\" IS NULL OR array_position(\"business_categories\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"discovery_candidates\" WHERE \"business_categories\" IS NULL OR array_position(\"business_categories\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.discovery_candidates.hardware_profiles",
+    "label": "Turn a NULL list in \"discovery_candidates\".\"hardware_profiles\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"discovery_candidates\" SET \"hardware_profiles\" = COALESCE(array_remove(\"hardware_profiles\", NULL), '{}') WHERE \"hardware_profiles\" IS NULL OR array_position(\"hardware_profiles\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"discovery_candidates\" WHERE \"hardware_profiles\" IS NULL OR array_position(\"hardware_profiles\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.discovery_candidates.business_categories",
+    "label": "Set NOT NULL on \"discovery_candidates\".\"business_categories\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "business_categories",
+        "table": "discovery_candidates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"business_categories\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "discovery_candidates",
+          "business_categories"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"business_categories\" on \"discovery_candidates\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"business_categories\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"discovery_candidates\" WHERE \"business_categories\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "discovery_candidates",
+            "column": "business_categories",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"business_categories\"",
+        "sql": "ALTER TABLE \"public\".\"discovery_candidates\" ALTER COLUMN \"business_categories\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"business_categories\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "discovery_candidates",
+          "business_categories",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.discovery_candidates.capabilities",
+    "label": "Set NOT NULL on \"discovery_candidates\".\"capabilities\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "capabilities",
+        "table": "discovery_candidates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"capabilities\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "discovery_candidates",
+          "capabilities"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"capabilities\" on \"discovery_candidates\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"capabilities\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"discovery_candidates\" WHERE \"capabilities\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "discovery_candidates",
+            "column": "capabilities",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"capabilities\"",
+        "sql": "ALTER TABLE \"public\".\"discovery_candidates\" ALTER COLUMN \"capabilities\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"capabilities\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "discovery_candidates",
+          "capabilities",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.discovery_candidates.hardware_profiles",
+    "label": "Set NOT NULL on \"discovery_candidates\".\"hardware_profiles\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "hardware_profiles",
+        "table": "discovery_candidates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"hardware_profiles\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "discovery_candidates",
+          "hardware_profiles"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"hardware_profiles\" on \"discovery_candidates\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"hardware_profiles\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"discovery_candidates\" WHERE \"hardware_profiles\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "discovery_candidates",
+            "column": "hardware_profiles",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"hardware_profiles\"",
+        "sql": "ALTER TABLE \"public\".\"discovery_candidates\" ALTER COLUMN \"hardware_profiles\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"hardware_profiles\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "discovery_candidates",
+          "hardware_profiles",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.discovery_sources.categories",
+    "label": "Set NOT NULL on \"discovery_sources\".\"categories\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "categories",
+        "table": "discovery_sources"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"categories\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "discovery_sources",
+          "categories"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"categories\" on \"discovery_sources\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"categories\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"discovery_sources\" WHERE \"categories\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "discovery_sources",
+            "column": "categories",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"categories\"",
+        "sql": "ALTER TABLE \"public\".\"discovery_sources\" ALTER COLUMN \"categories\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"categories\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "discovery_sources",
+          "categories",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.model_catalog_entries.business_categories",
+    "label": "Set NOT NULL on \"model_catalog_entries\".\"business_categories\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "business_categories",
+        "table": "model_catalog_entries"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"business_categories\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "model_catalog_entries",
+          "business_categories"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"business_categories\" on \"model_catalog_entries\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"business_categories\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"model_catalog_entries\" WHERE \"business_categories\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "model_catalog_entries",
+            "column": "business_categories",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"business_categories\"",
+        "sql": "ALTER TABLE \"public\".\"model_catalog_entries\" ALTER COLUMN \"business_categories\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"business_categories\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "model_catalog_entries",
+          "business_categories",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.model_catalog_entries.capabilities",
+    "label": "Set NOT NULL on \"model_catalog_entries\".\"capabilities\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "capabilities",
+        "table": "model_catalog_entries"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"capabilities\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "model_catalog_entries",
+          "capabilities"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"capabilities\" on \"model_catalog_entries\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"capabilities\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"model_catalog_entries\" WHERE \"capabilities\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "model_catalog_entries",
+            "column": "capabilities",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"capabilities\"",
+        "sql": "ALTER TABLE \"public\".\"model_catalog_entries\" ALTER COLUMN \"capabilities\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"capabilities\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "model_catalog_entries",
+          "capabilities",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "setDefault.model_catalog_entries.capabilities",
+    "label": "Set default on \"model_catalog_entries\".\"capabilities\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "capabilities",
+        "table": "model_catalog_entries"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"capabilities\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "model_catalog_entries",
+          "capabilities"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"capabilities\" on \"model_catalog_entries\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set default on \"capabilities\"",
+        "sql": "ALTER TABLE \"public\".\"model_catalog_entries\" ALTER COLUMN \"capabilities\" SET DEFAULT '{}'"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "alterNullability.setNotNull.model_catalog_entries.hardware_profiles",
+    "label": "Set NOT NULL on \"model_catalog_entries\".\"hardware_profiles\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "hardware_profiles",
+        "table": "model_catalog_entries"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"hardware_profiles\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "model_catalog_entries",
+          "hardware_profiles"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"hardware_profiles\" on \"model_catalog_entries\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"hardware_profiles\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"model_catalog_entries\" WHERE \"hardware_profiles\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "model_catalog_entries",
+            "column": "hardware_profiles",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"hardware_profiles\"",
+        "sql": "ALTER TABLE \"public\".\"model_catalog_entries\" ALTER COLUMN \"hardware_profiles\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"hardware_profiles\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "model_catalog_entries",
+          "hardware_profiles",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.model_catalog_entries.search_browser_reasons",
+    "label": "Set NOT NULL on \"model_catalog_entries\".\"search_browser_reasons\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "search_browser_reasons",
+        "table": "model_catalog_entries"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"search_browser_reasons\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "model_catalog_entries",
+          "search_browser_reasons"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"search_browser_reasons\" on \"model_catalog_entries\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"search_browser_reasons\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"model_catalog_entries\" WHERE \"search_browser_reasons\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "model_catalog_entries",
+            "column": "search_browser_reasons",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"search_browser_reasons\"",
+        "sql": "ALTER TABLE \"public\".\"model_catalog_entries\" ALTER COLUMN \"search_browser_reasons\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"search_browser_reasons\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "model_catalog_entries",
+          "search_browser_reasons",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.discovery_candidates.discovery_candidates_business_categories_elem_not_null_4c5fdbd5",
+    "label": "Add check constraint \"discovery_candidates_business_categories_elem_not_null_4c5fdbd5\" on \"discovery_candidates\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "discovery_candidates_business_categories_elem_not_null_4c5fdbd5",
+        "table": "discovery_candidates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"discovery_candidates_business_categories_elem_not_null_4c5fdbd5\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "discovery_candidates_business_categories_elem_not_null_4c5fdbd5",
+          "public",
+          "\"public\".\"discovery_candidates\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"discovery_candidates_business_categories_elem_not_null_4c5fdbd5\" on \"discovery_candidates\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"discovery_candidates_business_categories_elem_not_null_4c5fdbd5\"",
+        "sql": "ALTER TABLE \"public\".\"discovery_candidates\" ADD CONSTRAINT \"discovery_candidates_business_categories_elem_not_null_4c5fdbd5\" CHECK (array_position(\"business_categories\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"discovery_candidates_business_categories_elem_not_null_4c5fdbd5\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "discovery_candidates_business_categories_elem_not_null_4c5fdbd5",
+          "public",
+          "\"public\".\"discovery_candidates\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.discovery_candidates.discovery_candidates_capabilities_elem_not_null_7648f0ee",
+    "label": "Add check constraint \"discovery_candidates_capabilities_elem_not_null_7648f0ee\" on \"discovery_candidates\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "discovery_candidates_capabilities_elem_not_null_7648f0ee",
+        "table": "discovery_candidates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"discovery_candidates_capabilities_elem_not_null_7648f0ee\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "discovery_candidates_capabilities_elem_not_null_7648f0ee",
+          "public",
+          "\"public\".\"discovery_candidates\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"discovery_candidates_capabilities_elem_not_null_7648f0ee\" on \"discovery_candidates\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"discovery_candidates_capabilities_elem_not_null_7648f0ee\"",
+        "sql": "ALTER TABLE \"public\".\"discovery_candidates\" ADD CONSTRAINT \"discovery_candidates_capabilities_elem_not_null_7648f0ee\" CHECK (array_position(\"capabilities\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"discovery_candidates_capabilities_elem_not_null_7648f0ee\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "discovery_candidates_capabilities_elem_not_null_7648f0ee",
+          "public",
+          "\"public\".\"discovery_candidates\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.discovery_candidates.discovery_candidates_hardware_profiles_elem_not_null_dc00f4f4",
+    "label": "Add check constraint \"discovery_candidates_hardware_profiles_elem_not_null_dc00f4f4\" on \"discovery_candidates\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "discovery_candidates_hardware_profiles_elem_not_null_dc00f4f4",
+        "table": "discovery_candidates"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"discovery_candidates_hardware_profiles_elem_not_null_dc00f4f4\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "discovery_candidates_hardware_profiles_elem_not_null_dc00f4f4",
+          "public",
+          "\"public\".\"discovery_candidates\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"discovery_candidates_hardware_profiles_elem_not_null_dc00f4f4\" on \"discovery_candidates\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"discovery_candidates_hardware_profiles_elem_not_null_dc00f4f4\"",
+        "sql": "ALTER TABLE \"public\".\"discovery_candidates\" ADD CONSTRAINT \"discovery_candidates_hardware_profiles_elem_not_null_dc00f4f4\" CHECK (array_position(\"hardware_profiles\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"discovery_candidates_hardware_profiles_elem_not_null_dc00f4f4\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "discovery_candidates_hardware_profiles_elem_not_null_dc00f4f4",
+          "public",
+          "\"public\".\"discovery_candidates\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.discovery_sources.discovery_sources_categories_elem_not_null_959d4498",
+    "label": "Add check constraint \"discovery_sources_categories_elem_not_null_959d4498\" on \"discovery_sources\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "discovery_sources_categories_elem_not_null_959d4498",
+        "table": "discovery_sources"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"discovery_sources_categories_elem_not_null_959d4498\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "discovery_sources_categories_elem_not_null_959d4498",
+          "public",
+          "\"public\".\"discovery_sources\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"discovery_sources_categories_elem_not_null_959d4498\" on \"discovery_sources\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"discovery_sources_categories_elem_not_null_959d4498\"",
+        "sql": "ALTER TABLE \"public\".\"discovery_sources\" ADD CONSTRAINT \"discovery_sources_categories_elem_not_null_959d4498\" CHECK (array_position(\"categories\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"discovery_sources_categories_elem_not_null_959d4498\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "discovery_sources_categories_elem_not_null_959d4498",
+          "public",
+          "\"public\".\"discovery_sources\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.model_catalog_entries.model_catalog_entries_business_categories_elem_not_nul_4c5fdbd5",
+    "label": "Add check constraint \"model_catalog_entries_business_categories_elem_not_nul_4c5fdbd5\" on \"model_catalog_entries\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "model_catalog_entries_business_categories_elem_not_nul_4c5fdbd5",
+        "table": "model_catalog_entries"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"model_catalog_entries_business_categories_elem_not_nul_4c5fdbd5\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "model_catalog_entries_business_categories_elem_not_nul_4c5fdbd5",
+          "public",
+          "\"public\".\"model_catalog_entries\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"model_catalog_entries_business_categories_elem_not_nul_4c5fdbd5\" on \"model_catalog_entries\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"model_catalog_entries_business_categories_elem_not_nul_4c5fdbd5\"",
+        "sql": "ALTER TABLE \"public\".\"model_catalog_entries\" ADD CONSTRAINT \"model_catalog_entries_business_categories_elem_not_nul_4c5fdbd5\" CHECK (array_position(\"business_categories\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"model_catalog_entries_business_categories_elem_not_nul_4c5fdbd5\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "model_catalog_entries_business_categories_elem_not_nul_4c5fdbd5",
+          "public",
+          "\"public\".\"model_catalog_entries\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.model_catalog_entries.model_catalog_entries_capabilities_elem_not_null_7648f0ee",
+    "label": "Add check constraint \"model_catalog_entries_capabilities_elem_not_null_7648f0ee\" on \"model_catalog_entries\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "model_catalog_entries_capabilities_elem_not_null_7648f0ee",
+        "table": "model_catalog_entries"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"model_catalog_entries_capabilities_elem_not_null_7648f0ee\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "model_catalog_entries_capabilities_elem_not_null_7648f0ee",
+          "public",
+          "\"public\".\"model_catalog_entries\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"model_catalog_entries_capabilities_elem_not_null_7648f0ee\" on \"model_catalog_entries\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"model_catalog_entries_capabilities_elem_not_null_7648f0ee\"",
+        "sql": "ALTER TABLE \"public\".\"model_catalog_entries\" ADD CONSTRAINT \"model_catalog_entries_capabilities_elem_not_null_7648f0ee\" CHECK (array_position(\"capabilities\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"model_catalog_entries_capabilities_elem_not_null_7648f0ee\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "model_catalog_entries_capabilities_elem_not_null_7648f0ee",
+          "public",
+          "\"public\".\"model_catalog_entries\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.model_catalog_entries.model_catalog_entries_hardware_profiles_elem_not_null_dc00f4f4",
+    "label": "Add check constraint \"model_catalog_entries_hardware_profiles_elem_not_null_dc00f4f4\" on \"model_catalog_entries\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "model_catalog_entries_hardware_profiles_elem_not_null_dc00f4f4",
+        "table": "model_catalog_entries"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"model_catalog_entries_hardware_profiles_elem_not_null_dc00f4f4\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "model_catalog_entries_hardware_profiles_elem_not_null_dc00f4f4",
+          "public",
+          "\"public\".\"model_catalog_entries\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"model_catalog_entries_hardware_profiles_elem_not_null_dc00f4f4\" on \"model_catalog_entries\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"model_catalog_entries_hardware_profiles_elem_not_null_dc00f4f4\"",
+        "sql": "ALTER TABLE \"public\".\"model_catalog_entries\" ADD CONSTRAINT \"model_catalog_entries_hardware_profiles_elem_not_null_dc00f4f4\" CHECK (array_position(\"hardware_profiles\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"model_catalog_entries_hardware_profiles_elem_not_null_dc00f4f4\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "model_catalog_entries_hardware_profiles_elem_not_null_dc00f4f4",
+          "public",
+          "\"public\".\"model_catalog_entries\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.model_catalog_entries.model_catalog_entries_search_browser_reasons_elem_not__df2099a3",
+    "label": "Add check constraint \"model_catalog_entries_search_browser_reasons_elem_not__df2099a3\" on \"model_catalog_entries\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "model_catalog_entries_search_browser_reasons_elem_not__df2099a3",
+        "table": "model_catalog_entries"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"model_catalog_entries_search_browser_reasons_elem_not__df2099a3\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "model_catalog_entries_search_browser_reasons_elem_not__df2099a3",
+          "public",
+          "\"public\".\"model_catalog_entries\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"model_catalog_entries_search_browser_reasons_elem_not__df2099a3\" on \"model_catalog_entries\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"model_catalog_entries_search_browser_reasons_elem_not__df2099a3\"",
+        "sql": "ALTER TABLE \"public\".\"model_catalog_entries\" ADD CONSTRAINT \"model_catalog_entries_search_browser_reasons_elem_not__df2099a3\" CHECK (array_position(\"search_browser_reasons\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"model_catalog_entries_search_browser_reasons_elem_not__df2099a3\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "model_catalog_entries_search_browser_reasons_elem_not__df2099a3",
+          "public",
+          "\"public\".\"model_catalog_entries\"",
+          "c"
+        ]
+      }
+    ]
+  }
+]

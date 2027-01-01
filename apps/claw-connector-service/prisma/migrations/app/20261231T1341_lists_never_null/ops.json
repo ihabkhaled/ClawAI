@@ -1,0 +1,70 @@
+[
+  {
+    "id": "clean.connector_models.effort_values",
+    "label": "Turn a NULL list in \"connector_models\".\"effort_values\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"connector_models\" SET \"effort_values\" = COALESCE(array_remove(\"effort_values\", NULL), '{}') WHERE \"effort_values\" IS NULL OR array_position(\"effort_values\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"connector_models\" WHERE \"effort_values\" IS NULL OR array_position(\"effort_values\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.connector_models.connector_models_effort_values_elem_not_null_55382048",
+    "label": "Add check constraint \"connector_models_effort_values_elem_not_null_55382048\" on \"connector_models\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "connector_models_effort_values_elem_not_null_55382048",
+        "table": "connector_models"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"connector_models_effort_values_elem_not_null_55382048\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "connector_models_effort_values_elem_not_null_55382048",
+          "public",
+          "\"public\".\"connector_models\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"connector_models_effort_values_elem_not_null_55382048\" on \"connector_models\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"connector_models_effort_values_elem_not_null_55382048\"",
+        "sql": "ALTER TABLE \"public\".\"connector_models\" ADD CONSTRAINT \"connector_models_effort_values_elem_not_null_55382048\" CHECK (array_position(\"effort_values\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"connector_models_effort_values_elem_not_null_55382048\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "connector_models_effort_values_elem_not_null_55382048",
+          "public",
+          "\"public\".\"connector_models\"",
+          "c"
+        ]
+      }
+    ]
+  }
+]

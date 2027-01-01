@@ -2,40 +2,39 @@ import {
   HighlightCandidateStatus,
   HighlightJobStatus,
   HighlightStage,
-  type Prisma,
 } from '../../../../generated/prisma';
 
 /** The job columns a maybe list or pick reads. */
-export const HIGHLIGHT_MAYBE_JOB_SELECT = {
-  id: true,
-  status: true,
-  clipCount: true,
-  aspect: true,
-  planSlug: true,
-  policyVersion: true,
-  approvedMaxMicroUsd: true,
-  chargedMicroUsd: true,
-  sourceExpiresAt: true,
-  clipsExpireAt: true,
-  resultsWipedAt: true,
-  outputLanguage: true,
-  title: true,
-  contextBrief: true,
-  durationMs: true,
-} satisfies Prisma.HighlightJobSelect;
+export const HIGHLIGHT_MAYBE_JOB_COLUMNS = [
+  'id',
+  'status',
+  'clipCount',
+  'aspect',
+  'planSlug',
+  'policyVersion',
+  'approvedMaxMicroUsd',
+  'chargedMicroUsd',
+  'sourceExpiresAt',
+  'clipsExpireAt',
+  'resultsWipedAt',
+  'outputLanguage',
+  'title',
+  'contextBrief',
+  'durationMs',
+] as const;
 
 /** The candidate columns a maybe is read from (its votes are read apart, only for the shown ones). */
-export const HIGHLIGHT_MAYBE_CANDIDATE_SELECT = {
-  id: true,
-  startMs: true,
-  endMs: true,
-  category: true,
-  reason: true,
-  evidence: true,
-  finalScore: true,
-  status: true,
-  details: true,
-} satisfies Prisma.HighlightCandidateSelect;
+export const HIGHLIGHT_MAYBE_CANDIDATE_COLUMNS = [
+  'id',
+  'startMs',
+  'endMs',
+  'category',
+  'reason',
+  'evidence',
+  'finalScore',
+  'status',
+  'details',
+] as const;
 
 /** A maybe is a judged candidate that selection rejected: only these have a verdict. */
 export const HIGHLIGHT_MAYBE_CANDIDATE_STATUS = HighlightCandidateStatus.REJECTED;

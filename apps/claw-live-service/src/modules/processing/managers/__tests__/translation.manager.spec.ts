@@ -1,6 +1,7 @@
 import { LiveStreamEventType } from '../../../../common/enums/live-stream-event-type.enum';
 import { LiveMode, LiveSourceKind } from '../../../../generated/prisma';
 import { TranslationManager } from '../translation.manager';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const context = {
   lease: { runId: 'run-1', generation: 1 },
@@ -28,7 +29,9 @@ describe('TranslationManager', () => {
     liveTranslation: { findMany: vi.fn(), findUnique: vi.fn() },
   };
   const writer = {
-    commit: vi.fn((_lease: unknown, fn: (client: typeof tx) => Promise<unknown>) => fn(tx)),
+    commit: vi.fn((_lease: unknown, fn: (client: unknown) => Promise<unknown>) =>
+      fn(prismaDouble(tx)),
+    ),
   };
   const model = { complete: vi.fn() };
   const policy = {
@@ -39,12 +42,12 @@ describe('TranslationManager', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
-    writer.commit.mockImplementation(
-      (_lease: unknown, fn: (client: typeof tx) => Promise<unknown>) => fn(tx),
+    writer.commit.mockImplementation((_lease: unknown, fn: (client: unknown) => Promise<unknown>) =>
+      fn(prismaDouble(tx)),
     );
     policy.active.mockResolvedValue({ version: 1, config: { summaryModelChain: [] } });
     manager = new TranslationManager(
-      prisma as never,
+      prismaDouble(prisma),
       writer as never,
       model as never,
       policy as never,
@@ -91,12 +94,10 @@ describe('TranslationManager', () => {
     expect(model.complete.mock.calls[0]?.[1].user).toContain('TARGET_LANGUAGE: ar');
     expect(tx.liveTranslation.upsert).toHaveBeenCalledTimes(2);
     expect(tx.liveTranslation.upsert.mock.calls[0]?.[0].where).toEqual({
-      targetKind_targetId_language_sourceVersion: {
-        targetKind: 'SEGMENT',
-        targetId: 'seg-1',
-        language: 'ar',
-        sourceVersion: 1,
-      },
+      targetKind: 'SEGMENT',
+      targetId: 'seg-1',
+      language: 'ar',
+      sourceVersion: 1,
     });
     expect(events.emit.mock.calls[0]?.[0]).toHaveLength(2);
   });

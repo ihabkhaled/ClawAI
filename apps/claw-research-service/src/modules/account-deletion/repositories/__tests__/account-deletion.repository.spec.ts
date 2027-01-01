@@ -1,6 +1,7 @@
 import { ResearchCostOrigin } from '../../../../generated/prisma';
 import { ACCOUNT_DELETION_BATCH_SIZE } from '../../constants/account-deletion.constants';
 import { AccountDeletionRepository } from '../account-deletion.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 type Row = { id: string; origin?: ResearchCostOrigin };
 type Table = {
@@ -66,7 +67,7 @@ function build(seed: Record<string, Row[]> = {}) {
         Array.isArray(work) ? Promise.all(work) : work(prisma),
     ),
   };
-  return { tables, prisma, repository: new AccountDeletionRepository(prisma as never) };
+  return { tables, prisma, repository: new AccountDeletionRepository(prismaDouble(prisma)) };
 }
 
 describe('Research AccountDeletionRepository', () => {

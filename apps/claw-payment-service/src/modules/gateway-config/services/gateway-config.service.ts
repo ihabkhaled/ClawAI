@@ -1,6 +1,5 @@
 import { HttpStatus, Injectable } from '@nestjs/common';
 import { BillingGateway } from '@claw/shared-types';
-import type { Prisma } from '../../../generated/prisma';
 
 import { AppConfig } from '../../../app/config/app.config';
 import { BusinessException } from '../../../common/errors';
@@ -62,9 +61,11 @@ export class GatewayConfigService {
     const record = await this.repository.upsert(gateway, {
       isEnabled: input.isEnabled ?? existing?.isEnabled ?? false,
       mode:
-        input.mode ?? (existing?.mode as GatewayMode | undefined) ?? GATEWAY_DEFAULT_MODE[gateway],
-      encryptedCredentials: encryptedCredentials as Prisma.InputJsonObject,
-      options: options as Prisma.InputJsonObject,
+        input.mode ??
+        (existing?.mode as GatewayMode | undefined) ??
+        Reflect.get(GATEWAY_DEFAULT_MODE, gateway),
+      encryptedCredentials: encryptedCredentials,
+      options: options,
       encryptionKeyVersion: AppConfig.get().PAYMENT_TOKEN_KEY_VERSION,
     });
     return this.toAdminView(record);
@@ -77,9 +78,9 @@ export class GatewayConfigService {
       gateway,
       isEnabled: record.isEnabled,
       mode: record.mode as GatewayMode,
-      fields: GATEWAY_CREDENTIAL_FIELDS[gateway].map((key) => ({
+      fields: Reflect.get(GATEWAY_CREDENTIAL_FIELDS, gateway).map((key) => ({
         key,
-        configured: credentials[key] !== undefined,
+        configured: Reflect.get(credentials, key) !== undefined,
       })),
       options: parseGatewayOptions(record.options),
       updatedAt: record.updatedAt.toISOString(),
@@ -93,7 +94,7 @@ export class GatewayConfigService {
   ): EncryptedGatewayCredentials {
     const merged = parseEncryptedCredentials(existing?.encryptedCredentials);
     const supplied = input.credentials ?? {};
-    const allowed = GATEWAY_CREDENTIAL_FIELDS[gateway];
+    const allowed = Reflect.get(GATEWAY_CREDENTIAL_FIELDS, gateway);
     for (const [rawField, rawValue] of Object.entries(supplied)) {
       const field = rawField as GatewayCredentialField;
       if (!allowed.includes(field)) {
@@ -105,11 +106,15 @@ export class GatewayConfigService {
       }
       const value = rawValue.trim();
       if (value.length === 0) continue;
-      merged[field] = encryptGatewayToken(
-        value,
-        AppConfig.get().PAYMENT_TOKEN_ENCRYPTION_KEY,
-        AppConfig.get().PAYMENT_TOKEN_KEY_VERSION,
-        this.vaultContext(gateway, field),
+      Reflect.set(
+        merged,
+        field,
+        encryptGatewayToken(
+          value,
+          AppConfig.get().PAYMENT_TOKEN_ENCRYPTION_KEY,
+          AppConfig.get().PAYMENT_TOKEN_KEY_VERSION,
+          this.vaultContext(gateway, field),
+        ),
       );
     }
     return merged;
@@ -124,8 +129,8 @@ export class GatewayConfigService {
 
   private decryptPublicIdentifier(record: GatewayConfigurationRecord): string | null {
     const gateway = record.gateway as BillingGateway;
-    const field = GATEWAY_PUBLIC_IDENTIFIER_FIELD[gateway];
-    const envelope = parseEncryptedCredentials(record.encryptedCredentials)[field];
+    const field = Reflect.get(GATEWAY_PUBLIC_IDENTIFIER_FIELD, gateway);
+    const envelope = Reflect.get(parseEncryptedCredentials(record.encryptedCredentials), field);
     return envelope === undefined ? null : this.decrypt(gateway, field, envelope);
   }
 

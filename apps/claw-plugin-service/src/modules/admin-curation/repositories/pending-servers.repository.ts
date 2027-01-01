@@ -5,7 +5,7 @@ import { RiskLevel } from '../../../common/enums/risk-level.enum';
 import { ServerState } from '../../../common/enums/server-status.enum';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { SERVERS_QUEUE_MAX } from '../constants/curation.constants';
-import { QUEUE_SELECT } from '../constants/pending-server-query.constants';
+import { QUEUE_COLUMNS } from '../constants/pending-server-query.constants';
 import { type PendingServerRecord } from '../types/curation.types';
 
 /** Admin view of every user's servers. The credential is only ever tested for existence, never selected. */
@@ -14,17 +14,26 @@ export class PendingServersRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async findByStatus(status: ServerState): Promise<PendingServerRecord[]> {
-    const rows = await this.prisma.mcpServer.findMany({
-      where: { status },
-      select: QUEUE_SELECT,
-      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-      take: SERVERS_QUEUE_MAX,
-    });
+    const rows = await this.prisma.orm.public.McpServer.where({ status })
+      .select(...QUEUE_COLUMNS)
+      .include('credential', (credential) => credential.select('id'))
+      .include('tools', (tools) =>
+        tools.select('name', 'description', 'riskLevel').orderBy((tool) => tool.localName.asc()),
+      )
+      .orderBy([(server) => server.createdAt.asc(), (server) => server.id.asc()])
+      .limit(SERVERS_QUEUE_MAX)
+      .all();
     return rows.map((row) => this.toRecord(row));
   }
 
   async findById(id: string): Promise<PendingServerRecord | null> {
-    const row = await this.prisma.mcpServer.findUnique({ where: { id }, select: QUEUE_SELECT });
+    const row = await this.prisma.orm.public.McpServer.where({ id })
+      .select(...QUEUE_COLUMNS)
+      .include('credential', (credential) => credential.select('id'))
+      .include('tools', (tools) =>
+        tools.select('name', 'description', 'riskLevel').orderBy((tool) => tool.localName.asc()),
+      )
+      .first();
     return row === null ? null : this.toRecord(row);
   }
 
@@ -36,11 +45,15 @@ export class PendingServersRepository {
     adminId: string,
     reason: string | null,
   ): Promise<boolean> {
-    const result = await this.prisma.mcpServer.updateMany({
-      where: { id, status: { in: [...from] } },
-      data: { status: to, decidedBy: adminId, decidedAt: new Date(), decisionReason: reason },
-    });
-    return result.count === 1;
+    const result = await this.prisma.orm.public.McpServer.where({ id })
+      .where((server) => server.status.in([...from]))
+      .updateAndCount({
+        status: to,
+        decidedBy: adminId,
+        decidedAt: new Date(),
+        decisionReason: reason,
+      });
+    return result === 1;
   }
 
   private toRecord(row: {
@@ -59,7 +72,7 @@ export class PendingServersRepository {
     decidedAt: Date | null;
     decisionReason: string | null;
     credential: { id: string } | null;
-    tools: Array<{ name: string; description: string; riskLevel: keyof typeof RiskLevel }>;
+    tools: ReadonlyArray<{ name: string; description: string; riskLevel: keyof typeof RiskLevel }>;
   }): PendingServerRecord {
     return {
       id: row.id,

@@ -6,31 +6,66 @@ import type {
   HighlightVisibility,
 } from '@claw/shared-types';
 
-import type { HighlightPublicationStatus, Prisma } from '../../../../generated/prisma';
 import type {
-  HIGHLIGHT_AUTO_JOB_SELECT,
-  HIGHLIGHT_PUBLISH_CLIP_SELECT,
-  HIGHLIGHT_UPLOAD_INCLUDE,
+  HighlightClip,
+  HighlightJob,
+  HighlightPublication,
+  HighlightPublicationCreateInput,
+  HighlightPublicationStatus,
+  HighlightPublicationUpdateInput,
+  HighlightRendition,
+  HighlightYoutubeAccount,
+} from '../../../../generated/prisma';
+import type {
+  HIGHLIGHT_AUTO_JOB_COLUMNS,
+  HIGHLIGHT_PUBLISH_CLIP_COLUMNS,
+  HIGHLIGHT_PUBLISH_DEADLINE_COLUMNS,
+  HIGHLIGHT_PUBLISH_RENDITION_COLUMNS,
+  HIGHLIGHT_PUBLISH_SOURCE_COLUMNS,
 } from '../constants/highlight-publication-select.constants';
 import type { HighlightProcessingVerdict } from '../enums/highlight-processing-verdict.enum';
 import type { HighlightStoredAccount } from './highlight-youtube-account.types';
 
-export type HighlightPublishClipRow = Prisma.HighlightClipGetPayload<{
-  select: typeof HIGHLIGHT_PUBLISH_CLIP_SELECT;
-}>;
+/** A clip with its finished files, newest first. */
+type HighlightPublishClipFields = Pick<
+  HighlightClip,
+  (typeof HIGHLIGHT_PUBLISH_CLIP_COLUMNS)[number]
+> & {
+  renditions: Array<Pick<HighlightRendition, (typeof HIGHLIGHT_PUBLISH_RENDITION_COLUMNS)[number]>>;
+};
 
-export type HighlightAutoJobRow = Prisma.HighlightJobGetPayload<{
-  select: typeof HIGHLIGHT_AUTO_JOB_SELECT;
-}>;
+type HighlightPublishJobFields = Pick<
+  HighlightJob,
+  | 'platform'
+  | 'watchUrl'
+  | 'sourceUrl'
+  | (typeof HIGHLIGHT_PUBLISH_SOURCE_COLUMNS)[number]
+  | (typeof HIGHLIGHT_PUBLISH_DEADLINE_COLUMNS)[number]
+>;
+
+export type HighlightPublishClipRow = HighlightPublishClipFields & {
+  job: HighlightPublishJobFields;
+};
+
+export type HighlightAutoJobRow = Pick<
+  HighlightJob,
+  (typeof HIGHLIGHT_AUTO_JOB_COLUMNS)[number]
+> & {
+  clips: Array<HighlightPublishClipFields & Pick<HighlightClip, 'explanation'>>;
+};
 
 export type HighlightAutoClipRow = HighlightAutoJobRow['clips'][number];
 
 /** What a new upload takes from its clip, by hand or automatic. */
 export type HighlightPublishableClip = Omit<HighlightAutoClipRow, 'explanation'>;
 
-export type HighlightUploadRow = Prisma.HighlightPublicationGetPayload<{
-  include: typeof HIGHLIGHT_UPLOAD_INCLUDE;
-}>;
+export type HighlightUploadRow = HighlightPublication & {
+  account: HighlightYoutubeAccount | null;
+  rendition: Pick<HighlightRendition, 'status' | 'videoAssetId'> & {
+    clip: Pick<HighlightClip, 'status'>;
+  };
+  job: HighlightPublishJobFields & Pick<HighlightJob, 'status'>;
+};
 
 export type HighlightPublishSource = HighlightPublishClipRow['job'];
 
@@ -115,9 +150,12 @@ export type HighlightYoutubeText = {
   tags: string;
 };
 
-export type HighlightNewPublication = Prisma.HighlightPublicationUncheckedCreateInput;
+export type HighlightNewPublication = HighlightPublicationCreateInput;
 
-export type HighlightPublicationPatch = Prisma.HighlightPublicationUncheckedUpdateManyInput;
+export type HighlightPublicationPatch = HighlightPublicationUpdateInput;
+
+/** Whose pending uploads are stopped: a deleted clip's or a deleted job's. */
+export type HighlightPublicationStopScope = { clipId: string } | { jobId: string };
 
 export type HighlightPublicationFence = {
   id: string;

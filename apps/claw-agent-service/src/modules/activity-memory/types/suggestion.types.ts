@@ -1,7 +1,7 @@
 /**
  * V2 Stream 05 — Activity-driven suggestion types.
  */
-import type { Prisma } from '../../../generated/prisma';
+import type { AgentSuggestionCreateInput } from '../../../generated/prisma';
 
 export type SuggestionGroupCount = {
   userId: string;
@@ -20,6 +20,6 @@ export type SuggestionGroupCount = {
  * no-restricted-syntax in logic files.
  */
 export type AgentSuggestionUpsertData = Omit<
-  Prisma.AgentSuggestionUncheckedCreateInput,
+  AgentSuggestionCreateInput,
   'userId' | 'kind' | 'status'
 >;

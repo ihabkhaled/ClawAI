@@ -1,4 +1,4 @@
-import type { ResearchJob } from '../../../generated/prisma/client';
+import type { ResearchJob } from '../../../generated/prisma';
 import { DeepAllowanceUnavailableError } from '../errors/deep-allowance-unavailable.error';
 import { DeepJobSettlementLoopService } from '../services/deep-job-settlement-loop.service';
 import { type AdmissionRig, makeAdmission } from './deep-admission-harness';

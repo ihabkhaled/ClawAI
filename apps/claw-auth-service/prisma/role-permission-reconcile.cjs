@@ -30,17 +30,19 @@ function planSystemRoleReconcile({ wanted, granted, offered, hardReconcile }) {
  * Applies the plan to one role in one transaction. The row lock is the same one the admin
  * role-permission write takes, so a removal in flight is never read half done.
  */
-async function reconcileRolePermissions(prisma, { roleId, wanted, hardReconcile }) {
-  return prisma.$transaction(async (tx) => {
-    await tx.$queryRaw`SELECT "id" FROM "roles" WHERE "id" = ${roleId} FOR NO KEY UPDATE`;
-    const role = await tx.role.findUnique({
-      where: { id: roleId },
-      select: { offeredPermissions: true },
-    });
-    const existing = await tx.rolePermission.findMany({
-      where: { roleId },
-      select: { permission: true },
-    });
+async function reconcileRolePermissions(db, { roleId, wanted, hardReconcile }) {
+  return db.transaction(async (tx) => {
+    await tx.query(
+      tx.raw.sql`SELECT "id" FROM "roles" WHERE "id" = ${roleId} FOR NO KEY UPDATE`
+        .returnsRow({ id: 'pg/text@1' })
+        .build(),
+    );
+    const role = await tx.orm.public.Role.where({ id: roleId })
+      .select('offeredPermissions')
+      .first();
+    const existing = await tx.orm.public.RolePermission.where({ roleId })
+      .select('permission')
+      .all();
     const plan = planSystemRoleReconcile({
       wanted,
       granted: existing.map((grant) => grant.permission),
@@ -48,18 +50,20 @@ async function reconcileRolePermissions(prisma, { roleId, wanted, hardReconcile 
       hardReconcile,
     });
     if (plan.toAdd.length > 0) {
-      await tx.rolePermission.createMany({
-        data: plan.toAdd.map((permission) => ({ roleId, permission })),
-        skipDuplicates: true,
-      });
+      await tx.orm.public.RolePermission.createAndCount(
+        plan.toAdd.map((permission) => ({ roleId, permission })),
+        { onConflict: 'skip' },
+      );
     }
     if (plan.toRemove.length > 0) {
-      await tx.rolePermission.deleteMany({
-        where: { roleId, permission: { in: plan.toRemove } },
-      });
+      await tx.orm.public.RolePermission.where({ roleId })
+        .where((grant) => grant.permission.in(plan.toRemove))
+        .deleteAndCount();
     }
     if (plan.offeredChanged) {
-      await tx.role.update({ where: { id: roleId }, data: { offeredPermissions: plan.offered } });
+      await tx.orm.public.Role.where({ id: roleId }).updateFirst({
+        offeredPermissions: plan.offered,
+      });
     }
     return {
       added: plan.toAdd,

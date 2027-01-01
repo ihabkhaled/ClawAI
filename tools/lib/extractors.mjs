@@ -71,18 +71,18 @@ export function extractEnvVars() {
   return [...new Set(keys)].sort().map((k) => verified(k, '.env.example'));
 }
 
-/** Prisma models per service (grep `model X {` in each schema.prisma). */
+/** Prisma models per service (grep `model X {` in each contract.prisma). Every contract is PostgreSQL. */
 export function extractPrismaModels() {
   const out = {};
   for (const ws of discoverWorkspaces()) {
-    const schema = repoPath(ws.dir, 'prisma', 'schema.prisma');
-    const src = readText(schema);
+    const source = `${ws.dir}/prisma/contract.prisma`;
+    const src = readText(repoPath(source));
     if (!src) continue;
-    const models = [...src.matchAll(/^model\s+(\w+)\s*\{/gm)].map((m) => m[1]).sort();
-    const provider = /provider\s*=\s*"(\w+)"/.exec(src.split('datasource')[1] ?? '');
+    // Models sit inside a `namespace` block, so they are indented.
+    const models = [...src.matchAll(/^\s*model\s+(\w+)\s*\{/gm)].map((m) => m[1]).sort();
     out[ws.name] = {
-      models: models.map((m) => verified(m, `${ws.dir}/prisma/schema.prisma`)),
-      provider: provider ? verified(provider[1], `${ws.dir}/prisma/schema.prisma`) : null,
+      models: models.map((m) => verified(m, source)),
+      provider: verified('postgresql', source),
     };
   }
   return out;

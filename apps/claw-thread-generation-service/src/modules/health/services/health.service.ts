@@ -21,7 +21,9 @@ export class HealthService {
 
   private async checkDatabase(): Promise<boolean> {
     try {
-      await this.prisma.$queryRaw`SELECT 1`;
+      await this.prisma.query(
+        this.prisma.raw.sql`SELECT 1 AS ok`.returnsRow({ ok: 'pg/int4@1' }).build(),
+      );
       return true;
     } catch {
       return false;

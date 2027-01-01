@@ -9,6 +9,7 @@ import { SearchProviderCreditService } from '../../search-provider-credit.servic
 import { SearchProviderLifecycleService } from '../../search-provider-lifecycle.service';
 import { SearchProviderSeedService } from '../../search-provider-seed.service';
 import { SearchProviderTemplateService } from '../../search-provider-template.service';
+import { prismaDouble } from '../../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import { type FakeSearchPrisma, fakeSearchPrisma, TEST_ENCRYPTION_KEY } from './fake-search-prisma';
 
 /** A key that is not shaped like any real one. */
@@ -34,7 +35,7 @@ export function searchProviderHarness(): Harness {
   process.env['ENCRYPTION_KEY'] = TEST_ENCRYPTION_KEY;
   Logger.overrideLogger(false);
   const prisma = fakeSearchPrisma();
-  const database = prisma as unknown as PrismaService;
+  const database: PrismaService = prismaDouble(prisma);
   const providers = new SearchProviderRepository(database);
   const templates = new SearchProviderTemplateRepository(database);
   const audit = new SearchProviderAuditService();

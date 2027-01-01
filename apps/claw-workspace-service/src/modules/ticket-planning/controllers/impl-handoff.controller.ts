@@ -1,13 +1,4 @@
-import {
-  Body,
-  Controller,
-  Get,
-  HttpCode,
-  HttpStatus,
-  Param,
-  Post,
-  Query,
-} from '@nestjs/common';
+import { Body, Controller, Get, HttpCode, HttpStatus, Param, Post, Query } from '@nestjs/common';
 import { CurrentUser } from '@claw/shared-auth';
 
 import { ZodValidationPipe } from '../../../app/pipes/zod-validation.pipe';
@@ -37,7 +28,9 @@ export class ImplHandoffController {
     @Param('queueId') queueId: string,
     @Body(new ZodValidationPipe(initiateHandoffSchema)) dto: InitiateHandoffDto,
   ): Promise<HandoffPayload> {
-    const queueEntry = await this.prisma.aiActionApprovalQueue.findUnique({ where: { id: queueId } });
+    const queueEntry = await this.prisma.orm.public.AiActionApprovalQueue.where({
+      id: queueId,
+    }).first();
     assertImplPromptReadyForHandoff(queueEntry, user.id);
     const brief = extractBriefOrThrow(queueEntry);
     return this.manager.handoff({

@@ -15,6 +15,7 @@ import type { TurnChargeClaim } from '../../types/turn-charge.types';
 import { assertTurnMayStartGeneration } from '../../utilities/turn-charge.utility';
 import { RUN_INTERRUPTED_MESSAGE } from '../../constants/background-run.constants';
 import { ChatMessagesService } from '../chat-messages.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 /**
  * A restart while an answer is being written. Two replicas share what production shares: the claim
@@ -54,8 +55,8 @@ const prisma = {
       for (const row of fresh) claimed.set(keyOf(row), row.runId);
       return { count: fresh.length };
     },
-    findUnique: async ({ where }: { where: { turnKey_slot: TurnChargeClaim } }) => {
-      const runId = claimed.get(keyOf(where.turnKey_slot));
+    findUnique: async ({ where }: { where: TurnChargeClaim }) => {
+      const runId = claimed.get(keyOf(where));
       return runId === undefined ? null : { runId };
     },
   },
@@ -95,7 +96,7 @@ async function startReplica(
       ChatMessagesService,
       TurnChargeRepository,
       TurnShutdownManager,
-      { provide: PrismaService, useValue: prisma },
+      { provide: PrismaService, useValue: prismaDouble(prisma) },
       { provide: TurnRunStore, useValue: sharedRuns },
       {
         provide: ChatMessagesRepository,

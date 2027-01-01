@@ -1,15 +1,17 @@
 import { vi } from 'vitest';
 
 import { WeightedUsageState } from '../../../../generated/prisma';
-import { type PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { WeightedUsageRepository } from '../weighted-usage.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('WeightedUsageRepository.recordSettledUsage', () => {
   it('writes a FINALIZED zero-cost row that usage attribution counts', async () => {
     const create = vi.fn().mockResolvedValue({});
-    const repo = new WeightedUsageRepository({
-      weightedUsageRecord: { create },
-    } as unknown as PrismaService);
+    const repo = new WeightedUsageRepository(
+      prismaDouble({
+        weightedUsageRecord: { create },
+      }),
+    );
 
     await repo.recordSettledUsage({
       userId: 'u1',

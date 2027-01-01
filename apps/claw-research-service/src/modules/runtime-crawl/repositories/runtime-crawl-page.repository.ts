@@ -14,22 +14,22 @@ export class RuntimeCrawlPageRepository {
     if (rows.length === 0) {
       return;
     }
-    await this.prisma.runtimeCrawlPage.createMany({
-      data: withoutNulDeep(rows).map((row) => ({
+    await this.prisma.orm.public.RuntimeCrawlPage.createAndCount(
+      withoutNulDeep(rows).map((row) => ({
         ...row,
         runId,
         links: toInputJson(row.links),
         injectionFlags: toInputJson(row.injectionFlags),
       })),
-    });
+    );
   }
 
   /** `limit + 1` rows so the caller can tell whether another page exists. */
   async listAfter(runId: string, after: number, limit: number): Promise<RuntimeCrawlPage[]> {
-    return this.prisma.runtimeCrawlPage.findMany({
-      where: { runId, ordinal: { gt: after } },
-      orderBy: { ordinal: 'asc' },
-      take: limit + 1,
-    });
+    return this.prisma.orm.public.RuntimeCrawlPage.where({ runId })
+      .where((page) => page.ordinal.gt(after))
+      .orderBy((page) => page.ordinal.asc())
+      .limit(limit + 1)
+      .all();
   }
 }

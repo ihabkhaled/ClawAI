@@ -1,3 +1,5 @@
+import { and, optionalFilters } from '@prisma/orm-postgres/orm-client';
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
@@ -6,58 +8,58 @@ import type {
   ListQueueFilters,
   UpdateStatusExtra,
 } from '../types/ai-action-policy.types';
-import type { AiActionApprovalQueue, AiActionQueueStatus, Prisma } from '../../../generated/prisma';
+import type {
+  AiActionApprovalQueue,
+  AiActionApprovalQueueUpdateInput,
+  AiActionQueueStatus,
+} from '../../../generated/prisma';
 
 @Injectable()
 export class AiActionApprovalQueueRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(input: CreateQueueRowInput): Promise<AiActionApprovalQueue> {
-    return this.prisma.aiActionApprovalQueue.create({
-      data: {
-        userId: input.userId,
-        connectorId: input.connectorId,
-        actionKind: input.actionKind,
-        provider: input.provider,
-        status: input.status,
-        draftPayload: input.draftPayload,
-        riskLabel: input.riskLabel,
-        riskScore: input.riskScore,
-        riskReasons: input.riskReasons,
-        matchedPolicyId: input.matchedPolicyId,
-        matchedPolicyName: input.matchedPolicyName,
-        generatedBy: input.generatedBy,
-        sourceObjectId: input.sourceObjectId,
-        expiresAt: input.expiresAt,
-        statusChangedAt: new Date(),
-        rejectionReason: input.rejectionReason ?? null,
-      },
+    return this.prisma.orm.public.AiActionApprovalQueue.create({
+      userId: input.userId,
+      connectorId: input.connectorId,
+      actionKind: input.actionKind,
+      provider: input.provider,
+      status: input.status,
+      draftPayload: input.draftPayload,
+      riskLabel: input.riskLabel,
+      riskScore: input.riskScore,
+      riskReasons: input.riskReasons,
+      matchedPolicyId: input.matchedPolicyId,
+      matchedPolicyName: input.matchedPolicyName,
+      generatedBy: input.generatedBy,
+      sourceObjectId: input.sourceObjectId,
+      expiresAt: input.expiresAt,
+      statusChangedAt: new Date(),
+      rejectionReason: input.rejectionReason ?? null,
     });
   }
 
   async findById(id: string): Promise<AiActionApprovalQueue | null> {
-    return this.prisma.aiActionApprovalQueue.findUnique({ where: { id } });
+    return this.prisma.orm.public.AiActionApprovalQueue.where({ id }).first();
   }
 
   async findByIdAndUser(id: string, userId: string): Promise<AiActionApprovalQueue | null> {
-    return this.prisma.aiActionApprovalQueue.findFirst({ where: { id, userId } });
+    return this.prisma.orm.public.AiActionApprovalQueue.where({ id, userId }).first();
   }
 
   async list(filters: ListQueueFilters): Promise<AiActionApprovalQueue[]> {
-    return this.prisma.aiActionApprovalQueue.findMany({
-      where: {
-        ...(filters.userId !== undefined ? { userId: filters.userId } : {}),
-        ...(filters.status !== undefined ? { status: filters.status } : {}),
-        ...(filters.provider !== undefined ? { provider: filters.provider } : {}),
-        ...(filters.actionKind !== undefined ? { actionKind: filters.actionKind } : {}),
-        ...(filters.riskLabel !== undefined ? { riskLabel: filters.riskLabel } : {}),
-      },
-      take: filters.limit,
-      ...(filters.cursor !== undefined
-        ? { skip: 1, cursor: { id: filters.cursor } }
-        : {}),
-      orderBy: { createdAt: 'desc' },
-    });
+    const { userId, status, provider, actionKind, riskLabel, cursor } = filters;
+    const ordered = this.prisma.orm.public.AiActionApprovalQueue.with(
+      optionalFilters({ userId, status, provider, actionKind, riskLabel }),
+    )
+      .orderBy([(queue) => queue.createdAt.desc(), (queue) => queue.id.desc()])
+      .limit(filters.limit);
+    if (cursor === undefined) return ordered.all();
+    // The page starts after the cursor's row; a cursor that names no row gives an empty page.
+    const after = await this.prisma.orm.public.AiActionApprovalQueue.where({ id: cursor })
+      .select('createdAt', 'id')
+      .first();
+    return after === null ? [] : ordered.cursor(after).all();
   }
 
   async updateStatus(
@@ -65,7 +67,7 @@ export class AiActionApprovalQueueRepository {
     status: AiActionQueueStatus,
     extra?: UpdateStatusExtra,
   ): Promise<AiActionApprovalQueue> {
-    const data: Prisma.AiActionApprovalQueueUpdateInput = {
+    const data: AiActionApprovalQueueUpdateInput = {
       status,
       statusChangedAt: new Date(),
     };
@@ -73,18 +75,18 @@ export class AiActionApprovalQueueRepository {
     if (extra?.rejectionReason !== undefined) data.rejectionReason = extra.rejectionReason;
     if (extra?.errorMessage !== undefined) data.errorMessage = extra.errorMessage;
     if (extra?.workspaceActionId !== undefined) data.workspaceActionId = extra.workspaceActionId;
-    return this.prisma.aiActionApprovalQueue.update({ where: { id }, data });
+    return this.prisma.orm.public.AiActionApprovalQueue.where({ id })
+      .updateFirst(data)
+      .then((row) => requireRow(row, 'AiActionApprovalQueue'));
   }
 
   async findExpired(now: Date, limit: number): Promise<AiActionApprovalQueue[]> {
-    return this.prisma.aiActionApprovalQueue.findMany({
-      where: {
-        status: { in: ['PENDING_APPROVAL'] },
-        expiresAt: { lt: now },
-      },
-      take: limit,
-      orderBy: { expiresAt: 'asc' },
-    });
+    return this.prisma.orm.public.AiActionApprovalQueue.where((queue) =>
+      and(queue.status.in(['PENDING_APPROVAL']), queue.expiresAt.lt(now)),
+    )
+      .orderBy((queue) => queue.expiresAt.asc())
+      .limit(limit)
+      .all();
   }
 
   async existsActiveForSourceAndKind(
@@ -92,15 +94,16 @@ export class AiActionApprovalQueueRepository {
     sourceObjectId: string,
     actionKind: string,
   ): Promise<boolean> {
-    const found = await this.prisma.aiActionApprovalQueue.findFirst({
-      where: {
-        userId,
-        sourceObjectId,
-        actionKind,
-        status: { in: ['PENDING_APPROVAL', 'AUTO_APPROVED', 'APPROVED', 'EXECUTING'] },
-      },
-      select: { id: true },
-    });
+    const found = await this.prisma.orm.public.AiActionApprovalQueue.where({
+      userId,
+      sourceObjectId,
+      actionKind,
+    })
+      .where((queue) =>
+        queue.status.in(['PENDING_APPROVAL', 'AUTO_APPROVED', 'APPROVED', 'EXECUTING']),
+      )
+      .select('id')
+      .first();
     return found !== null;
   }
 }

@@ -362,7 +362,7 @@ Do these in order. Production needs no new `.env` line for the worker.
    database clients know the new values: every plan, allowance, usage row and file is read as it is. That release shows and downloads a
    file in a new format under its own name, and answers 409 when asked to make it again. A file job that was not finished waits until
    the feature is back.
-4. **Further back, to before the first release: run two SQL files by hand, at once.** The deployer never runs them; it prints
+4. **Further back, to before the first release (only on a database Prisma 8 has not signed): run two SQL files by hand, at once.** The deployer never runs them; it prints
    `THE OLDER IMAGE CANNOT READ the rows` with their names. Until they have run, those images fail on every query that meets a new value
    (`Value 'FILE_TRANSFORM' not found in enum`):
    - auth-service reads **no plan at all**, so no paid feature works, and the admin usage page fails;

@@ -1,9 +1,10 @@
 import { LiveSessionState } from '../../../../generated/prisma';
 import { ProcessingRunRepository } from '../processing-run.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('ProcessingRunRepository.hasBillableSession (recorded-run gate)', () => {
   const count = vi.fn();
-  const repository = new ProcessingRunRepository({ liveViewerSession: { count } } as never);
+  const repository = new ProcessingRunRepository(prismaDouble({ liveViewerSession: { count } }));
 
   beforeEach(() => count.mockReset());
 

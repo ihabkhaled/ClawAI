@@ -3,8 +3,12 @@ import type { RiskLevel } from '../../../common/enums/risk-level.enum';
 import type { ServerState } from '../../../common/enums/server-status.enum';
 import type { OAuthDiscoverMarker } from '../../oauth/schemas/oauth-client-config.schema';
 import type { OAuthClientConfig } from '../../oauth/types/oauth.types';
-import type { Prisma } from '../../../generated/prisma';
-import type { SERVER_SELECT } from '../constants/server-query.constants';
+import type { McpServer, McpServerCredential, McpServerTool } from '../../../generated/prisma';
+import type {
+  SERVER_COLUMNS,
+  SERVER_CREDENTIAL_COLUMNS,
+  SERVER_TOOL_COLUMNS,
+} from '../constants/server-query.constants';
 import type { SnapshotTool } from './mcp-tool-snapshot.types';
 
 export type ServerToolRecord = {
@@ -87,4 +91,8 @@ export type SnapshotWrite = {
   status: ServerState;
 };
 
-export type ServerRow = Prisma.McpServerGetPayload<{ select: typeof SERVER_SELECT }>;
+/** A server as the repository reads it, with its relations. */
+export type ServerRow = Pick<McpServer, (typeof SERVER_COLUMNS)[number]> & {
+  credential: Pick<McpServerCredential, (typeof SERVER_CREDENTIAL_COLUMNS)[number]> | null;
+  tools: ReadonlyArray<Pick<McpServerTool, (typeof SERVER_TOOL_COLUMNS)[number]>>;
+};

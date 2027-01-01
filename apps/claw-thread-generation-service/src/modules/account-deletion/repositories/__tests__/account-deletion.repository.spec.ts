@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { AccountDeletionRepository } from '../account-deletion.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 function build(options: { inserted?: number; batches?: string[][] } = {}) {
   const batches = [...(options.batches ?? [[]])];
@@ -13,7 +14,7 @@ function build(options: { inserted?: number; batches?: string[][] } = {}) {
       deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
     },
   };
-  return { prisma, repository: new AccountDeletionRepository(prisma as never) };
+  return { prisma, repository: new AccountDeletionRepository(prismaDouble(prisma)) };
 }
 
 describe('Thread Generation AccountDeletionRepository', () => {
@@ -74,7 +75,7 @@ describe('Thread Generation AccountDeletionRepository', () => {
         deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
       },
     };
-    const repository = new AccountDeletionRepository(prisma as never);
+    const repository = new AccountDeletionRepository(prismaDouble(prisma));
     await expect(repository.applyDeletion('account-private-1', 'e', new Date())).resolves.toEqual({
       firstTime: true,
       complete: false,

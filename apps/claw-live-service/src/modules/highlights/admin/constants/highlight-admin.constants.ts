@@ -1,4 +1,3 @@
-import type { Prisma } from '../../../../generated/prisma';
 import type { HighlightAdminUserPlan } from '../types/highlight-admin.types';
 
 /** What the per-user view says while the account service cannot be asked. */
@@ -17,18 +16,18 @@ export const HIGHLIGHT_ADMIN_USER_RECENT_JOBS = 20;
 export const HIGHLIGHT_ADMIN_USER_COSTED_JOBS_MAX = 500;
 
 /** Everything an administrator sees of a job: no source URL, title or transcript. */
-export const HIGHLIGHT_ADMIN_JOB_SELECT = {
-  id: true,
-  userId: true,
-  status: true,
-  currentStage: true,
-  progressPercent: true,
-  platform: true,
-  sourceKind: true,
-  durationMs: true,
-  chargedMicroUsd: true,
-  failureCode: true,
-  failureReasons: true,
-  createdAt: true,
-  finishedAt: true,
-} satisfies Prisma.HighlightJobSelect;
+export const HIGHLIGHT_ADMIN_JOB_SELECT = [
+  'id',
+  'userId',
+  'status',
+  'currentStage',
+  'progressPercent',
+  'platform',
+  'sourceKind',
+  'durationMs',
+  'chargedMicroUsd',
+  'failureCode',
+  'failureReasons',
+  'createdAt',
+  'finishedAt',
+] as const;

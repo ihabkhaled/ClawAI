@@ -1,3 +1,4 @@
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable, Logger } from '@nestjs/common';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
 import { EventPattern, type LiveRunEndedPayload } from '@claw/shared-types';
@@ -33,10 +34,10 @@ export class RunLifecycleManager {
   /** PENDING → ACTIVE on first claim (a resumed ACTIVE/DELAYED run keeps its status). */
   async activate(context: WorkerContext): Promise<void> {
     await this.writer.commit(context.lease, async (tx) => {
-      await tx.liveProcessingRun.updateMany({
-        where: { id: context.lease.runId, status: LiveRunStatus.PENDING },
-        data: { status: LiveRunStatus.ACTIVE },
-      });
+      await tx.orm.public.LiveProcessingRun.where({
+        id: context.lease.runId,
+        status: LiveRunStatus.PENDING,
+      }).updateAndCount({ status: LiveRunStatus.ACTIVE });
     });
   }
 
@@ -46,7 +47,12 @@ export class RunLifecycleManager {
     code: LiveStatusCode,
   ): Promise<void> {
     await this.writer.commit(context.lease, async (tx) => {
-      await tx.liveProcessingRun.update({ where: { id: context.lease.runId }, data: { status } });
+      requireRow(
+        await tx.orm.public.LiveProcessingRun.where({ id: context.lease.runId }).updateFirst({
+          status,
+        }),
+        'LiveProcessingRun',
+      );
     });
     await this.events.emit([this.statusEvent(context, code)]);
   }
@@ -59,10 +65,9 @@ export class RunLifecycleManager {
   async abandon(claim: ClaimedRunRow, failureCode: LiveRunFailureCode): Promise<void> {
     const lease = { runId: claim.id, generation: claim.generation };
     const run = await this.writer.commit(lease, (tx) =>
-      tx.liveProcessingRun.findUnique({
-        where: { id: claim.id },
-        select: { status: true, streamId: true, startedAt: true, processedMediaSeconds: true },
-      }),
+      tx.orm.public.LiveProcessingRun.where({ id: claim.id })
+        .select('status', 'streamId', 'startedAt', 'processedMediaSeconds')
+        .first(),
     );
     if (!run) return;
     const stopping = run.status === LiveRunStatus.STOPPING;
@@ -88,16 +93,16 @@ export class RunLifecycleManager {
   ): Promise<void> {
     const endedAt = new Date();
     await this.writer.commit(context.lease, async (tx) => {
-      await tx.liveProcessingRun.update({
-        where: { id: context.lease.runId },
-        data: {
+      requireRow(
+        await tx.orm.public.LiveProcessingRun.where({ id: context.lease.runId }).updateFirst({
           status,
           activeKey: null,
           endedAt,
           leaseOwner: null,
           failureCode: status === LiveRunStatus.FAILED ? failureCode : null,
-        },
-      });
+        }),
+        'LiveProcessingRun',
+      );
     });
     // Before the viewers hear of it, so the usage they re-read already has their seconds back.
     if (status === LiveRunStatus.FAILED) await this.refundViewers(context.lease.runId);
@@ -127,12 +132,13 @@ export class RunLifecycleManager {
     try {
       const runId = context.lease.runId;
       const [cost, viewers] = await Promise.all([
-        this.prisma.liveProviderCost.aggregate({ where: { runId }, _sum: { costMicroUsd: true } }),
-        this.prisma.liveViewerSession.findMany({
-          where: { runId },
-          select: { userId: true },
-          distinct: ['userId'],
-        }),
+        this.prisma.orm.public.LiveProviderCost.where({ runId }).aggregate((agg) => ({
+          sumCostMicroUsd: agg.sumBigInt('costMicroUsd'),
+        })),
+        this.prisma.orm.public.LiveViewerSession.where({ runId })
+          .select('userId')
+          .distinct('userId')
+          .all(),
       ]);
       const payload: LiveRunEndedPayload = {
         runId,
@@ -141,7 +147,7 @@ export class RunLifecycleManager {
         startedAt: context.startedAt.toISOString(),
         endedAt: endedAt.toISOString(),
         analysedSeconds: Math.round(processedMs / 1000),
-        providerCostMicroUsd: Number(cost._sum.costMicroUsd ?? 0n),
+        providerCostMicroUsd: Number(cost.sumCostMicroUsd ?? 0n),
         viewerCount: viewers.length,
         timestamp: new Date().toISOString(),
       };

@@ -2,6 +2,7 @@
 import { randomUUID } from 'node:crypto';
 import { vi } from 'vitest';
 import { Logger } from '@nestjs/common';
+import { all } from '@prisma/orm-postgres/orm-client';
 import { BillingGateway } from '@claw/shared-types';
 
 import { CheckoutSessionRepository } from '../../../billing/repositories/checkout-session.repository';
@@ -16,6 +17,7 @@ import {
   DAY_MS,
   insertSession,
   insertSubscription,
+  must,
   newUser,
   payment,
   PRICE_MINOR,
@@ -32,18 +34,18 @@ describe.skipIf(process.env['PAYMENT_RACE_PG_URL'] === undefined)('payment defec
     }
     world = await buildRealWorld(URL);
   }, 60_000);
-  afterAll(async () => world.prisma.$disconnect());
+  afterAll(async () => world.prisma.close());
 
   const dump = async (userId: string) => ({
-    subs: (await world.prisma.subscription.findMany({ where: { userId } })).map((r) => r.status),
-    sessions: (await world.prisma.checkoutSession.findMany({ where: { userId } })).map(
+    subs: (await world.prisma.orm.public.Subscription.where({ userId }).all()).map((r) => r.status),
+    sessions: (await world.prisma.orm.public.CheckoutSession.where({ userId }).all()).map(
       (r) => `${r.status}:${r.failureCode}`,
     ),
-    charges: (await world.prisma.paymentTransaction.findMany({ where: { userId } })).map(
+    charges: (await world.prisma.orm.public.PaymentTransaction.where({ userId }).all()).map(
       (r) =>
         `${r.type}:${String(r.providerTransactionId).slice(0, 6)}:${r.subscriptionId ? 'plan' : 'noplan'}`,
     ),
-    refunds: (await world.prisma.refund.findMany({ where: { userId } })).map(
+    refunds: (await world.prisma.orm.public.Refund.where({ userId }).all()).map(
       (r) => `${r.status}:auto=${r.automatic}`,
     ),
   });
@@ -93,7 +95,9 @@ describe.skipIf(process.env['PAYMENT_RACE_PG_URL'] === undefined)('payment defec
 
   it('reaches a paid checkout behind 50 abandoned ones', async () => {
     // Sessions left by earlier specs would share the queue.
-    await world.prisma.checkoutSession.updateMany({ data: { status: 'EXPIRED' } });
+    await world.prisma.orm.public.CheckoutSession.where(() => all()).updateAndCount({
+      status: 'EXPIRED',
+    });
     const old = new Date(Date.now() - 5 * DAY_MS);
     for (let i = 0; i < 50; i += 1) {
       await insertSession(world, newUser(), { expiresAt: old, createdAt: old });
@@ -191,7 +195,7 @@ describe.skipIf(process.env['PAYMENT_RACE_PG_URL'] === undefined)('payment defec
     const u = newUser();
     const s = await insertSession(world, u, { gateway: BillingGateway.PAYMOB });
     const tx = `legit-${randomUUID()}`;
-    const stale = await world.prisma.checkoutSession.findUniqueOrThrow({ where: { id: s.id } });
+    const stale = await must(world.prisma.orm.public.CheckoutSession.where({ id: s.id }).first());
     await world.activation.activate(payment(s.id, tx));
     world.paymob.fetchTransactionByReference.mockResolvedValue({
       verified: true,

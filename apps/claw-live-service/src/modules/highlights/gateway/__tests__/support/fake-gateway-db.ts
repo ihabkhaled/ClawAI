@@ -1,3 +1,4 @@
+import { prismaDouble } from '../../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import type { PrismaService } from '../../../../../infrastructure/database/prisma/prisma.service';
 import type { FakeHighlightMoneyDb } from '../../../billing/__tests__/helpers/fake-highlight-money-db.helper';
 
@@ -27,12 +28,12 @@ export function fakeGatewayPrisma(
   money: FakeHighlightMoneyDb,
   rows: FakeGatewayRows,
 ): PrismaService {
-  const base = money.asPrisma() as unknown as Record<string, Record<string, unknown>>;
+  const base = money.handlers() as unknown as Record<string, Record<string, unknown>>;
   const countOf =
     (table: () => Row[]) =>
     async ({ where }: { where: Row }) =>
       table().filter((row) => matchesFilter(row, where)).length;
-  return {
+  return prismaDouble({
     ...base,
     highlightJob: base['highlightJob'],
     highlightUsageCharge: {
@@ -60,11 +61,10 @@ export function fakeGatewayPrisma(
     },
     highlightWorkUnit: {
       findUnique: async ({
-        where,
+        where: key,
       }: {
-        where: { jobId_stage_unitKey: { jobId: string; stage: string; unitKey: string } };
+        where: { jobId: string; stage: string; unitKey: string };
       }) => {
-        const key = where.jobId_stage_unitKey;
         return (
           rows.units.find(
             (unit) =>
@@ -87,5 +87,5 @@ export function fakeGatewayPrisma(
           : { startMs: clip.startMs ?? 0, endMs: clip.endMs ?? 60_000 };
       },
     },
-  } as unknown as PrismaService;
+  });
 }

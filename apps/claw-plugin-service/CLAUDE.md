@@ -13,6 +13,10 @@ Design: [plugins-and-mcp-design](../../docs/implementation/plugins-and-mcp-desig
 [service-guide-plugin](../../docs/04-backend/service-guide-plugin.md) - runbook:
 [skills/add-a-catalog-plugin.md](../../skills/add-a-catalog-plugin.md).
 
+> **Migrations, VERY STRICT:** `deprecated-prisma7-migrations/` is REFERENCE ONLY: never used, run, edited, added to,
+> copied or named by a script (old migration names below are that history). Change `prisma/contract.prisma`, then
+> `npm run migrate:dev -- --name x` (`prisma/migrations/app`). [Rule 52](../../rules/52-every-schema-ships-a-migration.md), [ADR-360](../../docs/13-adr/adr-360-every-service-runs-on-prisma-8.md).
+
 ## What exists (Batch 1: foundation and read-only catalog)
 
 - `GET /api/v1/plugins/catalog` (`q`, `category`, `cursor`, `limit`, `locale`) and `GET /api/v1/plugins/catalog/:slug`.
@@ -108,18 +112,18 @@ ADR: [ADR-186](../../docs/13-adr/adr-186-plugins-are-imported-from-github-or-an-
 
 ## Layout
 
-| Path                                                                                                                                                                     | What                                                                                   |
-| ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------- |
-| `modules/catalog/schemas/plugin-manifest.schema.ts`                                                                                                                      | the strict zod manifest schema; every stored manifest is re-parsed on read             |
-| `modules/catalog/{controllers,services,managers,repositories}`                                                                                                           | Controller -> Service (pagination, 404) -> Manager (presenter) -> Repository           |
-| `modules/catalog/utilities`                                                                                                                                              | hostile-text check, JSON-Schema subset check, locale resolution, manifest hash, semver |
-| `modules/seeding`                                                                                                                                                        | manifests as typed constants, catalog seeder, settings seeder, their repositories      |
-| `modules/installs`                                                                                                                                                       | install flow, plan gate manager, settings validator, credential crypto, consents       |
-| `modules/admin`                                                                                                                                                          | catalog kill switch and per-tool disables, `PluginSetting` editor                      |
-| `modules/account-deletion`                                                                                                                                               | `user.deleted` consumer and its idempotent purge                                       |
-| `modules/own-servers-chat`                                                                                                                                               | own MCP servers in chat: resolve offers, `@` picker rows, bounded cache                |
-| `modules/runtime`                                                                                                                                                        | invoke path: target, consent, limits, quota, executors, fence, audit, the 3 adapters   |
-| `prisma/migrations/20261013180000_plugins_init`, `20261014090000_plugin_installs`, `20261014180000_mcp_servers_and_invoke`, `20261210120000_plugins_oauth_and_retention` | additive migrations; a fresh database must always get its tables                       |
+| Path                                                           | What                                                                                   |
+| -------------------------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `modules/catalog/schemas/plugin-manifest.schema.ts`            | the strict zod manifest schema; every stored manifest is re-parsed on read             |
+| `modules/catalog/{controllers,services,managers,repositories}` | Controller -> Service (pagination, 404) -> Manager (presenter) -> Repository           |
+| `modules/catalog/utilities`                                    | hostile-text check, JSON-Schema subset check, locale resolution, manifest hash, semver |
+| `modules/seeding`                                              | manifests as typed constants, catalog seeder, settings seeder, their repositories      |
+| `modules/installs`                                             | install flow, plan gate manager, settings validator, credential crypto, consents       |
+| `modules/admin`                                                | catalog kill switch and per-tool disables, `PluginSetting` editor                      |
+| `modules/account-deletion`                                     | `user.deleted` consumer and its idempotent purge                                       |
+| `modules/own-servers-chat`                                     | own MCP servers in chat: resolve offers, `@` picker rows, bounded cache                |
+| `modules/runtime`                                              | invoke path: target, consent, limits, quota, executors, fence, audit, the 3 adapters   |
+| `prisma/migrations/app/`                                       | additive migrations; a fresh database must always get its tables                       |
 
 ## Constraints that bite
 
@@ -131,7 +135,7 @@ ADR: [ADR-186](../../docs/13-adr/adr-186-plugins-are-imported-from-github-or-an-
   resolver guard only, and the schema refuses it for MCP manifests.
 - **Native tool names are `plugin_<slug>_<tool>` and must fit 64 characters**; the schema checks it.
 - **Zod enums use the local enums in `common/enums`** (the same strings as the Prisma enums) so nothing needs
-  `z.nativeEnum(undefined)` in a dev container whose `dist/generated/prisma` is stale.
+  `z.nativeEnum(undefined)` in a dev container whose `src/generated/prisma` is stale.
 - **Config lives in `PluginSetting`**, not env. Only port, database URL, auth URL, service token and JWT secret are env.
 - **Persian text needs the zero-width non-joiner (U+200C)**: it is allowed in manifest text; every other zero-width,
   bidi and control character is rejected.

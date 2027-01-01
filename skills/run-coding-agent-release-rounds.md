@@ -157,8 +157,8 @@ push as a background task. `OVSX_PAT` unset means Open VSX is skipped, not faile
 - **A backend Prisma migration crashes its dev container** the moment it lands
   on main: the container compiles main's `src` and the new client queries a
   column the dev database does not have (`ColumnNotFound`). `docker restart
-<service>` runs the entrypoint's `prisma migrate deploy`; confirm the row in
-  `_prisma_migrations` before running live rounds.
+<service>` runs the entrypoint's `npm run migrate`; confirm the row in
+  `prisma.ledger` before running live rounds.
 - **Many agents in one worktree:** give every agent the same shared-file rules
   (small edits, no reformat, no git), then gate once at the end. Expect three
   collisions to fix by hand: files pushed over `max-lines`, a shared

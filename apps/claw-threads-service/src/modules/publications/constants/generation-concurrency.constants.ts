@@ -10,7 +10,7 @@
 // invariant(math): the scan window must stay above the highest cap the setting allows (6), or an owner with many failed drafts could hide an active one from the count
 export const ACTIVE_GENERATION_SCAN_LIMIT = 25;
 
-/** Attempts for a Serializable transaction that lost a write conflict (Prisma P2034). */
+/** Attempts for a Serializable transaction that lost a write conflict (PostgreSQL 40001 or 40P01). */
 export const SERIALIZATION_RETRY_ATTEMPTS = 4;
 
 /** Base wait between serialization retries; doubled each attempt, never more than a second in total. */

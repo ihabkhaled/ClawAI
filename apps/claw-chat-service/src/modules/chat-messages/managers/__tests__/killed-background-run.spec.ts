@@ -12,6 +12,7 @@ import {
   useBackgroundRunJournal,
 } from '../../utilities/background-run.utility';
 import { InterruptedRunManager } from '../interrupted-run.manager';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 /** SIGKILL runs no shutdown hook: only another process can say that the run is gone. */
 type Row = { id: string; threadId: string; heartbeatAt: Date; createdAt: Date };
@@ -60,7 +61,7 @@ const MINUTES = 60_000;
 describe('a lab run whose process was killed', () => {
   const create = vi.fn();
   const emitError = vi.fn();
-  const runs = new BackgroundRunRepository(prisma as never);
+  const runs = new BackgroundRunRepository(prismaDouble(prisma));
   let replicas: InterruptedRunManager[] = [];
 
   const startReplica = (): InterruptedRunManager => {

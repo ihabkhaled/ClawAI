@@ -1,0 +1,28 @@
+{
+  "prisma7Migrations": [
+    "20261004120000_threads_generation_jobs",
+    "20261005120000_threads_generation_recovery",
+    "20261005180000_threads_account_deletion",
+    "20261006120000_threads_generation_spend_cap_usd",
+    "20261007100000_threads_generation_failure_report",
+    "20261013120000_threads_generation_steps",
+    "20261013150000_threads_generation_retry_link",
+    "20261014120000_threads_generation_concurrency",
+    "20261014180000_threads_generation_more_slots",
+    "20261212140000_tunable_settings"
+  ],
+  "prisma7Files": {
+    "20261004120000_threads_generation_jobs/migration.sql": "6588cbfc38fbb0d508fd11d39c25a0db635625ff9771707c3d764836e84e9cb9",
+    "20261005120000_threads_generation_recovery/migration.sql": "78a5643d5e61640ed15196a24178cb5251e28fb0609d60e742cafdeaeecdf163",
+    "20261005180000_threads_account_deletion/migration.sql": "688d7f7af116110a28fd30f8d2f646013c31f714fcc368599271a6d3293edbe4",
+    "20261006120000_threads_generation_spend_cap_usd/migration.sql": "9da6cc417c2ae37cc8de480d64dcf4718fcaa5754697d29f020ae9bb8f61fe84",
+    "20261007100000_threads_generation_failure_report/migration.sql": "db70baa8aef6f94fd938823a6602c20ce0594fc2a3f33590f4dcb8096991ebe6",
+    "20261013120000_threads_generation_steps/migration.sql": "fbb7cf55f894e3d8378782a06e0f3f79ba164aa04f1a14c05a6a4506be3b28c5",
+    "20261013150000_threads_generation_retry_link/migration.sql": "afca6561f5e9558207460cb4e49a8e21caf9074c60e212a391cf17c5c88fe30f",
+    "20261014120000_threads_generation_concurrency/migration.sql": "63542bae3de745ee5f397eb53b262eeff00e74f11b180919f6b89cbd3886a743",
+    "20261014180000_threads_generation_more_slots/migration.sql": "e1f23ac0366ba37d45b1c68955692c128fa3daa89c0b0827937ef28e69ec14d3",
+    "20261212140000_tunable_settings/migration.sql": "bed0b51a47bbe4ff3512b8fc13850fe39b8d31cc0cd760c2370fa9b525d03abe",
+    "migration_lock.toml": "1db17a8d051aa136110736752c5e1f8b7ed92b6ea8e803112fbbe2497047c210",
+    "schema.prisma": "20ec9daf74cb3e7da915dd70f41b43a56e8259bedd0843f8f743510479d81905"
+  }
+}

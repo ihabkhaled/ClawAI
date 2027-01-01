@@ -1,3 +1,4 @@
+import { isUniqueViolation } from '@claw/shared-utilities';
 import { Injectable, Logger } from '@nestjs/common';
 import { PaygSurface } from '@claw/shared-types';
 
@@ -12,7 +13,6 @@ import {
   DEEP_RESEARCH_CREDIT_MODEL,
   DEEP_RESEARCH_CREDIT_PROVIDER,
 } from '../constants/deep-research-allowance.constants';
-import { isUniqueViolation } from '../utilities/deep-research-decision.utility';
 import { isCreditChargingOn } from '../../credit/utilities/credit-metering.utility';
 
 /**

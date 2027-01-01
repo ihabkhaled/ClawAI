@@ -1,6 +1,5 @@
 import { vi } from 'vitest';
 import { type ModelCostVersion } from '../../../generated/prisma';
-import { type PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { publishModelCostSchema } from '../dto/publish-model-cost.dto';
 import { ModelCostRepository } from '../repositories/model-cost.repository';
 import { ModelCostService } from '../services/model-cost.service';
@@ -8,6 +7,7 @@ import { toModelCostCatalogRow } from '../utilities/model-cost-catalog.utility';
 import { ratesAreUnchanged, toModelCostSnapshot } from '../utilities/model-cost-record.utility';
 import { buildSyncedPriceInput, isRejection } from '../utilities/synced-model-price.utility';
 import { routingSettingsRegistry } from '../../tunable-settings/settings/routing.settings';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 // The long-prompt tier: stored per price version, carried over like every other rate, shown to the
 // admin price screen, and applied by the pre-flight estimate and the settlement figure.
@@ -72,10 +72,10 @@ const serviceOver = (seed: ModelCostVersion[]) => {
       return created;
     }),
   };
-  const prisma = {
+  const prisma = prismaDouble({
     modelCostVersion,
     $transaction: vi.fn(async (work: (tx: unknown) => unknown) => work({ modelCostVersion })),
-  } as unknown as PrismaService;
+  });
   return { rows, service: new ModelCostService(new ModelCostRepository(prisma)) };
 };
 

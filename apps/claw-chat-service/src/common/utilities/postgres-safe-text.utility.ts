@@ -5,8 +5,8 @@ import {
 } from '../constants/postgres-safe-text.constants';
 
 // Postgres rejects a NUL byte in a text column with SQLSTATE 22021,
-// "invalid byte sequence for encoding UTF8: 0x00". Prisma surfaces that as an
-// unhandled PrismaClientKnownRequestError, so a single NUL anywhere in a chat
+// "invalid byte sequence for encoding UTF8: 0x00". Unhandled, that database
+// error means a single NUL anywhere in a chat
 // message produced a bare 500 and killed the thread — the raw database error
 // text reached the log, and the client got nothing it could act on.
 //

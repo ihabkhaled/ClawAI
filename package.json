@@ -132,7 +132,7 @@
     "oxlint": "1.99.0",
     "oxlint-tsgolint": "7.1.2000",
     "prettier": "^3.10.3",
-    "prisma": "^7.10.1",
+    "prisma": "^8.0.1",
     "typescript": "6.0.3",
     "typescript7": "npm:typescript@7.1.2",
     "unplugin-swc": "^2.0.0",
@@ -148,6 +148,9 @@
     "zod": "^4.6.7"
   },
   "overrides": {
+    "@vercel/nft": {
+      "glob": "^15.0.20"
+    },
     "jsdom": {
       "@napi-rs/canvas": ">=0.1.80 <2"
     },
@@ -169,9 +172,6 @@
     "@nestjs/schematics": {
       "typescript": "6.0.3"
     },
-    "@prisma/client": {
-      "typescript": "6.0.3"
-    },
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-hook-form": "^7.94.0",
@@ -183,7 +183,6 @@
     "@types/react-dom": "^19.2.7",
     "image-size": "^2.0.4",
     "ip-address": "^10.7.5",
-    "effect": "^3.22.5",
     "minimatch@>=7.0.0 <11.0.25": "^11.0.25",
     "eslint-plugin-jsx-a11y": {
       "eslint": "$eslint"
@@ -192,14 +191,13 @@
       "eslint": "$eslint"
     },
     "domutils": "^4.1.2",
-    "katex": "^0.18.2"
+    "katex": "^0.18.2",
+    "tar": "^8.2.3"
   },
   "allowScripts": {
     "argon2@0.45.1": true,
     "better-sqlite3@13.0.2": true,
-    "prisma@7.10.1": true,
     "tesseract.js@7.0.0": true,
-    "unrs-resolver@1.12.2": true,
-    "@prisma/engines@7.10.1": true
+    "unrs-resolver@1.12.2": true
   }
 }

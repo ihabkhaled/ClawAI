@@ -7,8 +7,8 @@
 #   LIVE_ROLE unset             the service's own default: api
 #
 # Migrations and seeds belong to the API container: api, all or unset hands over to the generic
-# Prisma entrypoint (migrate deploy, optional seed, then node). The worker must never migrate or seed:
-# two containers racing `prisma migrate deploy` and the seeders on every deploy is how a half-applied
+# Prisma entrypoint (migrate, optional seed, then node). The worker must never migrate or seed:
+# two containers racing the migrations and the seeders on every deploy is how a half-applied
 # migration happens, and the worker parses untrusted media, so it gets nothing it does not need. It
 # starts the same node process and waits for the tables live-service creates.
 set -e

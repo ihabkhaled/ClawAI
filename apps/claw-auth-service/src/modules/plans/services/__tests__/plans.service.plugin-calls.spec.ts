@@ -22,6 +22,7 @@ const planRow = (maxPluginCallsPerDay: number | null) => ({
   trialDurationDays: null,
   maxPluginCallsPerDay,
   modelAccess: [],
+  allowedCostClasses: [],
 });
 
 const build = (): Harness => {

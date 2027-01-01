@@ -1,8 +1,8 @@
-import { type Prisma } from '../../../generated/prisma';
+import { type PrismaSession } from '../../../generated/prisma/client';
 import { type ThreadCallReserveOutcome } from '../../credit/enums/thread-call-reserve-outcome.enum';
 
 /** The transaction client a SERIALIZABLE budget transaction works through. */
-export type ThreadBudgetTx = Prisma.TransactionClient;
+export type ThreadBudgetTx = PrismaSession;
 
 export type ThreadCallReserveInput = {
   budgetId: string;
@@ -60,7 +60,7 @@ export type RetryOptions = {
   maxAttempts?: number;
   baseDelayMs?: number;
   maxDelayMs?: number;
-  /** Extra Prisma codes worth another attempt. */
+  /** Extra PostgreSQL error codes worth another attempt. */
   extraCodes?: readonly string[];
   random?: () => number;
   sleep?: (ms: number) => Promise<void>;

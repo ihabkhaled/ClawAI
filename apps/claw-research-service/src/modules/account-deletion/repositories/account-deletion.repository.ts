@@ -1,3 +1,4 @@
+import { and, or } from '@prisma/orm-postgres/orm-client';
 import { Injectable } from '@nestjs/common';
 
 import { ResearchCostOrigin, ResearchJobRemoval } from '../../../generated/prisma';
@@ -16,8 +17,9 @@ import {
   knownPricePolicy,
   unsettledUnknownPolicy,
 } from '../../deep-research/utilities/deep-price-policy.utility';
+import type { ResearchJobCondition } from '../../deep-research/types/deep-job-condition.types';
 import { ACCOUNT_DELETION_BATCH_SIZE } from '../constants/account-deletion.constants';
-import { type AccountDeletionCounts } from '../types/account-deletion.types';
+import { type AccountDeletionCounts, type BatchCount } from '../types/account-deletion.types';
 import { anonymousPlaceholder } from '../utilities/anonymous-placeholder.utility';
 import { drainInBatches } from '../utilities/drain-in-batches.utility';
 
@@ -38,68 +40,137 @@ export class AccountDeletionRepository {
   async deleteAllForUser(userId: string): Promise<AccountDeletionCounts> {
     const claimEvidence = { count: 0 };
     const claims = await drainInBatches(
-      () => this.ids(this.prisma.researchClaim.findMany({ where: { userId }, ...this.page() })),
+      () =>
+        this.ids(
+          this.prisma.orm.public.ResearchClaim.where({ userId })
+            .select('id')
+            .limit(ACCOUNT_DELETION_BATCH_SIZE)
+            .all(),
+        ),
       async (ids) => {
-        const evidence = await this.prisma.researchClaimEvidence.deleteMany({
-          where: { claimId: { in: ids } },
-        });
-        claimEvidence.count += evidence.count;
-        return this.prisma.researchClaim.deleteMany({ where: { id: { in: ids }, userId } });
+        const removedEvidence = await this.prisma.orm.public.ResearchClaimEvidence.where((edge) =>
+          edge.claimId.in(ids),
+        ).deleteAndCount();
+        claimEvidence.count += removedEvidence;
+        return this.removed(
+          this.prisma.orm.public.ResearchClaim.where({ userId })
+            .where((claim) => claim.id.in(ids))
+            .deleteAndCount(),
+        );
       },
     );
     const sources = await drainInBatches(
-      () => this.ids(this.prisma.researchSource.findMany({ where: { userId }, ...this.page() })),
-      (ids) => this.prisma.researchSource.deleteMany({ where: { id: { in: ids }, userId } }),
+      () =>
+        this.ids(
+          this.prisma.orm.public.ResearchSource.where({ userId })
+            .select('id')
+            .limit(ACCOUNT_DELETION_BATCH_SIZE)
+            .all(),
+        ),
+      (ids) =>
+        this.removed(
+          this.prisma.orm.public.ResearchSource.where({ userId })
+            .where((source) => source.id.in(ids))
+            .deleteAndCount(),
+        ),
     );
     const runs = await drainInBatches(
-      () => this.ids(this.prisma.researchRun.findMany({ where: { userId }, ...this.page() })),
-      (ids) => this.prisma.researchRun.deleteMany({ where: { id: { in: ids }, userId } }),
+      () =>
+        this.ids(
+          this.prisma.orm.public.ResearchRun.where({ userId })
+            .select('id')
+            .limit(ACCOUNT_DELETION_BATCH_SIZE)
+            .all(),
+        ),
+      (ids) =>
+        this.removed(
+          this.prisma.orm.public.ResearchRun.where({ userId })
+            .where((run) => run.id.in(ids))
+            .deleteAndCount(),
+        ),
     );
     const jobSources = { count: 0 };
     const jobCharges = { count: 0 };
     const jobs = await drainInBatches(
       () =>
         this.ids(
-          this.prisma.researchJob.findMany({
-            where: { userId, OR: [knownPricePolicy(), { settledAt: { not: null } }] },
-            ...this.page(),
-          }),
+          this.prisma.orm.public.ResearchJob.where({ userId })
+            .where((job) => or(knownPricePolicy()(job), job.settledAt.isNotNull()))
+            .select('id')
+            .limit(ACCOUNT_DELETION_BATCH_SIZE)
+            .all(),
         ),
       async (ids) => {
-        const removed = await this.prisma.researchJobSource.deleteMany({
-          where: { jobId: { in: ids } },
-        });
-        jobSources.count += removed.count;
-        const charges = await this.prisma.researchJobCharge.deleteMany({
-          where: { jobId: { in: ids } },
-        });
-        jobCharges.count += charges.count;
-        return this.prisma.researchJob.deleteMany({ where: { id: { in: ids }, userId } });
+        const removed = await this.prisma.orm.public.ResearchJobSource.where((source) =>
+          source.jobId.in(ids),
+        ).deleteAndCount();
+        jobSources.count += removed;
+        const charges = await this.prisma.orm.public.ResearchJobCharge.where((charge) =>
+          charge.jobId.in(ids),
+        ).deleteAndCount();
+        jobCharges.count += charges;
+        return this.removed(
+          this.prisma.orm.public.ResearchJob.where({ userId })
+            .where((job) => job.id.in(ids))
+            .deleteAndCount(),
+        );
       },
     );
     const jobsKeptForSettlement = await this.emptyJobsKeptForSettlement(userId);
     const crawlPages = { count: 0 };
     const crawlRuns = await drainInBatches(
-      () => this.ids(this.prisma.runtimeCrawlRun.findMany({ where: { userId }, ...this.page() })),
+      () =>
+        this.ids(
+          this.prisma.orm.public.RuntimeCrawlRun.where({ userId })
+            .select('id')
+            .limit(ACCOUNT_DELETION_BATCH_SIZE)
+            .all(),
+        ),
       async (ids) => {
-        const removed = await this.prisma.runtimeCrawlPage.deleteMany({
-          where: { runId: { in: ids } },
-        });
-        crawlPages.count += removed.count;
-        return this.prisma.runtimeCrawlRun.deleteMany({ where: { id: { in: ids }, userId } });
+        const removed = await this.prisma.orm.public.RuntimeCrawlPage.where((page) =>
+          page.runId.in(ids),
+        ).deleteAndCount();
+        crawlPages.count += removed;
+        return this.removed(
+          this.prisma.orm.public.RuntimeCrawlRun.where({ userId })
+            .where((run) => run.id.in(ids))
+            .deleteAndCount(),
+        );
       },
     );
     const searchRuns = await drainInBatches(
-      () => this.ids(this.prisma.searchRun.findMany({ where: { userId }, ...this.page() })),
-      (ids) => this.prisma.searchRun.deleteMany({ where: { id: { in: ids }, userId } }),
+      () =>
+        this.ids(
+          this.prisma.orm.public.SearchRun.where({ userId })
+            .select('id')
+            .limit(ACCOUNT_DELETION_BATCH_SIZE)
+            .all(),
+        ),
+      (ids) =>
+        this.removed(
+          this.prisma.orm.public.SearchRun.where({ userId })
+            .where((run) => run.id.in(ids))
+            .deleteAndCount(),
+        ),
     );
     const fetchJobs = await drainInBatches(
-      () => this.ids(this.prisma.fetchJob.findMany({ where: { userId }, ...this.page() })),
-      (ids) => this.prisma.fetchJob.deleteMany({ where: { id: { in: ids }, userId } }),
+      () =>
+        this.ids(
+          this.prisma.orm.public.FetchJob.where({ userId })
+            .select('id')
+            .limit(ACCOUNT_DELETION_BATCH_SIZE)
+            .all(),
+        ),
+      (ids) =>
+        this.removed(
+          this.prisma.orm.public.FetchJob.where({ userId })
+            .where((job) => job.id.in(ids))
+            .deleteAndCount(),
+        ),
     );
-    await this.prisma.researchTranslationSpend.updateMany({
-      where: { userId },
-      data: { userId: anonymousPlaceholder(), jobId: '' },
+    await this.prisma.orm.public.ResearchTranslationSpend.where({ userId }).updateAndCount({
+      userId: anonymousPlaceholder(),
+      jobId: '',
     });
     const costEntriesAnonymised = await this.anonymiseCostEntries(userId);
     const mediaTranscriptionsAnonymised = await this.anonymiseMediaTranscriptions(userId);
@@ -129,31 +200,35 @@ export class AccountDeletionRepository {
    * keeps the fact that a report existed. No text of the person is left on it.
    */
   private async emptyJobsKeptForSettlement(userId: string): Promise<number> {
-    const kept = { userId, ...unsettledUnknownPolicy() };
+    const kept: ResearchJobCondition = (job) =>
+      and(job.userId.eq(userId), unsettledUnknownPolicy()(job));
     // The reason lets the retention sweep delete the row once it is settled, whenever that is.
     const noText = { ...REMOVED_JOB_TEXTS, removal: ResearchJobRemoval.ACCOUNT };
-    return this.prisma.$transaction(async (tx) => {
-      await tx.researchJobSource.deleteMany({ where: { job: kept } });
-      await tx.researchReportRevision.deleteMany({ where: { job: kept } });
-      await tx.researchReportTranslation.deleteMany({ where: { job: kept } });
-      await tx.researchJob.updateMany({
-        where: { AND: [kept, writtenReport()] },
-        data: REMOVED_REPORT,
-      });
-      await tx.researchJob.updateMany({
-        where: { ...kept, deletedAt: null, status: { in: FINISHED_JOB_STATUSES } },
-        data: { deletedAt: new Date() },
-      });
-      const active = await tx.researchJob.updateMany({
-        where: { ...kept, status: { notIn: FINISHED_JOB_STATUSES } },
-        data: { ...noText, cancelRequested: true },
-      });
-      const ended = await tx.researchJob.updateMany({
-        where: { ...kept, status: { in: FINISHED_JOB_STATUSES } },
-        data: noText,
-      });
+    return this.prisma.transaction(async (tx) => {
+      await tx.orm.public.ResearchJobSource.where((source) =>
+        source.job.some(kept),
+      ).deleteAndCount();
+      await tx.orm.public.ResearchReportRevision.where((revision) =>
+        revision.job.some(kept),
+      ).deleteAndCount();
+      await tx.orm.public.ResearchReportTranslation.where((translation) =>
+        translation.job.some(kept),
+      ).deleteAndCount();
+      await tx.orm.public.ResearchJob.where(kept)
+        .where(writtenReport())
+        .updateAndCount(REMOVED_REPORT);
+      await tx.orm.public.ResearchJob.where(kept)
+        .where({ deletedAt: null })
+        .where((job) => job.status.in(FINISHED_JOB_STATUSES))
+        .updateAndCount({ deletedAt: new Date() });
+      const active = await tx.orm.public.ResearchJob.where(kept)
+        .where((job) => job.status.notIn(FINISHED_JOB_STATUSES))
+        .updateAndCount({ ...noText, cancelRequested: true });
+      const ended = await tx.orm.public.ResearchJob.where(kept)
+        .where((job) => job.status.in(FINISHED_JOB_STATUSES))
+        .updateAndCount(noText);
       await stripPlanStates(tx, kept);
-      return active.count + ended.count;
+      return active + ended;
     }, DEEP_JOB_TX_OPTIONS);
   }
 
@@ -165,31 +240,30 @@ export class AccountDeletionRepository {
    */
   private async anonymiseCostEntries(userId: string): Promise<number> {
     return drainInBatches(
-      () =>
-        this.prisma.researchCostEntry.findMany({
-          where: { userId },
-          select: { id: true, origin: true },
-          take: ACCOUNT_DELETION_BATCH_SIZE,
-        }),
-      async (rows) => {
-        const results = await this.prisma.$transaction(
-          rows.map((row) => {
+      async () =>
+        this.prisma.orm.public.ResearchCostEntry.where({ userId })
+          .select('id', 'origin')
+          .limit(ACCOUNT_DELETION_BATCH_SIZE)
+          .all(),
+      async (rows) =>
+        this.prisma.transaction(async (tx) => {
+          let count = 0;
+          for (const row of rows) {
             const placeholder = anonymousPlaceholder();
-            return this.prisma.researchCostEntry.updateMany({
-              where: { id: row.id, userId },
-              data: {
-                userId: placeholder,
-                threadId: null,
-                jobRef: null,
-                ...(row.origin === ResearchCostOrigin.DIRECT
-                  ? { ledgerKey: `direct:${placeholder}` }
-                  : {}),
-              },
+            count += await tx.orm.public.ResearchCostEntry.where({
+              id: row.id,
+              userId,
+            }).updateAndCount({
+              userId: placeholder,
+              threadId: null,
+              jobRef: null,
+              ...(row.origin === ResearchCostOrigin.DIRECT
+                ? { ledgerKey: `direct:${placeholder}` }
+                : {}),
             });
-          }),
-        );
-        return { count: results.reduce((sum, result) => sum + result.count, 0) };
-      },
+          }
+          return { count };
+        }, DEEP_JOB_TX_OPTIONS),
     );
   }
 
@@ -198,19 +272,22 @@ export class AccountDeletionRepository {
     return drainInBatches(
       () =>
         this.ids(
-          this.prisma.researchMediaTranscription.findMany({ where: { userId }, ...this.page() }),
+          this.prisma.orm.public.ResearchMediaTranscription.where({ userId })
+            .select('id')
+            .limit(ACCOUNT_DELETION_BATCH_SIZE)
+            .all(),
         ),
-      async (ids) => {
-        const results = await this.prisma.$transaction(
-          ids.map((id) =>
-            this.prisma.researchMediaTranscription.updateMany({
-              where: { id, userId },
-              data: { userId: anonymousPlaceholder() },
-            }),
-          ),
-        );
-        return { count: results.reduce((sum, result) => sum + result.count, 0) };
-      },
+      async (ids) =>
+        this.prisma.transaction(async (tx) => {
+          let count = 0;
+          for (const id of ids) {
+            count += await tx.orm.public.ResearchMediaTranscription.where({
+              id,
+              userId,
+            }).updateAndCount({ userId: anonymousPlaceholder() });
+          }
+          return { count };
+        }, DEEP_JOB_TX_OPTIONS),
     );
   }
 
@@ -222,29 +299,28 @@ export class AccountDeletionRepository {
   private async clearSettingStamps(userId: string): Promise<number> {
     const where = { updatedBy: userId };
     const data = { updatedBy: null };
+    const { orm } = this.prisma;
     const results = await Promise.all([
-      this.prisma.runtimeCrawlConfig.updateMany({ where, data }),
-      this.prisma.researchJobConfig.updateMany({ where, data }),
-      this.prisma.researchJobPlanLimit.updateMany({ where, data }),
-      this.prisma.researchGovernanceConfig.updateMany({ where, data }),
-      this.prisma.researchPlanLimit.updateMany({ where, data }),
-      this.prisma.tunableSetting.updateMany({
-        where: { updatedByUserId: userId },
-        data: { updatedByUserId: null },
+      orm.public.RuntimeCrawlConfig.where(where).updateAndCount(data),
+      orm.public.ResearchJobConfig.where(where).updateAndCount(data),
+      orm.public.ResearchJobPlanLimit.where(where).updateAndCount(data),
+      orm.public.ResearchGovernanceConfig.where(where).updateAndCount(data),
+      orm.public.ResearchPlanLimit.where(where).updateAndCount(data),
+      orm.public.TunableSetting.where({ updatedByUserId: userId }).updateAndCount({
+        updatedByUserId: null,
       }),
-      this.prisma.tunableSettingHistory.updateMany({
-        where: { actorUserId: userId },
-        data: { actorUserId: null },
+      orm.public.TunableSettingHistory.where({ actorUserId: userId }).updateAndCount({
+        actorUserId: null,
       }),
     ]);
-    return results.reduce((sum, result) => sum + result.count, 0);
+    return results.reduce((sum, count) => sum + count, 0);
   }
 
-  private page(): { select: { id: true }; take: number } {
-    return { select: { id: true }, take: ACCOUNT_DELETION_BATCH_SIZE };
-  }
-
-  private async ids(rows: Promise<Array<{ id: string }>>): Promise<string[]> {
+  private async ids(rows: PromiseLike<Array<{ id: string }>>): Promise<string[]> {
     return (await rows).map((row) => row.id);
+  }
+
+  private async removed(count: Promise<number>): Promise<BatchCount> {
+    return { count: await count };
   }
 }

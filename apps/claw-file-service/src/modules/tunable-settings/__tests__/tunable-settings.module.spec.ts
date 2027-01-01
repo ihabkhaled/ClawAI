@@ -1,3 +1,4 @@
+import { InMemorySettingsDatabase } from '@claw/shared-settings-nest/testing';
 import { Global, type INestApplication, Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { Test } from '@nestjs/testing';
@@ -17,7 +18,6 @@ import { FileMediaMetricsService } from '../../metrics/services/file-media-metri
 import { fileSettingsRegistry } from '../settings/file.settings';
 import { hostedSettingsRegistry } from '../settings/hosted.settings';
 import { FileTunableSettingsModule } from '../tunable-settings.module';
-import { InMemoryPrisma } from './support/in-memory-prisma.helper';
 
 const BASE = 'files/admin/tunable-settings';
 const KEY = 'file.chunkedUploadMaxOpenSessionsPerUser';
@@ -25,12 +25,12 @@ const KEY = 'file.chunkedUploadMaxOpenSessionsPerUser';
 type Booted = {
   app: INestApplication;
   url: string;
-  prisma: InMemoryPrisma;
+  prisma: InMemorySettingsDatabase;
   publish: ReturnType<typeof vi.fn>;
 };
 
 async function boot(): Promise<Booted> {
-  const prisma = new InMemoryPrisma();
+  const prisma = new InMemorySettingsDatabase();
   const publish = vi.fn();
 
   @Global()

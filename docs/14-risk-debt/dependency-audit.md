@@ -24,12 +24,12 @@ Last updated: 2026-04-11
 
 ## Database & ORM
 
-| Package        | Version | License    | Used By                         | Purpose                       |
-| -------------- | ------- | ---------- | ------------------------------- | ----------------------------- |
-| @prisma/client | 5.22.x  | Apache-2.0 | 9 PG services                   | PostgreSQL ORM                |
-| prisma         | 5.22.x  | Apache-2.0 | 9 PG services                   | Schema management, migrations |
-| mongoose       | Latest  | MIT        | audit, client-logs, server-logs | MongoDB ODM                   |
-| ioredis        | Latest  | MIT        | Services using Redis            | Redis client                  |
+| Package                                                                                                | Version | License    | Used By                         | Purpose                       |
+| ------------------------------------------------------------------------------------------------------ | ------- | ---------- | ------------------------------- | ----------------------------- |
+| @prisma/orm-postgres (+ orm-framework, orm-family-sql, orm-target-postgres, orm-toolchain, cli-engine) | 8.0.x   | Apache-2.0 | 19 PG services                  | PostgreSQL ORM                |
+| prisma                                                                                                 | 8.0.x   | Apache-2.0 | 19 PG services (dev only)       | Schema management, migrations |
+| mongoose                                                                                               | Latest  | MIT        | audit, client-logs, server-logs | MongoDB ODM                   |
+| ioredis                                                                                                | Latest  | MIT        | Services using Redis            | Redis client                  |
 
 ---
 

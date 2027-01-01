@@ -1,5 +1,8 @@
 # Chat Database Schema (claw_chat)
 
+> Migrations named here with a 14-digit date are Prisma 7 history, in `apps/claw-chat-service/deprecated-prisma7-migrations/`: reference
+> only, never run, edit or add to it. The schema is `prisma/contract.prisma` ([ADR-360](../13-adr/adr-360-every-service-runs-on-prisma-8.md)).
+
 PostgreSQL database for the chat service (port 5442). Manages threads, messages, and attachments.
 
 ---
@@ -10,7 +13,7 @@ PostgreSQL database for the chat service (port 5442). Manages threads, messages,
 Database: claw_chat
 Port: 5442 (host) / 5432 (container)
 URL: postgresql://claw:claw_secret@pg-chat:5432/claw_chat?schema=public
-Prisma schema: apps/claw-chat-service/prisma/schema.prisma
+Prisma contract: apps/claw-chat-service/prisma/contract.prisma
 ```
 
 ---

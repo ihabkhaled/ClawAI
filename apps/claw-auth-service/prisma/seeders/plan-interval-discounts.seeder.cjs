@@ -20,6 +20,8 @@
 // positive monthly price (Free). Idempotent: an interval already at the right
 // amount and currency is left alone, so a second run mints nothing.
 
+const { planColumnValues } = require('../seed-client.cjs');
+
 const DERIVED = [
   ['QUARTERLY', 3, 'quarterlyDiscountBps'],
   ['SEMIANNUAL', 6, 'semiannualDiscountBps'],
@@ -33,17 +35,19 @@ function computeIntervalPriceMinor(monthlyMinor, months, discountBps) {
   return Math.round((monthlyMinor * months * (10000 - discountBps)) / 10000);
 }
 
-async function repricePlan(prisma, plan) {
-  const monthly = await prisma.planPriceVersion.findFirst({
-    where: { planId: plan.id, billingInterval: 'MONTHLY', isActive: true },
-  });
+async function repricePlan(db, plan) {
+  const monthly = await db.orm.public.PlanPriceVersion.where({
+    planId: plan.id,
+    billingInterval: 'MONTHLY',
+    isActive: true,
+  }).first();
   if (!monthly || monthly.amountMinor <= 0) {
     return { slug: plan.slug, minted: [] };
   }
 
   const minted = [];
   let yearlyMinor = null;
-  await prisma.$transaction(async (tx) => {
+  await db.transaction(async (tx) => {
     for (const [billingInterval, months, discountField] of DERIVED) {
       const amountMinor = computeIntervalPriceMinor(
         monthly.amountMinor,
@@ -54,7 +58,7 @@ async function repricePlan(prisma, plan) {
         yearlyMinor = amountMinor;
       }
       const activeKey = `${plan.id}:${billingInterval}`;
-      const previous = await tx.planPriceVersion.findUnique({ where: { activeKey } });
+      const previous = await tx.orm.public.PlanPriceVersion.where({ activeKey }).first();
       if (
         previous &&
         previous.amountMinor === amountMinor &&
@@ -63,38 +67,39 @@ async function repricePlan(prisma, plan) {
         continue;
       }
       if (previous) {
-        await tx.planPriceVersion.update({
-          where: { id: previous.id },
-          data: { isActive: false, activeKey: null, retiredAt: new Date() },
+        await tx.orm.public.PlanPriceVersion.where({ id: previous.id }).updateFirst({
+          isActive: false,
+          activeKey: null,
+          retiredAt: new Date(),
         });
       }
-      await tx.planPriceVersion.create({
-        data: {
-          planId: plan.id,
-          billingInterval,
-          currency: monthly.currency,
-          amountMinor,
-          version: (previous ? previous.version : 0) + 1,
-          isActive: true,
-          activeKey,
-        },
+      await tx.orm.public.PlanPriceVersion.create({
+        planId: plan.id,
+        billingInterval,
+        currency: monthly.currency,
+        amountMinor,
+        version: (previous ? previous.version : 0) + 1,
+        isActive: true,
+        activeKey,
       });
       minted.push(billingInterval);
     }
     // Keep the legacy display columns in step with the versions.
-    await tx.plan.update({
-      where: { id: plan.id },
-      data: { priceMonthly: monthly.amountMinor / 100, priceYearly: yearlyMinor / 100 },
-    });
+    await tx.orm.public.Plan.where({ id: plan.id }).updateFirst(
+      planColumnValues({
+        priceMonthly: monthly.amountMinor / 100,
+        priceYearly: yearlyMinor / 100,
+      }),
+    );
   });
   return { slug: plan.slug, minted };
 }
 
-async function run(prisma) {
-  const plans = await prisma.plan.findMany();
+async function run(db) {
+  const plans = await db.orm.public.Plan.all();
   const results = [];
   for (const plan of plans) {
-    results.push(await repricePlan(prisma, plan));
+    results.push(await repricePlan(db, plan));
   }
   const touched = results.filter((result) => result.minted.length > 0);
   console.warn(

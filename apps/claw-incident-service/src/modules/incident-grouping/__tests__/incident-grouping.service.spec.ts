@@ -20,6 +20,7 @@ import {
   type FakeEvent,
   InMemoryGroupingPrisma,
 } from './support/in-memory-grouping-prisma.helper';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 async function build(events: FakeEvent[]) {
   const prisma = new InMemoryGroupingPrisma(events);
@@ -29,7 +30,7 @@ async function build(events: FakeEvent[]) {
   const settings = await createLoadedSettingsReader();
   const replica = (): IncidentGroupingService =>
     new IncidentGroupingService(
-      new IncidentGroupingRepository(prisma as never),
+      new IncidentGroupingRepository(prismaDouble(prisma)),
       cardinality as never,
       settings,
       config as never,

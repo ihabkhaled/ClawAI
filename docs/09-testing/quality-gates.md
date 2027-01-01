@@ -132,7 +132,7 @@ Each job runs on a fresh runner and performs:
    ```
 5. Generate the Prisma client of every Prisma-backed service:
    ```
-   auth, chat, connector, routing, memory, file, ollama, image, file-generation
+   npm run prisma:generate --workspaces --if-present
    ```
 
 ### Test Job Environment Variables
@@ -281,10 +281,10 @@ Every code change must consider updating:
 6. `packages/shared-constants` -- new service ports
 7. `packages/shared-types` -- new event patterns
 8. Health service -- new service URLs
-9. `.github/workflows/ci.yml` -- Prisma generate loop, test env vars
+9. `.github/workflows/ci.yml` -- test env vars
 10. i18n locale files (all 8) -- new user-facing text
 11. Architecture docs -- if architecture changes
-12. Prisma migrations -- schema changes
+12. Prisma migrations -- contract changes
 13. Seed files -- default data
 14. Test files -- new tests for new code
 15. Frontend types -- sync with backend changes

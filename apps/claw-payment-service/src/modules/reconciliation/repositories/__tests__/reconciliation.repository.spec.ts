@@ -1,12 +1,12 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import {
   ReconciliationClassification,
   ReconciliationEntityType,
   ReconciliationResolution,
   ReconciliationRunStatus,
 } from '../../../../common/enums/reconciliation.enum';
-import type { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { ReconciliationRepository } from '../reconciliation.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('ReconciliationRepository', () => {
   let run: { create: Mock; update: Mock };
@@ -16,13 +16,12 @@ describe('ReconciliationRepository', () => {
   beforeEach(() => {
     run = {
       create: vi.fn().mockResolvedValue({ id: 'run-1' }),
-      update: vi.fn(),
+      update: vi.fn().mockResolvedValue({ id: 'run-1' }),
     };
     divergence = { create: vi.fn() };
-    repository = new ReconciliationRepository({
-      reconciliationRun: run,
-      reconciliationDivergence: divergence,
-    } as unknown as PrismaService);
+    repository = new ReconciliationRepository(
+      prismaDouble({ reconciliationRun: run, reconciliationDivergence: divergence }),
+    );
   });
 
   it('opens a durable running row before gateway work begins', async () => {

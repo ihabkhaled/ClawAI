@@ -9,6 +9,7 @@ import { HighlightRowSweeperService } from '../services/highlight-row-sweeper.se
 import { HighlightSweepRunnerService } from '../services/highlight-sweep-runner.service';
 import { HighlightWorkSweeperService } from '../services/highlight-work-sweeper.service';
 import { highlightRetentionCutoffs } from '../utilities/highlight-cutoffs.utility';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 vi.mock('../../../../common/utilities/live-role.utility', () => ({
   currentRoleRunsHighlightEngine: () => false,
@@ -43,7 +44,7 @@ describe('HighlightSweepRepository: what is due', () => {
     const asset = (id: string, job: JobFacts, expiresAt: Date | null = null): void => {
       prisma.highlightAsset.add({ id, jobId: id, kind, relativePath: id, job, expiresAt });
     };
-    const repository = new HighlightSweepRepository(prisma as never);
+    const repository = new HighlightSweepRepository(prismaDouble(prisma));
     return { prisma, asset, repository };
   }
 

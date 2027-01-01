@@ -10,10 +10,12 @@ export class HighlightStreamJobRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async findOwnedStatus(viewer: HighlightStreamViewer): Promise<HighlightJobStatus | null> {
-    const row = await this.prisma.highlightJob.findFirst({
-      where: { id: viewer.jobId, userId: viewer.userId },
-      select: { status: true },
-    });
+    const row = await this.prisma.orm.public.HighlightJob.where({
+      id: viewer.jobId,
+      userId: viewer.userId,
+    })
+      .select('status')
+      .first();
     return row?.status ?? null;
   }
 }

@@ -4,6 +4,7 @@ import { SessionTerminationReason } from '../../../sessions/enums/session-termin
 import { UsersRepository } from '../users.repository';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { SortOrder, UserRole, UserStatus } from '../../../../common/enums';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('UsersRepository', () => {
   let repository: UsersRepository;
@@ -34,11 +35,11 @@ describe('UsersRepository', () => {
         updateMany: vi.fn().mockResolvedValue({ count: 2 }),
         findMany: vi.fn().mockResolvedValue([]),
       },
-      $transaction: vi.fn().mockResolvedValue([[{ id: 'u1' }, { id: 'u2' }], 2]),
+      $transaction: vi.fn((work: () => Promise<unknown>) => work()),
     };
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [UsersRepository, { provide: PrismaService, useValue: prismaMock }],
+      providers: [UsersRepository, { provide: PrismaService, useValue: prismaDouble(prismaMock) }],
     }).compile();
 
     repository = module.get<UsersRepository>(UsersRepository);
@@ -118,12 +119,20 @@ describe('UsersRepository', () => {
       expect(findManyArgs.where.OR[0].email).toEqual({ contains: 'admin', mode: 'insensitive' });
     });
 
+    it('reads % and _ in a search as the characters typed', async () => {
+      await repository.findAll({ skip: 0, take: 10, filters: { search: '50%_a' } });
+      expect(prismaMock.user.findMany.mock.calls[0]?.[0].where.OR[1].username).toEqual({
+        contains: String.raw`50\%\_a`,
+        mode: 'insensitive',
+      });
+    });
+
     it('builds empty where clause when no filters provided', async () => {
       await repository.findAll({ skip: 0, take: 10 });
       const findManyArgsCall = prismaMock.user.findMany.mock.calls[0];
       expect(findManyArgsCall).toBeDefined();
       const findManyArgs = findManyArgsCall?.[0];
-      expect(findManyArgs.where).toEqual({});
+      expect(findManyArgs.where).toBeUndefined();
     });
   });
 
@@ -179,7 +188,7 @@ describe('UsersRepository', () => {
 
   it('countAll delegates to prisma count with no filters', async () => {
     await repository.countAll();
-    expect(prismaMock.user.count).toHaveBeenCalledWith({ where: {} });
+    expect(prismaMock.user.count).toHaveBeenCalledWith({});
   });
 
   it('countAll applies filters via where clause', async () => {

@@ -6,6 +6,7 @@ import { RedisService } from '../../../../infrastructure/redis/redis.service';
 import { ClamavClient } from '../../../../infrastructure/clamav/clamav.client';
 import { HealthCheckStatus, ServiceStatus } from '../../../../common/enums';
 import { ConvertWorkerHealthClient } from '../../clients/convert-worker-health.client';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('HealthService', () => {
   let prismaMock: { $queryRaw: Mock };
@@ -17,7 +18,7 @@ describe('HealthService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         HealthService,
-        { provide: PrismaService, useValue: prismaMock },
+        { provide: PrismaService, useValue: prismaDouble(prismaMock) },
         { provide: RedisService, useValue: redisMock },
         { provide: ClamavClient, useValue: clamavMock },
         { provide: ConvertWorkerHealthClient, useValue: convertWorkerMock },

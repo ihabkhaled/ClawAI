@@ -22,7 +22,7 @@ export type FakeIncident = {
   severity: IncidentSeverity;
   affectedVersions: string[];
 };
-export type FakeCounter = { day: Date; fingerprint: string; outcome: string; count: number };
+export type FakeCounter = { day: string; fingerprint: string; outcome: string; count: number };
 
 type ClaimWhere = {
   eventId: { in: string[] };
@@ -30,6 +30,8 @@ type ClaimWhere = {
   trustStatus?: IncidentTrustStatus;
 };
 type Increment = { count: { increment: number } };
+type Identity = Pick<FakeIncident, 'fingerprint' | 'component' | 'version'>;
+type CounterKey = Pick<FakeCounter, 'day' | 'fingerprint' | 'outcome'>;
 
 /** Event ids that pass `z.uuid()`. */
 export function eventId(index: number): string {
@@ -100,21 +102,40 @@ export class InMemoryGroupingPrisma {
     },
   };
 
+  private findIncidents(where: Identity): FakeIncident[] {
+    return this.incidents.filter(
+      (row) =>
+        row.fingerprint === where.fingerprint &&
+        row.component === where.component &&
+        row.version === where.version,
+    );
+  }
+
+  private findCounters(where: CounterKey): FakeCounter[] {
+    return this.counters.filter(
+      (row) =>
+        row.day === where.day &&
+        row.fingerprint === where.fingerprint &&
+        row.outcome === where.outcome,
+    );
+  }
+
   readonly incident = {
-    upsert: async ({ create, update }: { create: Omit<FakeIncident, 'id'>; update: Increment }) => {
-      const found = this.incidents.find(
-        (row) =>
-          row.fingerprint === create.fingerprint &&
-          row.component === create.component &&
-          row.version === create.version,
-      );
-      if (found) {
-        found.count += update.count.increment;
-        return { ...found };
+    createMany: async ({ data }: { data: Omit<FakeIncident, 'id'>[] }) => {
+      const fresh = data.filter((row) => this.findIncidents(row).length === 0);
+      for (const row of fresh) {
+        this.incidents.push({ ...row, id: `incident-${String(this.incidents.length + 1)}` });
       }
-      const row = { ...create, id: `incident-${String(this.incidents.length + 1)}` };
-      this.incidents.push(row);
-      return { ...row };
+      return { count: fresh.length };
+    },
+    updateMany: async ({ where, data }: { where: Identity; data: Increment }) => {
+      const rows = this.findIncidents(where);
+      for (const row of rows) row.count += data.count.increment;
+      return { count: rows.length };
+    },
+    findUnique: async ({ where }: { where: Identity }) => {
+      const [found] = this.findIncidents(where);
+      return found === undefined ? null : { ...found };
     },
     update: async ({ where, data }: { where: { id: string }; data: Partial<FakeIncident> }) => {
       const row = this.incidents.find(({ id }) => id === where.id);
@@ -124,19 +145,19 @@ export class InMemoryGroupingPrisma {
   };
 
   readonly incidentCounter = {
-    upsert: async ({ create, update }: { create: FakeCounter; update: Increment }) => {
+    createMany: async ({ data }: { data: FakeCounter[] }) => {
       if (this.failCounterWrites > 0) {
         this.failCounterWrites -= 1;
         throw new Error('database gone: private text');
       }
-      const found = this.counters.find(
-        (row) =>
-          row.day.getTime() === create.day.getTime() &&
-          row.fingerprint === create.fingerprint &&
-          row.outcome === create.outcome,
-      );
-      if (found) found.count += update.count.increment;
-      else this.counters.push({ ...create });
+      const fresh = data.filter((row) => this.findCounters(row).length === 0);
+      this.counters.push(...fresh.map((row) => ({ ...row })));
+      return { count: fresh.length };
+    },
+    update: async ({ where, data }: { where: CounterKey; data: Increment }) => {
+      const [row] = this.findCounters(where);
+      if (row) row.count += data.count.increment;
+      return row;
     },
   };
 

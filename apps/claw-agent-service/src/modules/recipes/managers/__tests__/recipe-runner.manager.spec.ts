@@ -125,7 +125,7 @@ describe('RecipeRunnerManager', () => {
       const step1 = fakeStep(1);
       const step2 = fakeStep(2);
       runRepo.createRun.mockResolvedValue(run);
-      runRepo.createSteps.mockResolvedValue({ count: 2 });
+      runRepo.createSteps.mockResolvedValue(2);
       runRepo.findStepsForRun.mockResolvedValue([step1, step2]);
       runRepo.findRunByIdForUser.mockResolvedValue(run);
       runRepo.findRunByIdInternal.mockResolvedValue({ ...run, steps: [step1, step2] } as never);
@@ -208,7 +208,7 @@ describe('RecipeRunnerManager', () => {
       const run = fakeRun({ dryRun: true });
       const step1 = fakeStep(1);
       runRepo.createRun.mockResolvedValue(run);
-      runRepo.createSteps.mockResolvedValue({ count: 1 });
+      runRepo.createSteps.mockResolvedValue(1);
       // First advance: PENDING. Recursive advance after SKIPPED result:
       // SUCCEEDED so the allTerminal branch fires and run completes.
       runRepo.findRunByIdInternal

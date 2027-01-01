@@ -13,6 +13,7 @@ import { HighlightUnitOutcomeKind } from '../../contracts/enums/highlight-unit-o
 import { HighlightGatewayUnavailableError } from '../../worker/errors/highlight-gateway-unavailable.error';
 import { HighlightJobStateRepository } from '../repositories/highlight-job-state.repository';
 import {
+  closePrisma,
   createEngine,
   createPrisma,
   done,
@@ -44,7 +45,7 @@ afterEach(async () => {
   await engine.reconciler.onModuleDestroy();
 });
 afterAll(async () => {
-  await prisma.$disconnect?.();
+  await closePrisma(prisma);
 });
 
 /** Runs the job to its end, jumping over every backoff, and notes how long each wait was. */
@@ -170,18 +171,16 @@ describe('a unit found running by a new claim', () => {
   async function unitAfterTakeover(attempts: number, errorCode: string | null): Promise<string> {
     build({});
     const jobId = await seedJob(prisma);
-    await prisma.highlightWorkUnit.create({
-      data: {
-        jobId,
-        stage: 'JUDGE',
-        unitKey: 'main',
-        status: 'RUNNING',
-        attempts,
-        errorCode,
-      },
+    await prisma.orm.public.HighlightWorkUnit.create({
+      jobId,
+      stage: 'JUDGE',
+      unitKey: 'main',
+      status: 'RUNNING',
+      attempts,
+      errorCode,
     });
-    const state = new HighlightJobStateRepository(prisma as never);
-    await state.failExhaustedUnits(prisma as never, jobId, HighlightErrorCode.HIGHLIGHT_POISON);
+    const state = new HighlightJobStateRepository(prisma);
+    await state.failExhaustedUnits(prisma, jobId, HighlightErrorCode.HIGHLIGHT_POISON);
     const [unit] = await readUnits(prisma, jobId, HighlightStage.JUDGE);
     return unit?.status ?? '';
   }

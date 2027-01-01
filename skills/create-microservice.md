@@ -71,7 +71,7 @@ This skill EXTENDS the mechanical 12-step wiring in [`./02-service-scaffold.md`]
 
 ## Implementation steps
 
-1. Copy the donor service to `apps/claw-<service>-service`; rename `package.json`, imports, `prisma/schema.prisma` provider + env name.
+1. Copy the donor service to `apps/claw-<service>-service`; rename `package.json`, imports, `prisma/contract.prisma`, `prisma.config.ts` env name and a fresh baseline ([`./02-service-scaffold.md`](./02-service-scaffold.md)).
 2. Define config in `src/app/config/app.config.ts` (Zod-validated AppConfig) — never `process.env` directly (see [`./add-config-value.md`](./add-config-value.md)).
 3. Add the port + service name to `packages/shared-constants`; add any published event patterns to `packages/shared-types` (see [`./add-rabbitmq-event.md`](./add-rabbitmq-event.md)).
 4. Wire ALL split compose files: `docker/docker-compose.dev.{databases,services,ollama}.yml` and `docker/docker-compose.prod.{databases,services}.yml`, plus GPU overlays only if it needs passthrough. DB → databases files; service → services files; volumes declared in every file that references them.

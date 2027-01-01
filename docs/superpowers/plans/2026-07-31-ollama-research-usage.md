@@ -42,7 +42,7 @@
 **Files:**
 
 - Create: `apps/claw-connector-service/src/modules/connectors/constants/ollama-cloud-models.constants.ts`
-- Create: `apps/claw-connector-service/prisma/migrations/*_add_model_usage_metadata/migration.sql`
+- Create: `apps/claw-connector-service/deprecated-prisma7-migrations/*_add_model_usage_metadata/migration.sql`
 - Modify: `apps/claw-connector-service/prisma/schema.prisma`
 - Modify: `apps/claw-connector-service/src/modules/connectors/types/connectors.types.ts`
 - Modify: `apps/claw-connector-service/src/modules/connectors/managers/adapters/ollama.adapter.ts`

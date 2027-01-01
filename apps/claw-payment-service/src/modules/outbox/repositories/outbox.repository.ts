@@ -1,8 +1,10 @@
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable, Logger } from '@nestjs/common';
 import { OutboxEventStatus } from '@claw/shared-types';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
-import type { OutboxEvent, Prisma } from '../../../generated/prisma';
+import { type PrismaSession } from '../../../generated/prisma/client';
+import type { OutboxEvent } from '../../../generated/prisma';
 import type { EnqueueOutboxData } from '../types/outbox-repository.types';
 
 // Pure data access for the transactional outbox.
@@ -17,43 +19,48 @@ export class OutboxRepository {
 
   constructor(private readonly prisma: PrismaService) {}
 
-  async enqueue(tx: Prisma.TransactionClient, data: EnqueueOutboxData): Promise<OutboxEvent> {
+  async enqueue(tx: PrismaSession, data: EnqueueOutboxData): Promise<OutboxEvent> {
     this.logger.debug(`enqueue: pattern=${data.pattern} aggregate=${data.aggregateId}`);
-    return tx.outboxEvent.create({
-      data: { ...data, status: OutboxEventStatus.PENDING },
-    });
+    return tx.orm.public.OutboxEvent.create({ ...data, status: OutboxEventStatus.PENDING });
   }
 
   // Claims a batch for this replica. Bumping to PUBLISHING inside a single
   // updateMany means two pollers cannot pick up the same row.
   async claimBatch(limit: number, now: Date): Promise<OutboxEvent[]> {
     this.logger.debug(`claimBatch: limit=${String(limit)}`);
-    const candidates = await this.prisma.outboxEvent.findMany({
-      where: { status: OutboxEventStatus.PENDING, availableAt: { lte: now } },
-      orderBy: { createdAt: 'asc' },
-      take: limit,
-      select: { id: true },
-    });
+    const candidates = await this.prisma.orm.public.OutboxEvent.where({
+      status: OutboxEventStatus.PENDING,
+    })
+      .where((event) => event.availableAt.lte(now))
+      .select('id')
+      .orderBy((event) => event.createdAt.asc())
+      .limit(limit)
+      .all();
     if (candidates.length === 0) {
       return [];
     }
     const ids = candidates.map((row) => row.id);
-    await this.prisma.outboxEvent.updateMany({
-      where: { id: { in: ids }, status: OutboxEventStatus.PENDING },
-      data: { status: OutboxEventStatus.PUBLISHING, attempts: { increment: 1 } },
-    });
-    return this.prisma.outboxEvent.findMany({
-      where: { id: { in: ids }, status: OutboxEventStatus.PUBLISHING },
-      orderBy: { createdAt: 'asc' },
-    });
+    await this.prisma.orm.public.OutboxEvent.where({ status: OutboxEventStatus.PENDING })
+      .where((event) => event.id.in(ids))
+      .updateAndCount((event, { fns }) => ({
+        status: OutboxEventStatus.PUBLISHING,
+        attempts: fns.add(event.attempts, 1),
+      }));
+    return this.prisma.orm.public.OutboxEvent.where({ status: OutboxEventStatus.PUBLISHING })
+      .where((event) => event.id.in(ids))
+      .orderBy((event) => event.createdAt.asc())
+      .all();
   }
 
   async markPublished(id: string): Promise<void> {
     this.logger.debug(`markPublished: ${id}`);
-    await this.prisma.outboxEvent.update({
-      where: { id },
-      data: { status: OutboxEventStatus.PUBLISHED, publishedAt: new Date() },
-    });
+    requireRow(
+      await this.prisma.orm.public.OutboxEvent.where({ id }).updateFirst({
+        status: OutboxEventStatus.PUBLISHED,
+        publishedAt: new Date(),
+      }),
+      'OutboxEvent',
+    );
   }
 
   // Returns the row to PENDING with a backoff, or dead-letters it once the
@@ -70,14 +77,14 @@ export class OutboxRepository {
     this.logger[exhausted ? 'error' : 'warn'](
       `markFailed: ${id} attempts=${String(attempts)} code=${errorCode} exhausted=${String(exhausted)}`,
     );
-    await this.prisma.outboxEvent.update({
-      where: { id },
-      data: {
+    requireRow(
+      await this.prisma.orm.public.OutboxEvent.where({ id }).updateFirst({
         status: exhausted ? OutboxEventStatus.DEAD_LETTERED : OutboxEventStatus.PENDING,
         availableAt: retryAt,
         lastErrorCode: errorCode,
-      },
-    });
+      }),
+      'OutboxEvent',
+    );
   }
 
   // Rows stuck in PUBLISHING because a replica died mid-drain. Returning them
@@ -85,24 +92,27 @@ export class OutboxRepository {
   // double publish cannot double-apply.
   async recoverStalled(stalledBefore: Date, limit: number): Promise<number> {
     this.logger.debug(`recoverStalled: before=${stalledBefore.toISOString()}`);
-    const stalled = await this.prisma.outboxEvent.findMany({
-      where: { status: OutboxEventStatus.PUBLISHING, updatedAt: { lte: stalledBefore } },
-      take: limit,
-      select: { id: true },
-    });
+    const stalled = await this.prisma.orm.public.OutboxEvent.where({
+      status: OutboxEventStatus.PUBLISHING,
+    })
+      .where((event) => event.updatedAt.lte(stalledBefore))
+      .select('id')
+      .limit(limit)
+      .all();
     if (stalled.length === 0) {
       return 0;
     }
-    const result = await this.prisma.outboxEvent.updateMany({
-      where: { id: { in: stalled.map((row) => row.id) } },
-      data: { status: OutboxEventStatus.PENDING },
-    });
-    this.logger.warn(`recoverStalled: returned ${String(result.count)} row(s) to PENDING`);
-    return result.count;
+    const result = await this.prisma.orm.public.OutboxEvent.where((event) =>
+      event.id.in(stalled.map((row) => row.id)),
+    ).updateAndCount({ status: OutboxEventStatus.PENDING });
+    this.logger.warn(`recoverStalled: returned ${String(result)} row(s) to PENDING`);
+    return result;
   }
 
   async countByStatus(status: OutboxEventStatus): Promise<number> {
     this.logger.debug(`countByStatus: ${status}`);
-    return this.prisma.outboxEvent.count({ where: { status } });
+    return this.prisma.orm.public.OutboxEvent.where({ status })
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 }

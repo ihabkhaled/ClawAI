@@ -800,7 +800,7 @@ describe('how long a job may live, as it is today', () => {
 
 describe('a burst that outwaits the database', () => {
   const busy = Object.assign(new Error('Unable to start a transaction in the given time.'), {
-    code: 'P2028',
+    code: 'RUNTIME.TRANSACTION_TIMEOUT',
   });
 
   it('answers a retryable 503, not a 500, and holds nothing', async () => {

@@ -1,4 +1,5 @@
 import { PublicationsRepository } from '../publications.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const draft = {
   markdown:
@@ -23,7 +24,7 @@ function draftRepository(): {
   const prisma = {
     $transaction: vi.fn((operation: (tx: unknown) => unknown) => operation(transaction)),
   };
-  return { repository: new PublicationsRepository(prisma as never), upsert };
+  return { repository: new PublicationsRepository(prismaDouble(prisma)), upsert };
 }
 
 describe('gaps disclosed on a stored article (ADR-194)', () => {
@@ -75,7 +76,7 @@ describe('gaps disclosed on a stored article (ADR-194)', () => {
         .fn()
         .mockResolvedValue(publicRow({ markdown: '# Public article', gapsDisclosed: true })),
     };
-    const repository = new PublicationsRepository({ threadPublication } as never);
+    const repository = new PublicationsRepository(prismaDouble({ threadPublication }));
 
     const publication = await repository.findPublic('opaque-slug');
 
@@ -86,7 +87,7 @@ describe('gaps disclosed on a stored article (ADR-194)', () => {
     const threadPublication = {
       findFirst: vi.fn().mockResolvedValue(publicRow({ markdown: '# Public article' })),
     };
-    const repository = new PublicationsRepository({ threadPublication } as never);
+    const repository = new PublicationsRepository(prismaDouble({ threadPublication }));
 
     const publication = await repository.findPublic('opaque-slug');
 
@@ -122,9 +123,11 @@ describe('gaps disclosed on a stored article (ADR-194)', () => {
         }),
       },
     };
-    const repository = new PublicationsRepository({
-      $transaction: vi.fn((operation: (tx: unknown) => unknown) => operation(transaction)),
-    } as never);
+    const repository = new PublicationsRepository(
+      prismaDouble({
+        $transaction: vi.fn((operation: (tx: unknown) => unknown) => operation(transaction)),
+      }),
+    );
 
     await repository.createEditedRevision(
       'publication-1',

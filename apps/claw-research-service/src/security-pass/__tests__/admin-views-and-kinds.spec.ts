@@ -11,6 +11,7 @@ import {
   adminJobSelect,
   adminJobWhere,
 } from '../../modules/deep-research/utilities/deep-dashboard-query.utility';
+import { whereOf } from '../../modules/deep-research/__tests__/deep-where';
 import { deepAdminJobsQuerySchema } from '../../modules/deep-research/dto/deep-dashboard.dto';
 
 /**
@@ -45,11 +46,12 @@ describe('admin job table (what an admin sees of other users)', () => {
     expect(Object.keys(adminJobSelect).filter((key) => FORBIDDEN.includes(key))).toEqual([]);
   });
 
-  it('the search is an exact id, never a text probe of questions', () => {
-    const where = JSON.stringify(
+  it('the search is an exact id, never a text probe of questions', async () => {
+    const resolved = await whereOf(
       adminJobWhere({ q: 'secret plans', page: 1, limit: 25 } as never, new Date()),
     );
-    expect(where).not.toMatch(/contains|search|topic|title|ILIKE/iu);
+    expect(resolved).toEqual({ OR: [{ id: 'secret plans' }, { userId: 'secret plans' }] });
+    expect(JSON.stringify(resolved)).not.toMatch(/contains|search|topic|title|like/iu);
   });
 
   it('refuses an unknown key and an odd page size', () => {

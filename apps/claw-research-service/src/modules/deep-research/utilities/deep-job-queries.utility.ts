@@ -1,12 +1,12 @@
-import { type Prisma, ResearchJobStatus } from '../../../generated/prisma';
+import { and, not, or } from '@prisma/orm-postgres/orm-client';
+
+import { ResearchJobStatus } from '../../../generated/prisma';
 import {
   DEEP_JOB_ADMITTING_STAGE,
   DEEP_JOB_RELEASING_STAGE,
 } from '../constants/deep-admission.constants';
-import {
-  DEEP_JOB_TX_MAX_WAIT_MS,
-  DEEP_JOB_TX_TIMEOUT_MS,
-} from '../constants/deep-research.constants';
+import { DEEP_JOB_TX_TIMEOUT_MS } from '../constants/deep-research.constants';
+import type { ResearchJobCondition } from '../types/deep-job-condition.types';
 import { knownPricePolicy } from './deep-price-policy.utility';
 
 /** Statuses in which no worker holds the job and nothing runs. They are never claimed, expired or swept as stale. */
@@ -57,50 +57,46 @@ export function isPendingStage(stage: string | null): boolean {
 }
 
 /** Everything an owner may see: a start that was refused or is still unanswered is not a job. */
-export const VISIBLE_JOB: Prisma.ResearchJobWhereInput = {
-  deletedAt: null,
-  OR: [{ stage: null }, { stage: { notIn: PENDING_ADMISSION_STAGES } }],
-};
+export const VISIBLE_JOB: ResearchJobCondition = (job) =>
+  and(job.deletedAt.isNull(), or(job.stage.isNull(), job.stage.notIn(PENDING_ADMISSION_STAGES)));
 
-export const DEEP_JOB_TX_OPTIONS = {
-  maxWait: DEEP_JOB_TX_MAX_WAIT_MS,
-  timeout: DEEP_JOB_TX_TIMEOUT_MS,
-};
+export const DEEP_JOB_TX_OPTIONS = { timeout: DEEP_JOB_TX_TIMEOUT_MS };
 
 /** A job nobody holds: never claimed, given back, or left by a worker whose lease ran out. */
-export const unownedJob = (now: Date): Prisma.ResearchJobWhereInput => ({
-  OR: [{ leaseToken: null }, { leaseUntil: { lt: now } }],
-});
+export const unownedJob =
+  (now: Date): ResearchJobCondition =>
+  (job) =>
+    or(job.leaseToken.isNull(), job.leaseUntil.lt(now));
 
 /**
  * Due now, or waiting with a cancel or a "finish now" to carry out: neither waits out a back-off. A job of a price rule this
  * image does not run is not due here, so the job behind it is.
  */
-export const dueJob = (now: Date): Prisma.ResearchJobWhereInput => ({
-  status: { in: RUNNABLE_JOB_STATUSES },
-  AND: [
-    {
-      OR: [{ nextRunAt: { lte: now } }, { cancelRequested: true }, { finishReason: { not: null } }],
-    },
-    unownedJob(now),
-    knownPricePolicy(),
-  ],
-});
+export const dueJob =
+  (now: Date): ResearchJobCondition =>
+  (job) =>
+    and(
+      job.status.in(RUNNABLE_JOB_STATUSES),
+      or(job.nextRunAt.lte(now), job.cancelRequested.eq(true), job.finishReason.isNotNull()),
+      unownedJob(now)(job),
+      knownPricePolicy()(job),
+    );
 
 /** A job that ended before it ran a single search does not count against any limit. */
-export const NEVER_RAN_JOB: Prisma.ResearchJobWhereInput = {
-  status: { in: [ResearchJobStatus.CANCELLED, ResearchJobStatus.FAILED] },
-  queriesUsed: 0,
-};
+export const NEVER_RAN_JOB: ResearchJobCondition = (job) =>
+  and(
+    job.status.in([ResearchJobStatus.CANCELLED, ResearchJobStatus.FAILED]),
+    job.queriesUsed.eq(0),
+  );
+
+/** Counted against the daily limits: everything but a job that never ran. */
+export const countedJob: ResearchJobCondition = (job) => not(NEVER_RAN_JOB(job));
 
 /**
  * A job its owner may still open: not removed and its report not past its own expiry date. Checked on every read, so
  * an expired report is gone at once, however late the cleanup runs.
  */
-export function readableJob(now: Date): Prisma.ResearchJobWhereInput {
-  // AND, never OR at the top: the visibility rule already has its own OR, which must stay.
-  return {
-    ...VISIBLE_JOB,
-    AND: [{ OR: [{ reportExpiresAt: null }, { reportExpiresAt: { gt: now } }] }],
-  };
+export function readableJob(now: Date): ResearchJobCondition {
+  return (job) =>
+    and(VISIBLE_JOB(job), or(job.reportExpiresAt.isNull(), job.reportExpiresAt.gt(now)));
 }

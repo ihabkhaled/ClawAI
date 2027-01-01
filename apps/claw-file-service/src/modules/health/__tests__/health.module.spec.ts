@@ -1,6 +1,7 @@
 // The real HealthModule in a real Nest app: it is wired, it answers without a worker, and never says DOWN for it.
 
 import { RabbitMQService } from '@claw/shared-rabbitmq';
+import { InMemorySettingsDatabase } from '@claw/shared-settings-nest/testing';
 import { Global, type INestApplication, Module } from '@nestjs/common';
 import { Test } from '@nestjs/testing';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
@@ -8,8 +9,8 @@ import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 import { ClamavClient } from '../../../infrastructure/clamav/clamav.client';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { RedisService } from '../../../infrastructure/redis/redis.service';
-import { InMemoryPrisma } from '../../tunable-settings/__tests__/support/in-memory-prisma.helper';
 import { HealthModule } from '../health.module';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 vi.mock('../../../app/config/app.config', () => ({
   // Nothing listens on port 1.
@@ -21,7 +22,10 @@ vi.mock('../../../app/config/app.config', () => ({
   providers: [
     {
       provide: PrismaService,
-      useValue: Object.assign(new InMemoryPrisma(), { $queryRaw: async () => [] }),
+      useValue: Object.assign(new InMemorySettingsDatabase(), {
+        query: async () => [],
+        raw: prismaDouble({}).raw,
+      }),
     },
     { provide: RedisService, useValue: { getClient: () => ({ ping: async () => 'PONG' }) } },
     { provide: ClamavClient, useValue: { ping: async () => true } },

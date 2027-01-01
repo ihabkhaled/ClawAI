@@ -13,6 +13,7 @@ import {
   ChatShareStatus,
   ChatShareVisibility,
 } from '../../../../generated/prisma';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { ChatMessagesRepository } from '../../../chat-messages/repositories/chat-messages.repository';
 import { DailyLimitService } from '../../../chat-messages/services/daily-limit.service';
@@ -49,6 +50,11 @@ describe('deleting a chat ends its public link', () => {
     return { count: 1 };
   });
 
+  // The public read asks for an ACTIVE share, the owner's read for the share in any state.
+  const findShare = vi.fn(async ({ where }: { where: { status?: string } }) =>
+    where.status === undefined || share['status'] === where.status ? share : null,
+  );
+
   beforeEach(async () => {
     vi.clearAllMocks();
     userId = 'user-1';
@@ -73,16 +79,14 @@ describe('deleting a chat ends its public link', () => {
       updatedAt: NOW,
       messages: [],
     };
-    const prisma = {
+    const prisma = prismaDouble({
       chatShare: {
-        findUnique: vi.fn(async () => share),
-        findFirst: vi.fn(async ({ where }: { where: { status: string } }) =>
-          share['status'] === where.status ? share : null,
-        ),
+        findUnique: findShare,
+        findFirst: findShare,
         updateMany,
       },
       chatShareMessageAsset: { findMany: vi.fn(async () => [{ storedFileId: 'copy-1' }]) },
-    };
+    });
     const moduleRef = await Test.createTestingModule({
       controllers: [ChatThreadsController, PublicChatSharesController],
       providers: [

@@ -1,0 +1,728 @@
+// use prisma-8
+
+capabilities {
+  conn.interactiveTransactions
+  db.checkConstraint
+  db.defaultInInsert
+  db.distinctOn
+  db.forKeyShare
+  db.forNoKeyUpdate
+  db.forShare
+  db.forUpdate
+  db.fullJoin
+  db.indexNullsOrder
+  db.insertOnConflictSkip
+  db.insertOnConflictTarget
+  db.insertOnConflictWithoutTarget
+  db.jsonAgg
+  db.jsonAggWithoutTruncation
+  db.lateral
+  db.lockNowait
+  db.lockOf
+  db.lockSkipLocked
+  db.outerReferencesInDerivedTables
+  db.returning
+  db.rightJoin
+  db.scalarList
+}
+
+namespace public {
+  /// One user's imported (third-party) plugin. Inert: its files are documents, nothing in it is ever executed.
+  model ImportedPlugin {
+    id         String                       @id @onCreate(uuid())
+    userId     String                       @map("user_id")
+    name       String
+    nameKey    String                       @map("name_key")
+    version    String
+    sourceKind String                       @map("source_kind")
+    sourceRef  String                       @map("source_ref")
+    commitSha  String?                      @map("commit_sha")
+    checksum   String
+    preview    Json(storage: jsonb)
+    totalBytes Int                          @map("total_bytes")
+    fileCount  Int                          @map("file_count")
+    createdAt  DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    files      ImportedPluginFile[]
+
+    @@index([userId, nameKey], map: "imported_plugins_user_id_name_key_key", unique: true)
+    @@index([userId, createdAt], map: "imported_plugins_user_id_created_at_idx")
+    @@map("imported_plugins")
+  }
+
+  model ImportedPluginFile {
+    id       String         @id @onCreate(uuid())
+    pluginId String         @map("plugin_id")
+    path     String
+    content  String
+    bytes    Int
+    plugin   ImportedPlugin @relation(fields: [pluginId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "imported_plugin_files_plugin_id_path_key")
+
+    @@index([pluginId, path], map: "imported_plugin_files_plugin_id_path_key", unique: true)
+    @@map("imported_plugin_files")
+  }
+
+  /// A remote MCP server a user registered for their own account. Owner-scoped by ownerUserId. The URL is
+  /// https only and re-checked (DNS included) at registration, at every refresh and at every call.
+  model McpServer {
+    id              String                        @id @onCreate(uuid())
+    ownerUserId     String                        @map("owner_user_id")
+    /// "mcp" + 8 hex characters of the id; the slug in the native tool name plugin_slug_tool.
+    slug            String
+    name            String
+    url             String
+    urlHost         String                        @map("url_host")
+    authKind        pg.enum(AuthKind)             @map("auth_kind")
+    status          pg.enum(ServerStatus)
+    serverInfo      Json(storage: jsonb)?         @map("server_info")
+    /// Hash of the approved tool list. A different hash from tools/list sets NEEDS_REVIEW (tool poisoning).
+    toolsHash       String?                       @map("tools_hash")
+    lastCheckedAt   DateTime(storage: timestamp)? @map("last_checked_at")
+    lastErrorCode   String?                       @map("last_error_code")
+    failureCount    Int                           @default(0) @map("failure_count")
+    breakerOpenedAt DateTime(storage: timestamp)? @map("breaker_opened_at")
+    /// Admin decision on a pending server (plugins-admin-catalog).
+    decidedBy       String?                       @map("decided_by")
+    decidedAt       DateTime(storage: timestamp)? @map("decided_at")
+    decisionReason  String?                       @map("decision_reason")
+    /// OAUTH2_PKCE only: authorize URL, token URL, public client id and scopes. No secret.
+    oauthConfig     Json(storage: jsonb)?         @map("oauth_config")
+    createdAt       DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt       DateTime(storage: timestamp)  @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    credential      McpServerCredential?
+    tools           McpServerTool[]
+
+    @@index([ownerUserId, url], map: "mcp_servers_owner_user_id_url_key", unique: true)
+    @@index([slug], map: "mcp_servers_slug_key", unique: true)
+    @@index([ownerUserId, status], map: "mcp_servers_owner_user_id_status_idx")
+    @@index([urlHost], map: "mcp_servers_url_host_idx")
+    @@index([status, createdAt], map: "mcp_servers_status_created_at_idx")
+    @@map("mcp_servers")
+  }
+
+  /// Write-only secret for a user server. Same sealing as PluginCredential; AAD is userId:serverId.
+  model McpServerCredential {
+    id                 String                        @id @onCreate(uuid())
+    userId             String                        @map("user_id")
+    serverId           String                        @map("server_id")
+    kind               pg.enum(AuthKind)
+    headerName         String                        @map("header_name")
+    ciphertext         String
+    keyVersion         Int                           @default(1) @map("key_version")
+    refreshCiphertext  String?                       @map("refresh_ciphertext")
+    expiresAt          DateTime(storage: timestamp)? @map("expires_at")
+    refreshLockedUntil DateTime(storage: timestamp)? @map("refresh_locked_until")
+    createdAt          DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt          DateTime(storage: timestamp)  @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    server             McpServer                     @relation(fields: [serverId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([serverId], map: "mcp_server_credentials_server_id_key", unique: true)
+    @@index([userId], map: "mcp_server_credentials_user_id_idx")
+    @@map("mcp_server_credentials")
+  }
+
+  /// The tools/list snapshot the user approved. Server-supplied text is untrusted and already sanitised.
+  /// Every tool starts as WRITE; only the owner may lower it.
+  model McpServerTool {
+    id             String               @id @onCreate(uuid())
+    serverId       String               @map("server_id")
+    /// The name as the server knows it.
+    name           String
+    /// The name used in the native tool name: [a-z0-9_]{1,40}.
+    localName      String               @map("local_name")
+    description    String
+    inputSchema    Json(storage: jsonb) @map("input_schema")
+    schemaHash     String               @map("schema_hash")
+    riskLevel      pg.enum(RiskLevel)   @default("WRITE") @map("risk_level")
+    enabled        Boolean              @default(true)
+    consentGranted Boolean              @default(false) @map("consent_granted")
+    server         McpServer            @relation(fields: [serverId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "mcp_server_tools_server_id_name_key")
+
+    @@index([serverId, name], map: "mcp_server_tools_server_id_name_key", unique: true)
+    @@index([serverId, localName], map: "mcp_server_tools_server_id_local_name_key", unique: true)
+    @@map("mcp_server_tools")
+  }
+
+  /// Who changed what in the admin console. No secrets, no credentials.
+  model PluginAdminAudit {
+    id         String                       @id @onCreate(uuid())
+    actorId    String                       @map("actor_id")
+    action     String
+    targetType String                       @map("target_type")
+    targetId   String                       @map("target_id")
+    summary    Json(storage: jsonb)         @default(json`{}`)
+    createdAt  DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+
+    @@index([createdAt], map: "plugin_admin_audit_created_at_idx")
+    @@index([targetType, targetId], map: "plugin_admin_audit_target_type_target_id_idx")
+    @@map("plugin_admin_audit")
+  }
+
+  model PluginCatalogEntry {
+    id                String                        @id @onCreate(uuid())
+    slug              String
+    source            pg.enum(CatalogSource)
+    status            pg.enum(CatalogStatus)        @default("DRAFT")
+    category          String
+    publisher         String
+    iconKey           String                        @map("icon_key")
+    homepageUrl       String?                       @map("homepage_url")
+    translations      Json(storage: jsonb)
+    globallyEnabled   Boolean                       @default(true) @map("globally_enabled")
+    featured          Boolean                       @default(false)
+    currentVersionId  String?                       @map("current_version_id")
+    installCount      Int                           @default(0) @map("install_count")
+    /// Admin curation (plugins-admin-catalog): soft delete, notes, per-plan gate and health of a curated server.
+    deletedAt         DateTime(storage: timestamp)? @map("deleted_at")
+    adminNotes        String?                       @map("admin_notes")
+    needsVerification Boolean                       @default(false) @map("needs_verification")
+    /// Empty = every plan. Otherwise only these plan slugs may install the entry.
+    allowedPlanSlugs  String[]                     @default([]) @map("allowed_plan_slugs")
+    healthStatus      pg.enum(CatalogHealthStatus)  @default("UNKNOWN") @map("health_status")
+    healthLatencyMs   Int?                          @map("health_latency_ms")
+    healthCheckedAt   DateTime(storage: timestamp)? @map("health_checked_at")
+    healthErrorCode   String?                       @map("health_error_code")
+    createdAt         DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt         DateTime(storage: timestamp)  @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    installs          PluginInstall[]
+    versions          PluginVersion[]
+
+    @@index([slug], map: "plugin_catalog_entries_slug_key", unique: true)
+    @@index([currentVersionId], map: "plugin_catalog_entries_current_version_id_key", unique: true)
+    @@index([status, category], map: "plugin_catalog_entries_status_category_idx")
+    @@map("plugin_catalog_entries")
+  }
+
+  /// "Allow for this chat": a WRITE tool the user approved for one conversation, until it expires or is revoked.
+  model PluginChatConsent {
+    id             String                       @id @onCreate(uuid())
+    userId         String                       @map("user_id")
+    conversationId String                       @map("conversation_id")
+    targetKey      String                       @map("target_key")
+    pluginSlug     String                       @map("plugin_slug")
+    toolName       String                       @map("tool_name")
+    riskLevel      pg.enum(RiskLevel)           @map("risk_level")
+    grantedAt      DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("granted_at")
+    expiresAt      DateTime(storage: timestamp) @map("expires_at")
+
+    /// The migration created this index with a hand-written long name, which Postgres cut at 63 characters; `map` is
+    /// the name it really has (never rename an index a migration already ran).
+    @@index([userId, conversationId, targetKey, toolName], map: "plugin_chat_consents_user_id_conversation_id_target_key_tool_na", unique: true)
+    @@index([userId, expiresAt], map: "plugin_chat_consents_user_id_expires_at_idx")
+    @@map("plugin_chat_consents")
+  }
+
+  /// One "connect this platform first" question raised in a chat turn. Owner-scoped by userId. One OPEN request per
+  /// user, platform and conversation: `pendingKey` (sha256 of user, slug, conversation) is set only while PENDING and
+  /// is unique, so a second ask returns the open one. Cleared on any answer. The request holds no message text.
+  model PluginConnectRequest {
+    id             String                        @id @onCreate(uuid())
+    userId         String                        @map("user_id")
+    slug           String
+    conversationId String                        @map("conversation_id")
+    messageId      String?                       @map("message_id")
+    surface        String
+    /// A code (NEEDS_ACCOUNT, NEEDS_INSTALL, ...), never model text.
+    reason         String
+    status         pg.enum(ConnectRequestStatus) @default("PENDING")
+    /// The install the Connect choice created or found; set when the user chose Connect.
+    installId      String?                       @map("install_id")
+    /// "Do not suggest this platform again": kept after the request closes and read by the candidate list.
+    neverSuggest   Boolean                       @default(false) @map("never_suggest")
+    createdAt      DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("created_at")
+    expiresAt      DateTime(storage: timestamp)  @map("expires_at")
+    decidedAt      DateTime(storage: timestamp)? @map("decided_at")
+    pendingKey     String?                       @map("pending_key")
+
+    @@index([pendingKey], map: "plugin_connect_requests_pending_key_key", unique: true)
+    @@index([userId, status, expiresAt], map: "plugin_connect_requests_user_id_status_expires_at_idx")
+    @@index([userId, slug, neverSuggest], map: "plugin_connect_requests_user_id_slug_never_suggest_idx")
+    @@index([conversationId], map: "plugin_connect_requests_conversation_id_idx")
+    @@index([expiresAt], map: "plugin_connect_requests_expires_at_idx")
+    @@map("plugin_connect_requests")
+  }
+
+  /// One in-chat question "may this tool run with these arguments?". Bound to the user, the call id and the
+  /// argument hash; decided once; consumed once by the resumed call. The preview is redacted and truncated.
+  model PluginConsentRequest {
+    id             String                        @id @onCreate(uuid())
+    userId         String                        @map("user_id")
+    installId      String?                       @map("install_id")
+    serverId       String?                       @map("server_id")
+    pluginSlug     String                        @map("plugin_slug")
+    pluginName     String                        @map("plugin_name")
+    toolName       String                        @map("tool_name")
+    toolTitle      String                        @map("tool_title")
+    riskLevel      pg.enum(RiskLevel)            @map("risk_level")
+    callId         String                        @map("call_id")
+    conversationId String?                       @map("conversation_id")
+    messageId      String?                       @map("message_id")
+    surface        String
+    argsHash       String                        @map("args_hash")
+    argsPreview    String                        @map("args_preview")
+    reason         String
+    status         pg.enum(ConsentRequestStatus) @default("PENDING")
+    choice         pg.enum(ConsentChoice)?
+    createdAt      DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("created_at")
+    expiresAt      DateTime(storage: timestamp)  @map("expires_at")
+    decidedAt      DateTime(storage: timestamp)? @map("decided_at")
+    consumedAt     DateTime(storage: timestamp)? @map("consumed_at")
+    /// Set only while PENDING: a hash of (user, tool, target, argument hash, conversation). Unique, so one
+    /// identical question is one open card however many call ids the model produced. Cleared on any answer.
+    pendingKey     String?                       @map("pending_key")
+
+    @@index([userId, callId], map: "plugin_consent_requests_user_id_call_id_key", unique: true)
+    @@index([pendingKey], map: "plugin_consent_requests_pending_key_key", unique: true)
+    @@index([userId, status, expiresAt], map: "plugin_consent_requests_user_id_status_expires_at_idx")
+    @@index([conversationId], map: "plugin_consent_requests_conversation_id_idx")
+    @@index([expiresAt], map: "plugin_consent_requests_expires_at_idx")
+    @@map("plugin_consent_requests")
+  }
+
+  model PluginVersion {
+    id           String                       @id @onCreate(uuid())
+    entryId      String                       @map("entry_id")
+    version      String
+    runtimeKind  pg.enum(RuntimeKind)         @map("runtime_kind")
+    manifest     Json(storage: jsonb)
+    manifestHash String                       @map("manifest_hash")
+    signature    String?
+    changelog    String?
+    createdAt    DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    installs     PluginInstall[]
+    tools        PluginTool[]
+    entry        PluginCatalogEntry           @relation(fields: [entryId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "plugin_versions_entry_id_version_key")
+
+    @@index([entryId, version], map: "plugin_versions_entry_id_version_key", unique: true)
+    @@map("plugin_versions")
+  }
+
+  /// One user's installation of one catalog plugin, pinned to a version. Owner-scoped by userId.
+  model PluginInstall {
+    id           String                       @id @onCreate(uuid())
+    userId       String                       @map("user_id")
+    pluginId     String                       @map("plugin_id")
+    versionId    String                       @map("version_id")
+    status       pg.enum(InstallStatus)       @default("ENABLED")
+    settings     Json(storage: jsonb)         @default(json`{}`)
+    installedAt  DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("installed_at")
+    updatedAt    DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    consents     PluginToolConsent[]
+    credential   PluginCredential?
+    installTools PluginInstallTool[]
+    permissions  PluginToolPermission[]
+    plugin       PluginCatalogEntry           @relation(fields: [pluginId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+    version      PluginVersion                @relation(fields: [versionId], references: [id], onDelete: Restrict, onUpdate: Cascade, index: false)
+
+    @@index([userId, pluginId], map: "plugin_installs_user_id_plugin_id_key", unique: true)
+    @@index([userId, status], map: "plugin_installs_user_id_status_idx")
+    @@index([pluginId], map: "plugin_installs_plugin_id_idx")
+    @@map("plugin_installs")
+  }
+
+  /// Write-only secret. ciphertext is base64(nonce, tag, sealed bytes); AAD is userId:installId.
+  /// Never returned by any endpoint and never logged.
+  model PluginCredential {
+    id                 String                        @id @onCreate(uuid())
+    userId             String                        @map("user_id")
+    installId          String                        @map("install_id")
+    kind               pg.enum(AuthKind)
+    headerName         String?                       @map("header_name")
+    ciphertext         String
+    keyVersion         Int                           @default(1) @map("key_version")
+    /// OAuth only: the sealed refresh token, when the access token expires, and who is refreshing it now.
+    refreshCiphertext  String?                       @map("refresh_ciphertext")
+    expiresAt          DateTime(storage: timestamp)? @map("expires_at")
+    refreshLockedUntil DateTime(storage: timestamp)? @map("refresh_locked_until")
+    createdAt          DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt          DateTime(storage: timestamp)  @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    install            PluginInstall                 @relation(fields: [installId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([installId], map: "plugin_credentials_install_id_key", unique: true)
+    @@index([userId], map: "plugin_credentials_user_id_idx")
+    @@map("plugin_credentials")
+  }
+
+  /// Admin allow/deny rule. HOST matches a host or its subdomains (user servers and curated URLs),
+  /// PUBLISHER and SLUG match curated entries. Any ALLOW rule of a match type turns that type into an allow-list.
+  model PluginHostRule {
+    id        String                       @id @onCreate(uuid())
+    kind      pg.enum(HostRuleKind)
+    match     pg.enum(HostRuleMatch)
+    pattern   String
+    note      String?
+    createdBy String                       @map("created_by")
+    createdAt DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+
+    @@index([kind, match, pattern], map: "plugin_host_rules_kind_match_pattern_key", unique: true)
+    @@map("plugin_host_rules")
+  }
+
+  /// What was imported or removed, by whom, from where. No file contents.
+  model PluginImportAudit {
+    id         String                       @id @onCreate(uuid())
+    userId     String                       @map("user_id")
+    action     String
+    pluginName String                       @map("plugin_name")
+    sourceKind String                       @map("source_kind")
+    sourceRef  String                       @map("source_ref")
+    commitSha  String?                      @map("commit_sha")
+    checksum   String
+    createdAt  DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+
+    @@index([userId, createdAt], map: "plugin_import_audit_user_id_created_at_idx")
+    @@map("plugin_import_audit")
+  }
+
+  /// A reviewed-but-not-installed import: the exact in-memory bundle the user is looking at, held for 30 minutes.
+  model PluginImportDraft {
+    id         String                       @id @onCreate(uuid())
+    userId     String                       @map("user_id")
+    sourceKind String                       @map("source_kind")
+    sourceRef  String                       @map("source_ref")
+    commitSha  String?                      @map("commit_sha")
+    checksum   String
+    preview    Json(storage: jsonb)
+    files      Json(storage: jsonb)
+    totalBytes Int                          @map("total_bytes")
+    expiresAt  DateTime(storage: timestamp) @map("expires_at")
+    createdAt  DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+
+    @@index([userId, expiresAt], map: "plugin_import_drafts_user_id_expires_at_idx")
+    @@map("plugin_import_drafts")
+  }
+
+  /// The tools one user's own connection listed, for an entry with toolsAfterSignIn. Owner-scoped; never read for
+  /// another user. Same vetting as McpServerTool (clean text, hash, WRITE by default).
+  model PluginInstallTool {
+    id          String                       @id @onCreate(uuid())
+    installId   String                       @map("install_id")
+    name        String
+    localName   String                       @map("local_name")
+    title       String
+    description String
+    inputSchema Json(storage: jsonb)         @map("input_schema")
+    schemaHash  String                       @map("schema_hash")
+    riskLevel   pg.enum(RiskLevel)           @default("WRITE") @map("risk_level")
+    readAt      DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("read_at")
+    install     PluginInstall                @relation(fields: [installId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "plugin_install_tools_install_id_name_key")
+
+    @@index([installId, name], map: "plugin_install_tools_install_id_name_key", unique: true)
+    @@index([installId, localName], map: "plugin_install_tools_install_id_local_name_key", unique: true)
+    @@map("plugin_install_tools")
+  }
+
+  /// Audit of tool calls. No secrets, no results. A call targets a catalog install or a user-registered
+  /// server, so both ids are optional and exactly one is set. (userId, callId) is the idempotency key of a call.
+  model PluginInvocation {
+    id              String                       @id @onCreate(uuid())
+    userId          String                       @map("user_id")
+    installId       String?                      @map("install_id")
+    pluginId        String?                      @map("plugin_id")
+    serverId        String?                      @map("server_id")
+    callId          String?                      @map("call_id")
+    toolName        String                       @map("tool_name")
+    conversationId  String?                      @map("conversation_id")
+    messageId       String?                      @map("message_id")
+    surface         String
+    status          pg.enum(InvocationStatus)
+    riskLevel       pg.enum(RiskLevel)           @map("risk_level")
+    consentDecision String?                      @map("consent_decision")
+    taintedTurn     Boolean                      @default(false) @map("tainted_turn")
+    argsHash        String                       @map("args_hash")
+    argsPreview     String?                      @map("args_preview")
+    resultBytes     Int?                         @map("result_bytes")
+    truncated       Boolean                      @default(false)
+    errorCode       String?                      @map("error_code")
+    durationMs      Int?                         @map("duration_ms")
+    createdAt       DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+
+    @@index([userId, callId], map: "plugin_invocations_user_id_call_id_key", unique: true)
+    @@index([userId, createdAt], map: "plugin_invocations_user_id_created_at_idx")
+    @@index([pluginId, createdAt], map: "plugin_invocations_plugin_id_created_at_idx")
+    @@index([installId], map: "plugin_invocations_install_id_idx")
+    @@index([serverId], map: "plugin_invocations_server_id_idx")
+    @@index([createdAt], map: "plugin_invocations_created_at_idx")
+    @@map("plugin_invocations")
+  }
+
+  /// An OAuth client app an admin registered with a provider: one per catalogue slug, or one shared by every slug
+  /// bound to it (one Google app serves Drive, Gmail, Docs, Sheets and Calendar). The secret is sealed with
+  /// PLUGIN_ENCRYPTION_KEY and never returned, logged, audited or put in a manifest.
+  model PluginOAuthApp {
+    id                   String                        @id @onCreate(uuid())
+    /// The admin's name for it: "google", "atlassian", or a slug. Audit rows carry this, never a secret.
+    name                 String
+    clientId             String                        @map("client_id")
+    secretCiphertext     String?                       @map("secret_ciphertext")
+    keyVersion           Int                           @default(1) @map("key_version")
+    tokenAuthMethod      pg.enum(OAuthTokenAuthMethod) @default("CLIENT_SECRET_POST") @map("token_auth_method")
+    scopeSeparator       String                        @default(" ") @map("scope_separator")
+    /// Extra authorize query parameters, such as access_type=offline and prompt=consent.
+    extraAuthorizeParams Json(storage: jsonb)          @default(json`{}`) @map("extra_authorize_params")
+    usePkce              Boolean                       @default(true) @map("use_pkce")
+    /// Optional overrides; absent means the curated entry's own addresses are used.
+    authorizeUrl         String?                       @map("authorize_url")
+    tokenUrl             String?                       @map("token_url")
+    revocationUrl        String?                       @map("revocation_url")
+    createdBy            String                        @map("created_by")
+    updatedBy            String                        @map("updated_by")
+    createdAt            DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt            DateTime(storage: timestamp)  @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    slugs                PluginOAuthAppSlug[]
+
+    @@index([name], map: "plugin_oauth_apps_name_key", unique: true)
+    @@map("plugin_oauth_apps")
+  }
+
+  /// A catalogue slug served by an app. The slug is the primary key, so a slug has at most one app.
+  model PluginOAuthAppSlug {
+    slug  String         @id
+    appId String         @map("app_id")
+    app   PluginOAuthApp @relation(fields: [appId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([appId], map: "plugin_oauth_app_slugs_app_id_idx")
+    @@map("plugin_oauth_app_slugs")
+  }
+
+  /// What discovery learned about one MCP server (metadata, registered client), sealed as one blob under
+  /// PLUGIN_ENCRYPTION_KEY. serverKey is the SHA-256 of the canonical server URL. Shared by every user of that URL.
+  model PluginOAuthDiscovery {
+    serverKey  String                       @id @map("server_key")
+    sealed     String
+    keyVersion Int                          @default(1) @map("key_version")
+    fetchedAt  DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("fetched_at")
+    expiresAt  DateTime(storage: timestamp) @map("expires_at")
+
+    @@index([expiresAt], map: "plugin_oauth_discoveries_expires_at_idx")
+    @@map("plugin_oauth_discoveries")
+  }
+
+  /// One OAuth sign-in in progress (10 minutes, single use). The state and the browser cookie are stored
+  /// as hashes, the PKCE verifier sealed. Exactly one of installId and serverId is set.
+  model PluginOAuthState {
+    stateHash          String                       @id @map("state_hash")
+    userId             String                       @map("user_id")
+    installId          String?                      @map("install_id")
+    serverId           String?                      @map("server_id")
+    verifierCiphertext String                       @map("verifier_ciphertext")
+    browserHash        String                       @map("browser_hash")
+    /// The connect request this sign-in finishes, when it was started from the in-chat Connect card.
+    connectRequestId   String?                      @map("connect_request_id")
+    /// The authorization server's issuer, when known: the callback's iss parameter must match it (RFC 9207).
+    issuer             String?
+    expiresAt          DateTime(storage: timestamp) @map("expires_at")
+    createdAt          DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+
+    @@index([userId], map: "plugin_oauth_states_user_id_idx")
+    @@index([expiresAt], map: "plugin_oauth_states_expires_at_idx")
+    @@map("plugin_oauth_states")
+  }
+
+  /// One non-READ tool call of one user request ("run"), claimed before it is sent so that a change happens once whatever
+  /// the number of Compare lanes, fallbacks, escalation tiers, lab steps or redelivered events that ask for it. Owner-scoped
+  /// by userId. `ownerKey` (sha256 of user, run, target, tool) is set only on the row that elected the owning loop and is
+  /// unique, so concurrent first claims end with one winner. The row holds no tool arguments and no secret; the result
+  /// excerpt is capped by a setting and absent for a zero-retention turn. Rows end at `expiresAt`.
+  model PluginRunClaim {
+    id        String                        @id @onCreate(uuid())
+    userId    String                        @map("user_id")
+    runId     String                        @map("run_id")
+    /// The install or server id the call went to.
+    targetKey String                        @map("target_key")
+    toolName  String                        @map("tool_name")
+    /// Counted within the owning loop (0, 1, ...): a second deliberate call of the same tool in one request.
+    ordinal   Int
+    /// The loop (lane, tier, candidate) that owns this claim; any other loop only ever replays it.
+    ownerId   String                        @map("owner_id")
+    callId    String                        @map("call_id")
+    state     pg.enum(RunClaimState)        @default("CLAIMED")
+    /// The InvokeOutcome of the first call; null while CLAIMED.
+    outcome   String?
+    errorCode String?                       @map("error_code")
+    /// True when the call was sent and its result is not known (a timeout, a crash): never repeated, said honestly.
+    unknown   Boolean                       @default(false)
+    content   String?
+    truncated Boolean                       @default(false)
+    createdAt DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("created_at")
+    settledAt DateTime(storage: timestamp)? @map("settled_at")
+    expiresAt DateTime(storage: timestamp)  @map("expires_at")
+    ownerKey  String?                       @map("owner_key")
+
+    @@index([userId, runId, targetKey, toolName, ordinal], map: "plugin_run_claims_user_id_run_id_target_key_tool_name_ordin_key", unique: true)
+    @@index([ownerKey], map: "plugin_run_claims_owner_key_key", unique: true)
+    @@index([userId, runId], map: "plugin_run_claims_user_id_run_id_idx")
+    @@index([expiresAt], map: "plugin_run_claims_expires_at_idx")
+    @@map("plugin_run_claims")
+  }
+
+  model PluginSetting {
+    key       String                       @id
+    value     Json(storage: jsonb)
+    updatedBy String?                      @map("updated_by")
+    updatedAt DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+    @@map("plugin_settings")
+  }
+
+  model PluginTool {
+    id              String             @id @onCreate(uuid())
+    versionId       String             @map("version_id")
+    name            String
+    riskLevel       pg.enum(RiskLevel) @map("risk_level")
+    scopes          String[] @default([])
+    disabledByAdmin Boolean            @default(false) @map("disabled_by_admin")
+    version         PluginVersion      @relation(fields: [versionId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "plugin_tools_version_id_name_key")
+
+    @@index([versionId, name], map: "plugin_tools_version_id_name_key", unique: true)
+    @@map("plugin_tools")
+  }
+
+  /// A stored grant for one tool. READ tools need none; DESTRUCTIVE is stored but the runtime asks every time.
+  model PluginToolConsent {
+    id                   String                       @id @onCreate(uuid())
+    installId            String                       @map("install_id")
+    toolName             String                       @map("tool_name")
+    level                pg.enum(RiskLevel)
+    grantedAt            DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("granted_at")
+    /// True only when the user passed the second confirmation for a DESTRUCTIVE tool (in-chat consent card).
+    confirmedDestructive Boolean                      @default(false) @map("confirmed_destructive")
+    install              PluginInstall                @relation(fields: [installId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "plugin_tool_consents_install_id_tool_name_key")
+
+    @@index([installId, toolName], map: "plugin_tool_consents_install_id_tool_name_key", unique: true)
+    @@map("plugin_tool_consents")
+  }
+
+  /// A stored per-tool or per-risk permission for one install: ASK (default, no row needed), ALWAYS or NEVER.
+  /// Exactly one of toolName and risk is set. ALWAYS on a tool is also written as the existing PluginToolConsent row,
+  /// so the old gate keeps working; NEVER is only here.
+  model PluginToolPermission {
+    id          String                       @id @onCreate(uuid())
+    userId      String                       @map("user_id")
+    installId   String                       @map("install_id")
+    toolName    String?                      @map("tool_name")
+    risk        pg.enum(RiskLevel)?
+    permission  pg.enum(ToolPermissionValue)
+    /// For a tool rule set to ALWAYS: the risk the tool had when the user allowed it. A tool re-curated to another risk is
+    /// asked about again. Null on a risk-class rule, on ASK and NEVER, and on rows written before this column existed.
+    grantedRisk pg.enum(RiskLevel)?          @map("granted_risk")
+    updatedAt   DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    install     PluginInstall                @relation(fields: [installId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "plugin_tool_permissions_install_id_tool_name_key")
+
+    @@index([installId, toolName], map: "plugin_tool_permissions_install_id_tool_name_key", unique: true)
+    @@index([installId, risk], map: "plugin_tool_permissions_install_id_risk_key", unique: true)
+    @@index([userId], map: "plugin_tool_permissions_user_id_idx")
+    @@map("plugin_tool_permissions")
+  }
+
+  native_enum CatalogSource {
+    FIRST_PARTY = "FIRST_PARTY"
+    CURATED_MCP = "CURATED_MCP"
+  }
+
+  native_enum CatalogStatus {
+    DRAFT = "DRAFT"
+    PUBLISHED = "PUBLISHED"
+    DEPRECATED = "DEPRECATED"
+    HIDDEN = "HIDDEN"
+  }
+
+  native_enum RuntimeKind {
+    BUILTIN = "BUILTIN"
+    MCP_REMOTE = "MCP_REMOTE"
+  }
+
+  native_enum AuthKind {
+    NONE = "NONE"
+    API_KEY = "API_KEY"
+    BEARER_TOKEN = "BEARER_TOKEN"
+    OAUTH2_PKCE = "OAUTH2_PKCE"
+  }
+
+  native_enum InstallStatus {
+    ENABLED = "ENABLED"
+    DISABLED = "DISABLED"
+  }
+
+  native_enum InvocationStatus {
+    OK = "OK"
+    ERROR = "ERROR"
+    TIMEOUT = "TIMEOUT"
+    DENIED = "DENIED"
+    CONSENT_DECLINED = "CONSENT_DECLINED"
+    CONSENT_TIMEOUT = "CONSENT_TIMEOUT"
+    RATE_LIMITED = "RATE_LIMITED"
+    QUOTA_EXCEEDED = "QUOTA_EXCEEDED"
+    BLOCKED = "BLOCKED"
+  }
+
+  native_enum RiskLevel {
+    READ = "READ"
+    WRITE = "WRITE"
+    DESTRUCTIVE = "DESTRUCTIVE"
+  }
+
+  native_enum ServerStatus {
+    PENDING_APPROVAL = "PENDING_APPROVAL"
+    APPROVED = "APPROVED"
+    REJECTED = "REJECTED"
+    DISABLED = "DISABLED"
+    NEEDS_REVIEW = "NEEDS_REVIEW"
+    UNREACHABLE = "UNREACHABLE"
+  }
+
+  native_enum ConsentRequestStatus {
+    PENDING = "PENDING"
+    APPROVED = "APPROVED"
+    DENIED = "DENIED"
+    EXPIRED = "EXPIRED"
+    CONSUMED = "CONSUMED"
+  }
+
+  native_enum ConsentChoice {
+    ALLOW_ONCE = "ALLOW_ONCE"
+    ALLOW_CHAT = "ALLOW_CHAT"
+    ALWAYS_ALLOW = "ALWAYS_ALLOW"
+    DENY = "DENY"
+  }
+
+  native_enum CatalogHealthStatus {
+    UNKNOWN = "UNKNOWN"
+    OK = "OK"
+    DOWN = "DOWN"
+  }
+
+  native_enum HostRuleKind {
+    ALLOW = "ALLOW"
+    DENY = "DENY"
+  }
+
+  native_enum HostRuleMatch {
+    HOST = "HOST"
+    PUBLISHER = "PUBLISHER"
+    SLUG = "SLUG"
+  }
+
+  native_enum OAuthTokenAuthMethod {
+    CLIENT_SECRET_POST = "CLIENT_SECRET_POST"
+    CLIENT_SECRET_BASIC = "CLIENT_SECRET_BASIC"
+    NONE = "NONE"
+  }
+
+  native_enum ToolPermissionValue {
+    ASK = "ASK"
+    ALWAYS = "ALWAYS"
+    NEVER = "NEVER"
+  }
+
+  native_enum ConnectRequestStatus {
+    PENDING = "PENDING"
+    CONNECTED = "CONNECTED"
+    DECLINED = "DECLINED"
+    EXPIRED = "EXPIRED"
+  }
+
+  native_enum RunClaimState {
+    CLAIMED = "CLAIMED"
+    SETTLED = "SETTLED"
+  }
+}

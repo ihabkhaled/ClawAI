@@ -1,4 +1,5 @@
-import { Prisma, type ResearchJobStatus } from '../../../generated/prisma';
+import type { ResearchJobStatus } from '../../../generated/prisma';
+import { type SqlFragment, sqlFragment } from './deep-sql.utility';
 
-export const jobStatusSql = (value: ResearchJobStatus): Prisma.Sql =>
-  Prisma.sql`${value}::"ResearchJobStatus"`;
+export const jobStatusSql = (value: ResearchJobStatus): SqlFragment =>
+  sqlFragment`${value}::"ResearchJobStatus"`;

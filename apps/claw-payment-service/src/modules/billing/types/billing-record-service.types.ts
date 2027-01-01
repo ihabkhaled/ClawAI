@@ -1,6 +1,6 @@
 import { type PaymentTransactionType } from '@claw/shared-types';
 
-import { type Prisma } from '../../../generated/prisma';
+import { type PaymentTransactionCreateInput } from '../../../generated/prisma';
 
 /** A captured charge plus everything the invoice documenting it needs. */
 export type RecordChargeInput = {
@@ -19,8 +19,8 @@ export type RecordChargeInput = {
   providerTransactionId: string | null;
   providerOrderId: string | null;
   idempotencyKey: string;
-  priceSnapshot: Prisma.InputJsonValue | null;
-  fxSnapshot: Prisma.InputJsonValue | null;
+  priceSnapshot: PaymentTransactionCreateInput['priceSnapshotJson'] | null;
+  fxSnapshot: PaymentTransactionCreateInput['fxSnapshotJson'] | null;
   periodStart: Date | null;
   periodEnd: Date | null;
   /** Human-readable invoice line, e.g. "Pro plan — monthly". */

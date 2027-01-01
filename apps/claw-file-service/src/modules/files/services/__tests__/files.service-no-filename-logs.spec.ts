@@ -9,6 +9,7 @@ import { wholeFileMemoryBudget } from '../../../../common/utilities/whole-file-m
 import { FileProcessingManager } from '../../managers/file-processing.manager';
 import { FilesRepository } from '../../repositories/files.repository';
 import { FilesService } from '../files.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const STORAGE = fs.mkdtempSync(join(tmpdir(), 'claw-log-spec-'));
 
@@ -46,7 +47,7 @@ describe('a file name is never written to the log (ADR-315)', () => {
           ...data,
         })),
       },
-      $executeRaw: vi.fn().mockResolvedValue(0),
+      $queryRaw: vi.fn().mockResolvedValue([]),
       deletedAccount: { count: vi.fn().mockResolvedValue(0) },
     };
     const prisma = {
@@ -64,7 +65,7 @@ describe('a file name is never written to the log (ADR-315)', () => {
     );
     let extraction: Promise<void> = Promise.resolve();
     const service = new FilesService(
-      new FilesRepository(prisma as never),
+      new FilesRepository(prismaDouble(prisma)),
       {} as never,
       { publish: vi.fn() } as never,
       {

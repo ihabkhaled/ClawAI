@@ -101,6 +101,8 @@ Second reference for a service whose only database and secret are not special: r
       workspace, or no image builds. That test also counts the production images: raise the number.
 - [ ] First migration is additive and idempotent, and a fresh database gets every table (no migration, no
       tables: rule 52).
+- [ ] No `deprecated-prisma7-migrations/` in the new service: it is reference only in the old ones, never copied, run or
+      named by a script ([rule 52](../rules/52-every-schema-ships-a-migration.md)).
 - [ ] Workspace `CLAUDE.md` (what it owns, constraints that bite) and, if the reference has one, `README.md`.
       `AGENTS.md` is generated.
 - [ ] Spec for every behaviour; one spec file per unit.

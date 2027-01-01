@@ -12,32 +12,40 @@ export class HostRulesRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async findAll(): Promise<HostRuleRecord[]> {
-    const rows = await this.prisma.pluginHostRule.findMany({
-      orderBy: [{ match: 'asc' }, { kind: 'asc' }, { pattern: 'asc' }],
-      take: HOST_RULES_MAX,
-    });
+    const rows = await this.prisma.orm.public.PluginHostRule.orderBy([
+      (rule) => rule.match.asc(),
+      (rule) => rule.kind.asc(),
+      (rule) => rule.pattern.asc(),
+    ])
+      .limit(HOST_RULES_MAX)
+      .all();
     return rows.map((row) => this.toRecord(row));
   }
 
   count(): Promise<number> {
-    return this.prisma.pluginHostRule.count();
+    return this.prisma.orm.public.PluginHostRule.aggregate((agg) => ({ total: agg.count() })).then(
+      ({ total }) => total,
+    );
   }
 
   /** Null when the same rule already exists. */
   async create(rule: NewHostRule): Promise<HostRuleRecord | null> {
-    const existing = await this.prisma.pluginHostRule.findUnique({
-      where: { kind_match_pattern: { kind: rule.kind, match: rule.match, pattern: rule.pattern } },
-      select: { id: true },
-    });
+    const existing = await this.prisma.orm.public.PluginHostRule.where({
+      kind: rule.kind,
+      match: rule.match,
+      pattern: rule.pattern,
+    })
+      .select('id')
+      .first();
     return existing !== null
       ? null
-      : this.toRecord(await this.prisma.pluginHostRule.create({ data: rule }));
+      : this.toRecord(await this.prisma.orm.public.PluginHostRule.create(rule));
   }
 
   async delete(id: string): Promise<HostRuleRecord | null> {
-    const row = await this.prisma.pluginHostRule.findUnique({ where: { id } });
+    const row = await this.prisma.orm.public.PluginHostRule.where({ id }).first();
     if (row === null) return null;
-    await this.prisma.pluginHostRule.deleteMany({ where: { id } });
+    await this.prisma.orm.public.PluginHostRule.where({ id }).deleteAndCount();
     return this.toRecord(row);
   }
 

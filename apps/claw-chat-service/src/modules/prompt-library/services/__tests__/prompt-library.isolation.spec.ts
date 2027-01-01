@@ -1,17 +1,17 @@
 import { BusinessException, EntityNotFoundException } from '../../../../common/errors';
-import type { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { PromptLibraryErrorCode } from '../../enums/prompt-library-error-code.enum';
 import { PromptLibraryRepository } from '../../repositories/prompt-library.repository';
 import { createDefaultSettingsReader } from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { PromptLibraryService } from '../prompt-library.service';
 import { createFakePromptTemplateDelegate } from './fake-prompt-template.delegate';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 // chat.maxPromptTemplatesPerUser defaults to the 200 the old MAX_TEMPLATES_PER_USER constant held.
 const MAX_TEMPLATES_PER_USER = 200;
 
 function build() {
   const fake = createFakePromptTemplateDelegate();
-  const repository = new PromptLibraryRepository(fake.prisma as unknown as PrismaService);
+  const repository = new PromptLibraryRepository(prismaDouble(fake.prisma));
   return { fake, service: new PromptLibraryService(repository, createDefaultSettingsReader()) };
 }
 

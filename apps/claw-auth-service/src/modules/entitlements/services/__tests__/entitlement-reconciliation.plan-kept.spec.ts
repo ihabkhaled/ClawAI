@@ -3,14 +3,17 @@ import { SubscriptionStatus } from '@claw/shared-types';
 import { httpRequest } from '@claw/shared-utilities';
 
 import { AppConfig } from '../../../../app/config/app.config';
-import { type PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { createLoadedSettingsReader } from '../../../tunable-settings/__tests__/support/settings-reader.helper';
 import { PaymentEntitlementClient } from '../../clients/payment-entitlement.client';
 import { type EntitlementInboxRepository } from '../../repositories/entitlement-inbox.repository';
 import { EntitlementApplierService } from '../entitlement-applier.service';
 import { EntitlementReconciliationService } from '../entitlement-reconciliation.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
-vi.mock('@claw/shared-utilities', () => ({ httpRequest: vi.fn() }));
+vi.mock('@claw/shared-utilities', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  httpRequest: vi.fn(),
+}));
 vi.mock('../../../../app/config/app.config');
 
 // Real client, reconciliation and applier: only payment-service's answer and the database rows are made up.
@@ -64,10 +67,10 @@ async function reconcile(current: unknown, response: unknown) {
     user: { update: vi.fn().mockResolvedValue({}) },
     $queryRaw: vi.fn().mockResolvedValue([]),
   };
-  const prisma = {
+  const prisma = prismaDouble({
     plan: { findUnique: vi.fn().mockResolvedValue({ id: 'free', trialDurationDays: 30 }) },
     $transaction: vi.fn(async (fn: (client: typeof tx) => Promise<unknown>) => fn(tx)),
-  } as unknown as PrismaService;
+  });
   const repository = {
     claim: vi.fn().mockResolvedValue(true),
     markProcessed: vi.fn(),

@@ -2,6 +2,7 @@
 // replace is one transaction, and a failed one keeps the old rows. Opt-in: PLAN_MODEL_ACCESS_PG=1 starts
 // two throwaway containers and removes them again (or uses the throwaway DEEP_RESEARCH_MATRIX_PG_URL and
 // _REDIS_URL).
+import { requireRow } from '@claw/shared-utilities';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
 import { PlanModelAccessMode } from '../../../../generated/prisma';
@@ -48,7 +49,10 @@ describe.skipIf(!ENABLED)('plan model access at its largest, on a real PostgreSQ
       {} as never,
       {} as never,
     );
-    planId = (await stack.prisma.plan.findFirstOrThrow({ where: { slug: 'pro' } })).id;
+    planId = requireRow(
+      await stack.prisma.orm.public.Plan.where({ slug: 'pro' }).first(),
+      'Plan',
+    ).id;
   }, 300_000);
 
   afterAll(async () => {
@@ -63,10 +67,12 @@ describe.skipIf(!ENABLED)('plan model access at its largest, on a real PostgreSQ
       allowedCostClasses: [],
     });
 
-  const stored = (vendor: string): Promise<number> =>
-    stack.prisma.planModelAccess.count({
-      where: { planId, model: { startsWith: `${vendor}/` } },
-    });
+  const stored = async (vendor: string): Promise<number> => {
+    const { total } = await stack.prisma.orm.public.PlanModelAccess.where({ planId })
+      .where((row) => row.model.like(`${vendor}/%`))
+      .aggregate((agg) => ({ total: agg.count() }));
+    return total;
+  };
 
   it('saves the longest list, then replaces it with another one', async () => {
     const first = await save(rows('first', PLAN_MODEL_ACCESS_MAX_ROWS));

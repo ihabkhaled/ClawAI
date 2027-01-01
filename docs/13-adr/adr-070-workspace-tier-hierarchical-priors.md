@@ -128,7 +128,7 @@ score_version, last_updated, created_at)`, unique on
   `(workspace_id, provider, model, task_family)`.
 
 Migration file:
-`apps/claw-routing-service/prisma/migrations/20260815193000_add_router_workspace_prior_v6/migration.sql`,
+`apps/claw-routing-service/deprecated-prisma7-migrations/20260815193000_add_router_workspace_prior_v6/migration.sql`,
 hand-written (no live database in this environment to run
 `prisma migrate dev` against, consistent with ADR-069's migration —
 applying it to a real database is a deliberate follow-up step, not done

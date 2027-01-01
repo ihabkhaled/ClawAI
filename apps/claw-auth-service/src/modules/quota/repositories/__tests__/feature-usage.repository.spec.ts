@@ -1,10 +1,6 @@
-import {
-  FeatureUsageState,
-  PlanFeatureKey,
-  PlanFeatureWindow,
-  type Prisma,
-} from '../../../../generated/prisma';
+import { FeatureUsageState, PlanFeatureKey, PlanFeatureWindow } from '../../../../generated/prisma';
 import { FeatureUsageRepository } from '../feature-usage.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 type Row = {
   id: string;
@@ -29,9 +25,7 @@ type CountWhere = {
   state: { in: string[] };
 };
 
-type UniqueWhere = {
-  userId_feature_requestId: { userId: string; feature: string; requestId: string };
-};
+type UniqueWhere = { userId: string; feature: string; requestId: string };
 
 // An in-memory stand-in for the three things reserveWithinLimit touches. Every
 // operation yields to the event loop, so concurrent reserves really interleave. When
@@ -47,8 +41,8 @@ const buildFake = (options: { enforceLock: boolean; seed?: Row[] }) => {
   const tick = () => new Promise<void>((resolve) => setImmediate(resolve));
 
   const makeTx = (onLock: (key: string) => Promise<void>) => ({
-    $executeRaw: async (sql: Prisma.Sql) => {
-      const values = sql.values.map(String);
+    $executeRaw: async (_strings: readonly string[], ...params: unknown[]) => {
+      const values = params.map(String);
       lockKeysTaken.push(values);
       await onLock(values.join(':'));
       return 1;
@@ -56,11 +50,12 @@ const buildFake = (options: { enforceLock: boolean; seed?: Row[] }) => {
     featureUsageRecord: {
       findUnique: async ({ where }: { where: UniqueWhere }) => {
         await tick();
-        const key = where.userId_feature_requestId;
         return (
           rows.find(
             (r) =>
-              r.userId === key.userId && r.feature === key.feature && r.requestId === key.requestId,
+              r.userId === where.userId &&
+              r.feature === where.feature &&
+              r.requestId === where.requestId,
           ) ?? null
         );
       },
@@ -133,7 +128,7 @@ const buildFake = (options: { enforceLock: boolean; seed?: Row[] }) => {
       }
     },
   };
-  return { repository: new FeatureUsageRepository(prisma as never), rows, lockKeysTaken };
+  return { repository: new FeatureUsageRepository(prismaDouble(prisma)), rows, lockKeysTaken };
 };
 
 const row = (overrides: Partial<Row>): Row => ({

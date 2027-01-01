@@ -23,6 +23,7 @@ export default defineConfig({
   test: {
     globals: true,
     environment: 'node',
+    globalSetup: ['../../tools/vitest/spec-database.setup.mjs'],
     // Jest ran with rootDir '.' and a bare testRegex, so it also picked up
     // specs OUTSIDE src/ — prisma/seeders/__tests__ being the case that caught
     // this. Narrowing to src/** silently dropped them, which is the worst way
@@ -32,7 +33,7 @@ export default defineConfig({
     // Nest reads decorator metadata through reflect-metadata's global shim.
     // Loading it here rather than relying on some import pulling it in first is
     // what the old Jest setupFiles entry was for.
-    setupFiles: ['reflect-metadata'],
+    setupFiles: ['reflect-metadata', '../../tools/vitest/spec-database.file.mjs'],
     // What AppConfig requires; nothing here is reached by a unit test.
     env: {
       FILE_GENERATION_DATABASE_URL: 'postgresql://unit.invalid/tests',

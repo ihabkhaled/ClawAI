@@ -49,7 +49,7 @@ bug of 2026-05-10), keep that original date.
   Add a `> Superseded YYYY-MM-DD by <link>` note at the top of the stale entry and
   write the replacement below it. History is evidence.
 - An entry older than ~12 months should be **re-validated** the next time you touch
-  its area: is it still true against the current toolchain (tsgo, Prisma 7, NestJS
+  its area: is it still true against the current toolchain (tsgo, Prisma 8, NestJS
   11, Next 16)? If yes, leave it. If no, supersede it.
 - If a memory entry contradicts a current rule, that is a bug in one of them — open
   an issue and reconcile; do not silently ignore either.

@@ -14,6 +14,7 @@ import {
   DeepResearchAdmissionReason as Reason,
   DeepResearchSettlement as Settle,
 } from '@claw/shared-types';
+import { requireRow } from '@claw/shared-utilities';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import { authSettingsRegistry } from '../../tunable-settings/settings/auth.settings';
@@ -87,7 +88,10 @@ describe.skipIf(!ENABLED)('Deep research money matrix on a real PostgreSQL and R
     urls = await startDatabases();
     stack = await openStack(urls);
     // A trial plan that lends nothing: a paid plan's numbers on a plan flagged as a trial.
-    const pro = await stack.prisma.plan.findUniqueOrThrow({ where: { slug: 'pro' } });
+    const pro = requireRow(
+      await stack.prisma.orm.public.Plan.where({ slug: 'pro' }).first(),
+      'Plan',
+    );
     const { id: _id, createdAt: _c, updatedAt: _u, ...copy } = pro;
     const data = {
       ...copy,
@@ -98,7 +102,11 @@ describe.skipIf(!ENABLED)('Deep research money matrix on a real PostgreSQL and R
       isPopular: false,
       popularKey: null,
     };
-    await stack.prisma.plan.upsert({ where: { slug: 'pro-trial' }, create: data, update: data });
+    await stack.prisma.orm.public.Plan.upsert({
+      create: data,
+      update: data,
+      conflictOn: ['slug'],
+    });
   }, 360_000);
 
   afterAll(async () => {
@@ -182,12 +190,10 @@ describe.skipIf(!ENABLED)('Deep research money matrix on a real PostgreSQL and R
 
   it('seeds the seven real plans with the ladder of PLAN.md 0.1 (the matrix rows rest on it)', async () => {
     for (const [slug, cap] of LADDER) {
-      const plan = await stack.prisma.plan.findUniqueOrThrow({ where: { slug } });
+      const plan = requireRow(await stack.prisma.orm.public.Plan.where({ slug }).first(), 'Plan');
       expect(plan.deepResearchJobsPerMonth, slug).toBe(cap);
     }
-    const sizes = await stack.prisma.plan.findMany({
-      select: { slug: true, deepResearchJobSize: true },
-    });
+    const sizes = await stack.prisma.orm.public.Plan.select('slug', 'deepResearchJobSize').all();
     const large = sizes
       .filter((p) => p.deepResearchJobSize === 'LARGE')
       .map((p) => p.slug)
@@ -201,7 +207,10 @@ describe.skipIf(!ENABLED)('Deep research money matrix on a real PostgreSQL and R
       Array.from({ length: 12 }, () => stack.wallets.ensure(userId)),
     );
     expect(new Set(wallets.map((w) => w.id)).size).toBe(1);
-    expect(await stack.prisma.userCreditWallet.count({ where: { userId } })).toBe(1);
+    const owned = await stack.prisma.orm.public.UserCreditWallet.where({ userId }).aggregate(
+      (agg) => ({ total: agg.count() }),
+    );
+    expect(owned.total).toBe(1);
   });
 
   cell('inside the cap', async (subject) => {
@@ -454,9 +463,10 @@ describe.skipIf(!ENABLED)('Deep research money matrix on a real PostgreSQL and R
       requestId: 'failed-paid',
       settlement: Settle.RELEASE,
     });
-    const refunds = await stack.prisma.creditLedgerEntry.count({
-      where: { userId: payer.userId, kind: 'PROVIDER_FAILURE_REFUND' },
-    });
+    const { total: refunds } = await stack.prisma.orm.public.CreditLedgerEntry.where({
+      userId: payer.userId,
+      kind: 'PROVIDER_FAILURE_REFUND',
+    }).aggregate((agg) => ({ total: agg.count() }));
     expect(refunds, 'one refund row however many releases').toBe(1);
     await balanced(payer.userId, 0n);
     return {
@@ -661,10 +671,12 @@ describe.skipIf(!ENABLED)('Deep research money matrix on a real PostgreSQL and R
       if (cap === null) return { na: 'no cap, so no price is ever shown' };
       const slug = subject.kind === 'trial' ? 'free' : (subject.slug as string);
       const own = 2_000_000n;
-      await stack.prisma.plan.update({
-        where: { slug },
-        data: { deepResearchOveragePriceMicroUsd: Number(own) },
-      });
+      requireRow(
+        await stack.prisma.orm.public.Plan.where({ slug }).updateFirst({
+          deepResearchOveragePriceMicroUsd: Number(own),
+        }),
+        'Plan',
+      );
       try {
         const p = await person(subject);
         await fill(p, cap);
@@ -691,10 +703,12 @@ describe.skipIf(!ENABLED)('Deep research money matrix on a real PostgreSQL and R
         const view = await p.svc.snapshot(p.userId);
         expect(view.priceMicroUsd).toBe(Number(own));
       } finally {
-        await stack.prisma.plan.update({
-          where: { slug },
-          data: { deepResearchOveragePriceMicroUsd: null },
-        });
+        requireRow(
+          await stack.prisma.orm.public.Plan.where({ slug }).updateFirst({
+            deepResearchOveragePriceMicroUsd: null,
+          }),
+          'Plan',
+        );
       }
       return {
         detail:

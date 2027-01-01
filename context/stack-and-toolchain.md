@@ -10,14 +10,15 @@
 | Layer    | Choice                                                                                                                                                                                          |
 | -------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Runtime  | Node: the exact version in `.nvmrc` (dev, CI, images; glibc, NOT Alpine; rules/80); `engines` is the floor                                                                                      |
-| Backend  | NestJS **12.1**, Prisma **7.10** (Postgres) / Mongoose (Mongo), Zod **4.6**                                                                                                                     |
+| Backend  | NestJS **12.1**, Prisma **8.0** (Postgres) / Mongoose (Mongo), Zod **4.6**                                                                                                                      |
 | Frontend | Next.js **16.4**, React and React DOM **19.3.1**, TanStack Query, Zustand, Tailwind, shadcn/ui                                                                                                  |
 | Language | TypeScript compiled by **TypeScript 7** (the Go-native compiler: the `typescript7` alias, run through `tools/typescript/run-ts7.mjs`) + **tsc-alias** for path rewriting — **NOT `nest build`** |
 | Lint     | **Oxlint** (+ oxlint-tsgolint), Prettier **3.8**                                                                                                                                                |
 | Tests    | **vitest** (every workspace, backend via `unplugin-swc`), **playwright** (E2E) — ADR-099                                                                                                        |
 | Packages | npm workspaces (`packages/*`, `apps/*`)                                                                                                                                                         |
 
-Root `overrides` pins audited transitive dependencies across the workspace.
+Root `overrides` pins audited transitive dependencies across the workspace. `@vercel/nft` (inside the `prisma`
+development package) gets `glob` 15.0.20 or later, because 9.2.0 to 15.0.13 has two open advisories.
 `@xmldom/xmldom` is on `^0.9` (2026-12-25). It reports problems through `onError` by level, and each reader
 says which level refuses the file; DOM types are imported from the package, never from the `dom` lib.
 
@@ -41,7 +42,7 @@ Every backend service and shared package compiles with **TypeScript 7**
 ```bash
 npm run typecheck   # node ../../tools/typescript/run-ts7.mjs --noEmit --incremental …
 npm run lint        # oxlint --type-aware src/   (lint:strict adds --max-warnings 0)
-npm run build       # run-ts7.mjs -p tsconfig.build.json [&& copy-generated-prisma.mjs] && tsc-alias -p tsconfig.build.json -f
+npm run build       # tools/typescript/build.mjs -p tsconfig.build.json (TypeScript 7 + import rewriting)
 npm test            # vitest run — an empty suite fails   (test:cov = vitest run --coverage)
 npm run dev         # nodemon + tools/dev/serve-dev.mjs: on every src/ change, build, then serve in one process
 npm start           # node dist/main.js
@@ -154,11 +155,14 @@ locally (CI pins 8.30.1); optional local tools: `osv-scanner` (`OSV_SCANNER_BIN`
 Run inside the service directory (e.g. `apps/claw-chat-service`):
 
 ```bash
-npm run prisma:generate      # prisma generate
-npm run migrate:dev          # prisma migrate dev   (creates a migration)
-npm run migrate              # prisma migrate deploy (applies in entrypoint)
-npm run db:reset             # prisma migrate reset --force
+npm run prisma:generate      # tools/prisma/emit-client.mjs (contract to src/generated/prisma)
+npm run migrate:dev -- --name <what_changed>   # plan a migration from prisma/contract.prisma
+npm run migrate              # apply (tools/prisma/migrate-service.mjs, also the entrypoint)
+npm run seed                 # where the service has a seeder
 ```
+
+`deprecated-prisma7-migrations/` is reference only: never run, edit, copy or name it
+([rule 52](../rules/52-every-schema-ships-a-migration.md)).
 
 Schema changes require a **container rebuild** (migration runs in the
 entrypoint). See [database-ownership-map.md](database-ownership-map.md).

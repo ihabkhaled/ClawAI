@@ -1,32 +1,33 @@
-export const SERVER_SELECT = {
-  id: true,
-  ownerUserId: true,
-  slug: true,
-  name: true,
-  url: true,
-  urlHost: true,
-  authKind: true,
-  status: true,
-  serverInfo: true,
-  toolsHash: true,
-  lastCheckedAt: true,
-  lastErrorCode: true,
-  failureCount: true,
-  breakerOpenedAt: true,
-  createdAt: true,
-  updatedAt: true,
-  credential: { select: { kind: true, updatedAt: true } },
-  tools: {
-    select: {
-      name: true,
-      localName: true,
-      description: true,
-      inputSchema: true,
-      schemaHash: true,
-      riskLevel: true,
-      enabled: true,
-      consentGranted: true,
-    },
-    orderBy: { localName: 'asc' },
-  },
-} as const;
+/** The server columns an owner read takes. */
+export const SERVER_COLUMNS = [
+  'id',
+  'ownerUserId',
+  'slug',
+  'name',
+  'url',
+  'urlHost',
+  'authKind',
+  'status',
+  'serverInfo',
+  'toolsHash',
+  'lastCheckedAt',
+  'lastErrorCode',
+  'failureCount',
+  'breakerOpenedAt',
+  'createdAt',
+  'updatedAt',
+] as const;
+
+/** The credential is read for its kind and age only, never its secret. */
+export const SERVER_CREDENTIAL_COLUMNS = ['kind', 'updatedAt'] as const;
+
+export const SERVER_TOOL_COLUMNS = [
+  'name',
+  'localName',
+  'description',
+  'inputSchema',
+  'schemaHash',
+  'riskLevel',
+  'enabled',
+  'consentGranted',
+] as const;

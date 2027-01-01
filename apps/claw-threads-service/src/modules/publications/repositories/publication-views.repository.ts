@@ -1,3 +1,4 @@
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 
 import {
@@ -24,58 +25,59 @@ export class PublicationViewsRepository {
     readerHash: string | null;
     windowStart: Date;
   }): Promise<PublicationViewCounts | null> {
-    return this.prisma.$transaction(async (transaction) => {
-      const publication = await transaction.threadPublication.findFirst({
-        where: {
-          slug: input.slug,
-          status: PublicationStatus.PUBLISHED,
-          revisions: {
-            some: {
-              reviewStatus: RevisionReviewStatus.OWNER_APPROVED,
-              safetyStatus: PublicationSafetyStatus.APPROVED,
-              indexEligible: true,
-            },
-          },
-        },
-        select: { id: true, viewCount: true, readerCount: true },
-      });
+    return this.prisma.transaction(async (transaction) => {
+      const publication = await transaction.orm.public.ThreadPublication.where({
+        slug: input.slug,
+        status: PublicationStatus.PUBLISHED,
+      })
+        .where((candidate) =>
+          candidate.revisions.some({
+            reviewStatus: RevisionReviewStatus.OWNER_APPROVED,
+            safetyStatus: PublicationSafetyStatus.APPROVED,
+            indexEligible: true,
+          }),
+        )
+        .select('id', 'viewCount', 'readerCount')
+        .first();
       if (!publication) return null;
 
-      const repeat = await transaction.threadPublicationView.findFirst({
-        where: {
-          publicationId: publication.id,
-          viewerHash: input.viewerHash,
-          createdAt: { gte: input.windowStart },
-        },
-        select: { id: true },
-      });
+      const repeat = await transaction.orm.public.ThreadPublicationView.where({
+        publicationId: publication.id,
+        viewerHash: input.viewerHash,
+      })
+        .where((view) => view.createdAt.gte(input.windowStart))
+        .select('id')
+        .first();
       let viewCount = publication.viewCount;
       if (!repeat) {
-        await transaction.threadPublicationView.create({
-          data: { publicationId: publication.id, viewerHash: input.viewerHash },
+        await transaction.orm.public.ThreadPublicationView.create({
+          publicationId: publication.id,
+          viewerHash: input.viewerHash,
         });
-        viewCount = (
-          await transaction.threadPublication.update({
-            where: { id: publication.id },
-            data: { viewCount: { increment: 1 } },
-            select: { viewCount: true },
-          })
+        viewCount = requireRow(
+          await transaction.orm.public.ThreadPublication.where({ id: publication.id })
+            .select('viewCount')
+            .updateFirst((counted, { fns }) => ({
+              viewCount: fns.add(counted.viewCount, 1),
+            })),
+          'ThreadPublication',
         ).viewCount;
       }
 
       let readerCount = publication.readerCount;
       if (input.readerHash !== null) {
-        const created = await transaction.threadPublicationReader.createMany({
-          data: [{ publicationId: publication.id, readerHash: input.readerHash }],
-          skipDuplicates: true,
-        });
-        if (created.count > 0) {
-          readerCount = (
-            await transaction.threadPublication.update({
-              where: { id: publication.id },
-              data: { readerCount: { increment: 1 } },
-              select: { readerCount: true },
-            })
+        const created = await transaction.orm.public.ThreadPublicationReader.createAndCount(
+          [{ publicationId: publication.id, readerHash: input.readerHash }],
+          { onConflict: 'skip' },
+        );
+        if (created > 0) {
+          readerCount = requireRow(
+            await transaction.orm.public.ThreadPublication.where({ id: publication.id })
+              .select('readerCount')
+              .updateFirst((counted, { fns }) => ({
+                readerCount: fns.add(counted.readerCount, 1),
+              })),
+            'ThreadPublication',
           ).readerCount;
         }
       }
@@ -85,28 +87,27 @@ export class PublicationViewsRepository {
 
   /** The counts of a public publication without counting anything (for crawlers). */
   async readCounts(slug: string): Promise<PublicationViewCounts | null> {
-    const publication = await this.prisma.threadPublication.findFirst({
-      where: {
-        slug,
-        status: PublicationStatus.PUBLISHED,
-        revisions: {
-          some: {
-            reviewStatus: RevisionReviewStatus.OWNER_APPROVED,
-            safetyStatus: PublicationSafetyStatus.APPROVED,
-            indexEligible: true,
-          },
-        },
-      },
-      select: { viewCount: true, readerCount: true },
-    });
+    const publication = await this.prisma.orm.public.ThreadPublication.where({
+      slug,
+      status: PublicationStatus.PUBLISHED,
+    })
+      .where((candidate) =>
+        candidate.revisions.some({
+          reviewStatus: RevisionReviewStatus.OWNER_APPROVED,
+          safetyStatus: PublicationSafetyStatus.APPROVED,
+          indexEligible: true,
+        }),
+      )
+      .select('viewCount', 'readerCount')
+      .first();
     return publication;
   }
 
   /** Drops raw view rows older than the cutoff. The counters on the publication stay. */
   async purgeViewsBefore(cutoff: Date): Promise<number> {
-    const result = await this.prisma.threadPublicationView.deleteMany({
-      where: { createdAt: { lt: cutoff } },
-    });
-    return result.count;
+    const result = await this.prisma.orm.public.ThreadPublicationView.where((view) =>
+      view.createdAt.lt(cutoff),
+    ).deleteAndCount();
+    return result;
   }
 }

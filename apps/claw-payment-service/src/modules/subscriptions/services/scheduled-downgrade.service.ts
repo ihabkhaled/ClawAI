@@ -1,3 +1,5 @@
+import { and } from '@prisma/orm-postgres/orm-client';
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import {
@@ -16,7 +18,8 @@ import {
 import { type PaidPeriodFields } from '../../billing/types/subscription-lifecycle.types';
 import { toPaidPeriodFields } from '../../billing/utilities/paid-period.utility';
 import { type ProrationQuoteView } from '../../billing/types/proration.types';
-import { type Prisma, type Subscription } from '../../../generated/prisma';
+import { type PrismaSession } from '../../../generated/prisma/client';
+import { type Subscription } from '../../../generated/prisma';
 import { ScheduledPlanChangeReason } from '../enums/scheduled-plan-change-reason.enum';
 
 /**
@@ -47,20 +50,22 @@ export class ScheduledDowngradeService {
     this.logger.debug(`schedule: subscription=${subscription.id} -> ${quote.targetPlanSlug}`);
     const effectiveAt = new Date(quote.scheduledEffectiveAtMs ?? subscription.currentPeriodEnd);
 
-    await this.prisma.$transaction(async (tx) => {
-      await tx.subscription.update({
-        where: { id: subscription.id },
-        data: {
-          scheduledPlanId: quote.targetPlanId,
-          scheduledPlanSlug: quote.targetPlanSlug,
-          scheduledPlanPriceVersionId: quote.targetPriceVersionId,
-          scheduledAmountMinor: quote.targetAmountMinor,
-          scheduledBillingInterval: quote.targetBillingInterval,
-          scheduledEffectiveAt: effectiveAt,
-          scheduledChangeReason: ScheduledPlanChangeReason.USER_REQUESTED_DOWNGRADE,
-          version: { increment: 1 },
-        },
-      });
+    await this.prisma.transaction(async (tx) => {
+      requireRow(
+        await tx.orm.public.Subscription.where({ id: subscription.id }).updateFirst(
+          (row, { fns }) => ({
+            scheduledPlanId: quote.targetPlanId,
+            scheduledPlanSlug: quote.targetPlanSlug,
+            scheduledPlanPriceVersionId: quote.targetPriceVersionId,
+            scheduledAmountMinor: quote.targetAmountMinor,
+            scheduledBillingInterval: quote.targetBillingInterval,
+            scheduledEffectiveAt: effectiveAt,
+            scheduledChangeReason: ScheduledPlanChangeReason.USER_REQUESTED_DOWNGRADE,
+            version: fns.add(row.version, 1),
+          }),
+        ),
+        'Subscription',
+      );
       await this.outbox.enqueue(tx, {
         pattern: EventPattern.BILLING_SUBSCRIPTION_DOWNGRADE_SCHEDULED,
         eventId: randomUUID(),
@@ -93,25 +98,27 @@ export class ScheduledDowngradeService {
   async applyImmediately(subscription: Subscription, quote: ProrationQuoteView): Promise<void> {
     this.logger.debug(`applyImmediately: subscription=${subscription.id}`);
 
-    await this.prisma.$transaction(async (tx) => {
-      const written = await tx.subscription.update({
-        where: { id: subscription.id },
-        data: {
-          planId: quote.targetPlanId,
-          planSlug: quote.targetPlanSlug,
-          planPriceVersionId: quote.targetPriceVersionId,
-          amountMinor: quote.targetAmountMinor,
-          billingInterval: quote.targetBillingInterval,
-          scheduledPlanId: null,
-          scheduledPlanSlug: null,
-          scheduledPlanPriceVersionId: null,
-          scheduledAmountMinor: null,
-          scheduledBillingInterval: null,
-          scheduledEffectiveAt: null,
-          scheduledChangeReason: null,
-          version: { increment: 1 },
-        },
-      });
+    await this.prisma.transaction(async (tx) => {
+      const written = requireRow(
+        await tx.orm.public.Subscription.where({ id: subscription.id }).updateFirst(
+          (row, { fns }) => ({
+            planId: quote.targetPlanId,
+            planSlug: quote.targetPlanSlug,
+            planPriceVersionId: quote.targetPriceVersionId,
+            amountMinor: quote.targetAmountMinor,
+            billingInterval: quote.targetBillingInterval,
+            scheduledPlanId: null,
+            scheduledPlanSlug: null,
+            scheduledPlanPriceVersionId: null,
+            scheduledAmountMinor: null,
+            scheduledBillingInterval: null,
+            scheduledEffectiveAt: null,
+            scheduledChangeReason: null,
+            version: fns.add(row.version, 1),
+          }),
+        ),
+        'Subscription',
+      );
       await this.outbox.enqueue(tx, {
         pattern: EventPattern.BILLING_SUBSCRIPTION_UPGRADED,
         eventId: randomUUID(),
@@ -150,16 +157,19 @@ export class ScheduledDowngradeService {
       return false;
     }
 
-    return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.subscription.updateMany({
-        where: {
-          id: subscription.id,
-          version: subscription.version,
-          // A row that no longer holds the plan has nothing to change.
-          uniqueActiveKey: { not: null },
-          scheduledEffectiveAt: { not: null, lte: now },
-        },
-        data: {
+    return this.prisma.transaction(async (tx) => {
+      const updated = await tx.orm.public.Subscription.where({
+        id: subscription.id,
+        version: subscription.version,
+      })
+        .where((current) =>
+          and(
+            current.uniqueActiveKey.isNotNull(),
+            current.scheduledEffectiveAt.isNotNull(),
+            current.scheduledEffectiveAt.lte(now),
+          ),
+        )
+        .updateAndCount((row, { fns }) => ({
           planId: subscription.scheduledPlanId ?? subscription.planId,
           planSlug: subscription.scheduledPlanSlug ?? subscription.planSlug,
           planPriceVersionId:
@@ -173,10 +183,9 @@ export class ScheduledDowngradeService {
           scheduledBillingInterval: null,
           scheduledEffectiveAt: null,
           scheduledChangeReason: null,
-          version: { increment: 1 },
-        },
-      });
-      if (updated.count === 0) {
+          version: fns.add(row.version, 1),
+        }));
+      if (updated === 0) {
         return false;
       }
       await this.enqueueAppliedChange(tx, subscription, now, correlationId);
@@ -185,7 +194,7 @@ export class ScheduledDowngradeService {
   }
 
   private async enqueueAppliedChange(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     subscription: Subscription,
     now: Date,
     correlationId: string,
@@ -198,7 +207,7 @@ export class ScheduledDowngradeService {
   }
 
   private async enqueueAppliedRetirement(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     subscription: Subscription,
     now: Date,
     correlationId: string,
@@ -220,7 +229,7 @@ export class ScheduledDowngradeService {
   }
 
   private async enqueueAppliedDowngrade(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     subscription: Subscription,
     now: Date,
     correlationId: string,

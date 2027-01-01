@@ -1,0 +1,40 @@
+{
+  "prisma7Migrations": [
+    "20260404145312_init",
+    "20260408230501_add_file_content_column",
+    "20260530230043_add_file_retention_and_archive",
+    "20260912120000_add_extracted_text_and_pending_default",
+    "20260923120000_add_file_archive_path",
+    "20260930120000_add_published_artifacts",
+    "20261201120000_add_transcription_platform_costs",
+    "20261201220000_flag_estimated_transcription_costs",
+    "20261203120000_add_deleted_accounts",
+    "20261211120000_add_file_purpose",
+    "20261212150000_tunable_settings",
+    "20261222120000_add_file_provenance",
+    "20261224200000_payg_pending_finalizes",
+    "20261224210000_stt_models_follow_current_defaults",
+    "20261231040000_add_web_picture_purpose",
+    "20261231040100_restore_web_picture_purpose"
+  ],
+  "prisma7Files": {
+    "20260404145312_init/migration.sql": "b1e34a09e0f5a20250e2e116392a8b9751504030b62ccee79e85b2db14326367",
+    "20260408230501_add_file_content_column/migration.sql": "f8988c003723934af536ec5dced5850f6aef1dfb09aae9e3b5107898c64275cb",
+    "20260530230043_add_file_retention_and_archive/migration.sql": "5a2e83c51dcc907a7bafa11bf1b8fc7d7a990998cd3cf72c7bf319fb9fb803e1",
+    "20260912120000_add_extracted_text_and_pending_default/migration.sql": "8739ba0f48112bd233ecf77fe2af45b40139641a890574b228417ab8467e6b4c",
+    "20260923120000_add_file_archive_path/migration.sql": "6cf4c5b3d2375833cdca74147adb62312a718aace131aa44d1a80b483aeded97",
+    "20260930120000_add_published_artifacts/migration.sql": "1e7889cd52f6dd20d010cdfca2a7fd151bc5fe60e03f14689212b44779581094",
+    "20261201120000_add_transcription_platform_costs/migration.sql": "6ccc7b4e21469f506cc5f3a2a620730d69170d2223bd36d3a50791e65f882f3f",
+    "20261201220000_flag_estimated_transcription_costs/migration.sql": "0c6a208bf7153d4b07731221718abae79960705e8d98aca91abe7bab027b357f",
+    "20261203120000_add_deleted_accounts/migration.sql": "7ca7d3407073dc507ac07c77392e7c9c05567b89370ad904591fcdbdf1e72049",
+    "20261211120000_add_file_purpose/migration.sql": "310101b15fa2bc342bbf8a326eeea0f7121fb11d640647f04fdde23176766581",
+    "20261212150000_tunable_settings/migration.sql": "cf85c79fdd32207b4b91a898bc5eba629562377f4ff7ddd7cd390be06a12db59",
+    "20261222120000_add_file_provenance/migration.sql": "c692fa93c42231ff479b12cbc0f00dbb2dba90b9ccf2ef916194d1b3ec0a3cdb",
+    "20261224200000_payg_pending_finalizes/migration.sql": "ef387e57cee0d875ea93d3c89dbc271cc23b53d3fcd73b2eb498d84da239bd7d",
+    "20261224210000_stt_models_follow_current_defaults/migration.sql": "534fa296195d87ba1b534fe527f8faf3299b8fa069de34f839f1fd905a178a6c",
+    "20261231040000_add_web_picture_purpose/migration.sql": "cd7db8a5bd33e225fec3954204f09c7db41333f8324d5a9547946fe3b7ebdfef",
+    "20261231040100_restore_web_picture_purpose/migration.sql": "e227e463fef4a54bd93d320f3ce48995ccbd6e0c1052d739c5f36a82ae05e269",
+    "migration_lock.toml": "99836963713b4f5b269ad49af0ed3d7b0b2e336115c2f92dc9ac683d139d0900",
+    "schema.prisma": "fe1e4ec19707c41442655a777d8723347d0550aef461909f7e84622dd8839171"
+  }
+}

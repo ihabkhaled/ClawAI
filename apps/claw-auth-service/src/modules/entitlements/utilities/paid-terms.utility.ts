@@ -1,10 +1,7 @@
 import { EventPattern } from '@claw/shared-types';
 
-import {
-  EntitlementGrantType,
-  type Prisma,
-  type UserPlanAssignment,
-} from '../../../generated/prisma';
+import { EntitlementGrantType, type UserPlanAssignment } from '../../../generated/prisma';
+import { type PrismaSession } from '../../../generated/prisma/client';
 import {
   ENTITLEMENT_REVOKING_PATTERNS,
   GIVEN_GRANT_TYPES,
@@ -35,15 +32,17 @@ export function toPaidPeriodMs(
  * months existed and stays on the calendar month.
  */
 export async function findPaidFields(
-  prisma: Prisma.TransactionClient,
+  prisma: PrismaSession,
   input: ApplyEntitlementInput,
   planPriceVersionId: string | null,
 ): Promise<PaidAssignmentFields> {
   const earlier = input.subscriptionId
-    ? await prisma.userPlanAssignment.findMany({
-        where: { userId: input.userId, sourceSubscriptionId: input.subscriptionId },
-        orderBy: { startsAt: 'desc' },
+    ? await prisma.orm.public.UserPlanAssignment.where({
+        userId: input.userId,
+        sourceSubscriptionId: input.subscriptionId,
       })
+        .orderBy((assignment) => assignment.startsAt.desc())
+        .all()
     : [];
   const months = await monthsPaid(prisma, input, planPriceVersionId);
   if (earlier.length > 0) {
@@ -77,13 +76,13 @@ function extendPaidFields(
 
 /** From the price version bought; without one, the whole months the entitlement lasts, at least one. */
 async function monthsPaid(
-  prisma: Prisma.TransactionClient,
+  prisma: PrismaSession,
   input: ApplyEntitlementInput,
   planPriceVersionId: string | null,
 ): Promise<number> {
   const version =
     planPriceVersionId !== null && planPriceVersionId === input.planPriceVersionId
-      ? await prisma.planPriceVersion.findUnique({ where: { id: planPriceVersionId } })
+      ? await prisma.orm.public.PlanPriceVersion.where({ id: planPriceVersionId }).first()
       : null;
   const whole = wholeMonthsBetween(
     new Date(input.effectiveAtMs),
@@ -164,7 +163,7 @@ export function isOutOfRevocationReach(
 
 /** Marks the returned subscription, so buying again in the same month cannot give its credit twice. */
 export async function markPaymentReturned(
-  prisma: Prisma.TransactionClient,
+  prisma: PrismaSession,
   input: ApplyEntitlementInput,
   current: UserPlanAssignment | null,
 ): Promise<void> {
@@ -172,15 +171,12 @@ export async function markPaymentReturned(
   if (subscriptionId === null) {
     return;
   }
-  await prisma.userPlanAssignment.updateMany({
-    where: {
-      userId: input.userId,
-      sourceSubscriptionId: subscriptionId,
-      grantType: EntitlementGrantType.PAID_SUBSCRIPTION,
-      paidRefundedAt: null,
-    },
-    data: { paidRefundedAt: new Date(input.effectiveAtMs) },
-  });
+  await prisma.orm.public.UserPlanAssignment.where({
+    userId: input.userId,
+    sourceSubscriptionId: subscriptionId,
+    grantType: EntitlementGrantType.PAID_SUBSCRIPTION,
+    paidRefundedAt: null,
+  }).updateAndCount({ paidRefundedAt: new Date(input.effectiveAtMs) });
 }
 
 /**
@@ -189,20 +185,20 @@ export async function markPaymentReturned(
  * refund or a plan change made before the move still applies. An old grant of the retired plan never does.
  */
 export async function isOlderThanApplied(
-  prisma: Prisma.TransactionClient,
+  prisma: PrismaSession,
   current: Pick<UserPlanAssignment, 'id' | 'startsAt'>,
   input: Pick<ApplyEntitlementInput, 'effectiveAtMs' | 'planId' | 'pattern'>,
 ): Promise<boolean> {
   let state = current;
   while (state.startsAt.getTime() > input.effectiveAtMs) {
-    const move = await prisma.planRetirementMigration.findUnique({
-      where: { replacementAssignmentId: state.id },
-    });
+    const move = await prisma.orm.public.PlanRetirementMigration.where({
+      replacementAssignmentId: state.id,
+    }).first();
     const restoresRetired =
       !ENTITLEMENT_REVOKING_PATTERNS.includes(input.pattern) && input.planId === move?.sourcePlanId;
     const carried =
       move && !restoresRetired
-        ? await prisma.userPlanAssignment.findUnique({ where: { id: move.sourceAssignmentId } })
+        ? await prisma.orm.public.UserPlanAssignment.where({ id: move.sourceAssignmentId }).first()
         : null;
     if (carried === null) {
       return true;

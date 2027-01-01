@@ -1,12 +1,13 @@
 import { vi } from 'vitest';
 
-import { Prisma } from '../../../../generated/prisma';
 import {
   UsageBillingKind,
   UsageLeaderboardDimension,
   UsageSortField,
 } from '../../enums/usage-cost-kind.enum';
 import { AdminUsageExplorerRepository } from '../admin-usage-explorer.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
+import { renderCall } from './support/render-sql.helper';
 
 const scope = {
   userId: 'u1',
@@ -23,19 +24,7 @@ function build() {
     $queryRaw: vi.fn().mockResolvedValue([]),
     user: { findUnique: vi.fn() },
   };
-  return { prisma, repo: new AdminUsageExplorerRepository(prisma as never) };
-}
-
-function firstQuery(prisma: { $queryRaw: ReturnType<typeof vi.fn> }): {
-  text: string;
-  values: unknown[];
-} {
-  const [strings, ...parts] = prisma.$queryRaw.mock.calls[0] as [
-    TemplateStringsArray,
-    ...unknown[],
-  ];
-  const flat = Prisma.sql(strings, ...parts);
-  return { text: flat.sql, values: flat.values };
+  return { prisma, repo: new AdminUsageExplorerRepository(prismaDouble(prisma)) };
 }
 
 describe('AdminUsageExplorerRepository', () => {
@@ -50,7 +39,7 @@ describe('AdminUsageExplorerRepository', () => {
       limit: 26,
       cursor: null,
     });
-    const { text, values } = firstQuery(prisma);
+    const { text, values } = renderCall(prisma.$queryRaw.mock.calls[0]);
     expect(text).toContain('RELEASED');
     expect(text).toContain('LIMIT');
     expect(text).not.toContain('u1');
@@ -68,7 +57,7 @@ describe('AdminUsageExplorerRepository', () => {
       limit: 11,
       cursor: { v: '5', id: 'user-9' },
     });
-    const { text, values } = firstQuery(prisma);
+    const { text, values } = renderCall(prisma.$queryRaw.mock.calls[0]);
     expect(values).toContain('%50\\%\\_off\\\\x%');
     expect(values).toEqual(expect.arrayContaining(['5', 'user-9']));
     expect(text).not.toContain('50%_off');

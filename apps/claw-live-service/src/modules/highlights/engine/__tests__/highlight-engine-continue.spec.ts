@@ -3,6 +3,7 @@ import { HighlightErrorCode, HighlightStage } from '@claw/shared-types';
 import { HighlightUnitOutcomeKind } from '../../contracts/enums/highlight-unit-outcome-kind.enum';
 import { HighlightJobContinueRepository } from '../../jobs/repositories/highlight-job-continue.repository';
 import {
+  closePrisma,
   createEngine,
   createPrisma,
   done,
@@ -37,16 +38,12 @@ afterEach(async () => {
   await engine.reconciler.onModuleDestroy();
 });
 afterAll(async () => {
-  await prisma.$disconnect?.();
+  await closePrisma(prisma);
 });
 
 /** What the API's continue route does to the rows, without its admission checks. */
 async function continueJob(jobId: string): Promise<boolean> {
-  return new HighlightJobContinueRepository(prisma as never, null as never).reopenRows(
-    prisma as never,
-    USER,
-    jobId,
-  );
+  return new HighlightJobContinueRepository(prisma, null as never).reopenRows(prisma, USER, jobId);
 }
 
 async function finishJob(jobId: string, maxPasses = 20) {
@@ -151,7 +148,9 @@ describe('a continued job', () => {
   it('does not change a job that is no longer failed', async () => {
     pipeline();
     const jobId = await failedJob();
-    await prisma.highlightJob.updateMany({ where: { id: jobId }, data: { status: 'CANCELLED' } });
+    await prisma.orm.public.HighlightJob.where({ id: jobId }).updateAndCount({
+      status: 'CANCELLED',
+    });
 
     expect(await continueJob(jobId)).toBe(false);
 
@@ -185,10 +184,10 @@ describe('a continued job whose files were removed by the retention sweep', () =
     state.broken = false;
     state.audioKept = false;
     // SCAN had been rebuilt once already: the mark stays on its run.
-    await prisma.highlightStageRun.updateMany({
-      where: { jobId, stage: HighlightStage.SCAN },
-      data: { errorCode: HighlightErrorCode.HIGHLIGHT_ASSET_MISSING },
-    });
+    await prisma.orm.public.HighlightStageRun.where({
+      jobId,
+      stage: HighlightStage.SCAN,
+    }).updateAndCount({ errorCode: HighlightErrorCode.HIGHLIGHT_ASSET_MISSING });
 
     expect(await continueJob(jobId)).toBe(true);
     expect(await readStage(prisma, jobId, HighlightStage.SCAN)).toMatchObject({ errorCode: null });
@@ -203,22 +202,24 @@ describe('a continued job whose files were removed by the retention sweep', () =
     const jobId = await failedJob();
     state.broken = false;
     state.audioKept = false;
-    await prisma.highlightStageRun.updateMany({
-      where: { jobId, stage: HighlightStage.SCAN },
-      data: { errorCode: HighlightErrorCode.HIGHLIGHT_ASSET_MISSING },
-    });
+    await prisma.orm.public.HighlightStageRun.where({
+      jobId,
+      stage: HighlightStage.SCAN,
+    }).updateAndCount({ errorCode: HighlightErrorCode.HIGHLIGHT_ASSET_MISSING });
     // Reopen the job the old way: the stage and units only, the mark left on SCAN.
-    await prisma.highlightJob.updateMany({
-      where: { id: jobId },
-      data: { status: 'QUEUED', failureCode: null, finishedAt: null, startedAt: null },
+    await prisma.orm.public.HighlightJob.where({ id: jobId }).updateAndCount({
+      status: 'QUEUED',
+      failureCode: null,
+      finishedAt: null,
+      startedAt: null,
     });
-    await prisma.highlightStageRun.updateMany({
-      where: { jobId, stage: HighlightStage.TRANSCRIBE },
-      data: { status: 'PENDING', errorCode: null },
-    });
-    await prisma.highlightWorkUnit.updateMany({
-      where: { jobId, status: 'FAILED' },
-      data: { status: 'PENDING', attempts: 0 },
+    await prisma.orm.public.HighlightStageRun.where({
+      jobId,
+      stage: HighlightStage.TRANSCRIBE,
+    }).updateAndCount({ status: 'PENDING', errorCode: null });
+    await prisma.orm.public.HighlightWorkUnit.where({ jobId, status: 'FAILED' }).updateAndCount({
+      status: 'PENDING',
+      attempts: 0,
     });
 
     const job = await finishJob(jobId);

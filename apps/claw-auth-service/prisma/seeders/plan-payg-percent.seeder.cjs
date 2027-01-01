@@ -43,17 +43,17 @@ const PERCENTS = [
 
 const SCHEMA_DEFAULT_BPS = 3000;
 
-async function run(prisma, percents) {
+async function run(db, percents) {
   const applied = [];
   for (const { slug, bps } of percents) {
     // Keyed on the schema default so a hand-tuned rate is never overwritten.
     // A plan already at the value we want reports 0 and that is correct, not a
     // failure — the seeder is idempotent by construction.
-    const result = await prisma.plan.updateMany({
-      where: { slug, paygCreditPercentBps: SCHEMA_DEFAULT_BPS },
-      data: { paygCreditPercentBps: bps },
-    });
-    if (result.count > 0) {
+    const count = await db.orm.public.Plan.where({
+      slug,
+      paygCreditPercentBps: SCHEMA_DEFAULT_BPS,
+    }).updateAndCount({ paygCreditPercentBps: bps });
+    if (count > 0) {
       applied.push(`${slug}=${String(bps)}bps`);
     }
   }

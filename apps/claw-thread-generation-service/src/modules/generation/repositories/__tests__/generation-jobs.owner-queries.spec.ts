@@ -1,6 +1,7 @@
 import { ThreadGenerationStatus } from '../../../../generated/prisma';
 import { GenerationJobsRepository } from '../generation-jobs.repository';
 import { repositoryDeps } from './support/repository-deps.helper';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 function build() {
   const job = {
@@ -15,7 +16,7 @@ function build() {
       operation({ threadGenerationJob: job }),
     ),
   };
-  const repository = new GenerationJobsRepository(prisma as never, ...repositoryDeps());
+  const repository = new GenerationJobsRepository(prismaDouble(prisma), ...repositoryDeps());
   return { repository, job };
 }
 
@@ -27,8 +28,8 @@ describe('GenerationJobsRepository owner queries', () => {
     await repository.findRetrySource('job-1', 'owner-1');
     await repository.findDeletable('job-1', 'owner-1');
 
-    expect(job.findFirst).toHaveBeenCalledTimes(3);
-    for (const call of job.findFirst.mock.calls) {
+    expect(job.findUnique).toHaveBeenCalledTimes(3);
+    for (const call of job.findUnique.mock.calls) {
       expect(call[0].where).toEqual({ id: 'job-1', ownerId: 'owner-1' });
     }
   });

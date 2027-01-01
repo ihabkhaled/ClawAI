@@ -5,7 +5,7 @@ import { EventPattern } from '@claw/shared-types';
 import { AppConfig } from '../../../app/config/app.config';
 import { AiActionQueueStatus } from '../../../common/enums/ai-action-queue-status.enum';
 import { AiActionRiskLabel } from '../../../common/enums/ai-action-risk-label.enum';
-import type { Prisma } from '../../../generated/prisma';
+import type { InputJsonValue } from '../../../common/types/database-json.types';
 import { AUTO_DENY_REASON } from '../constants/ai-action-policy.constants';
 import { AiActionApprovalQueueRepository } from '../repositories/ai-action-approval-queue.repository';
 import { AutomationPreferenceRepository } from '../repositories/automation-preference.repository';
@@ -59,14 +59,14 @@ export class AiActionApprovalManager {
       actionKind: input.actionKind,
       provider: input.provider,
       status,
-      draftPayload: input.draftPayload as Prisma.InputJsonValue,
+      draftPayload: input.draftPayload as InputJsonValue,
       riskLabel: risk.riskLabel,
       riskScore: risk.riskScore,
-      riskReasons: risk.reasons as Prisma.InputJsonValue,
+      riskReasons: risk.reasons as InputJsonValue,
       matchedPolicyId: policyMatch.matchedPolicy?.id ?? null,
       matchedPolicyName: policyMatch.matchedPolicy?.name ?? null,
       generatedBy:
-        input.generatedBy === undefined ? undefined : (input.generatedBy as Prisma.InputJsonValue),
+        input.generatedBy === undefined ? undefined : (input.generatedBy as InputJsonValue),
       sourceObjectId: input.sourceObjectId ?? null,
       expiresAt,
       rejectionReason: autoDenyReason,
@@ -182,14 +182,14 @@ export class AiActionApprovalManager {
       actionKind: input.actionKind,
       provider: input.provider,
       status: AiActionQueueStatus.DENIED,
-      draftPayload: input.draftPayload as Prisma.InputJsonValue,
+      draftPayload: input.draftPayload as InputJsonValue,
       riskLabel: AiActionRiskLabel.LOW,
       riskScore: 0,
-      riskReasons: [] as unknown as Prisma.InputJsonValue,
+      riskReasons: [] as unknown as InputJsonValue,
       matchedPolicyId: null,
       matchedPolicyName: null,
       generatedBy:
-        input.generatedBy === undefined ? undefined : (input.generatedBy as Prisma.InputJsonValue),
+        input.generatedBy === undefined ? undefined : (input.generatedBy as InputJsonValue),
       sourceObjectId: input.sourceObjectId ?? null,
       expiresAt: null,
       rejectionReason: AUTO_DENY_REASON.RATE_LIMITED_USER,

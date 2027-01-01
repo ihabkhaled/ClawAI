@@ -6,13 +6,13 @@ import { resolve } from 'node:path';
 import { vi } from 'vitest';
 import { Permission } from '@claw/shared-types';
 import { AppConfig } from '../../../../app/config/app.config';
-import { type PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { USER_DEFAULT_PERMISSIONS } from '../../../../common/constants/rbac.constants';
 import { buildRbacDb } from '../../../users/__tests__/support/rbac-harness';
 import { type FakeRbacDb } from '../../../users/__tests__/support/fake-rbac-db';
 import { PermissionsSeederService } from '../../services/permissions-seeder.service';
 import { type SystemRoleReconcileInput } from '../../types/permissions-seeder.types';
 import { planSystemRoleReconcile } from '../system-role-reconcile.utility';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const PRISMA_DIR = resolve(__dirname, '../../../../../prisma');
 const seeds = createRequire(__filename)(resolve(PRISMA_DIR, 'role-permission-reconcile.cjs')) as {
@@ -79,13 +79,13 @@ describe('system role reconcile', () => {
     [
       'boot reconciler',
       async (db: FakeRbacDb): Promise<void> => {
-        await new PermissionsSeederService(db as unknown as PrismaService).reconcile();
+        await new PermissionsSeederService(prismaDouble(db)).reconcile();
       },
     ],
     [
       'seed scripts',
       async (db: FakeRbacDb): Promise<void> => {
-        await seeds.reconcileRolePermissions(db, {
+        await seeds.reconcileRolePermissions(prismaDouble(db), {
           roleId: 'role-user',
           wanted: USER_DEFAULT_PERMISSIONS,
           hardReconcile: false,
@@ -125,9 +125,8 @@ describe('system role reconcile', () => {
       // eslint-disable-next-line security/detect-non-literal-fs-filename -- two fixed names above
       const source = readFileSync(resolve(PRISMA_DIR, file), 'utf8');
       expect(source).toContain("require('./role-permission-reconcile.cjs')");
-      expect(source).toContain('await reconcileRolePermissions(prisma, {');
-      expect(source).not.toContain('rolePermission.createMany');
-      expect(source).not.toContain('rolePermission.deleteMany');
+      expect(source).toContain('await reconcileRolePermissions(db, {');
+      expect(source).not.toContain('orm.public.RolePermission');
     },
   );
 });

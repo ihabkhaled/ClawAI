@@ -1,7 +1,6 @@
 import { vi } from 'vitest';
 import { ChatMessagesRepository } from '../chat-messages.repository';
-
-import type { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 // 2026-12-06: a reply finished, then prisma.chatMessage.create() failed with
 // "invalid input syntax for type json" because the metadata carried a lone
@@ -17,7 +16,7 @@ function build(): {
 } {
   const create = vi.fn().mockResolvedValue({ id: 'm1' });
   const update = vi.fn().mockResolvedValue({ id: 'm1' });
-  const prisma = { chatMessage: { create, update } } as unknown as PrismaService;
+  const prisma = prismaDouble({ chatMessage: { create, update } });
   return { repository: new ChatMessagesRepository(prisma), create, update };
 }
 

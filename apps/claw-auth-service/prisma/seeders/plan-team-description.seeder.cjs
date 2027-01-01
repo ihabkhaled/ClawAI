@@ -28,13 +28,13 @@ function currentTeamDescription() {
 
 const NEXT_DESCRIPTION = currentTeamDescription();
 
-async function run(prisma) {
-  const result = await prisma.plan.updateMany({
-    where: { slug: TEAM_SLUG, description: PREVIOUS_DESCRIPTION },
-    data: { description: NEXT_DESCRIPTION },
-  });
-  console.warn(`[seed] plan-team-description: updated=${result.count}`);
-  return { updated: result.count };
+async function run(db) {
+  const updated = await db.orm.public.Plan.where({
+    slug: TEAM_SLUG,
+    description: PREVIOUS_DESCRIPTION,
+  }).updateAndCount({ description: NEXT_DESCRIPTION });
+  console.warn(`[seed] plan-team-description: updated=${updated}`);
+  return { updated };
 }
 
 module.exports = {

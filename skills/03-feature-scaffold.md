@@ -11,24 +11,34 @@ Always follow this exact sequence — skipping steps causes import errors and te
 ### 1. Prisma Schema (if DB change)
 
 ```prisma
-// apps/claw-<service>/prisma/schema.prisma
+// apps/claw-<service>/prisma/contract.prisma, inside `namespace public`
 model NewEntity {
-  id        String   @id @default(cuid())
+  id        String                       @id @onCreate(cuid(2))
   userId    String
   name      String
-  status    NewStatus
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
+  status    pg.enum(NewStatus)
+  createdAt DateTime(storage: timestamp) @default(now()) @onCreate(now())
+  updatedAt DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now())
 
+  @@index([userId])
   @@map("new_entities")
+}
+
+native_enum NewStatus {
+  PENDING = "PENDING"
+  ACTIVE = "ACTIVE"
+  INACTIVE = "INACTIVE"
 }
 ```
 
 Then migrate:
 
 ```bash
-cd apps/claw-<service> && npx prisma migrate dev --name add_new_entity
+cd apps/claw-<service> && npm run migrate:dev -- --name add_new_entity
 ```
+
+The migration lands in `prisma/migrations/app`. `deprecated-prisma7-migrations/` is reference only
+([rule 52](../rules/52-every-schema-ships-a-migration.md)).
 
 ### 2. Enums
 
@@ -90,7 +100,7 @@ export type CreateNewEntityDto = z.infer<typeof CreateNewEntitySchema>;
 // apps/claw-<service>/src/modules/<domain>/repositories/<domain>.repository.ts
 import { Injectable } from '@nestjs/common';
 import type { NewEntity } from '../../../generated/prisma';
-import { PrismaService } from '../../../common/utilities/prisma.utility';
+import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import type { CreateNewEntityDto } from '../dto/create-new-entity.dto';
 
 @Injectable()
@@ -98,17 +108,15 @@ export class NewEntityRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(userId: string, dto: CreateNewEntityDto): Promise<NewEntity> {
-    return this.prisma.newEntity.create({
-      data: { userId, ...dto },
-    });
+    return this.prisma.orm.public.NewEntity.create({ userId, ...dto });
   }
 
   async findById(id: string, userId: string): Promise<NewEntity | null> {
-    return this.prisma.newEntity.findFirst({ where: { id, userId } });
+    return this.prisma.orm.public.NewEntity.where({ id, userId }).first();
   }
 
   async findAllByUserId(userId: string): Promise<NewEntity[]> {
-    return this.prisma.newEntity.findMany({ where: { userId } });
+    return this.prisma.orm.public.NewEntity.where({ userId }).all();
   }
 }
 ```

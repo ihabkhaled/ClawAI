@@ -3,14 +3,14 @@
 // DEEP_RESEARCH_PG_URL names a THROWAWAY database whose auth migrations are applied (never prod or dev
 // data); everything else in this module is tested in memory.
 import { randomUUID } from 'node:crypto';
-import { PrismaPg } from '@prisma/adapter-pg';
 import {
   DeepResearchAdmissionOutcome as Outcome,
   DeepResearchSettlement as Settle,
 } from '@claw/shared-types';
+import { requireRow } from '@claw/shared-utilities';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vitest';
 
-import { PrismaClient } from '../../../generated/prisma';
+import { createPrismaDatabase, type PrismaDatabase } from '../../../generated/prisma/client';
 import { AuthRepository } from '../../auth/repositories/auth.repository';
 import { FeatureUsageRepository } from '../../quota/repositories/feature-usage.repository';
 import { DeepResearchAdmissionRepository } from '../repositories/deep-research-admission.repository';
@@ -21,11 +21,11 @@ import { DeepResearchWalletService } from '../services/deep-research-wallet.serv
 import { SystemSettingRepository } from '../../system-settings/repositories/system-setting.repository';
 import { SystemSettingService } from '../../system-settings/services/system-setting.service';
 
-const URL = process.env['DEEP_RESEARCH_PG_URL'];
+const URL = process.env['DEEP_RESEARCH_PG_URL'] ?? process.env['CLAW_SPEC_DATABASE_URL'];
 const NOW = new Date('2026-12-20T12:00:00.000Z');
 
 describe.skipIf(URL === undefined)('Deep research allowance on a real PostgreSQL', () => {
-  let prisma: PrismaClient;
+  let prisma: PrismaDatabase;
   let wallet: bigint;
   let charged: Set<string>;
   let refunded: Set<string>;
@@ -91,16 +91,35 @@ describe.skipIf(URL === undefined)('Deep research allowance on a real PostgreSQL
 
   const newUser = async (): Promise<string> => {
     const id = `pg-${randomUUID()}`;
-    await prisma.$executeRaw`INSERT INTO users (id, email, username, password_hash, updated_at)
-      VALUES (${id}, ${`${id}@example.test`}, ${id}, 'x', now())`;
+    await prisma.execute(
+      prisma.raw.sql`INSERT INTO users (id, email, username, password_hash, updated_at)
+      VALUES (${id}, ${`${id}@example.test`}, ${id}, 'x', now())`
+        .affectedCount()
+        .build(),
+    );
     return id;
   };
 
+  const featureRecords = async (userId: string, state?: 'RESERVED'): Promise<number> => {
+    const records = prisma.orm.public.FeatureUsageRecord.where({
+      userId,
+      feature: 'DEEP_RESEARCH' as never,
+      ...(state === undefined ? {} : { state }),
+    });
+    return (await records.aggregate((agg) => ({ total: agg.count() }))).total;
+  };
+
+  const admissionOf = async (userId: string, requestId: string) =>
+    requireRow(
+      await prisma.orm.public.DeepResearchAdmission.where({ userId, requestId }).first(),
+      'DeepResearchAdmission',
+    );
+
   beforeAll(() => {
-    prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: URL as string }) });
+    prisma = createPrismaDatabase(URL as string);
   });
   afterAll(async () => {
-    await prisma.$disconnect();
+    await prisma.close();
   });
   beforeEach(() => {
     wallet = 5_000_000n;
@@ -127,9 +146,7 @@ describe.skipIf(URL === undefined)('Deep research allowance on a real PostgreSQL
 
     expect(same.every((r) => r.outcome === Outcome.INCLUDED)).toBe(true);
     expect(racing.every((r) => r.outcome === Outcome.NEEDS_CONSENT)).toBe(true);
-    const held = await prisma.featureUsageRecord.count({
-      where: { userId, feature: 'DEEP_RESEARCH' as never },
-    });
+    const held = await featureRecords(userId);
     expect(held).toBe(1);
   });
 
@@ -155,9 +172,7 @@ describe.skipIf(URL === undefined)('Deep research allowance on a real PostgreSQL
     const winner = released.find((r) => r.applied);
     expect(wallet).toBe(winner?.state === 'RELEASED' ? 5_000_000n : 4_000_000n);
     expect(released.filter((r) => r.applied)).toHaveLength(1);
-    const row = await prisma.deepResearchAdmission.findUniqueOrThrow({
-      where: { userId_requestId: { userId, requestId: 'pay' } },
-    });
+    const row = await admissionOf(userId, 'pay');
     expect(row.state).toBe(released.find((r) => r.applied)?.state);
   });
 
@@ -172,14 +187,14 @@ describe.skipIf(URL === undefined)('Deep research allowance on a real PostgreSQL
 
     expect(again.outcome).toBe(Outcome.INCLUDED);
     expect(other.outcome).toBe(Outcome.NEEDS_CONSENT);
-    const states = await prisma.featureUsageRecord.findMany({
-      where: { userId, feature: 'DEEP_RESEARCH' as never },
-      select: { state: true },
-    });
+    const states = await prisma.orm.public.FeatureUsageRecord.where({
+      userId,
+      feature: 'DEEP_RESEARCH' as never,
+    })
+      .select('state')
+      .all();
     expect(states.map((r) => r.state).sort()).toEqual(['RELEASED', 'RESERVED']);
-    const row = await prisma.deepResearchAdmission.findUniqueOrThrow({
-      where: { userId_requestId: { userId, requestId: 'job' } },
-    });
+    const row = await admissionOf(userId, 'job');
     expect(row).toMatchObject({ attempt: 1, state: 'ACTIVE' });
   });
 
@@ -289,9 +304,7 @@ describe.skipIf(URL === undefined)('Deep research allowance on a real PostgreSQL
     release$();
     expect(((await newOwner) as { outcome: Outcome }).outcome).toBe(Outcome.PAID);
 
-    const row = await prisma.deepResearchAdmission.findUniqueOrThrow({
-      where: { userId_requestId: { userId, requestId: 'slow' } },
-    });
+    const row = await admissionOf(userId, 'slow');
     expect(row).toMatchObject({ attempt: 1, state: 'ACTIVE', billing: 'PAID' });
     expect(charged.size).toBe(2);
     expect(refunded.size).toBe(1);
@@ -311,18 +324,12 @@ describe.skipIf(URL === undefined)('Deep research allowance on a real PostgreSQL
     ).rejects.toMatchObject({ status: 404, code: 'DEEP_RESEARCH_REQUEST_UNKNOWN' });
 
     expect(early).toMatchObject({ applied: false, state: null });
-    expect(
-      await prisma.featureUsageRecord.count({
-        where: { userId, feature: 'DEEP_RESEARCH' as never },
-      }),
-    ).toBe(0);
+    expect(await featureRecords(userId)).toBe(0);
     expect(wallet).toBe(5_000_000n);
     // The other order: a real admit, then its RELEASE, is a normal release and no tombstone.
     await service.admit({ userId, requestId: 'real', confirmedPaid: false }, NOW);
     expect(await service.settle(release(userId, 'real'), NOW)).toMatchObject({ applied: true });
-    const row = await prisma.deepResearchAdmission.findUniqueOrThrow({
-      where: { userId_requestId: { userId, requestId: 'real' } },
-    });
+    const row = await admissionOf(userId, 'real');
     expect(row.tombstone).toBe(false);
   });
 
@@ -342,10 +349,6 @@ describe.skipIf(URL === undefined)('Deep research allowance on a real PostgreSQL
       await service.settle(release(userId, `r${String(i)}`), LATER).catch(() => null);
     }
 
-    expect(
-      await prisma.featureUsageRecord.count({
-        where: { userId, feature: 'DEEP_RESEARCH' as never, state: 'RESERVED' },
-      }),
-    ).toBe(0);
+    expect(await featureRecords(userId, 'RESERVED')).toBe(0);
   });
 });

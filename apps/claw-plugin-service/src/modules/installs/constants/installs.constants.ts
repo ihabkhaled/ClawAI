@@ -20,5 +20,3 @@ export const SETTINGS_LIMITS: ValidationLimits = {
 export const INSTALLS_LIST_MAX = 500;
 
 export const INSTALLS_CACHE_CONTROL = 'private, no-store';
-
-export const PRISMA_FOREIGN_KEY_VIOLATION = 'P2003';

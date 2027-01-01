@@ -1,13 +1,13 @@
-import { PrismaPg } from '@prisma/adapter-pg';
+import { requireRow } from '@claw/shared-utilities';
+import { all } from '@prisma/orm-postgres/orm-client';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
 import {
-  PrismaClient,
   ResearchJobBilling,
   ResearchJobStatus,
   ResearchReadRoute,
 } from '../../../generated/prisma';
-import type { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
+import { createPrismaDatabase, type PrismaDatabase } from '../../../generated/prisma/client';
 import { deepAdminJobsQuerySchema } from '../dto/deep-dashboard.dto';
 import { DeepResearchSettlement } from '@claw/shared-types';
 
@@ -17,6 +17,7 @@ import { DeepVendorLedgerSpendService } from '../services/deep-vendor-ledger-spe
 import { toAdminJobRow } from '../utilities/deep-dashboard.utility';
 import { ResearchJobGaugesRepository } from '../repositories/research-job-gauges.repository';
 import { ResearchJobDashboardRepository } from '../repositories/research-job-dashboard.repository';
+import type { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 
 /**
  * The dashboard reads against a REAL PostgreSQL that has the research migrations applied. Skipped unless
@@ -30,7 +31,7 @@ const NOW = new Date();
 const hoursAgo = (hours: number): Date => new Date(NOW.getTime() - hours * 3_600_000);
 
 describe.skipIf(URL === undefined)('ResearchJobDashboardRepository against PostgreSQL', () => {
-  let prisma: PrismaClient;
+  let prisma: PrismaDatabase;
   let repo: ResearchJobDashboardRepository;
 
   const base = {
@@ -46,9 +47,9 @@ describe.skipIf(URL === undefined)('ResearchJobDashboardRepository against Postg
     if (!(URL ?? '').includes('throwaway')) {
       throw new Error('DEEP_DASHBOARD_TEST_DATABASE_URL must be a throwaway database');
     }
-    prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: URL ?? '' }) });
+    prisma = createPrismaDatabase(URL ?? '');
     repo = new ResearchJobDashboardRepository(prisma as unknown as PrismaService);
-    await prisma.researchJob.deleteMany({});
+    await prisma.orm.public.ResearchJob.where(all()).deleteAndCount();
     const rows = [
       {
         n: 1,
@@ -131,8 +132,8 @@ describe.skipIf(URL === undefined)('ResearchJobDashboardRepository against Postg
         key: 'k8',
       },
     ];
-    await prisma.researchJob.createMany({
-      data: rows.map((row) => ({
+    await prisma.orm.public.ResearchJob.createAndCount(
+      rows.map((row) => ({
         ...base,
         id: `${PREFIX}${String(row.n)}`,
         runId: `${PREFIX}run-${String(row.n)}`,
@@ -154,84 +155,82 @@ describe.skipIf(URL === undefined)('ResearchJobDashboardRepository against Postg
         costMicroUsd: 250n,
         createdAt: hoursAgo(row.n),
       })),
+    );
+    await prisma.orm.public.ResearchJob.create({
+      ...base,
+      id: `${PREFIX}old`,
+      runId: `${PREFIX}run-old`,
+      userId: 'dd-user-a',
+      topic: 'old',
+      createdAt: hoursAgo(24 * 200),
+      requestKey: 'kold',
+      status: ResearchJobStatus.COMPLETED,
     });
-    await prisma.researchJob.create({
-      data: {
-        ...base,
-        id: `${PREFIX}old`,
-        runId: `${PREFIX}run-old`,
-        userId: 'dd-user-a',
-        topic: 'old',
-        createdAt: hoursAgo(24 * 200),
-        requestKey: 'kold',
-        status: ResearchJobStatus.COMPLETED,
+    for (const data of [
+      {
+        jobId: `${PREFIX}1`,
+        url: 'https://a.example/1',
+        canonicalKey: 'a1',
+        host: 'a.example',
+        snippet: 's',
+        query: 'q',
+        fetched: true,
+        readRoute: ResearchReadRoute.LIVE,
       },
-    });
-    await prisma.researchJobSource.createMany({
-      data: [
-        {
-          jobId: `${PREFIX}1`,
-          url: 'https://a.example/1',
-          canonicalKey: 'a1',
-          host: 'a.example',
-          snippet: 's',
-          query: 'q',
-          fetched: true,
-          readRoute: ResearchReadRoute.LIVE,
-        },
-        {
-          jobId: `${PREFIX}1`,
-          url: 'https://a.example/2',
-          canonicalKey: 'a2',
-          host: 'a.example',
-          snippet: 's',
-          query: 'q',
-          fetched: true,
-          readRoute: ResearchReadRoute.FEED,
-        },
-        {
-          jobId: `${PREFIX}1`,
-          url: 'https://a.example/3',
-          canonicalKey: 'a3',
-          host: 'a.example',
-          snippet: 's',
-          query: 'q',
-          failureCode: 'TIMEOUT',
-        },
-        {
-          jobId: `${PREFIX}2`,
-          url: 'https://b.example/1',
-          canonicalKey: 'b1',
-          host: 'b.example',
-          snippet: 's',
-          query: 'q',
-          failureCode: 'TIMEOUT',
-        },
-        {
-          jobId: `${PREFIX}2`,
-          url: 'https://b.example/2',
-          canonicalKey: 'b2',
-          host: 'b.example',
-          snippet: 's',
-          query: 'q',
-          failureCode: 'ROBOTS',
-        },
-        {
-          jobId: `${PREFIX}old`,
-          url: 'https://o.example/1',
-          canonicalKey: 'o1',
-          host: 'o.example',
-          snippet: 's',
-          query: 'q',
-          failureCode: 'OTHER',
-        },
-      ],
-    });
+      {
+        jobId: `${PREFIX}1`,
+        url: 'https://a.example/2',
+        canonicalKey: 'a2',
+        host: 'a.example',
+        snippet: 's',
+        query: 'q',
+        fetched: true,
+        readRoute: ResearchReadRoute.FEED,
+      },
+      {
+        jobId: `${PREFIX}1`,
+        url: 'https://a.example/3',
+        canonicalKey: 'a3',
+        host: 'a.example',
+        snippet: 's',
+        query: 'q',
+        failureCode: 'TIMEOUT',
+      },
+      {
+        jobId: `${PREFIX}2`,
+        url: 'https://b.example/1',
+        canonicalKey: 'b1',
+        host: 'b.example',
+        snippet: 's',
+        query: 'q',
+        failureCode: 'TIMEOUT',
+      },
+      {
+        jobId: `${PREFIX}2`,
+        url: 'https://b.example/2',
+        canonicalKey: 'b2',
+        host: 'b.example',
+        snippet: 's',
+        query: 'q',
+        failureCode: 'ROBOTS',
+      },
+      {
+        jobId: `${PREFIX}old`,
+        url: 'https://o.example/1',
+        canonicalKey: 'o1',
+        host: 'o.example',
+        snippet: 's',
+        query: 'q',
+        failureCode: 'OTHER',
+      },
+    ]) {
+      await prisma.orm.public.ResearchJobSource.create(data);
+    }
   });
 
   afterAll(async () => {
-    await prisma.researchJob.deleteMany({ where: { id: { startsWith: PREFIX } } });
-    await prisma.$disconnect();
+    await prisma.orm.public.ResearchJob.where((job) => job.id.like(`${PREFIX}%`)).deleteAndCount();
+    await prisma.close();
   });
 
   const day = hoursAgo(24 * 7);
@@ -314,17 +313,17 @@ describe.skipIf(URL === undefined)('ResearchJobDashboardRepository against Postg
 
   it('reads the gauge facts: stalled job, unsettled job, vendor out of credit and the database size', async () => {
     const gauges = new ResearchJobGaugesRepository(prisma as unknown as PrismaService);
-    await prisma.researchJob.update({
-      where: { id: `${PREFIX}8` },
-      data: { leaseToken: 'old', leaseUntil: hoursAgo(2), nextRunAt: hoursAgo(1) },
+    await prisma.orm.public.ResearchJob.where({ id: `${PREFIX}8` }).updateFirst({
+      leaseToken: 'old',
+      leaseUntil: hoursAgo(2),
+      nextRunAt: hoursAgo(1),
     });
     const due = await gauges.oldestDueSince(NOW);
     expect(due?.getTime()).toBe(hoursAgo(1).getTime());
     const unsettled = await gauges.oldestUnsettledSince();
     expect(unsettled).toBeNull();
-    await prisma.researchJob.update({
-      where: { id: `${PREFIX}3` },
-      data: { finishedAt: hoursAgo(3) },
+    await prisma.orm.public.ResearchJob.where({ id: `${PREFIX}3` }).updateFirst({
+      finishedAt: hoursAgo(3),
     });
     expect((await gauges.oldestUnsettledSince())?.getTime()).toBe(hoursAgo(3).getTime());
     expect(await gauges.providersOutOfCredit()).toBe(0);
@@ -366,8 +365,8 @@ describe.skipIf(URL === undefined)('ResearchJobDashboardRepository against Postg
     ).length;
     const before = (await repo.refunds(day)).jobs;
     try {
-      await prisma.researchJob.createMany({
-        data: rows.map((row) => ({
+      await prisma.orm.public.ResearchJob.createAndCount(
+        rows.map((row) => ({
           ...base,
           id: row.id,
           runId: `${row.id}-run`,
@@ -383,30 +382,30 @@ describe.skipIf(URL === undefined)('ResearchJobDashboardRepository against Postg
           requestKey: `${row.id}-key`,
           createdAt: hoursAgo(1),
         })),
-      });
+      );
       expect(expected).toBeGreaterThan(0);
       expect(expected).toBeLessThan(rows.length);
       expect((await repo.refunds(day)).jobs - before).toBe(expected);
     } finally {
-      await prisma.researchJob.deleteMany({ where: { id: { startsWith: `${PREFIX}m-` } } });
+      await prisma.orm.public.ResearchJob.where((job) =>
+        job.id.like(`${PREFIX}m-%`),
+      ).deleteAndCount();
     }
   });
 
   it('counts a platform link read once: the job row, the window coverage and the day spend all carry the same amount', async () => {
     const jobId = `${PREFIX}link`;
-    await prisma.researchJob.create({
-      data: {
-        ...base,
-        id: jobId,
-        runId: `${jobId}-run`,
-        userId: 'dd-user-link',
-        topic: 'a made-up link question',
-        status: ResearchJobStatus.RUNNING,
-        billing: ResearchJobBilling.INCLUDED,
-        requestKey: `${jobId}-key`,
-        leaseToken: 'lease-link',
-        createdAt: hoursAgo(0.5),
-      },
+    await prisma.orm.public.ResearchJob.create({
+      ...base,
+      id: jobId,
+      runId: `${jobId}-run`,
+      userId: 'dd-user-link',
+      topic: 'a made-up link question',
+      status: ResearchJobStatus.RUNNING,
+      billing: ResearchJobBilling.INCLUDED,
+      requestKey: `${jobId}-key`,
+      leaseToken: 'lease-link',
+      createdAt: hoursAgo(0.5),
     });
     const jobs = new ResearchJobRepository(prisma as unknown as PrismaService);
     const ledger = new DeepVendorLedgerSpendService(repo);
@@ -423,22 +422,29 @@ describe.skipIf(URL === undefined)('ResearchJobDashboardRepository against Postg
         });
         expect(written).not.toBeNull();
       }
-      const row = await prisma.researchJob.findUniqueOrThrow({ where: { id: jobId } });
+      const row = await prisma.orm.public.ResearchJob.where({ id: jobId })
+        .first()
+        .then((found) => requireRow(found, 'ResearchJob'));
       expect(Number(row.vendorCostMicroUsd)).toBe(500);
       expect(Number(row.costMicroUsd)).toBe(500);
       expect((await repo.coverage(day)).vendorCostMicroUsd - windowBefore).toBe(500);
       expect((await ledger.today(NOW)).spentMicroUsd - dayBefore).toBe(500);
     } finally {
-      await prisma.researchJob.deleteMany({ where: { id: jobId } });
-      await prisma.researchCostEntry.deleteMany({ where: { runId: `${jobId}-run` } });
+      await prisma.orm.public.ResearchJob.where({ id: jobId }).deleteAndCount();
+      await prisma.orm.public.ResearchCostEntry.where({ runId: `${jobId}-run` }).deleteAndCount();
     }
   });
 
   it('uses an index for the windowed list (no sequential scan of the jobs table)', async () => {
-    await prisma.$executeRawUnsafe('SET enable_seqscan = off');
-    const plan = await prisma.$queryRawUnsafe<{ 'QUERY PLAN': string }[]>(
-      `EXPLAIN SELECT "id" FROM "research_jobs" WHERE "createdAt" >= now() - interval '7 days' ORDER BY "createdAt" DESC, "id" DESC LIMIT 25`,
-    );
+    const plan = await prisma.transaction(async (tx) => {
+      await tx.execute(tx.raw.sql`SET LOCAL enable_seqscan = off`.affectedCount().build());
+      return tx.query(
+        tx.raw
+          .sql`EXPLAIN SELECT "id" FROM "research_jobs" WHERE "createdAt" >= now() - interval '7 days' ORDER BY "createdAt" DESC, "id" DESC LIMIT 25`
+          .returnsRow({ 'QUERY PLAN': 'pg/text@1' })
+          .build(),
+      );
+    });
     expect(plan.map((row) => row['QUERY PLAN']).join('\n')).toMatch(/Index/u);
   });
 });

@@ -95,7 +95,10 @@ describe('ChainService', () => {
       await service.update('u1', 'chain-1', { dsl: newDsl });
       expect(repo['update']).toHaveBeenCalledWith(
         'chain-1',
-        expect.objectContaining({ version: { increment: 1 } }),
+        expect.objectContaining({ dsl: newDsl }),
+        {
+          bumpVersion: true,
+        },
       );
     });
 

@@ -4,6 +4,7 @@ import { ResearchJobRepository } from '../repositories/research-job.repository';
 import { markProviderReads } from '../utilities/deep-job-provider-read.utility';
 import { hitsOfPage, mergeHits } from '../utilities/deep-job-sources.utility';
 import type { DeepJobHit } from '../types/deep-research.types';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const LONG = 'a real sentence about the strike and its causes. '.repeat(60);
 
@@ -106,13 +107,13 @@ describe('storing a page read from the provider text', () => {
       researchJob: job,
       researchCostEntry: { updateMany: vi.fn() },
       researchJobSource: {
-        upsert: vi.fn(),
+        createMany: vi.fn().mockResolvedValue({ count: 1 }),
         updateMany: vi.fn().mockResolvedValue({ count: readCount }),
         count: vi.fn().mockResolvedValue(1),
       },
     };
     const prisma = { $transaction: async (work: (client: typeof tx) => unknown) => work(tx) };
-    return { repository: new ResearchJobRepository(prisma as never), tx, job };
+    return { repository: new ResearchJobRepository(prismaDouble(prisma)), tx, job };
   }
 
   const checkpoint = (hits: DeepJobHit[]) => ({
@@ -134,7 +135,7 @@ describe('storing a page read from the provider text', () => {
 
     await repository.checkpoint(checkpoint(read()));
 
-    const created = tx.researchJobSource.upsert.mock.calls[0]?.[0].create;
+    const created = tx.researchJobSource.createMany.mock.calls[0]?.[0].data[0];
     expect(created).not.toHaveProperty('providerText');
     expect(created).not.toHaveProperty('providerRead');
     // The page text reaches the row only through the marked read.
@@ -159,8 +160,22 @@ describe('storing a page read from the provider text', () => {
 
     await repository.checkpoint(checkpoint(hits));
 
-    expect(tx.researchJobSource.upsert.mock.calls[0]?.[0].create.snippet).toBe('s');
+    expect(tx.researchJobSource.createMany.mock.calls[0]?.[0].data[0].snippet).toBe('s');
     expect(tx.researchJobSource.updateMany).not.toHaveBeenCalled();
+  });
+
+  it('adds the score to a source found again instead of inserting it twice', async () => {
+    const { repository, tx } = makeRepository(0);
+    tx.researchJobSource.createMany.mockResolvedValue({ count: 0 });
+    const hits = read().map((hit) => ({ ...hit, providerRead: false }));
+
+    await repository.checkpoint(checkpoint(hits));
+
+    expect(tx.researchJobSource.createMany.mock.calls[0]?.[0].skipDuplicates).toBe(true);
+    expect(tx.researchJobSource.updateMany.mock.calls[0]?.[0]).toEqual({
+      where: { jobId: 'j1', canonicalKey: hits[0]?.canonicalKey },
+      data: { score: { increment: hits[0]?.score } },
+    });
   });
 
   it('counts nothing for a source already read or tried', async () => {

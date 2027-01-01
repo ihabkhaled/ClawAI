@@ -4,6 +4,7 @@ import { ThreadCallReserveOutcome } from '../../../credit/enums/thread-call-rese
 import { SerializationRetryExhaustedError } from '../../utilities/serializable-retry.utility';
 import { ThreadJobBudgetRepository } from '../thread-job-budget.repository';
 import { FakeThreadBudgetDatabase } from './helpers/fake-thread-budget-prisma.helper';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('ThreadJobBudgetRepository', () => {
   let database: FakeThreadBudgetDatabase;
@@ -11,7 +12,7 @@ describe('ThreadJobBudgetRepository', () => {
 
   beforeEach(() => {
     database = new FakeThreadBudgetDatabase();
-    repository = new ThreadJobBudgetRepository(database.client() as never);
+    repository = new ThreadJobBudgetRepository(prismaDouble(database.client()));
     repository.retryTuning = { sleep: () => Promise.resolve(), random: () => 0.5 };
   });
 

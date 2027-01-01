@@ -1,0 +1,242 @@
+[
+  {
+    "id": "clean.context_packs.tags",
+    "label": "Turn a NULL list in \"context_packs\".\"tags\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"context_packs\" SET \"tags\" = COALESCE(array_remove(\"tags\", NULL), '{}') WHERE \"tags\" IS NULL OR array_position(\"tags\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"context_packs\" WHERE \"tags\" IS NULL OR array_position(\"tags\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.context_pack_usages.item_ids_used",
+    "label": "Turn a NULL list in \"context_pack_usages\".\"item_ids_used\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"context_pack_usages\" SET \"item_ids_used\" = COALESCE(array_remove(\"item_ids_used\", NULL), '{}') WHERE \"item_ids_used\" IS NULL OR array_position(\"item_ids_used\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"context_pack_usages\" WHERE \"item_ids_used\" IS NULL OR array_position(\"item_ids_used\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.memory_records.tags",
+    "label": "Turn a NULL list in \"memory_records\".\"tags\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"memory_records\" SET \"tags\" = COALESCE(array_remove(\"tags\", NULL), '{}') WHERE \"tags\" IS NULL OR array_position(\"tags\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"memory_records\" WHERE \"tags\" IS NULL OR array_position(\"tags\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "setDefault.context_pack_usages.item_ids_used",
+    "label": "Set default on \"context_pack_usages\".\"item_ids_used\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "item_ids_used",
+        "table": "context_pack_usages"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"item_ids_used\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "context_pack_usages",
+          "item_ids_used"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"item_ids_used\" on \"context_pack_usages\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set default on \"item_ids_used\"",
+        "sql": "ALTER TABLE \"public\".\"context_pack_usages\" ALTER COLUMN \"item_ids_used\" SET DEFAULT '{}'"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "checkConstraint.context_pack_usages.context_pack_usages_item_ids_used_elem_not_null_a0f128f4",
+    "label": "Add check constraint \"context_pack_usages_item_ids_used_elem_not_null_a0f128f4\" on \"context_pack_usages\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "context_pack_usages_item_ids_used_elem_not_null_a0f128f4",
+        "table": "context_pack_usages"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"context_pack_usages_item_ids_used_elem_not_null_a0f128f4\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "context_pack_usages_item_ids_used_elem_not_null_a0f128f4",
+          "public",
+          "\"public\".\"context_pack_usages\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"context_pack_usages_item_ids_used_elem_not_null_a0f128f4\" on \"context_pack_usages\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"context_pack_usages_item_ids_used_elem_not_null_a0f128f4\"",
+        "sql": "ALTER TABLE \"public\".\"context_pack_usages\" ADD CONSTRAINT \"context_pack_usages_item_ids_used_elem_not_null_a0f128f4\" CHECK (array_position(\"item_ids_used\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"context_pack_usages_item_ids_used_elem_not_null_a0f128f4\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "context_pack_usages_item_ids_used_elem_not_null_a0f128f4",
+          "public",
+          "\"public\".\"context_pack_usages\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.context_packs.context_packs_tags_elem_not_null_aecbe9e2",
+    "label": "Add check constraint \"context_packs_tags_elem_not_null_aecbe9e2\" on \"context_packs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "context_packs_tags_elem_not_null_aecbe9e2",
+        "table": "context_packs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"context_packs_tags_elem_not_null_aecbe9e2\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "context_packs_tags_elem_not_null_aecbe9e2",
+          "public",
+          "\"public\".\"context_packs\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"context_packs_tags_elem_not_null_aecbe9e2\" on \"context_packs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"context_packs_tags_elem_not_null_aecbe9e2\"",
+        "sql": "ALTER TABLE \"public\".\"context_packs\" ADD CONSTRAINT \"context_packs_tags_elem_not_null_aecbe9e2\" CHECK (array_position(\"tags\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"context_packs_tags_elem_not_null_aecbe9e2\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "context_packs_tags_elem_not_null_aecbe9e2",
+          "public",
+          "\"public\".\"context_packs\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.memory_records.memory_records_tags_elem_not_null_aecbe9e2",
+    "label": "Add check constraint \"memory_records_tags_elem_not_null_aecbe9e2\" on \"memory_records\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "memory_records_tags_elem_not_null_aecbe9e2",
+        "table": "memory_records"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"memory_records_tags_elem_not_null_aecbe9e2\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "memory_records_tags_elem_not_null_aecbe9e2",
+          "public",
+          "\"public\".\"memory_records\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"memory_records_tags_elem_not_null_aecbe9e2\" on \"memory_records\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"memory_records_tags_elem_not_null_aecbe9e2\"",
+        "sql": "ALTER TABLE \"public\".\"memory_records\" ADD CONSTRAINT \"memory_records_tags_elem_not_null_aecbe9e2\" CHECK (array_position(\"tags\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"memory_records_tags_elem_not_null_aecbe9e2\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "memory_records_tags_elem_not_null_aecbe9e2",
+          "public",
+          "\"public\".\"memory_records\"",
+          "c"
+        ]
+      }
+    ]
+  }
+]

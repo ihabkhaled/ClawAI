@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { DeepResearchSurfaceKind } from '../../enums/deep-research-surface-kind.enum';
 import { runWithDeepResearchSources } from '../../utilities/deep-research-surface-scope.utility';
 import { ChatMessagesRepository } from '../chat-messages.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const marker = { kind: DeepResearchSurfaceKind.BEST_OF_N, cardId: 'card-1' };
 const scope = (over: Record<string, unknown> = {}) => ({
@@ -26,7 +27,9 @@ describe('the user message of a surface run on a job', () => {
   beforeEach(() => {
     vi.clearAllMocks();
     chatMessage.findUnique.mockResolvedValue({ id: 'user-1', threadId: 't1' });
-    repository = new ChatMessagesRepository({ chatMessage, $transaction: transaction } as never);
+    repository = new ChatMessagesRepository(
+      prismaDouble({ chatMessage, $transaction: transaction }),
+    );
   });
 
   const input = { threadId: 't1', role: 'USER' as const, content: 'The question' };

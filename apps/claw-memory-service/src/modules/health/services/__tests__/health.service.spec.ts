@@ -1,9 +1,10 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { HealthService } from '../health.service';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { RedisService } from '../../../../infrastructure/redis/redis.service';
 import { HealthCheckStatus } from '../../../../common/enums';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('HealthService', () => {
   let prismaMock: { $queryRaw: Mock };
@@ -13,7 +14,7 @@ describe('HealthService', () => {
     const module: TestingModule = await Test.createTestingModule({
       providers: [
         HealthService,
-        { provide: PrismaService, useValue: prismaMock },
+        { provide: PrismaService, useValue: prismaDouble(prismaMock) },
         { provide: RedisService, useValue: redisMock },
       ],
     }).compile();

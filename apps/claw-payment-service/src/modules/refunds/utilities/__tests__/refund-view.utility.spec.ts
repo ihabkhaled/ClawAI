@@ -1,6 +1,6 @@
 import { RefundStatus as SharedRefundStatus } from '@claw/shared-types';
 
-import { RefundStatus } from '../../../../generated/prisma';
+import { type Refund, RefundStatus } from '../../../../generated/prisma';
 import { toRefundView } from '../refund-view.utility';
 
 describe('toRefundView', () => {
@@ -21,7 +21,7 @@ describe('toRefundView', () => {
       idempotencyKey: 'request-key',
       providerIdempotencyKey: 'provider-key',
       providerRefundId: 'provider-refund-1',
-      reason: 'Customer request',
+      reason: 'Customer request' as Refund['reason'],
       failureCode: null,
       automatic: false,
       attempts: 0,

@@ -62,11 +62,11 @@ export class TranslationManager {
   async activeLanguages(runId: string, now = Date.now()): Promise<string[]> {
     const cached = this.languages.get(runId);
     if (cached && cached.expiresAt > now) return cached.value;
-    const rows = await this.prisma.liveViewerSession.findMany({
-      where: { runId, state: { in: [...ATTACHED_SESSION_STATES] } },
-      select: { language: true },
-      distinct: ['language'],
-    });
+    const rows = await this.prisma.orm.public.LiveViewerSession.where({ runId })
+      .where((session) => session.state.in([...ATTACHED_SESSION_STATES]))
+      .select('language')
+      .distinct('language')
+      .all();
     const value = [
       ...new Set(rows.map((row) => baseLanguage(row.language)).filter((l) => l !== null)),
     ];
@@ -107,14 +107,13 @@ export class TranslationManager {
     for (const language of await this.activeLanguages(context.lease.runId)) {
       const targets = lines.filter((line) => baseLanguage(line.language) !== language);
       if (targets.length === 0) continue;
-      const cached = await this.prisma.liveTranslation.findMany({
-        where: {
-          targetKind: LiveTranslationTarget.SEGMENT,
-          targetId: { in: targets.map((line) => line.id) },
-          language,
-          sourceVersion: 1,
-        },
-      });
+      const cached = await this.prisma.orm.public.LiveTranslation.where({
+        targetKind: LiveTranslationTarget.SEGMENT,
+        language,
+        sourceVersion: 1,
+      })
+        .where((translation) => translation.targetId.in(targets.map((line) => line.id)))
+        .all();
       const hits = new Map(cached.map((row) => [row.targetId, row.text]));
       const misses = targets.filter((line) => !hits.has(line.id));
       const fresh =
@@ -145,9 +144,7 @@ export class TranslationManager {
         language,
         sourceVersion: card.version,
       };
-      const cached = await this.prisma.liveTranslation.findUnique({
-        where: { targetKind_targetId_language_sourceVersion: key },
-      });
+      const cached = await this.prisma.orm.public.LiveTranslation.where(key).first();
       const translated = cached
         ? { title: cached.title ?? card.title, text: cached.text }
         : await this.translateCardText(context, card, language);
@@ -298,17 +295,10 @@ export class TranslationManager {
     text: string,
     model: string,
   ): Promise<void> {
-    await tx.liveTranslation.upsert({
-      where: {
-        targetKind_targetId_language_sourceVersion: {
-          targetKind,
-          targetId,
-          language,
-          sourceVersion,
-        },
-      },
+    await tx.orm.public.LiveTranslation.upsert({
       create: { runId, targetKind, targetId, language, sourceVersion, title, text, model },
       update: {},
+      conflictOn: ['targetKind', 'targetId', 'language', 'sourceVersion'],
     });
   }
 

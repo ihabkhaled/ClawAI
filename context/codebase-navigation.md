@@ -28,7 +28,9 @@ tools/                        # audit, knowledge, affected, release engines
 ## Inside a backend service (`apps/claw-<x>-service/`)
 
 ```
-prisma/schema.prisma          # DB models (Postgres services)
+prisma/contract.prisma        # DB models (Postgres services)
+prisma/migrations/app/        # the only migrations
+deprecated-prisma7-migrations/ # REFERENCE ONLY: never run, edit, copy or name (rules/52)
 src/
   main.ts                     # bootstrap
   app/                        # guards, filters, interceptors, pipes, decorators
@@ -73,7 +75,7 @@ types/i18n.types.ts               # TranslationDictionary schema (atomic with lo
 | I want to…                 | Start at                                                                                                                                                                                                    |
 | -------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Add/modify an API endpoint | service `controllers/` + `service` + `repository`; register in `infra/nginx/nginx.conf`                                                                                                                     |
-| Add a DB field             | service `prisma/schema.prisma` → `migrate:dev`                                                                                                                                                              |
+| Add a DB field             | service `prisma/contract.prisma` → `migrate:dev`                                                                                                                                                            |
 | Add/change an event        | `packages/shared-types` EventPattern first, then producer/consumer                                                                                                                                          |
 | Add an env var             | `.env` + `.env.example` + `scripts/install.{sh,ps1}` + all compose files (see [environment-ownership-map.md](environment-ownership-map.md))                                                                 |
 | Add a permission           | `packages/shared-types` Permission enum + auth-service RBAC seed                                                                                                                                            |

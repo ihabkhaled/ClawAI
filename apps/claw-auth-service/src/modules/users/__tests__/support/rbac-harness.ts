@@ -2,7 +2,7 @@
 // (broker, Redis revocation cache, plans, mail) are recorders.
 import { type Mock, vi } from 'vitest';
 import { Permission } from '@claw/shared-types';
-import { type PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import { RolesRepository } from '../../../roles/repositories/roles.repository';
 import { RbacAuditService } from '../../../roles/services/rbac-audit.service';
 import { RolesService } from '../../../roles/services/roles.service';
@@ -95,7 +95,7 @@ export type RbacHarness = {
 };
 
 export function buildRbacHarness(db: FakeRbacDb = buildRbacDb()): RbacHarness {
-  const prisma = db as unknown as PrismaService;
+  const prisma = prismaDouble(db);
   const publish = vi.fn().mockResolvedValue(undefined);
   const revoke = vi.fn().mockResolvedValue(undefined);
   const audit = new RbacAuditService({ publish } as never);

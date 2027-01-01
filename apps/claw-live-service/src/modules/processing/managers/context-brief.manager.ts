@@ -1,3 +1,4 @@
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable, Logger } from '@nestjs/common';
 
 import { LiveStreamEventType } from '../../../common/enums/live-stream-event-type.enum';
@@ -288,29 +289,36 @@ export class ContextBriefManager {
   ): Promise<void> {
     const runId = context.lease.runId;
     const body = renderContextBody(brief.content, input.keywords, input.sources, input.language);
-    const key = { runId_eventKey: { runId, eventKey: CONTEXT_EVENT_KEY } };
-    const earlier = await this.prisma.liveFeedEvent.findUnique({
-      where: key,
-      select: { id: true },
-    });
-    const row = await this.writer.commit(context.lease, (tx) =>
-      tx.liveFeedEvent.upsert({
-        where: key,
-        create: {
-          runId,
-          eventKey: CONTEXT_EVENT_KEY,
-          kind: LiveFeedEventKind.CONTEXT,
-          startAt: BigInt(span.startAt),
-          endAt: BigInt(span.endAt),
-          importance: 3,
+    const key = { runId, eventKey: CONTEXT_EVENT_KEY };
+    const earlier = await this.prisma.orm.public.LiveFeedEvent.where(key).select('id').first();
+    const row = await this.writer.commit(context.lease, async (tx) => {
+      const [created] = await tx.orm.public.LiveFeedEvent.createAll(
+        [
+          {
+            ...key,
+            kind: LiveFeedEventKind.CONTEXT,
+            startAt: BigInt(span.startAt),
+            endAt: BigInt(span.endAt),
+            importance: 3,
+            title: brief.title,
+            body,
+            isOpen: false,
+          },
+        ],
+        { onConflict: 'skip' },
+      );
+      if (created) return created;
+      // A new version, so translations of the older text are never shown for this one.
+      return requireRow(
+        await tx.orm.public.LiveFeedEvent.where(key).updateFirst((event, { fns }) => ({
           title: brief.title,
           body,
-          isOpen: false,
-        },
-        // A new version, so translations of the older text are never shown for this one.
-        update: { title: brief.title, body, endAt: BigInt(span.endAt), version: { increment: 1 } },
-      }),
-    );
+          endAt: BigInt(span.endAt),
+          version: fns.add(event.version, 1),
+        })),
+        'LiveFeedEvent',
+      );
+    });
     const type = earlier ? LiveStreamEventType.CARD_VERSION : LiveStreamEventType.CARD;
     try {
       await this.translations.translateCard(
@@ -354,12 +362,11 @@ export class ContextBriefManager {
   private async transcript(
     runId: string,
   ): Promise<{ text: string; startAt: number; endAt: number }[]> {
-    const rows = await this.prisma.liveTranscriptSegment.findMany({
-      where: { runId },
-      orderBy: { startAt: 'asc' },
-      take: CONTEXT_MAX_SEGMENTS,
-      select: { text: true, startAt: true, endAt: true },
-    });
+    const rows = await this.prisma.orm.public.LiveTranscriptSegment.where({ runId })
+      .select('text', 'startAt', 'endAt')
+      .orderBy((segment) => segment.startAt.asc())
+      .limit(CONTEXT_MAX_SEGMENTS)
+      .all();
     return rows.map((row) => ({
       text: row.text,
       startAt: Number(row.startAt),
@@ -369,11 +376,11 @@ export class ContextBriefManager {
 
   /** What happened, from the summary and highlight cards, newest kept when too long. */
   private async cardDigest(runId: string): Promise<string> {
-    const cards = await this.prisma.liveFeedEvent.findMany({
-      where: { runId, kind: { in: [LiveFeedEventKind.SUMMARY, LiveFeedEventKind.HIGHLIGHT] } },
-      orderBy: { startAt: 'asc' },
-      select: { title: true, body: true },
-    });
+    const cards = await this.prisma.orm.public.LiveFeedEvent.where({ runId })
+      .where((event) => event.kind.in([LiveFeedEventKind.SUMMARY, LiveFeedEventKind.HIGHLIGHT]))
+      .select('title', 'body')
+      .orderBy((event) => event.startAt.asc())
+      .all();
     const digest = cards
       .map((card) => `- ${sanitizeStreamText(card.title)}: ${sanitizeStreamText(card.body)}`)
       .join('\n');
@@ -381,28 +388,25 @@ export class ContextBriefManager {
   }
 
   private async streamTitle(runId: string): Promise<string | null> {
-    const run = await this.prisma.liveProcessingRun.findUnique({
-      where: { id: runId },
-      select: { stream: { select: { title: true } } },
-    });
-    return run?.stream.title ?? null;
+    const run = await this.prisma.orm.public.LiveProcessingRun.where({ id: runId })
+      .include('stream', (stream) => stream.select('title'))
+      .first();
+    return run?.stream?.title ?? null;
   }
 
   private async isSummaryRun(runId: string): Promise<boolean> {
-    const run = await this.prisma.liveProcessingRun.findUnique({
-      where: { id: runId },
-      select: { stream: { select: { accessScope: true } } },
-    });
-    return run?.stream.accessScope.startsWith(SUMMARY_ACCESS_SCOPE_PREFIX) ?? false;
+    const run = await this.prisma.orm.public.LiveProcessingRun.where({ id: runId })
+      .include('stream', (stream) => stream.select('accessScope'))
+      .first();
+    return run?.stream?.accessScope.startsWith(SUMMARY_ACCESS_SCOPE_PREFIX) ?? false;
   }
 
   /** Written in the newest viewer's language, so that viewer reads it without translation lag. */
   private async viewerLanguage(runId: string, spoken: string | null): Promise<string> {
-    const session = await this.prisma.liveViewerSession.findFirst({
-      where: { runId },
-      orderBy: { createdAt: 'desc' },
-      select: { language: true },
-    });
+    const session = await this.prisma.orm.public.LiveViewerSession.where({ runId })
+      .select('language')
+      .orderBy((viewer) => viewer.createdAt.desc())
+      .first();
     return baseLanguage(session?.language) ?? baseLanguage(spoken) ?? 'en';
   }
 }

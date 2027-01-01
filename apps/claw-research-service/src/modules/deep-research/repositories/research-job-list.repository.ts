@@ -1,7 +1,7 @@
 import { Injectable } from '@nestjs/common';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
-import type { DeepJobListPage, DeepJobListRow } from '../types/deep-research.types';
+import type { DeepJobListPage } from '../types/deep-research.types';
 import type { ListDeepJobsDto } from '../dto/deep-job-list.dto';
 import { jobListCountSql, jobListPageSql } from '../utilities/deep-job-list-query.utility';
 
@@ -15,15 +15,15 @@ export class ResearchJobListRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async listPage(userId: string, query: ListDeepJobsDto): Promise<DeepJobListPage> {
-    const found = await this.prisma.$queryRaw<DeepJobListRow[]>(jobListPageSql(userId, query));
+    const found = await this.prisma.query(jobListPageSql(this.prisma.raw, userId, query));
     const total = found[0] === undefined ? await this.count(userId, query) : Number(found[0].total);
     if (found.length === 0) {
       return { rows: [], total };
     }
     const ids = found.map((row) => row.id);
-    const rows = await this.prisma.researchJob.findMany({
-      where: { id: { in: ids }, userId, deletedAt: null },
-    });
+    const rows = await this.prisma.orm.public.ResearchJob.where({ userId, deletedAt: null })
+      .where((job) => job.id.in(ids))
+      .all();
     const byId = new Map(rows.map((row) => [row.id, row]));
     return {
       rows: ids.flatMap((id) => {
@@ -39,7 +39,7 @@ export class ResearchJobListRepository {
     if (query.page === 1) {
       return 0;
     }
-    const rows = await this.prisma.$queryRaw<{ total: bigint }[]>(jobListCountSql(userId, query));
+    const rows = await this.prisma.query(jobListCountSql(this.prisma.raw, userId, query));
     return Number(rows[0]?.total ?? 0n);
   }
 }

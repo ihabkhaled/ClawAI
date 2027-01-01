@@ -4,6 +4,7 @@ import { ENTITLEMENTS_ADAPTER, PaygMeter } from '@claw/shared-entitlements';
 import { RabbitMQService } from '@claw/shared-rabbitmq';
 import { vi } from 'vitest';
 
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { RedisService } from '../../../infrastructure/redis/redis.service';
 import { AudioGenerationModule } from '../../audio-generation/audio-generation.module';
@@ -17,7 +18,7 @@ import { fakeJudge, NEUTRAL_ANSWER } from './fixtures/content-safety.fixture';
 @Global()
 @Module({
   providers: [
-    { provide: PrismaService, useValue: {} },
+    { provide: PrismaService, useValue: prismaDouble({}) },
     { provide: RedisService, useValue: {} },
     { provide: RabbitMQService, useValue: {} },
     { provide: PaygMeter, useValue: {} },

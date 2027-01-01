@@ -1,0 +1,20 @@
+{
+  "prisma7Migrations": [
+    "20260404145310_init",
+    "20260501300000_workspace_object_embeddings",
+    "20260524000000_memory_context_v2",
+    "20260524100000_memory_context_v2_embeddings",
+    "20260528000000_fix_legacy_type_nullable",
+    "20261225090000_memory_text_origin"
+  ],
+  "prisma7Files": {
+    "20260404145310_init/migration.sql": "627570062b7f4751395ce7bd6fb6518d5a628e9bae22d89ad5f9921dff32f03e",
+    "20260501300000_workspace_object_embeddings/migration.sql": "ca2c294ed0188f5629b91ca7dc935216d7b73f8cc5068e3d28a368ecd1fdda8a",
+    "20260524000000_memory_context_v2/migration.sql": "0becc024ed79f2501b70c0bb23c12eaa8436c701f04b82aeddb3d02724719763",
+    "20260524100000_memory_context_v2_embeddings/migration.sql": "e386d2d954a1f55dfe343579818eadb5498727c23237039005af2c74289bb44c",
+    "20260528000000_fix_legacy_type_nullable/migration.sql": "043f8f486f6bb4fa1abe13f2ec58dd324002cd60bb4dbdcb9141eda51c4e15e9",
+    "20261225090000_memory_text_origin/migration.sql": "a4aaf55d4d8e869bec379b786df2feb47e08b0a4d67aa1a1dcedd42964b7a936",
+    "migration_lock.toml": "693566b52c49db47a2b0901d12400aa3d710d13a49f4a2a154b80c0505ed737c",
+    "schema.prisma": "498286fb9dbf15b91e7cd5027af0cc8362f42a96c28c17dabedb5eee08d77b2f"
+  }
+}

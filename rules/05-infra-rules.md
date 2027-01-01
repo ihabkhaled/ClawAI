@@ -199,13 +199,7 @@ location /api/v1/<new-service>/ {
 
 Every new service must be added to:
 
-1. **Prisma generate loop** — so CI generates the Prisma client before running tests:
-
-   ```yaml
-   - name: Generate Prisma clients
-     run: |
-       cd apps/claw-<new-service> && npx prisma generate
-   ```
+1. **Prisma generate** — nothing to add: CI runs `npm run prisma:generate` for every workspace that declares the script.
 
 2. **Test environment variables** — so test runner has DB connection string:
 

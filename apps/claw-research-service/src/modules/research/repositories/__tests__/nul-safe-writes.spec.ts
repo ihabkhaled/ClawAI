@@ -11,6 +11,7 @@ import { SearchRunRepository } from '../../../search/repositories/search-run.rep
 import { ResearchClaimRepository } from '../../../validation/repositories/research-claim.repository';
 import { ResearchRunRepository } from '../research-run.repository';
 import { ResearchSourceRepository } from '../research-source.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import type { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 
 const NUL = String.fromCharCode(0);
@@ -30,7 +31,7 @@ describe('repository writes never carry a NUL character', () => {
   beforeEach(() => {
     writes = [];
     const model = { create: record(), update: record(), upsert: record(), createMany: record() };
-    prisma = {
+    const handlers = {
       searchRun: model,
       researchRun: model,
       researchSource: model,
@@ -40,8 +41,8 @@ describe('repository writes never carry a NUL character', () => {
       runtimeCrawlRun: model,
       runtimeCrawlPage: model,
       researchMediaTranscription: model,
-      $transaction: vi.fn(async (work: unknown) => work),
-    } as unknown as PrismaService;
+    };
+    prisma = prismaDouble(handlers);
   });
 
   const cases: Array<[string, (db: PrismaService) => Promise<unknown>]> = [
@@ -56,7 +57,11 @@ describe('repository writes never carry a NUL character', () => {
       (db) => new ResearchRunRepository(db).update('1', { bundle: { warnings: [dirty] } }),
     ],
     ['sources', (db) => new ResearchSourceRepository(db).createMany([{ excerpt: dirty } as never])],
-    ['claims', (db) => new ResearchClaimRepository(db).createClaims([{ text: dirty } as never])],
+    [
+      'claims',
+      (db) =>
+        new ResearchClaimRepository(db).createClaims([{ text: dirty, evidence: [] } as never]),
+    ],
     ['fetch job create', (db) => new FetchJobRepository(db).create({ url: dirty } as never)],
     ['fetch job update', (db) => new FetchJobRepository(db).update('1', { links: [dirty] })],
     [
@@ -103,12 +108,16 @@ describe('repository writes never carry a NUL character', () => {
         updateMany: record(),
         update: vi.fn(async () => ({ runId: 'r', reservedMicroUsd: 0n, costMicroUsd: 0n })),
       },
-      researchJobSource: { upsert: record(), updateMany: record(), count: vi.fn(async () => 1) },
+      researchJobSource: {
+        createMany: record(),
+        updateMany: record(),
+        count: vi.fn(async () => 1),
+      },
       researchCostEntry: { updateMany: record() },
     };
-    const db = {
+    const db = prismaDouble({
       $transaction: vi.fn(async (work: (client: unknown) => Promise<unknown>) => work(tx)),
-    } as unknown as PrismaService;
+    });
 
     await new ResearchJobRepository(db).checkpoint({
       jobId: 'j',
@@ -127,7 +136,7 @@ describe('repository writes never carry a NUL character', () => {
   });
 
   it('the written report of a deep research job', async () => {
-    const db = { researchJob: { updateMany: record() } } as unknown as PrismaService;
+    const db = prismaDouble({ researchJob: { updateMany: record() } });
 
     await new ResearchJobRepository(db).saveReport(
       'j',
@@ -141,7 +150,9 @@ describe('repository writes never carry a NUL character', () => {
       3,
     );
 
-    const text = JSON.stringify(writes);
+    const text = JSON.stringify(writes, (_key, value: unknown) =>
+      typeof value === 'bigint' ? value.toString() : value,
+    );
     expect(text).not.toContain('\\u0000');
     expect(text).toContain('ab');
   });

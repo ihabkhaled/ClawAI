@@ -1,13 +1,18 @@
-import type { Prisma, ThreadGenerationStatus } from '../../../generated/prisma';
 import type {
-  BUDGET_CLOSURE_SELECT,
-  DELETABLE_SELECT,
-  DISPATCHABLE_SELECT,
-  OWNER_STATE_SELECT,
-  PROGRESS_JOB_SELECT,
-  RETRY_SOURCE_SELECT,
-  REVISION_PARENT_SELECT,
-  UNREPORTED_FAILURE_SELECT,
+  ThreadGenerationAttempt,
+  ThreadGenerationJob,
+  ThreadGenerationStatus,
+  ThreadModelCommunication,
+  ThreadRevisionDraft,
+} from '../../../generated/prisma';
+import type {
+  BUDGET_CLOSURE_COLUMNS,
+  DELETABLE_COLUMNS,
+  OWNER_STATE_COLUMNS,
+  PROGRESS_JOB_COLUMNS,
+  RETRY_SOURCE_COLUMNS,
+  REVISION_PARENT_COLUMNS,
+  UNREPORTED_FAILURE_COLUMNS,
 } from '../constants/generation-job-select.constants';
 
 import { type GenerationJobStorageResult } from '../../../common/enums/generation-job-storage-result.enum';
@@ -15,7 +20,7 @@ import { type GenerationJobStorageResult } from '../../../common/enums/generatio
 export type GenerationJobStorageResponse =
   | {
       result: GenerationJobStorageResult.SUCCESS;
-      job: Prisma.ThreadGenerationJobGetPayload<object>;
+      job: ThreadGenerationJob;
     }
   | {
       result:
@@ -28,31 +33,36 @@ export type GenerationJobStorageResponse =
 export type GenerationJobIdempotencyResponse =
   | {
       result: GenerationJobStorageResult.SUCCESS;
-      job: Prisma.ThreadGenerationJobGetPayload<{
-        select: { id: true; ownerId: true; request: true; status: true; correlationId: true };
-      }>;
+      job: Pick<ThreadGenerationJob, 'id' | 'ownerId' | 'request' | 'status' | 'correlationId'>;
     }
   | { result: GenerationJobStorageResult.CONFLICT };
 
-type JobRowWithSelect<Select extends Prisma.ThreadGenerationJobSelect> =
-  Prisma.ThreadGenerationJobGetPayload<{ select: Select }>;
+type JobColumns<Columns extends ReadonlyArray<keyof ThreadGenerationJob>> = Pick<
+  ThreadGenerationJob,
+  Columns[number]
+>;
 
-export type GenerationJobRow = Prisma.ThreadGenerationJobGetPayload<object>;
-export type GenerationJobRevisionParent = JobRowWithSelect<typeof REVISION_PARENT_SELECT>;
-export type GenerationJobOwnerState = JobRowWithSelect<typeof OWNER_STATE_SELECT>;
-export type GenerationJobProgressRow = JobRowWithSelect<typeof PROGRESS_JOB_SELECT>;
-export type GenerationJobRetrySource = JobRowWithSelect<typeof RETRY_SOURCE_SELECT>;
-export type GenerationJobDeletable = JobRowWithSelect<typeof DELETABLE_SELECT>;
-export type GenerationJobDispatchable = JobRowWithSelect<typeof DISPATCHABLE_SELECT>;
-export type GenerationJobBudgetClosure = JobRowWithSelect<typeof BUDGET_CLOSURE_SELECT>;
-export type GenerationJobUnreportedFailure = JobRowWithSelect<typeof UNREPORTED_FAILURE_SELECT>;
+export type GenerationJobRow = ThreadGenerationJob;
+export type GenerationJobRevisionParent = JobColumns<typeof REVISION_PARENT_COLUMNS>;
+export type GenerationJobOwnerState = JobColumns<typeof OWNER_STATE_COLUMNS> & {
+  revisions: Pick<ThreadRevisionDraft, 'content'>[];
+};
+export type GenerationJobProgressRow = JobColumns<typeof PROGRESS_JOB_COLUMNS>;
+export type GenerationJobRetrySource = JobColumns<typeof RETRY_SOURCE_COLUMNS>;
+export type GenerationJobDeletable = JobColumns<typeof DELETABLE_COLUMNS>;
+export type GenerationJobDispatchable = Pick<ThreadGenerationJob, 'id'>;
+export type GenerationJobBudgetClosure = JobColumns<typeof BUDGET_CLOSURE_COLUMNS>;
+export type GenerationJobUnreportedFailure = JobColumns<typeof UNREPORTED_FAILURE_COLUMNS> & {
+  attempts: Pick<ThreadGenerationAttempt, 'startedAt'>[];
+};
 
 export type GenerationResumeState = {
   evidenceBundle: GenerationJobRow['evidenceBundle'] | undefined;
   evidenceBundleHash: string | null | undefined;
-  communications: Prisma.ThreadModelCommunicationGetPayload<{
-    select: { role: true; round: true; evidenceBundleHash: true; output: true };
-  }>[];
+  communications: Pick<
+    ThreadModelCommunication,
+    'role' | 'round' | 'evidenceBundleHash' | 'output'
+  >[];
 };
 
 export type GenerationCancellationState = {

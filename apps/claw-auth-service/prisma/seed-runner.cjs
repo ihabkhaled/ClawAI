@@ -29,24 +29,33 @@ function checksumOf(payload) {
   return crypto.createHash('sha256').update(JSON.stringify(payload)).digest('hex');
 }
 
-async function withAdvisoryLock(prisma, name, fn) {
+async function withAdvisoryLock(db, name, fn) {
   const key = advisoryLockKey(name);
-  await prisma.$executeRawUnsafe('SELECT pg_advisory_lock($1)', key);
+  // The lock belongs to a session, so one connection holds it from lock to unlock.
+  const connection = await db.runtime().connection();
   try {
-    return await fn();
+    await connection.execute(db.raw.sql`SELECT pg_advisory_lock(${key})`.affectedCount().build());
+    try {
+      return await fn();
+    } finally {
+      // Released in `finally` so a thrown seeder cannot wedge every future boot.
+      await connection.execute(
+        db.raw.sql`SELECT pg_advisory_unlock(${key})`.affectedCount().build(),
+      );
+    }
   } finally {
-    // Released in `finally` so a thrown seeder cannot wedge every future boot.
-    await prisma.$executeRawUnsafe('SELECT pg_advisory_unlock($1)', key);
+    await connection.release();
   }
 }
 
-// seeder: { name, version, payload, run(prisma, payload) }
-async function runVersionedSeeder(prisma, seeder) {
+// seeder: { name, version, payload, run(db, payload) }
+async function runVersionedSeeder(db, seeder) {
   const checksum = checksumOf(seeder.payload);
-  return withAdvisoryLock(prisma, seeder.name, async () => {
-    const existing = await prisma.seedExecution.findUnique({
-      where: { name_version: { name: seeder.name, version: seeder.version } },
-    });
+  return withAdvisoryLock(db, seeder.name, async () => {
+    const existing = await db.orm.public.SeedExecution.where({
+      name: seeder.name,
+      version: seeder.version,
+    }).first();
     if (existing && existing.status === 'COMPLETED') {
       if (existing.checksum !== checksum) {
         console.warn(
@@ -58,30 +67,32 @@ async function runVersionedSeeder(prisma, seeder) {
     }
 
     const record = existing
-      ? await prisma.seedExecution.update({
-          where: { id: existing.id },
-          data: { status: 'RUNNING', checksum, startedAt: new Date(), lastError: null },
+      ? await db.orm.public.SeedExecution.where({ id: existing.id }).updateFirst({
+          status: 'RUNNING',
+          checksum,
+          startedAt: new Date(),
+          lastError: null,
         })
-      : await prisma.seedExecution.create({
-          data: { name: seeder.name, version: seeder.version, checksum, status: 'RUNNING' },
+      : await db.orm.public.SeedExecution.create({
+          name: seeder.name,
+          version: seeder.version,
+          checksum,
+          status: 'RUNNING',
         });
 
     try {
-      const result = await seeder.run(prisma, seeder.payload);
-      await prisma.seedExecution.update({
-        where: { id: record.id },
-        data: { status: 'COMPLETED', completedAt: new Date() },
+      const result = await seeder.run(db, seeder.payload);
+      await db.orm.public.SeedExecution.where({ id: record.id }).updateFirst({
+        status: 'COMPLETED',
+        completedAt: new Date(),
       });
       return { applied: true, result };
     } catch (error) {
       // FAILED (not deleted) so the next boot retries this same version rather
       // than treating it as never-attempted.
-      await prisma.seedExecution.update({
-        where: { id: record.id },
-        data: {
-          status: 'FAILED',
-          lastError: String(error && error.message ? error.message : error),
-        },
+      await db.orm.public.SeedExecution.where({ id: record.id }).updateFirst({
+        status: 'FAILED',
+        lastError: String(error && error.message ? error.message : error),
       });
       throw error;
     }

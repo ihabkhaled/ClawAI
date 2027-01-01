@@ -1,3 +1,12 @@
+import type { ModelAccessor } from '@prisma/orm-postgres/orm-client';
+import type {
+  Contract,
+  HighlightJob,
+  HighlightJobModel,
+  HighlightJobStatus,
+  HighlightStageRun,
+  HighlightWorkUnit,
+} from '../../../../generated/prisma';
 import type {
   HighlightErrorCode,
   HighlightPauseReason,
@@ -6,13 +15,6 @@ import type {
   HighlightStage,
 } from '@claw/shared-types';
 
-import type {
-  HighlightJob,
-  HighlightJobModel,
-  HighlightJobStatus,
-  HighlightStageRun,
-  HighlightWorkUnit,
-} from '../../../../generated/prisma';
 import type {
   HighlightJobLease,
   HighlightJobRuntime,
@@ -142,3 +144,6 @@ export type HighlightEngineGate = {
   open: boolean;
   workSlots: number;
 };
+
+/** The fields a condition on a work unit reads. */
+export type HighlightUnitFields = ModelAccessor<Contract, 'HighlightWorkUnit'>;

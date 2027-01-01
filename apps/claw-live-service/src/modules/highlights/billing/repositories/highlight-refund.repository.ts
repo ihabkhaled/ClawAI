@@ -9,35 +9,38 @@ import type { HighlightRefundProgress } from '../types/highlight-refund.types';
 export class HighlightRefundRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  findDue(now: Date, take: number): Promise<HighlightJobRefund[]> {
-    return this.prisma.highlightJobRefund.findMany({
-      where: { completedAt: null, nextAttemptAt: { lte: now } },
-      orderBy: { nextAttemptAt: 'asc' },
-      take,
-    });
+  async findDue(now: Date, take: number): Promise<HighlightJobRefund[]> {
+    return this.prisma.orm.public.HighlightJobRefund.where({ completedAt: null })
+      .where((refund) => refund.nextAttemptAt.lte(now))
+      .orderBy((refund) => refund.nextAttemptAt.asc())
+      .limit(take)
+      .all();
   }
 
   /** Books one attempt and its next retry time. One caller wins, across replicas. */
   async claim(row: HighlightJobRefund, retryAt: Date): Promise<boolean> {
-    const claimed = await this.prisma.highlightJobRefund.updateMany({
-      where: { jobId: row.jobId, completedAt: null, nextAttemptAt: row.nextAttemptAt },
-      data: { nextAttemptAt: retryAt, attempts: { increment: 1 } },
-    });
-    return claimed.count === 1;
+    const claimed = await this.prisma.orm.public.HighlightJobRefund.where({
+      jobId: row.jobId,
+      completedAt: null,
+      nextAttemptAt: row.nextAttemptAt,
+    }).updateAndCount((refund, { fns }) => ({
+      nextAttemptAt: retryAt,
+      attempts: fns.raw`${refund.attempts} + ${1}`.returns('pg/int4@1'),
+    }));
+    return claimed === 1;
   }
 
   /** Whatever the job still owed is not collected any more: it delivered nothing. */
   async cancelOwed(chargeKeys: readonly string[]): Promise<void> {
-    await this.prisma.liveOwedCharge.updateMany({
-      where: { chargeKey: { in: [...chargeKeys] }, settledAt: null },
-      data: { settledAt: new Date(), outcome: LiveOwedOutcome.NOTHING_DUE },
-    });
+    await this.prisma.orm.public.LiveOwedCharge.where({ settledAt: null })
+      .where((charge) => charge.chargeKey.in([...chargeKeys]))
+      .updateAndCount({ settledAt: new Date(), outcome: LiveOwedOutcome.NOTHING_DUE });
   }
 
   async save(jobId: string, progress: HighlightRefundProgress): Promise<void> {
-    await this.prisma.highlightJobRefund.updateMany({
-      where: { jobId, completedAt: null },
-      data: progress,
-    });
+    await this.prisma.orm.public.HighlightJobRefund.where({
+      jobId,
+      completedAt: null,
+    }).updateAndCount(progress);
   }
 }

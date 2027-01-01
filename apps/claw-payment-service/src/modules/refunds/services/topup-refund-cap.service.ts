@@ -9,7 +9,7 @@ import {
   readCreditTopupSnapshot,
 } from '../../billing/utilities/credit-topup-snapshot.utility';
 import { paymentSettingsRegistry } from '../../tunable-settings/settings/payment.settings';
-import { type Prisma } from '../../../generated/prisma';
+import { type PrismaSession } from '../../../generated/prisma/client';
 import { CreditWalletClient } from '../clients/credit-wallet.client';
 import { RefundRepository } from '../repositories/refund.repository';
 import {
@@ -38,7 +38,7 @@ export class TopupRefundCapService {
 
   async reserveWithinUnspentCredit(input: ReserveRefundInput): Promise<RefundRecord | null> {
     const balance = await this.readBalance(input.charge.userId);
-    return this.prisma.$transaction(async (tx) => {
+    return this.prisma.transaction(async (tx) => {
       // One hand refund of bought credit per user at a time, so each one counts the others.
       await this.refunds.lockUserCredit(tx, input.charge.userId);
       await this.assertWithinUnspent(tx, input.charge, input.amountMinor, balance);
@@ -52,7 +52,7 @@ export class TopupRefundCapService {
     charge: RefundableCharge,
   ): Promise<boolean> {
     const balance = await this.readBalance(charge.userId);
-    return this.prisma.$transaction(async (tx) => {
+    return this.prisma.transaction(async (tx) => {
       await this.refunds.lockUserCredit(tx, charge.userId);
       await this.assertWithinUnspent(tx, charge, refund.amountMinor, balance, refund.id);
       return this.refunds.claimResend(refund.id, tx);
@@ -60,7 +60,7 @@ export class TopupRefundCapService {
   }
 
   private async assertWithinUnspent(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     charge: RefundableCharge,
     amountMinor: number,
     balance: CreditWalletBalance,
@@ -89,7 +89,7 @@ export class TopupRefundCapService {
   }
 
   private async highestRefundMinor(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     charge: RefundableCharge,
     balance: CreditWalletBalance,
     excludingRefundId?: string,
@@ -105,7 +105,7 @@ export class TopupRefundCapService {
     return Math.min(remaining, moneyForCreditMinor(free, granted, charge.amountMinor));
   }
 
-  private async grantedMicroUsd(tx: Prisma.TransactionClient, chargeId: string): Promise<bigint> {
+  private async grantedMicroUsd(tx: PrismaSession, chargeId: string): Promise<bigint> {
     const snapshot = readCreditTopupSnapshot(await this.refunds.findPriceSnapshot(chargeId, tx));
     if (snapshot === null) {
       throw new BillingException(
@@ -119,7 +119,7 @@ export class TopupRefundCapService {
   // Credit the balance may still show although a refund has already claimed it: hand refunds still
   // open, and reversals not sent to auth or sent too recently to be sure it applied them.
   private async pendingReversalMicroUsd(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     userId: string,
     excludingRefundId?: string,
   ): Promise<bigint> {

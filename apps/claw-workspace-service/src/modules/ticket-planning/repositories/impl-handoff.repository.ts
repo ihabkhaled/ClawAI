@@ -1,3 +1,4 @@
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
@@ -17,13 +18,11 @@ export class ImplHandoffRepository {
     mode: ImplPromptHandoffMode;
     briefSnippet: string;
   }): Promise<ImplPromptHandoff> {
-    return this.prisma.implPromptHandoff.create({
-      data: {
-        sourceQueueId: input.sourceQueueId,
-        userId: input.userId,
-        mode: input.mode,
-        briefSnippet: input.briefSnippet,
-      },
+    return this.prisma.orm.public.ImplPromptHandoff.create({
+      sourceQueueId: input.sourceQueueId,
+      userId: input.userId,
+      mode: input.mode,
+      briefSnippet: input.briefSnippet,
     });
   }
 
@@ -31,27 +30,25 @@ export class ImplHandoffRepository {
     id: string,
     fields: { targetThreadId?: string; targetTerminalCommandId?: string },
   ): Promise<ImplPromptHandoff> {
-    return this.prisma.implPromptHandoff.update({
-      where: { id },
-      data: {
+    return this.prisma.orm.public.ImplPromptHandoff.where({ id })
+      .updateFirst({
         status: 'DELIVERED',
         targetThreadId: fields.targetThreadId,
         targetTerminalCommandId: fields.targetTerminalCommandId,
         deliveredAt: new Date(),
         errorMessage: null,
-      },
-    });
+      })
+      .then((row) => requireRow(row, 'ImplPromptHandoff'));
   }
 
   async markFailed(id: string, errorMessage: string): Promise<ImplPromptHandoff> {
-    return this.prisma.implPromptHandoff.update({
-      where: { id },
-      data: { status: 'FAILED', errorMessage },
-    });
+    return this.prisma.orm.public.ImplPromptHandoff.where({ id })
+      .updateFirst({ status: 'FAILED', errorMessage })
+      .then((row) => requireRow(row, 'ImplPromptHandoff'));
   }
 
   async findById(id: string): Promise<ImplPromptHandoff | null> {
-    return this.prisma.implPromptHandoff.findUnique({ where: { id } });
+    return this.prisma.orm.public.ImplPromptHandoff.where({ id }).first();
   }
 
   async listForUser(
@@ -59,10 +56,10 @@ export class ImplHandoffRepository {
     statusFilter: ImplPromptHandoffStatus | undefined,
     limit: number,
   ): Promise<ImplPromptHandoff[]> {
-    return this.prisma.implPromptHandoff.findMany({
-      where: { userId, ...(statusFilter !== undefined ? { status: statusFilter } : {}) },
-      orderBy: { createdAt: 'desc' },
-      take: Math.min(100, Math.max(1, limit)),
-    });
+    return this.prisma.orm.public.ImplPromptHandoff.where({ userId })
+      .with((query) => (statusFilter !== undefined ? query.where({ status: statusFilter }) : query))
+      .orderBy((handoff) => handoff.createdAt.desc())
+      .limit(Math.min(100, Math.max(1, limit)))
+      .all();
   }
 }

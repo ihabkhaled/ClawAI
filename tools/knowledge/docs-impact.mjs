@@ -45,7 +45,7 @@ const STATIC_AREAS = [
   },
   {
     name: 'Prisma schemas',
-    code: /^apps\/[^/]+\/prisma\/schema\.prisma$/u,
+    code: /^apps\/[^/]+\/prisma\/contract\.prisma$/u,
     docs: /^(?:rules\/52-|docs\/06-data\/|context\/database-ownership-map\.md$|apps\/[^/]+\/CLAUDE\.md$|docs\/04-backend\/service-guide-)/u,
   },
   {

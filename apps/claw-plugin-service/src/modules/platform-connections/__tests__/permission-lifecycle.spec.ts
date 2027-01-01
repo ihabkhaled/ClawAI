@@ -15,6 +15,7 @@ import { PlatformReadinessManager } from '../managers/platform-readiness.manager
 import { PlatformConnectionsRepository } from '../repositories/platform-connections.repository';
 import { PlatformConnectionsService } from '../services/platform-connections.service';
 import { MemoryPermissionDb } from './memory-permission-db';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const ME = 'user-me';
 const TOOL = {
@@ -44,7 +45,7 @@ function manifestWith(risks: Record<string, RiskLevel>) {
 function build(risks: Record<string, RiskLevel>) {
   const db = new MemoryPermissionDb();
   const state = { risks };
-  const repository = new PlatformConnectionsRepository(db as never);
+  const repository = new PlatformConnectionsRepository(prismaDouble(db));
   const entry = () => ({
     id: 'entry-1',
     slug: 'vendor',
@@ -148,7 +149,10 @@ describe('H2: withdrawing Always on the plugin settings sheet withdraws it', () 
     });
     expect(await grantedFor('create_issue')).toBe(true);
 
-    await new InstallSecretsRepository(db as never).deleteConsent(db.installId, 'create_issue');
+    await new InstallSecretsRepository(prismaDouble(db)).deleteConsent(
+      db.installId,
+      'create_issue',
+    );
 
     expect(await grantedFor('create_issue')).toBe(false);
     expect(await viewOf('create_issue')).toBe(ToolPermission.ASK);
@@ -167,7 +171,10 @@ describe('H2: withdrawing Always on the plugin settings sheet withdraws it', () 
       { userId: ME, targetKey: 'another-install', toolName: 'create_issue' },
     );
 
-    await new InstallSecretsRepository(db as never).deleteConsent(db.installId, 'create_issue');
+    await new InstallSecretsRepository(prismaDouble(db)).deleteConsent(
+      db.installId,
+      'create_issue',
+    );
 
     expect(db.pluginChatConsent.rows).toEqual([
       { userId: ME, targetKey: db.installId, toolName: 'search' },
@@ -187,7 +194,10 @@ describe('H2: withdrawing Always on the plugin settings sheet withdraws it', () 
       permission: ToolPermission.NEVER,
       confirmDestructive: false,
     });
-    await new InstallSecretsRepository(db as never).deleteConsent(db.installId, 'create_issue');
+    await new InstallSecretsRepository(prismaDouble(db)).deleteConsent(
+      db.installId,
+      'create_issue',
+    );
     expect(db.permissionRules()).toEqual(
       expect.arrayContaining([
         { toolName: 'create_issue', risk: null, permission: 'NEVER', grantedRisk: null },
@@ -266,7 +276,7 @@ describe('H3 and L5: a changed tool loses its Always and its chat grants, never 
       id: db.installId,
     }));
 
-    const stored = await new InstallToolsRepository(db as never).replace(
+    const stored = await new InstallToolsRepository(prismaDouble(db)).replace(
       ME,
       db.installId,
       [],

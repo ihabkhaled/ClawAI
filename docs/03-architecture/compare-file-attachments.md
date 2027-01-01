@@ -208,7 +208,7 @@ file X" and "show me every model that ever received file Y".
 - **Indexes**: `(messageId)`, `(fileId)`, `(threadId)`, plus a partial
   index on `(fileId)` where `deliveryMode = 'NATIVE_IMAGE'` to keep
   the common "vision-capable lanes only" query cheap.
-- **Schema**: see `apps/claw-chat-service/prisma/schema.prisma`
+- **Schema**: see `apps/claw-chat-service/prisma/contract.prisma`
   (model `FileDeliveryRecord`). Backfill migration is idempotent and
   re-runnable; failures log to `server-logs` with
   `requestId=slice-d-backfill-<runId>`.

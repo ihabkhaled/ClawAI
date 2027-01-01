@@ -203,46 +203,50 @@ describe('TunableSettingsRepository', () => {
   });
 
   describe('insertDefaults', () => {
-    it('is INSERT ... ON CONFLICT DO NOTHING, never an upsert that could overwrite an admin value', async () => {
-      const { repository, spies } = build();
+    const LIMIT = { key: 'demo.limit', value: '10', defaultHash: 'h1' };
+    const CEILING = { key: 'demo.ceiling', value: '50', defaultHash: 'h2' };
 
-      await repository.insertDefaults([{ key: 'demo.limit', value: '10', defaultHash: 'h1' }]);
+    it('never touches a key that has a row, so an admin value survives a deploy', async () => {
+      const { repository, tunableSetting } = build();
 
-      const [strings, ...values] = spies.$executeRaw.mock.calls[0] as [
-        TemplateStringsArray,
-        ...unknown[],
-      ];
-      const sql = strings.join('?');
-      expect(sql).toContain('INSERT INTO "tunable_settings"');
-      expect(sql).toContain('ON CONFLICT ("key") DO NOTHING');
-      expect(sql).not.toMatch(/DO UPDATE|UPSERT/iu);
-      expect(sql).toContain('MAX("version") FROM "tunable_setting_history"');
-      // every value is a bound parameter, never spliced into the text
-      expect(sql).not.toContain('demo.limit');
-      expect(values).toContain('demo.limit');
-      expect(values).toContain('10');
-      expect(values).toContain('h1');
+      await expect(repository.insertDefaults([LIMIT, CEILING])).resolves.toBe(1);
+
+      expect(tunableSetting.createMany).toHaveBeenCalledTimes(1);
+      expect(tunableSetting.createMany).toHaveBeenCalledWith({
+        data: [
+          {
+            key: 'demo.ceiling',
+            value: '50',
+            version: 1,
+            defaultHash: 'h2',
+            updatedByUserId: null,
+          },
+        ],
+        skipDuplicates: true,
+      });
+      expect(tunableSetting.updateMany).not.toHaveBeenCalled();
     });
 
-    it('gives each row its own id and counts only the rows the database inserted', async () => {
-      const { repository, spies } = build();
-      spies.$executeRaw.mockResolvedValueOnce(1).mockResolvedValueOnce(0);
+    it('counts only the rows the database inserted, and puts a reset key above its history', async () => {
+      const { repository, tunableSetting, tunableSettingHistory } = build();
+      tunableSetting.findMany.mockResolvedValue([]);
+      tunableSetting.createMany
+        .mockResolvedValueOnce({ count: 1 })
+        .mockResolvedValueOnce({ count: 0 });
+      tunableSettingHistory.aggregate.mockResolvedValueOnce({ _max: { version: 4 } });
 
-      const inserted = await repository.insertDefaults([
-        { key: 'demo.limit', value: '10', defaultHash: 'h1' },
-        { key: 'demo.ceiling', value: '50', defaultHash: 'h2' },
-      ]);
+      await expect(repository.insertDefaults([LIMIT, CEILING])).resolves.toBe(1);
 
-      expect(inserted).toBe(1);
-      const ids = spies.$executeRaw.mock.calls.map((call) => call[1] as string);
-      expect(ids[0]).toMatch(/^[0-9a-f-]{36}$/u);
-      expect(new Set(ids).size).toBe(2);
+      expect(tunableSetting.createMany.mock.calls[0]?.[0]).toMatchObject({
+        data: [{ key: 'demo.limit', version: 5 }],
+      });
     });
 
     it('does nothing for an empty list', async () => {
-      const { repository, spies } = build();
+      const { repository, tunableSetting } = build();
       await expect(repository.insertDefaults([])).resolves.toBe(0);
-      expect(spies.$executeRaw).not.toHaveBeenCalled();
+      expect(tunableSetting.findMany).not.toHaveBeenCalled();
+      expect(tunableSetting.createMany).not.toHaveBeenCalled();
     });
   });
 });

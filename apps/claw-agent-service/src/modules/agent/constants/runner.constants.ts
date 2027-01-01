@@ -1,5 +1,4 @@
 import { SESSION_HEARTBEAT_TIMEOUT_SECONDS } from '../../../common/constants/agent.constants';
-import type { Prisma } from '../../../generated/prisma';
 
 /**
  * F100 — self-hosted runners.
@@ -19,18 +18,18 @@ export const RUNNER_LIST_LIMIT = 100;
 export const RUNNER_LABEL_MAX = 16;
 
 /** Runner projection: never selects `sessionKey`, so a listing cannot leak it. */
-export const RUNNER_SELECT = {
-  id: true,
-  userId: true,
-  hostname: true,
-  platform: true,
-  agentVersion: true,
-  status: true,
-  lastHeartbeatAt: true,
-  metadata: true,
-  runnerCompliance: true,
-  runnerComplianceReason: true,
-} satisfies Prisma.AgentSessionSelect;
+export const RUNNER_COLUMNS = [
+  'id',
+  'userId',
+  'hostname',
+  'platform',
+  'agentVersion',
+  'status',
+  'lastHeartbeatAt',
+  'metadata',
+  'runnerCompliance',
+  'runnerComplianceReason',
+] as const;
 
 /**
  * F100: a runner whose last heartbeat is older than this receives no new job,

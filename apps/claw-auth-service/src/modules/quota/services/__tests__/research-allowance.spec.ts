@@ -8,6 +8,7 @@ import {
 import planCatalog from '../../../../../prisma/seeders/plan-catalog.json';
 import { PlansRepository } from '../../../plans/repositories/plans.repository';
 import { FeaturePolicyService } from '../feature-policy.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 /**
  * research-service now RESERVES web search, web fetch and web extraction, so auth's answer is
@@ -112,7 +113,7 @@ describe('web search and web fetch plan allowance', () => {
         }),
     };
 
-    await new PlansRepository(prisma as never).create({ slug: 'x' } as never);
+    await new PlansRepository(prismaDouble(prisma)).create({ slug: 'x' } as never);
 
     for (const feature of RESEARCH) {
       expect(upsert.mock.calls.map(([args]) => args.create)).toContainEqual({

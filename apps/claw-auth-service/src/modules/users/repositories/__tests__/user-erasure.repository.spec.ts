@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { UserErasureRepository } from '../user-erasure.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const PLACEHOLDER = 'deleted:11111111-1111-4111-8111-111111111111';
 const ERASED_AT = new Date('2026-12-12T10:00:00.000Z');
@@ -38,7 +39,7 @@ function fakeTransaction() {
 describe('UserErasureRepository', () => {
   it('wipes the counters and bookkeeping of that user id only', async () => {
     const tx = fakeTransaction();
-    await new UserErasureRepository().erase(tx as never, 'user-1', PLACEHOLDER, ERASED_AT);
+    await new UserErasureRepository().erase(prismaDouble(tx), 'user-1', PLACEHOLDER, ERASED_AT);
 
     for (const table of [
       tx.tokenUsageLedger,
@@ -56,7 +57,7 @@ describe('UserErasureRepository', () => {
 
   it('keeps the money trail and the audit rows but replaces the user id', async () => {
     const tx = fakeTransaction();
-    await new UserErasureRepository().erase(tx as never, 'user-1', PLACEHOLDER, ERASED_AT);
+    await new UserErasureRepository().erase(prismaDouble(tx), 'user-1', PLACEHOLDER, ERASED_AT);
 
     for (const table of [
       tx.weightedUsageRecord,
@@ -90,7 +91,7 @@ describe('UserErasureRepository', () => {
 
   it('detaches the account from other people rows and revokes the access tokens it minted', async () => {
     const tx = fakeTransaction();
-    await new UserErasureRepository().erase(tx as never, 'user-1', PLACEHOLDER, ERASED_AT);
+    await new UserErasureRepository().erase(prismaDouble(tx), 'user-1', PLACEHOLDER, ERASED_AT);
 
     expect(tx.user.updateMany).toHaveBeenCalledWith({
       where: { bannedByUserId: 'user-1' },
@@ -112,7 +113,7 @@ describe('UserErasureRepository', () => {
 
   it('keeps a published price marked as published by a person', async () => {
     const tx = fakeTransaction();
-    await new UserErasureRepository().erase(tx as never, 'user-1', PLACEHOLDER, ERASED_AT);
+    await new UserErasureRepository().erase(prismaDouble(tx), 'user-1', PLACEHOLDER, ERASED_AT);
 
     expect(tx.planPriceVersion.updateMany).toHaveBeenCalledWith({
       where: { createdByUserId: 'user-1' },
@@ -122,7 +123,7 @@ describe('UserErasureRepository', () => {
 
   it('never writes a where clause that could match anybody else', async () => {
     const tx = fakeTransaction();
-    await new UserErasureRepository().erase(tx as never, 'user-1', PLACEHOLDER, ERASED_AT);
+    await new UserErasureRepository().erase(prismaDouble(tx), 'user-1', PLACEHOLDER, ERASED_AT);
 
     const wheres = Object.values(tx).flatMap((table) =>
       [...table.deleteMany.mock.calls, ...table.updateMany.mock.calls].map(
@@ -140,7 +141,7 @@ describe('UserErasureRepository', () => {
     tx.creditLedgerEntry.updateMany.mockRejectedValueOnce(new Error('db down'));
 
     await expect(
-      new UserErasureRepository().erase(tx as never, 'user-1', PLACEHOLDER, ERASED_AT),
+      new UserErasureRepository().erase(prismaDouble(tx), 'user-1', PLACEHOLDER, ERASED_AT),
     ).rejects.toThrow('db down');
   });
 });

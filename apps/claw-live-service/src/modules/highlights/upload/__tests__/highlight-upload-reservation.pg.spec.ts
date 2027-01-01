@@ -3,17 +3,13 @@
 // HIGHLIGHT_PG_SPEC_OWNER_URL names the owner of a THROWAWAY database that has the live-service migrations
 // applied (never the app's own database).
 
+import { openPgDatabase, type PgDatabase } from '../../__tests__/support/highlight-pg.helper';
 import 'reflect-metadata';
 import { randomUUID } from 'node:crypto';
 
-import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 
-import {
-  HighlightJobStatus,
-  HighlightUploadStatus,
-  PrismaClient,
-} from '../../../../generated/prisma';
+import { HighlightJobStatus, HighlightUploadStatus } from '../../../../generated/prisma';
 import { HIGHLIGHT_UPLOAD_POOL_FULL } from '../constants/highlight-upload.constants';
 import { HighlightUploadRepository } from '../repositories/highlight-upload.repository';
 import type { HighlightUploadRow } from '../types/highlight-upload.types';
@@ -21,10 +17,9 @@ import type { HighlightUploadRow } from '../types/highlight-upload.types';
 const OWNER_URL = process.env['HIGHLIGHT_PG_SPEC_OWNER_URL'] ?? '';
 const GIB = 1024n ** 3n;
 
-const client = (): PrismaClient =>
-  new PrismaClient({ adapter: new PrismaPg({ connectionString: OWNER_URL }) });
+const client = (): PgDatabase => openPgDatabase(OWNER_URL);
 
-let clients: PrismaClient[] = [];
+let clients: PgDatabase[] = [];
 const replica = (index: number): HighlightUploadRepository =>
   new HighlightUploadRepository(clients[index % clients.length] as never);
 const input = (userId: string, sizeBytes: bigint) => ({
@@ -52,10 +47,10 @@ describe.skipIf(OWNER_URL === '')('upload reservations on real Postgres', () => 
   });
 
   afterAll(async () => {
-    await (clients[0] as PrismaClient).highlightUpload.deleteMany({
-      where: { userId: { startsWith: 'qa-cap-' } },
-    });
-    await Promise.all(clients.map((one) => one.$disconnect()));
+    await (clients[0] as PgDatabase).orm.public.HighlightUpload.where((row) =>
+      row.userId.like('qa-cap-%'),
+    ).deleteAndCount();
+    await Promise.all(clients.map((one) => one.close()));
   });
 
   it('lets 20 parallel creates of 1 GiB reserve exactly a 4 GiB cap, per user', async () => {
@@ -73,14 +68,18 @@ describe.skipIf(OWNER_URL === '')('upload reservations on real Postgres', () => 
     for (const [index, userId] of users.entries()) {
       expect(results[index]?.filter((row) => row !== null)).toHaveLength(4);
       await expect(
-        (clients[0] as PrismaClient).highlightUpload.count({ where: { userId } }),
+        (clients[0] as PgDatabase).orm.public.HighlightUpload.where({ userId })
+          .aggregate((agg) => ({ total: agg.count() }))
+          .then((counted) => counted.total),
       ).resolves.toBe(4);
     }
   }, 60_000);
 
   it('lets 20 users at once fill a shared Free pool exactly, never past it', async () => {
-    const owner = clients[0] as PrismaClient;
-    await owner.highlightUpload.deleteMany({ where: { userId: { startsWith: 'qa-cap-' } } });
+    const owner = clients[0] as PgDatabase;
+    await owner.orm.public.HighlightUpload.where((row) =>
+      row.userId.like('qa-cap-%'),
+    ).deleteAndCount();
     const results = await Promise.all(
       Array.from({ length: 20 }, (_unused, index) =>
         replica(index).createWithinUserLimit(
@@ -94,9 +93,13 @@ describe.skipIf(OWNER_URL === '')('upload reservations on real Postgres', () => 
 
     expect(results.filter((one) => one === HIGHLIGHT_UPLOAD_POOL_FULL)).toHaveLength(15);
     await expect(
-      owner.highlightUpload.count({ where: { userId: { startsWith: 'qa-cap-' } } }),
+      owner.orm.public.HighlightUpload.where((row) => row.userId.like('qa-cap-%'))
+        .aggregate((agg) => ({ total: agg.count() }))
+        .then((counted) => counted.total),
     ).resolves.toBe(5);
-    await owner.highlightUpload.deleteMany({ where: { userId: { startsWith: 'qa-cap-' } } });
+    await owner.orm.public.HighlightUpload.where((row) =>
+      row.userId.like('qa-cap-%'),
+    ).deleteAndCount();
   }, 60_000);
 
   it('finds an upload still receiving by when it began, not by its last chunk', async () => {
@@ -154,34 +157,32 @@ describe.skipIf(OWNER_URL === '')('upload reservations on real Postgres', () => 
   // ADR-270: the file stays until the job ends, so a job that already copied it must not use up the
   // user's room, while the kept file of a failed job still does.
   it('counts a kept file, but not the file a running job already copied', async () => {
-    const owner = clients[0] as PrismaClient;
+    const owner = clients[0] as PgDatabase;
     const userId = `qa-cap-${randomUUID()}`;
     const upload = await rowOf(0, input(userId, GIB), GIB, []);
     const uploadId = upload?.id ?? '';
-    const job = await owner.highlightJob.create({
-      data: {
-        userId,
-        planSlug: 'pro',
-        status: HighlightJobStatus.RUNNING,
-        idempotencyKey: randomUUID(),
-        requestHash: 'hash',
-        sourceUrl: `upload:${uploadId}`,
-        sourceIdentity: 'a'.repeat(64),
-        platform: 'DISCORD',
-        watchUrl: `upload:${uploadId}`,
-        sourceKind: 'UPLOAD',
-        sourceUploadId: uploadId,
-        durationMs: 60_000,
-        outputLanguage: 'en',
-        aspect: 'PORTRAIT',
-        clipCount: 1,
-        clipMinMs: 10_000,
-        clipMaxMs: 30_000,
-        policyVersion: 1,
-        estimateLowMicroUsd: 0n,
-        estimateHighMicroUsd: 0n,
-        approvedMaxMicroUsd: 0n,
-      },
+    const job = await owner.orm.public.HighlightJob.create({
+      userId,
+      planSlug: 'pro',
+      status: HighlightJobStatus.RUNNING,
+      idempotencyKey: randomUUID(),
+      requestHash: 'hash',
+      sourceUrl: `upload:${uploadId}`,
+      sourceIdentity: 'a'.repeat(64),
+      platform: 'DISCORD',
+      watchUrl: `upload:${uploadId}`,
+      sourceKind: 'UPLOAD',
+      sourceUploadId: uploadId,
+      durationMs: 60_000,
+      outputLanguage: 'en',
+      aspect: 'PORTRAIT',
+      clipCount: 1,
+      clipMinMs: 10_000,
+      clipMaxMs: 30_000,
+      policyVersion: 1,
+      estimateLowMicroUsd: 0n,
+      estimateHighMicroUsd: 0n,
+      approvedMaxMicroUsd: 0n,
     });
     const another = () => replica(1).createWithinUserLimit(input(userId, GIB), GIB, []);
 
@@ -189,12 +190,15 @@ describe.skipIf(OWNER_URL === '')('upload reservations on real Postgres', () => 
     await expect(another()).resolves.toBeNull();
 
     const finishedAt = new Date();
-    await owner.highlightJob.update({
-      where: { id: job.id },
-      data: { status: HighlightJobStatus.FAILED, finishedAt },
+    await owner.orm.public.HighlightJob.where({ id: job.id }).updateFirst({
+      status: HighlightJobStatus.FAILED,
+      finishedAt,
     });
-    await owner.highlightAsset.create({
-      data: { jobId: job.id, kind: 'SOURCE', relativePath: `qa/${job.id}`, sha256: 'a' },
+    await owner.orm.public.HighlightAsset.create({
+      jobId: job.id,
+      kind: 'SOURCE',
+      relativePath: `qa/${job.id}`,
+      sha256: 'a',
     });
     await expect(another()).resolves.toBeNull();
     await expect(replica(0).jobOf(uploadId)).resolves.toEqual({
@@ -204,12 +208,12 @@ describe.skipIf(OWNER_URL === '')('upload reservations on real Postgres', () => 
       finishedAt,
     });
 
-    await owner.highlightJob.update({
-      where: { id: job.id },
-      data: { status: HighlightJobStatus.RUNNING, finishedAt: null },
+    await owner.orm.public.HighlightJob.where({ id: job.id }).updateFirst({
+      status: HighlightJobStatus.RUNNING,
+      finishedAt: null,
     });
     await expect(another()).resolves.not.toBeNull();
-    await owner.highlightJob.delete({ where: { id: job.id } });
+    await owner.orm.public.HighlightJob.where({ id: job.id }).deleteFirst();
   });
 
   it('pages through the checked uploads by id', async () => {
@@ -219,10 +223,9 @@ describe.skipIf(OWNER_URL === '')('upload reservations on real Postgres', () => 
       const row = await rowOf(0, input(userId, 10n), GIB, []);
       ids.push(row?.id ?? '');
     }
-    await (clients[0] as PrismaClient).highlightUpload.updateMany({
-      where: { userId },
-      data: { status: HighlightUploadStatus.READY },
-    });
+    await (clients[0] as PgDatabase).orm.public.HighlightUpload.where({
+      userId,
+    }).updateAndCount({ status: HighlightUploadStatus.READY });
     const seen: string[] = [];
     let page = await replica(1).readyRows(2);
     while (page.length > 0) {

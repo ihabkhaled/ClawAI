@@ -6,7 +6,7 @@
 | ------------ | ----------------------------------------------- |
 | Port         | 4005                                            |
 | Database     | PostgreSQL (`claw_memory`) + pgvector           |
-| ORM          | Prisma 5.20 (postgresqlExtensions)              |
+| ORM          | Prisma 8 (pgvector)                             |
 | Env prefix   | `MEMORY_`                                       |
 | Nginx routes | `/api/v1/memories/*`, `/api/v1/context-packs/*` |
 
@@ -100,7 +100,7 @@ When the memory service receives a `message.completed` event:
 
 ## pgvector Integration
 
-The database is configured with the pgvector extension for future semantic search capabilities. The Prisma schema uses `previewFeatures = ["postgresqlExtensions"]` and `extensions = [pgvector(map: "vector")]`.
+The database is configured with the pgvector extension for future semantic search capabilities. The contract declares the `vector` extension and `vector(768)` columns (`prisma/contract.prisma`).
 
 ## Events
 

@@ -12,10 +12,12 @@ export class AgentTerminalSeedService {
 
   async seedCommand(body: SeedCommandInput): Promise<{ terminalCommandId: string }> {
     this.logger.debug(`seedCommand: userId=${body.userId}`);
-    const session = await this.prisma.agentSession.findFirst({
-      where: { userId: body.userId, status: 'CONNECTED' },
-      orderBy: { lastHeartbeatAt: 'desc' },
-    });
+    const session = await this.prisma.orm.public.AgentSession.where({
+      userId: body.userId,
+      status: 'CONNECTED',
+    })
+      .orderBy((candidate) => candidate.lastHeartbeatAt.desc())
+      .first();
     if (session === null) {
       throw new BusinessException(
         'agent.terminal.noActiveDevice',
@@ -25,15 +27,13 @@ export class AgentTerminalSeedService {
       );
     }
     const expiresAt = new Date(Date.now() + 24 * 60 * 60 * 1000);
-    const command = await this.prisma.terminalCommand.create({
-      data: {
-        sessionId: session.id,
-        userId: body.userId,
-        command: `# Implementation brief from ClawAI workspace handoff\n${body.brief.slice(0, 8000)}`,
-        status: 'PENDING_APPROVAL',
-        expiresAt,
-        timeoutSeconds: 1800,
-      },
+    const command = await this.prisma.orm.public.TerminalCommand.create({
+      sessionId: session.id,
+      userId: body.userId,
+      command: `# Implementation brief from ClawAI workspace handoff\n${body.brief.slice(0, 8000)}`,
+      status: 'PENDING_APPROVAL',
+      expiresAt,
+      timeoutSeconds: 1800,
     });
     return { terminalCommandId: command.id };
   }

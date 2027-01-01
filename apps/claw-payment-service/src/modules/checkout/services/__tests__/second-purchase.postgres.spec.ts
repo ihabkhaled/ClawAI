@@ -14,11 +14,13 @@ import {
   insertSession,
   insertSubscription,
   insertTopupSession,
+  must,
   newUser,
   payment,
   PRICE_MINOR,
   type RealWorld,
 } from './support/real-database.harness';
+import { outboxEventsOfUser } from '../../../outbox/utilities/outbox-events-of-user.utility';
 
 const URL = process.env['PAYMENT_RACE_PG_URL'];
 const ROUNDS = 40;
@@ -54,14 +56,14 @@ describe.skipIf(URL === undefined)('money paths on a real PostgreSQL', () => {
   }, 60_000);
 
   afterAll(async () => {
-    await world.prisma.$disconnect();
+    await world.prisma.close();
   });
 
   const stateOf = async (userId: string): Promise<Record<string, unknown>> => {
     const [subscriptions, sessions, refundRows] = await Promise.all([
-      world.prisma.subscription.findMany({ where: { userId } }),
-      world.prisma.checkoutSession.findMany({ where: { userId } }),
-      world.prisma.refund.findMany({ where: { userId } }),
+      world.prisma.orm.public.Subscription.where({ userId }).all(),
+      world.prisma.orm.public.CheckoutSession.where({ userId }).all(),
+      world.prisma.orm.public.Refund.where({ userId }).all(),
     ]);
     return {
       subscriptions: subscriptions.map((row) => row.status).sort(),
@@ -146,10 +148,15 @@ describe.skipIf(URL === undefined)('money paths on a real PostgreSQL', () => {
           world.activation.activate(payment(first.id, `cap-${first.id}`)),
           world.activation.activate(payment(second.id, `cap-${second.id}`)),
         ]);
-        const plans = await world.prisma.subscription.count({ where: { userId } });
-        const refused = await world.prisma.paymentTransaction.count({
-          where: { userId, failureCode: 'SUBSCRIPTION_ALREADY_ACTIVE' },
-        });
+        const plans = await world.prisma.orm.public.Subscription.where({ userId })
+          .aggregate((rows) => ({ total: rows.count() }))
+          .then((found) => found.total);
+        const refused = await world.prisma.orm.public.PaymentTransaction.where({
+          userId,
+          failureCode: 'SUBSCRIPTION_ALREADY_ACTIVE',
+        })
+          .aggregate((rows) => ({ total: rows.count() }))
+          .then((found) => found.total);
         const won = results.filter((result) => result.status === 'fulfilled').length;
         if (plans !== 1 || refused !== 1 || won !== 1) {
           wrong.push({ plans, refused, won });
@@ -169,7 +176,9 @@ describe.skipIf(URL === undefined)('money paths on a real PostgreSQL', () => {
           world.paypalWebhook.handle(captureEvent(session.id), HEADERS),
         ]);
         const state = await stateOf(userId);
-        const charges = await world.prisma.paymentTransaction.count({ where: { userId } });
+        const charges = await world.prisma.orm.public.PaymentTransaction.where({ userId })
+          .aggregate((rows) => ({ total: rows.count() }))
+          .then((found) => found.total);
         if (JSON.stringify(state['sessions']) !== '["COMPLETED"]' || charges !== 1) {
           wrong.push({ ...state, charges });
         }
@@ -189,7 +198,9 @@ describe.skipIf(URL === undefined)('money paths on a real PostgreSQL', () => {
         scheduledBillingInterval: 'MONTHLY',
         scheduledEffectiveAt: new Date(Date.now() - DAY_MS),
       });
-      const staleRow = await world.prisma.subscription.findUniqueOrThrow({ where: { id: oldId } });
+      const staleRow = await must(
+        world.prisma.orm.public.Subscription.where({ id: oldId }).first(),
+      );
       const session = await insertSession(world, userId);
 
       await world.activation.activate(payment(session.id, `cap-${session.id}`));
@@ -213,12 +224,11 @@ describe.skipIf(URL === undefined)('money paths on a real PostgreSQL', () => {
         locked = resolve;
       });
       // Another writer holds the row with a version bump that commits while the activation waits.
-      const other = world.prisma.$transaction(
+      const other = world.prisma.transaction(
         async (tx) => {
-          await tx.subscription.update({
-            where: { id: oldId },
-            data: { version: { increment: 1 } },
-          });
+          await tx.orm.public.Subscription.where({ id: oldId }).updateAndCount((row, { fns }) => ({
+            version: fns.add(row.version, 1),
+          }));
           locked();
           await released;
         },
@@ -237,19 +247,17 @@ describe.skipIf(URL === undefined)('money paths on a real PostgreSQL', () => {
       async (kind) => {
         const userId = newUser();
         const oldId = await insertSubscription(world, userId);
-        const charge = await world.prisma.paymentTransaction.create({
-          data: {
-            userId,
-            subscriptionId: oldId,
-            gateway: BillingGateway.PAYPAL,
-            type: 'CHARGE',
-            status: 'CAPTURED',
-            amountMinor: PRICE_MINOR,
-            currency: 'USD',
-            providerTransactionId: `old-${userId}`,
-            idempotencyKey: `old-${userId}`,
-            capturedAt: new Date(),
-          },
+        const charge = await world.prisma.orm.public.PaymentTransaction.create({
+          userId,
+          subscriptionId: oldId,
+          gateway: BillingGateway.PAYPAL,
+          type: 'CHARGE',
+          status: 'CAPTURED',
+          amountMinor: PRICE_MINOR,
+          currency: 'USD',
+          providerTransactionId: `old-${userId}`,
+          idempotencyKey: `old-${userId}`,
+          capturedAt: new Date(),
         });
         const session = await insertSession(world, userId);
         await world.activation.activate(payment(session.id, `cap-${session.id}`));
@@ -261,18 +269,18 @@ describe.skipIf(URL === undefined)('money paths on a real PostgreSQL', () => {
           HEADERS,
         );
 
-        const revocations = await world.prisma.outboxEvent.count({
-          where: {
-            pattern: {
-              in: [EventPattern.BILLING_PAYMENT_CHARGEBACK, EventPattern.BILLING_PAYMENT_REFUNDED],
-            },
-            payloadJson: { path: ['userId'], equals: userId },
-          },
-        });
+        const { total: revocations } = await outboxEventsOfUser(world.prisma.orm, userId)
+          .where((event) =>
+            event.pattern.in([
+              EventPattern.BILLING_PAYMENT_CHARGEBACK,
+              EventPattern.BILLING_PAYMENT_REFUNDED,
+            ]),
+          )
+          .aggregate((rows) => ({ total: rows.count() }));
         expect(revocations).toBe(0);
         const holder = await world.subscriptions.findActiveByUserId(userId);
         expect(holder?.status).toBe(SubscriptionStatus.ACTIVE);
-        const old = await world.prisma.subscription.findUniqueOrThrow({ where: { id: oldId } });
+        const old = await must(world.prisma.orm.public.Subscription.where({ id: oldId }).first());
         expect(old.status).toBe(kind === 'chargeback' ? 'CHARGEBACK' : 'REFUNDED');
       },
     );
@@ -291,7 +299,7 @@ describe.skipIf(URL === undefined)('money paths on a real PostgreSQL', () => {
     };
 
     const compensate = async (userId: string, captureId: string): Promise<void> => {
-      const row = await world.prisma.paymentTransaction.findFirstOrThrow({ where: { userId } });
+      const row = await must(world.prisma.orm.public.PaymentTransaction.where({ userId }).first());
       await world.compensation.compensate({
         checkoutSessionId: row.checkoutSessionId as string,
         userId,
@@ -319,7 +327,7 @@ describe.skipIf(URL === undefined)('money paths on a real PostgreSQL', () => {
 
         await world.paypalWebhook.handle(reversalEvent(type, captureId), HEADERS);
 
-        const rows = await world.prisma.refund.findMany({ where: { userId } });
+        const rows = await world.prisma.orm.public.Refund.where({ userId }).all();
         expect(rows.map((row) => row.status)).toEqual(['SUCCEEDED']);
       },
     );
@@ -346,7 +354,7 @@ describe.skipIf(URL === undefined)('money paths on a real PostgreSQL', () => {
       }
 
       expect(world.paypal.refundCapture.mock.calls.length - calls).toBe(limit - 1);
-      await expect(world.prisma.refund.findMany({ where: { userId } })).resolves.toEqual([
+      await expect(world.prisma.orm.public.Refund.where({ userId }).all()).resolves.toEqual([
         expect.objectContaining({
           status: 'FAILED',
           failureCode: 'AUTOMATIC_REFUND_EXHAUSTED',

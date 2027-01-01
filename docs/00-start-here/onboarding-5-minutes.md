@@ -55,7 +55,7 @@ The `.env.example` file contains working defaults for local development. Review 
 ./scripts/install.ps1
 ```
 
-The installer creates the `.env` file, sets up databases, runs Prisma migrations, seeds default data (admin user, default routing policies), and prepares the runtime stack.
+The installer creates the `.env` file, sets up databases, runs database migrations, seeds default data (admin user, default routing policies), and prepares the runtime stack.
 
 ---
 
@@ -117,11 +117,10 @@ Password: $ADMIN_PASSWORD (from your local .env)
 
 ### Database
 
-| Command                                | What It Does                                        |
-| -------------------------------------- | --------------------------------------------------- |
-| `npx prisma migrate dev --name <name>` | Create a new migration (run from service directory) |
-| `npx prisma studio`                    | Open Prisma Studio GUI (run from service directory) |
-| `npx prisma generate`                  | Regenerate Prisma client after schema changes       |
+| Command                                | What It Does                                      |
+| -------------------------------------- | ------------------------------------------------- |
+| `npm run migrate:dev -- --name <name>` | Plan a new migration (run from service directory) |
+| `npm run prisma:generate`              | Regenerate the client after contract changes      |
 
 ### Per-Service Commands
 
@@ -185,8 +184,9 @@ Every NestJS service follows the same structure:
 ```text
 apps/claw-chat-service/
   prisma/
-    schema.prisma               # Database schema
+    contract.prisma             # Database contract
     migrations/                 # Migration history
+  deprecated-prisma7-migrations/ # Reference only: never run, edit or add to (ADR-360)
   src/
     app/
       decorators/               # Custom decorators
@@ -297,7 +297,7 @@ Another process is using one of the service ports (3000, 4000-4015). Kill it or 
 
 ### Prisma migration fails
 
-If a migration fails during container startup, the container will crash-loop. Fix the migration, then rebuild:
+If a migration fails during container startup, the container will crash-loop. Read the `[migrate]` lines in its log, fix the cause, then rebuild:
 
 ```bash
 ./scripts/claw.sh service:rebuild <service-name>

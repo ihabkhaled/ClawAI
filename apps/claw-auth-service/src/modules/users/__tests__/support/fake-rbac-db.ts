@@ -1,4 +1,4 @@
-// In-memory stand-in for the Prisma calls the role writers make, with real rollback: a transaction
+// In-memory handlers behind `prismaDouble` for the calls the role writers make, with real rollback: a transaction
 // that throws leaves no row changed. Only what those calls use is implemented.
 
 export type FakeUser = {
@@ -124,7 +124,9 @@ export class FakeRbacDb {
       return this.roleView(where);
     },
     delete: async ({ where }: Args) => {
+      const removed = this.roleView(where);
       this.tables.roles = this.tables.roles.filter((role) => !matches(role, where));
+      return removed;
     },
   };
 

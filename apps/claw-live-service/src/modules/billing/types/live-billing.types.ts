@@ -6,8 +6,8 @@ import type {
   LiveChargeKind,
   LiveSessionState,
   LiveViewerSession,
-  Prisma,
 } from '../../../generated/prisma';
+import type { PrismaSession } from '../../../generated/prisma/client';
 import type { LivePlanPolicy } from '../../policy/types/live-policy.types';
 
 /** The session fields billing reads. A full LiveViewerSession row satisfies it. */
@@ -75,7 +75,7 @@ export interface LiveSessionAdvance {
   spentMicroUsd?: bigint;
 }
 
-export type LiveTx = Prisma.TransactionClient;
+export type LiveTx = PrismaSession;
 
 /** A per-token model call as the provider reported it; auth prices it. */
 export interface LiveOwedTokenCall {

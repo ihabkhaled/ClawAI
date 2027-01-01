@@ -680,9 +680,9 @@ Still open, on purpose:
 
 - **Severity**: Medium
 - **Location**: All PostgreSQL services (Prisma configuration)
-- **Detail**: Prisma uses its own internal connection pool (default 5 connections). Under load, this can exhaust connections or create contention.
+- **Detail**: Each Prisma 8 client uses a node-postgres pool (default 10 connections). Under load, this can exhaust connections or create contention.
 - **Impact**: Database connection errors under concurrent load.
-- **Recommendation**: Deploy PgBouncer in front of each PostgreSQL instance. Configure Prisma `connection_limit` based on expected concurrency. Monitor connection pool utilization.
+- **Recommendation**: Deploy PgBouncer in front of each PostgreSQL instance. Set `poolOptions.max` in `PrismaService` based on expected concurrency. Monitor connection pool utilization.
 
 ---
 

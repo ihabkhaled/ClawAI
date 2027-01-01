@@ -1,5 +1,5 @@
-import { type Prisma } from '../../../generated/prisma';
 import { type FileAllowanceFeature } from '../types/file-generation-queue.types';
+import type { JsonObject } from '../../../common/types/database-json.types';
 
 /** Names the token reservation of one attempt of a job, the same in every process. */
 export function tokenHoldId(generationId: string, attempt: Date): string {
@@ -10,7 +10,7 @@ export function tokenHoldId(generationId: string, attempt: Date): string {
 export function reservationEvents(
   reservationId: string | undefined,
   feature: FileAllowanceFeature | undefined,
-): Prisma.InputJsonObject[] {
+): JsonObject[] {
   return reservationId === undefined
     ? []
     : [{ reservationId, pending: true, ...(feature === undefined ? {} : { feature }) }];

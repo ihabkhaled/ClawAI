@@ -6,7 +6,7 @@ export function toView(record: PromptTemplateRecord): PromptTemplateView {
     id: record.id,
     title: record.title,
     body: record.body,
-    tags: record.tags,
+    tags: [...record.tags],
     isFavorite: record.isFavorite,
     usageCount: record.usageCount,
     lastUsedAt: record.lastUsedAt ? record.lastUsedAt.toISOString() : null,

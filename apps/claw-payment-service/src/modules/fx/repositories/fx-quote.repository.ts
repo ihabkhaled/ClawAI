@@ -15,14 +15,14 @@ export class FxQuoteRepository {
     quoteCurrency: string,
     nowMs: number,
   ): Promise<FxQuote | null> {
-    return this.prisma.fxQuote.findFirst({
-      where: { baseCurrency, quoteCurrency, expiresAt: { gt: new Date(nowMs) } },
-      orderBy: { fetchedAt: 'desc' },
-    });
+    return this.prisma.orm.public.FxQuote.where({ baseCurrency, quoteCurrency })
+      .where((quote) => quote.expiresAt.gt(new Date(nowMs)))
+      .orderBy((quote) => quote.fetchedAt.desc())
+      .first();
   }
 
   async findById(id: string): Promise<FxQuote | null> {
-    return this.prisma.fxQuote.findUnique({ where: { id } });
+    return this.prisma.orm.public.FxQuote.where({ id }).first();
   }
 
   async create(data: {
@@ -35,6 +35,6 @@ export class FxQuoteRepository {
     fetchedAt: Date;
     expiresAt: Date;
   }): Promise<FxQuote> {
-    return this.prisma.fxQuote.create({ data });
+    return this.prisma.orm.public.FxQuote.create(data);
   }
 }

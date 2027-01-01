@@ -2,6 +2,7 @@ import { type Mock, vi } from 'vitest';
 import { Test, type TestingModule } from '@nestjs/testing';
 import { ConnectorsRepository } from '../connectors.repository';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('ConnectorsRepository', () => {
   let repository: ConnectorsRepository;
@@ -38,7 +39,10 @@ describe('ConnectorsRepository', () => {
     };
 
     const module: TestingModule = await Test.createTestingModule({
-      providers: [ConnectorsRepository, { provide: PrismaService, useValue: prismaMock }],
+      providers: [
+        ConnectorsRepository,
+        { provide: PrismaService, useValue: prismaDouble(prismaMock) },
+      ],
     }).compile();
 
     repository = module.get<ConnectorsRepository>(ConnectorsRepository);

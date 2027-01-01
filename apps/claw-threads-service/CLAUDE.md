@@ -9,6 +9,10 @@ chat or generation data; use service APIs and never cross database boundaries.
 The health-only foundation runs on port 4019. Follow the [Threads architecture](../../docs/03-architecture/clawai-threads-architecture.md)
 and [product spec](../../docs/02-business-product/clawai-threads-product-spec.md).
 
+> **Migrations, VERY STRICT:** `deprecated-prisma7-migrations/` is REFERENCE ONLY: never used, run, edited, added to,
+> copied or named by a script (old migration names below are that history). Change `prisma/contract.prisma`, then
+> `npm run migrate:dev -- --name x` (`prisma/migrations/app`). [Rule 52](../../rules/52-every-schema-ships-a-migration.md), [ADR-360](../../docs/13-adr/adr-360-every-service-runs-on-prisma-8.md).
+
 ## Owner generation progress, retry and delete
 
 `PublicationGenerationOwnerService` (owner JWT routes on `PublicationOwnerController`):
@@ -105,7 +109,7 @@ Start and retry bodies go through `ZodValidationPipe(schema, ThreadGenerationErr
   the same job before any preflight or cap; another body is `409 THREAD_IDEMPOTENCY_KEY_REUSED`.
 - **Enqueue is compensating.** If the publication write fails after the job exists,
   `enqueueGeneration` cancels the job (budget released upstream) unless a publication owns it. The
-  write retries P2034/P2002 four times (`withSerializationRetry`), then 503, never 500.
+  write retries transaction conflicts and unique violations four times (`withSerializationRetry`), then 503, never 500.
 - **Cap:** `threads.maxActiveGenerationsPerOwner` (default 3, 1 to 6) queued or running, `429 THREAD_GENERATION_TOO_MANY_ACTIVE`. Keep it at or above thread-generation's owner running cap.
 - **Orphans:** `POST thread-publications-moderation/orphan-generations/repair` (moderators) cancels
   unowned QUEUED or RUNNING jobs; idempotent; never touches a job a publication or edit review owns.

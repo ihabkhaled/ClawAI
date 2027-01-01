@@ -45,7 +45,7 @@ A repository is the only place Prisma/Mongoose is touched. Each method performs 
 ## Repository discovery steps
 
 1. Read a sibling `*.repository.ts` in the same service for the injected client and mapping style.
-2. Confirm the Prisma model exists in `prisma/schema.prisma` (see [`./add-prisma-model.md`](./add-prisma-model.md)).
+2. Confirm the Prisma model exists in `prisma/contract.prisma` (see [`./add-prisma-model.md`](./add-prisma-model.md)).
 3. Identify which columns are sensitive and must be stripped from the returned shape.
 
 ## Tests-first plan

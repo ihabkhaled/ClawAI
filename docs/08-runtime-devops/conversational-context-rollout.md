@@ -1,5 +1,8 @@
 # Rolling out the conversational-context change
 
+> Migrations named here with a 14-digit date are Prisma 7 history, in `apps/<service>/deprecated-prisma7-migrations/`: reference
+> only, never run, edit or add to it. The schema is `prisma/contract.prisma` ([ADR-360](../13-adr/adr-360-every-service-runs-on-prisma-8.md)).
+
 What to deploy, in what order, what to watch, and how to undo it.
 
 Covers [ADR-086](../13-adr/adr-086-conversational-context-composer.md) (the

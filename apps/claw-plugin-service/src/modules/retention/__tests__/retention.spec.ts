@@ -3,6 +3,7 @@ import { Logger } from '@nestjs/common';
 import { RetentionScheduler } from '../managers/retention-scheduler.manager';
 import { RetentionRepository } from '../repositories/retention.repository';
 import { RetentionService } from '../services/retention.service';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const NOW = new Date('2026-12-10T12:00:00.000Z');
 const DAY = 86_400_000;
@@ -69,7 +70,7 @@ describe('RetentionService', () => {
 });
 
 describe('RetentionRepository', () => {
-  function prismaDouble() {
+  function handlers() {
     const table = () => ({
       findMany: vi.fn().mockResolvedValue([{ id: 'a' }, { id: 'b' }]),
       deleteMany: vi.fn().mockResolvedValue({ count: 2 }),
@@ -83,11 +84,11 @@ describe('RetentionRepository', () => {
   }
 
   it('deletes one bounded batch of old invocation rows, re-checking the age', async () => {
-    const prisma = prismaDouble();
+    const prisma = handlers();
     const cutoff = new Date(NOW.getTime() - 90 * DAY);
 
     await expect(
-      new RetentionRepository(prisma as never).deleteInvocationsBefore(cutoff, 500),
+      new RetentionRepository(prismaDouble(prisma)).deleteInvocationsBefore(cutoff, 500),
     ).resolves.toBe(2);
 
     expect(prisma.pluginInvocation.findMany).toHaveBeenCalledWith({
@@ -101,10 +102,10 @@ describe('RetentionRepository', () => {
   });
 
   it('only deletes consent requests whose deadline passed before the cutoff, never an open one', async () => {
-    const prisma = prismaDouble();
+    const prisma = handlers();
     const cutoff = new Date(NOW.getTime() - 90 * DAY);
 
-    await new RetentionRepository(prisma as never).deleteConsentRequestsBefore(cutoff, 500);
+    await new RetentionRepository(prismaDouble(prisma)).deleteConsentRequestsBefore(cutoff, 500);
 
     expect(prisma.pluginConsentRequest.deleteMany).toHaveBeenCalledWith({
       where: { id: { in: ['a', 'b'] }, expiresAt: { lt: cutoff } },
@@ -112,10 +113,10 @@ describe('RetentionRepository', () => {
   });
 
   it('never deletes a standing "do not suggest again" connect row', async () => {
-    const prisma = prismaDouble();
+    const prisma = handlers();
     const cutoff = new Date(NOW.getTime() - 90 * DAY);
 
-    await new RetentionRepository(prisma as never).deleteConnectRequestsBefore(cutoff, 500);
+    await new RetentionRepository(prismaDouble(prisma)).deleteConnectRequestsBefore(cutoff, 500);
 
     expect(prisma.pluginConnectRequest.deleteMany).toHaveBeenCalledWith({
       where: { id: { in: ['a', 'b'] }, expiresAt: { lt: cutoff }, neverSuggest: false },
@@ -123,19 +124,19 @@ describe('RetentionRepository', () => {
   });
 
   it('deletes nothing when nothing is old', async () => {
-    const prisma = prismaDouble();
+    const prisma = handlers();
     prisma.pluginInvocation.findMany.mockResolvedValue([]);
 
     await expect(
-      new RetentionRepository(prisma as never).deleteInvocationsBefore(NOW, 500),
+      new RetentionRepository(prismaDouble(prisma)).deleteInvocationsBefore(NOW, 500),
     ).resolves.toBe(0);
     expect(prisma.pluginInvocation.deleteMany).not.toHaveBeenCalled();
   });
 
   it('removes sign-in states that ran out', async () => {
-    const prisma = prismaDouble();
+    const prisma = handlers();
 
-    await new RetentionRepository(prisma as never).deleteExpiredOAuthStates(NOW);
+    await new RetentionRepository(prismaDouble(prisma)).deleteExpiredOAuthStates(NOW);
 
     expect(prisma.pluginOAuthState.deleteMany).toHaveBeenCalledWith({
       where: { expiresAt: { lt: NOW } },

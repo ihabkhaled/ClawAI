@@ -1,10 +1,11 @@
+import type { JsonObject } from '../../../../common/types/json.types';
 import { describe, expect, it } from 'vitest';
 
 import { RESEARCH_RUN_LIST_SNIPPET_MAX_CHARS } from '../../constants/research-run-list.constants';
 import { ResearchRunStatus } from '../../../../common/enums/research-run-status.enum';
 import { ResearchWorkflowKind } from '../../../../common/enums/research-workflow-kind.enum';
 import { cutSnippetForList, toRunListView } from '../research-run-list-view.utility';
-import type { Prisma, ResearchRun } from '../../../../generated/prisma';
+import type { ResearchRun } from '../../../../generated/prisma';
 
 const RUNS = 30;
 const ITEMS_PER_RUN = 40;
@@ -12,7 +13,7 @@ const FULL_SNIPPET_CHARS = 6_000;
 /** The list answer for the worst realistic page (30 runs x 40 items) must stay under this many bytes. */
 const LIST_BYTE_BUDGET = 1_500_000;
 
-const itemOf = (index: number, snippetChars: number): Prisma.JsonObject => ({
+const itemOf = (index: number, snippetChars: number): JsonObject => ({
   id: `e${String(index)}`,
   title: `A page title that is long enough to look real ${String(index)}`,
   url: `https://example.org/some/long/path/to/an/article/${String(index)}`,
@@ -90,7 +91,7 @@ describe('toRunListView', () => {
   });
 
   it('drops the extracted structured data from every item, cut snippet or not', () => {
-    const run = {
+    const run: ResearchRun = {
       ...runOf(1, 100),
       bundle: {
         items: [

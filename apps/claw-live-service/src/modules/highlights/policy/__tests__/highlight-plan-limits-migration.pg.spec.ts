@@ -1,12 +1,16 @@
+import type { InputJsonObject } from '../../contracts/types/highlight-json.types';
+import {
+  openPgDatabase,
+  type PgDatabase,
+  runStatement,
+} from '../../__tests__/support/highlight-pg.helper';
 import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { join } from 'node:path';
 
-import { PrismaPg } from '@prisma/adapter-pg';
 import type { HighlightPolicyConfig } from '@claw/shared-types';
 import { afterAll, beforeAll, beforeEach, describe, expect, it } from 'vitest';
 
-import { PrismaClient } from '../../../../generated/prisma';
 import { highlightPolicySchema } from '../schemas/highlight-policy.schema';
 
 // The 2026-12-02 plan-limit migration on REAL Postgres. Skipped unless HIGHLIGHT_PG_SPEC_OWNER_URL
@@ -16,10 +20,7 @@ import { highlightPolicySchema } from '../schemas/highlight-policy.schema';
 const OWNER_URL = process.env['HIGHLIGHT_PG_SPEC_OWNER_URL'] ?? '';
 // eslint-disable-next-line security/detect-non-literal-fs-filename -- this service's own migration file
 const MIGRATION = readFileSync(
-  join(
-    __dirname,
-    '../../../../../prisma/migrations/20261202110000_highlight_plan_limits/migration.sql',
-  ),
+  join(__dirname, 'fixtures/20261202110000_highlight_plan_limits.sql'),
   'utf8',
 );
 
@@ -74,29 +75,36 @@ function expectedAfter(before: HighlightPolicyConfig): HighlightPolicyConfig {
   return after;
 }
 
-let prisma: PrismaClient;
+let prisma: PgDatabase;
 
-const rows = () => prisma.highlightPolicyVersion.findMany({ orderBy: { version: 'asc' } });
-const migrate = (): Promise<unknown> => prisma.$executeRawUnsafe(MIGRATION);
+const rows = () =>
+  prisma.orm.public.HighlightPolicyVersion.orderBy((row) => row.version.asc()).all();
+const migrate = (): Promise<unknown> => runStatement(prisma, MIGRATION);
 
 async function store(config: object, version = 7): Promise<void> {
-  await prisma.highlightPolicyVersion.create({
-    data: { version, activeKey: 'active', config },
+  await prisma.orm.public.HighlightPolicyVersion.create({
+    version,
+    activeKey: 'active',
+    config: config as InputJsonObject,
   });
 }
 
 describe.skipIf(OWNER_URL === '')('the plan limits migration on real Postgres', () => {
   beforeAll(() => {
-    prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: OWNER_URL }) });
+    prisma = openPgDatabase(OWNER_URL);
   });
 
   beforeEach(async () => {
-    await prisma.highlightPolicyVersion.deleteMany({});
+    await prisma.orm.public.HighlightPolicyVersion.where((row) =>
+      row.id.isNotNull(),
+    ).deleteAndCount();
   });
 
   afterAll(async () => {
-    await prisma.highlightPolicyVersion.deleteMany({});
-    await prisma.$disconnect();
+    await prisma.orm.public.HighlightPolicyVersion.where((row) =>
+      row.id.isNotNull(),
+    ).deleteAndCount();
+    await prisma.close();
   });
 
   it('publishes a new active version with the owner numbers and nothing else changed', async () => {
@@ -155,7 +163,9 @@ describe.skipIf(OWNER_URL === '')('the plan limits migration on real Postgres', 
     await migrate();
     expect(await rows()).toHaveLength(2);
 
-    await prisma.highlightPolicyVersion.deleteMany({});
+    await prisma.orm.public.HighlightPolicyVersion.where((row) =>
+      row.id.isNotNull(),
+    ).deleteAndCount();
     await store({ ...structuredClone(seeder.DEFAULT_POLICY_CONFIG), featureEnabled: true });
     await migrate();
     expect(await rows()).toHaveLength(1);

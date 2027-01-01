@@ -1,7 +1,8 @@
 import { GenerationJobsRepository } from '../generation-jobs.repository';
-import { repositoryDeps } from './support/repository-deps.helper';
-import { Prisma, ThreadGenerationStatus } from '../../../../generated/prisma';
+import { repositoryDeps, splitJobReads } from './support/repository-deps.helper';
+import { ThreadGenerationStatus } from '../../../../generated/prisma';
 import { GENERATION_WORKER_SLOT_IDS } from '../../constants/generation.constants';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 function buildRepository(overrides: Record<string, unknown> = {}) {
   const tx = {
@@ -25,9 +26,17 @@ function buildRepository(overrides: Record<string, unknown> = {}) {
   };
   const prisma = {
     ...tx,
-    $transaction: vi.fn(async (operation: (transaction: typeof tx) => unknown) => operation(tx)),
+    $transaction: vi.fn(async (operation: (transaction: typeof tx) => unknown) =>
+      operation(splitJobReads(tx)),
+    ),
   };
-  return { repository: new GenerationJobsRepository(prisma as never, ...repositoryDeps()), tx };
+  return {
+    repository: new GenerationJobsRepository(
+      prismaDouble(splitJobReads(prisma)),
+      ...repositoryDeps(),
+    ),
+    tx,
+  };
 }
 
 describe('GenerationJobsRepository recovery', () => {
@@ -71,10 +80,7 @@ describe('GenerationJobsRepository recovery', () => {
   describe('retry link', () => {
     const input = { ownerId: 'owner-1', idempotencyKey: 'retry-1', topic: 'retry topic' };
     const uniqueViolation = () =>
-      new Prisma.PrismaClientKnownRequestError('Unique constraint failed', {
-        code: 'P2002',
-        clientVersion: 'test',
-      });
+      Object.assign(new Error('Unique constraint failed'), { sqlState: '23505' });
 
     it('stores the retried job id on the new job', async () => {
       const { repository, tx } = buildRepository({
@@ -216,10 +222,13 @@ describe('GenerationJobsRepository recovery', () => {
     const prisma = {
       ...transaction,
       $transaction: vi.fn(async (operation: (client: typeof transaction) => unknown) =>
-        operation(transaction),
+        operation(splitJobReads(transaction)),
       ),
     };
-    const repository = new GenerationJobsRepository(prisma as never, ...repositoryDeps());
+    const repository = new GenerationJobsRepository(
+      prismaDouble(splitJobReads(prisma)),
+      ...repositoryDeps(),
+    );
     const input = {
       ownerId: 'owner-1',
       parentJobId: 'parent-job',

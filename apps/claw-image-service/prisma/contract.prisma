@@ -1,0 +1,501 @@
+// use prisma-8
+
+capabilities {
+  conn.interactiveTransactions
+  db.checkConstraint
+  db.defaultInInsert
+  db.distinctOn
+  db.forKeyShare
+  db.forNoKeyUpdate
+  db.forShare
+  db.forUpdate
+  db.fullJoin
+  db.indexNullsOrder
+  db.insertOnConflictSkip
+  db.insertOnConflictTarget
+  db.insertOnConflictWithoutTarget
+  db.jsonAgg
+  db.jsonAggWithoutTruncation
+  db.lateral
+  db.lockNowait
+  db.lockOf
+  db.lockSkipLocked
+  db.outerReferencesInDerivedTables
+  db.returning
+  db.rightJoin
+  db.scalarList
+}
+
+namespace public {
+  model AudioGeneration {
+    id                 String                         @id @onCreate(cuid(2))
+    userId             String                         @map("user_id")
+    workspaceId        String?                        @map("workspace_id")
+    threadId           String?                        @map("thread_id")
+    messageId          String?                        @map("message_id")
+    /// The assistant message whose card shows this audio (linked after the turn).
+    assistantMessageId String?                        @map("assistant_message_id")
+    kind               pg.enum(AudioKind)
+    /// The text to speak, or the music brief.
+    prompt             String
+    provider           String
+    model              String
+    voice              String?
+    /// The vendor, model and voice that really answered. A row made with AUDIO_AUTO keeps that
+    /// provider so a retry walks the list again; these three say who spoke.
+    answeredProvider   String?                        @map("answered_provider")
+    answeredModel      String?                        @map("answered_model")
+    answeredVoice      String?                        @map("answered_voice")
+    /// Speech: a BCP-47 code such as ar-EG (empty: the vendor detects it). Kept so a retry speaks the same way.
+    language           String?
+    /// Speech: speaking speed, 1 is normal.
+    speed              Float?
+    /// Speech: delivery direction. Music: the style words.
+    style              String?
+    /// Music: no vocals.
+    instrumental       Boolean                        @default(false)
+    /// The container asked for (mp3 or wav).
+    format             String                         @default("mp3")
+    status             pg.enum(AudioGenerationStatus) @default("QUEUED")
+    errorCode          String?                        @map("error_code")
+    errorMessage       String?                        @map("error_message")
+    startedAt          DateTime(storage: timestamp)?  @map("started_at")
+    completedAt        DateTime(storage: timestamp)?  @map("completed_at")
+    latencyMs          Int?                           @map("latency_ms")
+    /// The row that took this job over (a retry).
+    supersededById     String?                        @map("superseded_by_id")
+    /// The OPEN PAYG hold of the attempt running on this row (auth reservation id).
+    paygReservationId  String?                        @map("payg_reservation_id")
+    createdAt          DateTime(storage: timestamp)   @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt          DateTime(storage: timestamp)   @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    assets             AudioGenerationAsset[]
+
+    @@index([userId], map: "audio_generations_user_id_idx")
+    @@index([threadId], map: "audio_generations_thread_id_idx")
+    @@index([messageId], map: "audio_generations_message_id_idx")
+    @@index([assistantMessageId], map: "audio_generations_assistant_message_id_idx")
+    @@index([status, updatedAt], map: "audio_generations_status_updated_at_idx")
+    @@index([supersededById], map: "audio_generations_superseded_by_id_idx")
+    @@map("audio_generations")
+  }
+
+  model AudioGenerationAsset {
+    id              String                       @id @onCreate(cuid(2))
+    generationId    String                       @map("generation_id")
+    storageKey      String                       @map("storage_key")
+    url             String
+    downloadUrl     String                       @map("download_url")
+    mimeType        String                       @map("mime_type")
+    sizeBytes       Int?                         @map("size_bytes")
+    durationSeconds Int?                         @map("duration_seconds")
+    createdAt       DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    generation      AudioGeneration              @relation(fields: [generationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([generationId], map: "audio_generation_assets_generation_id_idx")
+    @@map("audio_generation_assets")
+  }
+
+  model ImageGeneration {
+    id                 String                         @id @onCreate(cuid(2))
+    userId             String                         @map("user_id")
+    threadId           String?                        @map("thread_id")
+    userMessageId      String?                        @map("user_message_id")
+    assistantMessageId String?                        @map("assistant_message_id")
+    /// The prompt actually sent to the provider (the EFFECTIVE prompt). For a
+    /// reference-image job chat-service may rewrite the user's words with a
+    /// vision description; the user's own words are kept in originalPrompt.
+    prompt             String
+    /// The user's own words when `prompt` was rewritten (reference image), else
+    /// null (prompt IS the user's words). Debugging only; never sent upstream.
+    originalPrompt     String?                        @map("original_prompt")
+    revisedPrompt      String?                        @map("revised_prompt")
+    provider           String
+    model              String
+    width              Int                            @default(1024)
+    height             Int                            @default(1024)
+    quality            String?
+    style              String?
+    status             pg.enum(ImageGenerationStatus) @default("QUEUED")
+    errorCode          String?                        @map("error_code")
+    errorMessage       String?                        @map("error_message")
+    startedAt          DateTime(storage: timestamp)?  @map("started_at")
+    completedAt        DateTime(storage: timestamp)?  @map("completed_at")
+    latencyMs          Int?                           @map("latency_ms")
+    /// The row that took this job over: an auto-fallback attempt or a user's
+    /// retry-alternate. Null on the head of a chain. Follow it (bounded hops,
+    /// owner-checked every hop) to find what the user actually got.
+    supersededById     String?                        @map("superseded_by_id")
+    /// The OPEN PAYG hold of the attempt running on this row (auth-service
+    /// reservation id), written right after reserve. Lets the stale-job recovery
+    /// give the hold back when the process that took it died mid-call. Release is
+    /// idempotent, so a hold already settled or released is a no-op.
+    paygReservationId  String?                        @map("payg_reservation_id")
+    createdAt          DateTime(storage: timestamp)   @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt          DateTime(storage: timestamp)   @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    assets             ImageGenerationAsset[]
+    events             ImageGenerationEvent[]
+
+    @@index([userId], map: "image_generations_user_id_idx")
+    @@index([threadId], map: "image_generations_thread_id_idx")
+    @@index([status, createdAt], map: "image_generations_status_created_at_idx")
+    @@index([status, updatedAt], map: "image_generations_status_updated_at_idx")
+    @@index([assistantMessageId], map: "image_generations_assistant_message_id_idx")
+    @@index([supersededById], map: "image_generations_superseded_by_id_idx")
+    @@map("image_generations")
+  }
+
+  model ImageGenerationAsset {
+    id           String                       @id @onCreate(cuid(2))
+    generationId String                       @map("generation_id")
+    storageKey   String                       @map("storage_key")
+    url          String
+    downloadUrl  String                       @map("download_url")
+    mimeType     String                       @map("mime_type")
+    width        Int?
+    height       Int?
+    sizeBytes    Int?                         @map("size_bytes")
+    role         pg.enum(ImageAssetRole)      @default("OUTPUT")
+    createdAt    DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    generation   ImageGeneration              @relation(fields: [generationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([generationId], map: "image_generation_assets_generation_id_idx")
+    @@map("image_generation_assets")
+  }
+
+  model ImageGenerationEvent {
+    id           String                         @id @onCreate(cuid(2))
+    generationId String                         @map("generation_id")
+    status       pg.enum(ImageGenerationStatus)
+    payloadJson  Json(storage: jsonb)?          @map("payload_json")
+    createdAt    DateTime(storage: timestamp)   @default(now()) @onCreate(now()) @map("created_at")
+    generation   ImageGeneration                @relation(fields: [generationId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "image_generation_events_generation_id_created_at_idx")
+
+    @@index([generationId, createdAt], map: "image_generation_events_generation_id_created_at_idx")
+    @@map("image_generation_events")
+  }
+
+  // A settle auth-service has not confirmed yet (shared-entitlements PaygFinalizeStore). Written when a settle fails to
+  // reach auth-service, read at boot so a restart or deploy cannot lose the charge, deleted when auth books it. Holds the
+  // reservation id, the body that was sent (ids and counts only) and the hold: no token, no key, no user id.
+  model PaygPendingFinalize {
+    reservationId String(storage: varchar, length: 64) @id @map("reservation_id")
+    body          String
+    hold          String
+    attempts      Int                                  @default(0)
+    firstFailedAt DateTime(storage: timestamp)         @map("first_failed_at")
+    createdAt     DateTime(storage: timestamp)         @default(now()) @onCreate(now()) @map("created_at")
+
+    @@index([createdAt], map: "payg_pending_finalizes_created_at_idx")
+    @@map("payg_pending_finalizes")
+  }
+
+  /// Admin-tunable settings of this service (rule 76, ADR-295, ADR-300). The boot seeder inserts the
+  /// registry defaults with ON CONFLICT DO NOTHING; an admin's value is never overwritten. The actor is
+  /// an opaque auth-service user id with no foreign key.
+  model TunableSetting {
+    id              String                                @id @onCreate(cuid(2))
+    key             String(storage: varchar, length: 128)
+    value           String
+    version         Int                                   @default(1)
+    defaultHash     String(storage: varchar, length: 64)? @map("default_hash")
+    updatedAt       DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    updatedByUserId String?                               @map("updated_by_user_id")
+
+    @@index([key], map: "tunable_settings_key_key", unique: true)
+    @@map("tunable_settings")
+  }
+
+  /// Append-only: one row per admin change or reset, written in the change's own transaction.
+  model TunableSettingHistory {
+    id          String                                @id @onCreate(cuid(2))
+    key         String(storage: varchar, length: 128)
+    action      String(storage: varchar, length: 16)
+    oldValue    String?                               @map("old_value")
+    newValue    String?                               @map("new_value")
+    version     Int
+    reason      String(storage: varchar, length: 500)
+    actorUserId String?                               @map("actor_user_id")
+    createdAt   DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @map("created_at")
+
+    @@index([key, createdAt], map: "tunable_setting_history_key_created_at_idx")
+    @@index([actorUserId], map: "tunable_setting_history_actor_user_id_idx")
+    @@map("tunable_setting_history")
+  }
+
+  model VideoGeneration {
+    id                  String                         @id @onCreate(cuid(2))
+    userId              String                         @map("user_id")
+    threadId            String?                        @map("thread_id")
+    userMessageId       String?                        @map("user_message_id")
+    assistantMessageId  String?                        @map("assistant_message_id")
+    /// The prompt actually sent to the provider (planner-written for a chat turn).
+    prompt              String
+    /// The user's own words when `prompt` was rewritten, else null.
+    originalPrompt      String?                        @map("original_prompt")
+    provider            String
+    model               String
+    durationSeconds     Int                            @default(4) @map("duration_seconds")
+    aspectRatio         String                         @default("16:9") @map("aspect_ratio")
+    /// The short side, in pixels, the clip is filmed at; null means the admin default height.
+    heightPixels        Int?                           @map("height_pixels")
+    /// AUTO picked the provider, so a failure may fall through to the next one.
+    isAutoMode          Boolean                        @default(false) @map("is_auto_mode")
+    /// Image-to-video: the file-service id of the image the clip animates.
+    sourceFileId        String?                        @map("source_file_id")
+    status              pg.enum(VideoGenerationStatus) @default("QUEUED")
+    errorCode           String?                        @map("error_code")
+    errorMessage        String?                        @map("error_message")
+    /// The provider's long-running operation / request id, kept for support.
+    providerOperationId String?                        @map("provider_operation_id")
+    startedAt           DateTime(storage: timestamp)?  @map("started_at")
+    completedAt         DateTime(storage: timestamp)?  @map("completed_at")
+    latencyMs           Int?                           @map("latency_ms")
+    /// The row that took this job over (an AUTO fallback attempt or a retry).
+    supersededById      String?                        @map("superseded_by_id")
+    /// The OPEN PAYG hold of the attempt running on this row (auth reservation id).
+    paygReservationId   String?                        @map("payg_reservation_id")
+    createdAt           DateTime(storage: timestamp)   @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt           DateTime(storage: timestamp)   @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    assets              VideoGenerationAsset[]
+
+    @@index([userId], map: "video_generations_user_id_idx")
+    @@index([threadId], map: "video_generations_thread_id_idx")
+    @@index([status, createdAt], map: "video_generations_status_created_at_idx")
+    @@index([status, updatedAt], map: "video_generations_status_updated_at_idx")
+    @@index([assistantMessageId], map: "video_generations_assistant_message_id_idx")
+    @@index([supersededById], map: "video_generations_superseded_by_id_idx")
+    @@map("video_generations")
+  }
+
+  model VideoGenerationAsset {
+    id              String                       @id @onCreate(cuid(2))
+    generationId    String                       @map("generation_id")
+    storageKey      String                       @map("storage_key")
+    url             String
+    downloadUrl     String                       @map("download_url")
+    mimeType        String                       @map("mime_type")
+    sizeBytes       Int?                         @map("size_bytes")
+    durationSeconds Int?                         @map("duration_seconds")
+    role            pg.enum(VideoAssetRole)      @default("OUTPUT")
+    createdAt       DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    generation      VideoGeneration              @relation(fields: [generationId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([generationId], map: "video_generation_assets_generation_id_idx")
+    @@map("video_generation_assets")
+  }
+
+  model VideoProject {
+    id                   String                        @id @onCreate(cuid(2))
+    userId               String                        @map("user_id")
+    workspaceId          String?                       @map("workspace_id")
+    threadId             String?                       @map("thread_id")
+    messageId            String?                       @map("message_id")
+    assistantMessageId   String?                       @map("assistant_message_id")
+    /// Same key from the same user returns the same project (a double tap on Start).
+    idempotencyKey       String?                       @map("idempotency_key")
+    status               pg.enum(VideoProjectStatus)   @default("DRAFT")
+    step                 pg.enum(VideoProjectStep)     @default("STORYBOARD")
+    kind                 pg.enum(VideoProjectKind)     @default("DRAWN")
+    /// The checked storyboard (MotionSpec) the job runs.
+    spec                 Json(storage: jsonb)
+    shape                String
+    height               Int
+    fps                  Int
+    targetSeconds        Int                           @map("target_seconds")
+    language             String?
+    /// Money is integer micro-dollars.
+    quotedMicroUsd       Int                           @default(0) @map("quoted_micro_usd")
+    chargedMicroUsd      Int                           @default(0) @map("charged_micro_usd")
+    refundedMicroUsd     Int                           @default(0) @map("refunded_micro_usd")
+    platformCostMicroUsd Int                           @default(0) @map("platform_cost_micro_usd")
+    refundReason         String?                       @map("refund_reason")
+    quoteExpiresAt       DateTime(storage: timestamp)? @map("quote_expires_at")
+    confirmedAt          DateTime(storage: timestamp)? @map("confirmed_at")
+    /// Only the holder of an unexpired lease writes the job.
+    leaseOwner           String?                       @map("lease_owner")
+    leaseExpiresAt       DateTime(storage: timestamp)? @map("lease_expires_at")
+    resumeCount          Int                           @default(0) @map("resume_count")
+    assembleAttempts     Int                           @default(0) @map("assemble_attempts")
+    stopRequestedAt      DateTime(storage: timestamp)? @map("stop_requested_at")
+    errorCode            String?                       @map("error_code")
+    errorMessage         String?                       @map("error_message")
+    outputFileId         String?                       @map("output_file_id")
+    outputMs             Int?                          @map("output_ms")
+    /// Kept shots are deleted after this moment (media.video.shotKeepDays).
+    shotsKeepUntil       DateTime(storage: timestamp)? @map("shots_keep_until")
+    startedAt            DateTime(storage: timestamp)? @map("started_at")
+    completedAt          DateTime(storage: timestamp)? @map("completed_at")
+    /// What the card shows as the title (the storyboard's own words, cleaned).
+    title                String?
+    /// Who pays: PLAN_FREE_COUNT (the platform, one drawn video a month on Free), CREDIT or NONE (nothing to pay). Set when the project is made.
+    payer                String?
+    /// What the vendors billed us for every shot, charged to the user or not.
+    vendorCostMicroUsd   Int                           @default(0) @map("vendor_cost_micro_usd")
+    /// The end card (Free only).
+    endCard              Boolean                       @default(false) @map("end_card")
+    captions             Boolean                       @default(false)
+    /// A retry makes a new draft from this project.
+    retryOfId            String?                       @map("retry_of_id")
+    createdAt            DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt            DateTime(storage: timestamp)  @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    shots                VideoShot[]
+
+    @@index([userId, idempotencyKey], map: "video_projects_user_id_idempotency_key_key", unique: true)
+    @@index([userId, createdAt], map: "video_projects_user_id_created_at_idx")
+    @@index([status, leaseExpiresAt], map: "video_projects_status_lease_expires_at_idx")
+    @@index([userId, status], map: "video_projects_user_id_status_idx")
+    @@index([shotsKeepUntil], map: "video_projects_shots_keep_until_idx")
+    @@index([assistantMessageId], map: "video_projects_assistant_message_id_idx")
+    @@map("video_projects")
+  }
+
+  model VideoShot {
+    id                  String                        @id @onCreate(cuid(2))
+    projectId           String                        @map("project_id")
+    userId              String                        @map("user_id")
+    /// The scene id inside the storyboard.
+    sceneId             String                        @map("scene_id")
+    position            Int
+    kind                pg.enum(VideoShotKind)
+    status              pg.enum(VideoShotStatus)      @default("PENDING")
+    provider            String?
+    model               String?
+    /// Price row used, for example "model@720p".
+    priceKey            String?                       @map("price_key")
+    seconds             Int                           @default(0)
+    height              Int?
+    prompt              String?
+    referenceFileIds    String[]                    @default([]) @map("reference_file_ids")
+    /// The open auth hold of this step; null once settled or released.
+    holdReservationId   String?                       @map("hold_reservation_id")
+    holdExpiresAt       DateTime(storage: timestamp)? @map("hold_expires_at")
+    vendorCalledAt      DateTime(storage: timestamp)? @map("vendor_called_at")
+    providerOperationId String?                       @map("provider_operation_id")
+    attempts            Int                           @default(0)
+    remakes             Int                           @default(0)
+    /// Which vendor of the ladder this shot is on (0 = the first).
+    rung                Int                           @default(0)
+    quotedMicroUsd      Int                           @default(0) @map("quoted_micro_usd")
+    chargedMicroUsd     Int                           @default(0) @map("charged_micro_usd")
+    /// What the vendor billed us for this shot, charged to the user or not.
+    vendorCostMicroUsd  Int                           @default(0) @map("vendor_cost_micro_usd")
+    outputFileId        String?                       @map("output_file_id")
+    outputBytes         Int?                          @map("output_bytes")
+    outputMs            Int?                          @map("output_ms")
+    keepUntil           DateTime(storage: timestamp)? @map("keep_until")
+    errorCode           String?                       @map("error_code")
+    createdAt           DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt           DateTime(storage: timestamp)  @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    project             VideoProject                  @relation(fields: [projectId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "video_shots_project_id_scene_id_kind_key")
+
+    @@index([projectId, sceneId, kind], map: "video_shots_project_id_scene_id_kind_key", unique: true)
+    @@index([projectId, position], map: "video_shots_project_id_position_idx")
+    @@index([userId], map: "video_shots_user_id_idx")
+    @@index([keepUntil], map: "video_shots_keep_until_idx")
+    @@index([status, holdExpiresAt], map: "video_shots_status_hold_expires_at_idx")
+    @@map("video_shots")
+  }
+
+  native_enum ImageGenerationStatus {
+    QUEUED = "QUEUED"
+    STARTING = "STARTING"
+    GENERATING = "GENERATING"
+    FINALIZING = "FINALIZING"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
+    TIMED_OUT = "TIMED_OUT"
+    CANCELLED = "CANCELLED"
+  }
+
+  /// What an asset row is for its generation. OUTPUT is the picture the job
+  /// produced; REFERENCE is the user's attached image the job was asked to edit
+  /// or match, kept as a file-service id so a retry can send it again.
+  native_enum ImageAssetRole {
+    OUTPUT = "OUTPUT"
+    REFERENCE = "REFERENCE"
+    /// PNG alpha mask limiting where an edit applies (OpenAI edits only).
+    MASK = "MASK"
+  }
+
+  native_enum VideoGenerationStatus {
+    QUEUED = "QUEUED"
+    STARTING = "STARTING"
+    GENERATING = "GENERATING"
+    FINALIZING = "FINALIZING"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
+    TIMED_OUT = "TIMED_OUT"
+    CANCELLED = "CANCELLED"
+  }
+
+  native_enum VideoAssetRole {
+    OUTPUT = "OUTPUT"
+    /// The user's attached image the clip was asked to animate.
+    REFERENCE = "REFERENCE"
+  }
+
+  native_enum AudioKind {
+    SPEECH = "SPEECH"
+    MUSIC = "MUSIC"
+  }
+
+  native_enum AudioGenerationStatus {
+    QUEUED = "QUEUED"
+    RUNNING = "RUNNING"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
+    TIMED_OUT = "TIMED_OUT"
+    CANCELLED = "CANCELLED"
+  }
+
+  native_enum VideoProjectStatus {
+    /// Quoted, waiting for the user to press Start. Nothing is held or bought.
+    DRAFT = "DRAFT"
+    QUEUED = "QUEUED"
+    RUNNING = "RUNNING"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
+    STOPPED = "STOPPED"
+  }
+
+  native_enum VideoProjectStep {
+    STORYBOARD = "STORYBOARD"
+    SHOTS = "SHOTS"
+    VOICE = "VOICE"
+    MUSIC = "MUSIC"
+    ASSEMBLE = "ASSEMBLE"
+    CHECK = "CHECK"
+    DELIVER = "DELIVER"
+  }
+
+  native_enum VideoProjectKind {
+    FILMED = "FILMED"
+    DRAWN = "DRAWN"
+    MIXED = "MIXED"
+  }
+
+  native_enum VideoShotKind {
+    FILMED = "FILMED"
+    DRAWN = "DRAWN"
+    PICTURE = "PICTURE"
+    VOICE = "VOICE"
+    MUSIC = "MUSIC"
+  }
+
+  native_enum VideoShotStatus {
+    /// Nothing bought yet.
+    PENDING = "PENDING"
+    /// The credit hold is taken, the vendor is not called yet.
+    HELD = "HELD"
+    /// The vendor was called (vendorCalledAt is written BEFORE the call).
+    RUNNING = "RUNNING"
+    /// The bytes are stored in file-service; the hold is still open.
+    STORED = "STORED"
+    /// The hold is booked. Terminal.
+    SETTLED = "SETTLED"
+    /// No bytes. The hold was released.
+    FAILED = "FAILED"
+    /// Replaced by a drawn scene, or stopped before it was bought. Terminal.
+    SKIPPED = "SKIPPED"
+  }
+}

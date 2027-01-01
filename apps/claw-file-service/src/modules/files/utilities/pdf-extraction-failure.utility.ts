@@ -1,7 +1,7 @@
 import { PdfExtractionFailureCode } from '../../../common/enums/pdf-extraction-failure-code.enum';
 import { PdfExtractionFailureError } from '../../../common/errors/pdf-extraction-failure.error';
 import {
-  DATABASE_ERROR_NAME_PREFIX,
+  DATABASE_ERROR_NAMES,
   NUL_CHARACTER,
   PDF_EMPTY_MESSAGE,
   PDF_PASSWORD_PROTECTED_MESSAGE,
@@ -23,7 +23,7 @@ export function pdfFailure(code: PdfExtractionFailureCode): PdfExtractionFailure
 }
 
 function isDatabaseRefusal(error: unknown): boolean {
-  return error instanceof Error && error.name.startsWith(DATABASE_ERROR_NAME_PREFIX);
+  return error instanceof Error && DATABASE_ERROR_NAMES.includes(error.name);
 }
 
 function otherFailureText(error: unknown): string {

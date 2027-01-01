@@ -19,13 +19,17 @@ export async function bootstrapHighlightWorker(): Promise<void> {
     await new HighlightWorkerReadinessService().waitUntilReady(
       {
         probe: async () => {
-          await database.$queryRaw`SELECT 1 FROM highlight_policy_versions LIMIT 1`;
+          await database.query(
+            database.raw.sql`SELECT 1 AS ok FROM highlight_policy_versions LIMIT 1`
+              .returnsRow({ ok: 'pg/int4@1' })
+              .build(),
+          );
         },
       },
       new HighlightGatewayClient(new HighlightGatewayTransportClient()),
     );
   } finally {
-    await database.$disconnect();
+    await database.onModuleDestroy();
   }
   const app = await NestFactory.createApplicationContext(HighlightWorkerModule, {
     bufferLogs: true,

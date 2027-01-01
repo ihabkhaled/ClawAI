@@ -1,11 +1,14 @@
 import { Injectable } from '@nestjs/common';
+import { and, optionalFilters, or } from '@prisma/orm-postgres/orm-client';
+
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
+import { type PrismaModels, type PrismaSession } from '../../../generated/prisma/client';
 import {
   type ConnectorModel,
+  type ConnectorModelUpdateInput,
   type ConnectorProvider,
   type ModelKind,
   ModelUsageTier,
-  type Prisma,
 } from '../../../generated/prisma';
 import {
   type ModelVisibilityRow,
@@ -16,14 +19,14 @@ import {
   MODEL_UNAVAILABLE_RETIRE_THRESHOLD,
   MODEL_UNAVAILABLE_WINDOW_MS,
 } from '../constants/model-unavailable.constants';
-import { isPricedMediaModel } from '@claw/shared-utilities';
+import { isPricedMediaModel, withRelation } from '@claw/shared-utilities';
 import { EXPOSED_PAIR_MODEL_KINDS, PICKER_MODEL_KINDS } from '../constants/model-kind.constants';
 import { newMediaModelExposure } from '../utilities/adapter-kind-fields.utility';
 import { syncEffortFields } from '../utilities/model-effort.utility';
 import { syncKindFields } from '../utilities/sync-kind-fields.utility';
 import { syncVisionUpdate } from '../utilities/sync-vision-field.utility';
 import { isConnectorProvider } from '../utilities/connector-provider.utility';
-import { extraPriceColumns } from '../utilities/extra-price-columns.utility';
+import { extraPriceColumns, toPriceColumn } from '../utilities/extra-price-columns.utility';
 
 @Injectable()
 export class ConnectorModelsRepository {
@@ -34,59 +37,12 @@ export class ConnectorModelsRepository {
     provider: ConnectorProvider,
     models: NormalizedModel[],
   ): Promise<number> {
-    const operations = models.map((model) =>
-      this.prisma.connectorModel.upsert({
-        where: {
-          connectorId_modelKey: { connectorId, modelKey: model.modelKey },
-        },
-        update: {
-          displayName: model.displayName,
-          lifecycle: model.lifecycle,
-          supportsStreaming: model.capabilities.supportsStreaming,
-          supportsTools: model.capabilities.supportsTools,
-          ...syncVisionUpdate(model),
-          supportsAudio: model.capabilities.supportsAudio,
-          supportsVideoInput: model.capabilities.supportsVideoInput,
-          supportsStructuredOutput: model.capabilities.supportsStructuredOutput,
-          maxContextTokens: model.capabilities.maxContextTokens,
-          maxOutputTokens: model.capabilities.maxOutputTokens,
-          usageTier: model.usage?.tier ?? ModelUsageTier.UNKNOWN,
-          inputUsdPerMillion: model.usage?.inputUsdPerMillion,
-          cachedInputUsdPerMillion: model.usage?.cachedInputUsdPerMillion,
-          outputUsdPerMillion: model.usage?.outputUsdPerMillion,
-          ...extraPriceColumns(model.usage),
-          ...syncEffortFields(model, provider),
-          ...syncKindFields(model, true, provider),
-          syncedAt: new Date(),
-        },
-        create: {
-          connectorId,
-          provider,
-          modelKey: model.modelKey,
-          displayName: model.displayName,
-          lifecycle: model.lifecycle,
-          supportsStreaming: model.capabilities.supportsStreaming,
-          supportsTools: model.capabilities.supportsTools,
-          supportsVision: model.capabilities.supportsVision,
-          supportsAudio: model.capabilities.supportsAudio,
-          supportsVideoInput: model.capabilities.supportsVideoInput,
-          supportsStructuredOutput: model.capabilities.supportsStructuredOutput,
-          maxContextTokens: model.capabilities.maxContextTokens,
-          maxOutputTokens: model.capabilities.maxOutputTokens,
-          usageTier: model.usage?.tier ?? ModelUsageTier.UNKNOWN,
-          inputUsdPerMillion: model.usage?.inputUsdPerMillion,
-          cachedInputUsdPerMillion: model.usage?.cachedInputUsdPerMillion,
-          outputUsdPerMillion: model.usage?.outputUsdPerMillion,
-          ...extraPriceColumns(model.usage),
-          ...syncEffortFields(model, provider),
-          ...syncKindFields(model, false, provider),
-          ...newMediaModelExposure(provider, model.modelKey),
-        },
-      }),
-    );
-
-    const results = await this.prisma.$transaction(operations);
-    return results.length;
+    await this.prisma.transaction(async (tx) => {
+      for (const model of models) {
+        await this.upsertOne(tx, connectorId, provider, model);
+      }
+    });
+    return models.length;
   }
 
   async replaceMany(
@@ -109,95 +65,79 @@ export class ConnectorModelsRepository {
     // chatgpt-image-latest on prod. They keep their rows, and a row an earlier sync removed
     // comes back ACTIVE + EXPOSED.
     const { keepIds, restoreIds } = await this.pricedMediaOmitted(connectorId, provider, modelKeys);
-    const operations = [
-      this.prisma.connectorModel.updateMany({
-        where: {
-          connectorId,
-          ...(modelKeys.length > 0 ? { modelKey: { notIn: modelKeys } } : {}),
-          ...(keepIds.length > 0 ? { id: { notIn: keepIds } } : {}),
-          lifecycle: { not: 'REMOVED' },
-        },
-        data: { lifecycle: 'REMOVED', exposure: 'UNEXPOSED', promptCaching: false },
-      }),
-      ...uniqueModels.map((model) =>
-        this.prisma.connectorModel.upsert({
-          where: {
-            connectorId_modelKey: { connectorId, modelKey: model.modelKey },
-          },
-          update: {
-            displayName: model.displayName,
-            lifecycle: model.lifecycle,
-            supportsStreaming: model.capabilities.supportsStreaming,
-            supportsTools: model.capabilities.supportsTools,
-            ...syncVisionUpdate(model),
-            supportsAudio: model.capabilities.supportsAudio,
-            supportsVideoInput: model.capabilities.supportsVideoInput,
-            supportsStructuredOutput: model.capabilities.supportsStructuredOutput,
-            maxContextTokens: model.capabilities.maxContextTokens,
-            maxOutputTokens: model.capabilities.maxOutputTokens,
-            usageTier: model.usage?.tier ?? ModelUsageTier.UNKNOWN,
-            inputUsdPerMillion: model.usage?.inputUsdPerMillion,
-            cachedInputUsdPerMillion: model.usage?.cachedInputUsdPerMillion,
-            outputUsdPerMillion: model.usage?.outputUsdPerMillion,
-            ...extraPriceColumns(model.usage),
-            ...syncEffortFields(model, provider),
-            ...syncKindFields(model, true, provider),
-            syncedAt: new Date(),
-            lastSeenAt: new Date(),
-          },
-          create: {
-            connectorId,
-            provider,
-            modelKey: model.modelKey,
-            displayName: model.displayName,
-            lifecycle: model.lifecycle,
-            supportsStreaming: model.capabilities.supportsStreaming,
-            supportsTools: model.capabilities.supportsTools,
-            supportsVision: model.capabilities.supportsVision,
-            supportsAudio: model.capabilities.supportsAudio,
-            supportsVideoInput: model.capabilities.supportsVideoInput,
-            supportsStructuredOutput: model.capabilities.supportsStructuredOutput,
-            maxContextTokens: model.capabilities.maxContextTokens,
-            maxOutputTokens: model.capabilities.maxOutputTokens,
-            usageTier: model.usage?.tier ?? ModelUsageTier.UNKNOWN,
-            inputUsdPerMillion: model.usage?.inputUsdPerMillion,
-            cachedInputUsdPerMillion: model.usage?.cachedInputUsdPerMillion,
-            outputUsdPerMillion: model.usage?.outputUsdPerMillion,
-            ...extraPriceColumns(model.usage),
-            ...syncEffortFields(model, provider),
-            ...syncKindFields(model, false, provider),
-            ...newMediaModelExposure(provider, model.modelKey),
-            lastSeenAt: new Date(),
-          },
-        }),
-      ),
-    ];
+    const deleted = await this.prisma.transaction(async (tx) => {
+      const { ConnectorModel } = tx.orm.public;
+      // `removed` is models marked REMOVED rather than rows destroyed.
+      const removed = await ConnectorModel.where({ connectorId })
+        .where((model) => model.lifecycle.neq('REMOVED'))
+        .with((query) => modelKeys.length > 0 && query.where((m) => m.modelKey.notIn(modelKeys)))
+        .with((query) => keepIds.length > 0 && query.where((m) => m.id.notIn(keepIds)))
+        .updateAndCount({ lifecycle: 'REMOVED', exposure: 'UNEXPOSED', promptCaching: false });
+      for (const model of uniqueModels) {
+        await this.upsertOne(tx, connectorId, provider, model, { lastSeenAt: new Date() });
+      }
 
-    // A model chat-service keeps seeing refused as gone stays retired: the
-    // upserts above set the provider's own lifecycle, which would bring it back.
-    operations.push(
-      this.prisma.connectorModel.updateMany({
-        where: {
-          connectorId,
-          unavailableCount: { gte: MODEL_UNAVAILABLE_RETIRE_THRESHOLD },
+      // A model chat-service keeps seeing refused as gone stays retired: the
+      // upserts above set the provider's own lifecycle, which would bring it back.
+      await ConnectorModel.where({ connectorId, lifecycle: 'ACTIVE' })
+        .where((model) => model.unavailableCount.gte(MODEL_UNAVAILABLE_RETIRE_THRESHOLD))
+        .updateAndCount({ lifecycle: 'SUNSET', exposure: 'UNEXPOSED' });
+
+      if (restoreIds.length > 0) {
+        await ConnectorModel.where((model) => model.id.in(restoreIds)).updateAndCount({
           lifecycle: 'ACTIVE',
-        },
-        data: { lifecycle: 'SUNSET', exposure: 'UNEXPOSED' },
-      }),
-    );
+          exposure: 'EXPOSED',
+        });
+      }
+      return removed;
+    });
+    return { deleted, upserted: uniqueModels.length };
+  }
 
-    if (restoreIds.length > 0) {
-      operations.push(
-        this.prisma.connectorModel.updateMany({
-          where: { id: { in: restoreIds } },
-          data: { lifecycle: 'ACTIVE', exposure: 'EXPOSED' },
-        }),
-      );
-    }
-
-    // `removed` is now models marked REMOVED rather than rows destroyed.
-    const [removed] = await this.prisma.$transaction(operations);
-    return { deleted: (removed as { count: number }).count, upserted: uniqueModels.length };
+  /** One model of a sync: every column a listing owns, on the row it already has or a new one. */
+  private async upsertOne(
+    session: PrismaSession,
+    connectorId: string,
+    provider: ConnectorProvider,
+    model: NormalizedModel,
+    seen: { lastSeenAt?: Date } = {},
+  ): Promise<void> {
+    const listed = {
+      displayName: model.displayName,
+      lifecycle: model.lifecycle,
+      supportsStreaming: model.capabilities.supportsStreaming,
+      supportsTools: model.capabilities.supportsTools,
+      supportsAudio: model.capabilities.supportsAudio,
+      supportsVideoInput: model.capabilities.supportsVideoInput,
+      supportsStructuredOutput: model.capabilities.supportsStructuredOutput,
+      maxContextTokens: model.capabilities.maxContextTokens,
+      maxOutputTokens: model.capabilities.maxOutputTokens,
+      usageTier: model.usage?.tier ?? ModelUsageTier.UNKNOWN,
+      inputUsdPerMillion: toPriceColumn(model.usage?.inputUsdPerMillion),
+      cachedInputUsdPerMillion: toPriceColumn(model.usage?.cachedInputUsdPerMillion),
+      outputUsdPerMillion: toPriceColumn(model.usage?.outputUsdPerMillion),
+      ...extraPriceColumns(model.usage),
+      ...syncEffortFields(model, provider),
+      ...seen,
+    };
+    await session.orm.public.ConnectorModel.upsert({
+      conflictOn: ['connectorId', 'modelKey'],
+      update: {
+        ...listed,
+        ...syncVisionUpdate(model),
+        ...syncKindFields(model, true, provider),
+        syncedAt: new Date(),
+      },
+      create: {
+        ...listed,
+        connectorId,
+        provider,
+        modelKey: model.modelKey,
+        supportsVision: model.capabilities.supportsVision,
+        ...syncKindFields(model, false, provider),
+        ...newMediaModelExposure(provider, model.modelKey),
+      },
+    });
   }
 
   /**
@@ -209,13 +149,10 @@ export class ConnectorModelsRepository {
     provider: ConnectorProvider,
     listedKeys: string[],
   ): Promise<{ keepIds: string[]; restoreIds: string[] }> {
-    const omitted = await this.prisma.connectorModel.findMany({
-      where: {
-        connectorId,
-        ...(listedKeys.length > 0 ? { modelKey: { notIn: listedKeys } } : {}),
-      },
-      select: { id: true, modelKey: true, lifecycle: true },
-    });
+    const omitted = await this.prisma.orm.public.ConnectorModel.where({ connectorId })
+      .with((query) => listedKeys.length > 0 && query.where((m) => m.modelKey.notIn(listedKeys)))
+      .select('id', 'modelKey', 'lifecycle')
+      .all();
     const priced = omitted.filter(
       (row) => row.modelKey !== undefined && isPricedMediaModel(provider, row.modelKey),
     );
@@ -226,21 +163,20 @@ export class ConnectorModelsRepository {
   }
 
   async findByConnectorId(connectorId: string): Promise<ConnectorModel[]> {
-    return this.prisma.connectorModel.findMany({
-      where: { connectorId },
-      orderBy: { displayName: 'asc' },
-    });
+    return this.prisma.orm.public.ConnectorModel.where({ connectorId })
+      .orderBy((model) => model.displayName.asc())
+      .all();
   }
 
   async deleteByConnectorId(connectorId: string): Promise<number> {
-    const result = await this.prisma.connectorModel.deleteMany({
-      where: { connectorId },
-    });
-    return result.count;
+    return this.prisma.orm.public.ConnectorModel.where({ connectorId }).deleteAndCount();
   }
 
   async countByConnectorId(connectorId: string): Promise<number> {
-    return this.prisma.connectorModel.count({ where: { connectorId } });
+    const { total } = await this.prisma.orm.public.ConnectorModel.where({ connectorId }).aggregate(
+      (agg) => ({ total: agg.count() }),
+    );
+    return total;
   }
 
   async findAllForSnapshot(): Promise<
@@ -254,25 +190,17 @@ export class ConnectorModelsRepository {
       }
     >
   > {
-    return this.prisma.connectorModel.findMany({
-      where: {
-        connector: {
-          isEnabled: true,
-          OR: [{ providerDefinitionId: null }, { providerDefinition: { isActive: true } }],
-        },
-        lifecycle: 'ACTIVE',
-      },
-      include: {
-        connector: {
-          select: {
-            status: true,
-            isEnabled: true,
-            providerDefinition: { select: { key: true, displayName: true, adapterFamily: true } },
-          },
-        },
-      },
-      orderBy: [{ provider: 'asc' }, { displayName: 'asc' }],
-    });
+    const rows = await this.active()
+      .include('connector', (connector) =>
+        connector
+          .select('status', 'isEnabled')
+          .include('providerDefinition', (definition) =>
+            definition.select('key', 'displayName', 'adapterFamily'),
+          ),
+      )
+      .orderBy([(model) => model.provider.asc(), (model) => model.displayName.asc()])
+      .all();
+    return rows.map((row) => withRelation(row, 'connector'));
   }
 
   // User-facing catalog: a model reaches a user only if its connector is enabled,
@@ -293,27 +221,19 @@ export class ConnectorModelsRepository {
       }
     >
   > {
-    return this.prisma.connectorModel.findMany({
-      where: {
-        connector: {
-          isEnabled: true,
-          OR: [{ providerDefinitionId: null }, { providerDefinition: { isActive: true } }],
-        },
-        lifecycle: 'ACTIVE',
-        exposure: 'EXPOSED',
-        kind: includeMedia ? { in: [...PICKER_MODEL_KINDS] } : 'CHAT',
-      },
-      include: {
-        connector: {
-          select: {
-            status: true,
-            isEnabled: true,
-            providerDefinition: { select: { key: true, displayName: true, adapterFamily: true } },
-          },
-        },
-      },
-      orderBy: [{ provider: 'asc' }, { displayName: 'asc' }],
-    });
+    const rows = await this.active()
+      .where({ exposure: 'EXPOSED' })
+      .where((model) => model.kind.in(includeMedia ? [...PICKER_MODEL_KINDS] : ['CHAT']))
+      .include('connector', (connector) =>
+        connector
+          .select('status', 'isEnabled')
+          .include('providerDefinition', (definition) =>
+            definition.select('key', 'displayName', 'adapterFamily'),
+          ),
+      )
+      .orderBy([(model) => model.provider.asc(), (model) => model.displayName.asc()])
+      .all();
+    return rows.map((row) => withRelation(row, 'connector'));
   }
 
   // Only a model that already exists on this connector and is not REMOVED may be
@@ -323,14 +243,15 @@ export class ConnectorModelsRepository {
     modelKeys: string[],
     exposed: boolean,
   ): Promise<{ updated: number }> {
-    const result = await this.prisma.connectorModel.updateMany({
-      where: { connectorId, modelKey: { in: modelKeys }, lifecycle: { not: 'REMOVED' } },
+    const updated = await this.updateExisting(
+      connectorId,
+      modelKeys,
       // An administrator who re-exposes a model clears its unavailable reports.
-      data: exposed
+      exposed
         ? { exposure: 'EXPOSED', unavailableCount: 0, unavailableAt: null }
         : { exposure: 'UNEXPOSED' },
-    });
-    return { updated: result.count };
+    );
+    return { updated };
   }
 
   // F093: switches Anthropic prompt caching for a bounded set of one connector's
@@ -342,25 +263,22 @@ export class ConnectorModelsRepository {
     modelKeys: string[],
     enabled: boolean,
   ): Promise<{ updated: number }> {
-    const result = await this.prisma.connectorModel.updateMany({
-      where: {
-        connectorId,
-        provider: 'ANTHROPIC',
-        modelKey: { in: modelKeys },
-        lifecycle: { not: 'REMOVED' },
-      },
-      data: { promptCaching: enabled },
-    });
-    return { updated: result.count };
+    const updated = await this.updateExisting(
+      connectorId,
+      modelKeys,
+      { promptCaching: enabled },
+      'ANTHROPIC',
+    );
+    return { updated };
   }
 
   // Kind and reason for a bounded set of one connector's models, so an expose can
   // warn about the ones the chat picker will still not show.
   async findKinds(connectorId: string, modelKeys: string[]): Promise<NotInPickerModel[]> {
-    return this.prisma.connectorModel.findMany({
-      where: { connectorId, modelKey: { in: modelKeys }, lifecycle: { not: 'REMOVED' } },
-      select: { modelKey: true, kind: true, kindReason: true },
-    });
+    return this.prisma.orm.public.ConnectorModel.where({ connectorId })
+      .where((model) => and(model.modelKey.in(modelKeys), model.lifecycle.neq('REMOVED')))
+      .select('modelKey', 'kind', 'kindReason')
+      .all();
   }
 
   // Every row a (provider, model) pair can mean, on any connector, for the
@@ -368,40 +286,45 @@ export class ConnectorModelsRepository {
   // catalog spelling (bare, `models/...`). A custom provider is matched by its
   // definition key, a built-in one by its enum, as findExposedPairs does.
   async findForVisibility(provider: string, modelKeys: string[]): Promise<ModelVisibilityRow[]> {
-    return this.prisma.connectorModel.findMany({
-      where: {
-        modelKey: { in: modelKeys },
-        ...(isConnectorProvider(provider)
-          ? { provider }
-          : { connector: { providerDefinition: { key: provider } } }),
-      },
-      select: {
-        connectorId: true,
-        provider: true,
-        modelKey: true,
-        displayName: true,
-        kind: true,
-        kindReason: true,
-        exposure: true,
-        lifecycle: true,
-        connector: {
-          select: {
-            name: true,
-            isEnabled: true,
-            providerDefinition: { select: { key: true, isActive: true } },
-          },
-        },
-      },
-    });
+    const rows = await this.prisma.orm.public.ConnectorModel.where((model) =>
+      and(
+        model.modelKey.in(modelKeys),
+        isConnectorProvider(provider)
+          ? model.provider.eq(provider)
+          : model.connector.some((connector) =>
+              connector.providerDefinition.some({ key: provider }),
+            ),
+      ),
+    )
+      .select(
+        'connectorId',
+        'provider',
+        'modelKey',
+        'displayName',
+        'kind',
+        'kindReason',
+        'exposure',
+        'lifecycle',
+      )
+      .include('connector', (connector) =>
+        connector
+          .select('name', 'isEnabled')
+          .include('providerDefinition', (definition) => definition.select('key', 'isActive')),
+      )
+      .all();
+    return rows.map((row) => withRelation(row, 'connector'));
   }
 
   // Which of these keys are currently exposed. The caller uses this to show what an
   // unexpose would actually take away before it is committed.
   async findExposedKeys(connectorId: string, modelKeys: string[]): Promise<string[]> {
-    const rows = await this.prisma.connectorModel.findMany({
-      where: { connectorId, modelKey: { in: modelKeys }, exposure: 'EXPOSED' },
-      select: { modelKey: true },
-    });
+    const rows = await this.prisma.orm.public.ConnectorModel.where({
+      connectorId,
+      exposure: 'EXPOSED',
+    })
+      .where((model) => model.modelKey.in(modelKeys))
+      .select('modelKey')
+      .all();
     return rows.map((row) => row.modelKey);
   }
 
@@ -413,15 +336,14 @@ export class ConnectorModelsRepository {
     modelKeys: string[],
     max: number,
   ): Promise<number> {
-    const result = await this.prisma.connectorModel.updateMany({
-      where: {
-        provider,
-        modelKey: { in: modelKeys },
-        OR: [{ learnedMaxOutputTokens: null }, { learnedMaxOutputTokens: { gt: max } }],
-      },
-      data: { learnedMaxOutputTokens: max, learnedMaxOutputAt: new Date() },
-    });
-    return result.count;
+    return this.prisma.orm.public.ConnectorModel.where({ provider })
+      .where((model) =>
+        and(
+          model.modelKey.in(modelKeys),
+          or(model.learnedMaxOutputTokens.isNull(), model.learnedMaxOutputTokens.gt(max)),
+        ),
+      )
+      .updateAndCount({ learnedMaxOutputTokens: max, learnedMaxOutputAt: new Date() });
   }
 
   // Counts one "the provider says this model does not exist" report (ADR-151)
@@ -433,29 +355,27 @@ export class ConnectorModelsRepository {
     modelKeys: string[],
   ): Promise<{ counted: number; retired: number }> {
     const now = new Date();
-    const match = { provider, modelKey: { in: modelKeys } };
-    const [, counted, retired] = await this.prisma.$transaction([
-      this.prisma.connectorModel.updateMany({
-        where: {
-          ...match,
-          unavailableAt: { lt: new Date(now.getTime() - MODEL_UNAVAILABLE_WINDOW_MS) },
-        },
-        data: { unavailableCount: 0 },
-      }),
-      this.prisma.connectorModel.updateMany({
-        where: { ...match, lifecycle: { not: 'REMOVED' } },
-        data: { unavailableCount: { increment: 1 }, unavailableAt: now },
-      }),
-      this.prisma.connectorModel.updateMany({
-        where: {
-          ...match,
-          unavailableCount: { gte: MODEL_UNAVAILABLE_RETIRE_THRESHOLD },
-          lifecycle: 'ACTIVE',
-        },
-        data: { lifecycle: 'SUNSET', exposure: 'UNEXPOSED' },
-      }),
-    ]);
-    return { counted: counted.count, retired: retired.count };
+    return this.prisma.transaction(async (tx) => {
+      const matching = tx.orm.public.ConnectorModel.where({ provider }).where((model) =>
+        model.modelKey.in(modelKeys),
+      );
+      await matching
+        .where((model) =>
+          model.unavailableAt.lt(new Date(now.getTime() - MODEL_UNAVAILABLE_WINDOW_MS)),
+        )
+        .updateAndCount({ unavailableCount: 0 });
+      const counted = await matching
+        .where((model) => model.lifecycle.neq('REMOVED'))
+        .updateAndCount((model, { fns }) => ({
+          unavailableCount: fns.add(model.unavailableCount, 1),
+          unavailableAt: now,
+        }));
+      const retired = await matching
+        .where({ lifecycle: 'ACTIVE' })
+        .where((model) => model.unavailableCount.gte(MODEL_UNAVAILABLE_RETIRE_THRESHOLD))
+        .updateAndCount({ lifecycle: 'SUNSET', exposure: 'UNEXPOSED' });
+      return { counted, retired };
+    });
   }
 
   // The exposed, ACTIVE models of the given kinds (TRANSCRIPTION, DECISION, IMAGE, VIDEO, AUDIO):
@@ -469,21 +389,17 @@ export class ConnectorModelsRepository {
       }
     >
   > {
-    return this.prisma.connectorModel.findMany({
-      where: {
-        connector: {
-          isEnabled: true,
-          OR: [{ providerDefinitionId: null }, { providerDefinition: { isActive: true } }],
-        },
-        lifecycle: 'ACTIVE',
-        exposure: 'EXPOSED',
-        kind: { in: [...kinds] },
-      },
-      include: {
-        connector: { select: { providerDefinition: { select: { key: true, displayName: true } } } },
-      },
-      orderBy: [{ provider: 'asc' }, { displayName: 'asc' }],
-    });
+    const rows = await this.active()
+      .where({ exposure: 'EXPOSED' })
+      .where((model) => model.kind.in([...kinds]))
+      .include('connector', (connector) =>
+        connector.include('providerDefinition', (definition) =>
+          definition.select('key', 'displayName'),
+        ),
+      )
+      .orderBy([(model) => model.provider.asc(), (model) => model.displayName.asc()])
+      .all();
+    return rows.map((row) => withRelation(row, 'connector'));
   }
 
   // Which of these (provider, model) pairs are real, exposed, callable
@@ -499,31 +415,68 @@ export class ConnectorModelsRepository {
       const keys = keysByProvider.get(provider) ?? new Set<string>();
       keysByProvider.set(provider, keys.add(model));
     }
-    const pairFilters = [...keysByProvider].map(
-      ([provider, keys]): Prisma.ConnectorModelWhereInput => ({
-        modelKey: { in: [...keys] },
-        ...(isConnectorProvider(provider)
-          ? { provider }
-          : { connector: { providerDefinition: { key: provider, isActive: true } } }),
-      }),
-    );
-    const rows = await this.prisma.connectorModel.findMany({
-      where: {
-        OR: pairFilters,
-        exposure: 'EXPOSED',
-        kind: { in: [...EXPOSED_PAIR_MODEL_KINDS] },
-        lifecycle: 'ACTIVE',
-        connector: { isEnabled: true },
-      },
-      select: {
-        provider: true,
-        modelKey: true,
-        connector: { select: { providerDefinition: { select: { key: true } } } },
-      },
-    });
+    if (keysByProvider.size === 0) return [];
+    const found = await this.prisma.orm.public.ConnectorModel.where({
+      exposure: 'EXPOSED',
+      lifecycle: 'ACTIVE',
+    })
+      .where((model) =>
+        and(
+          model.kind.in([...EXPOSED_PAIR_MODEL_KINDS]),
+          model.connector.some({ isEnabled: true }),
+          or(
+            ...[...keysByProvider].map(([provider, keys]) =>
+              and(
+                model.modelKey.in([...keys]),
+                isConnectorProvider(provider)
+                  ? model.provider.eq(provider)
+                  : model.connector.some((connector) =>
+                      connector.providerDefinition.some({ key: provider, isActive: true }),
+                    ),
+              ),
+            ),
+          ),
+        ),
+      )
+      .select('provider', 'modelKey')
+      .include('connector', (connector) =>
+        connector
+          .select('id')
+          .include('providerDefinition', (definition) => definition.select('key')),
+      )
+      .all();
+    const rows = found.map((row) => withRelation(row, 'connector'));
     return rows.map((row) => ({
       provider: row.connector.providerDefinition?.key ?? row.provider,
       model: row.modelKey,
     }));
+  }
+
+  /** ACTIVE models of an enabled connector whose provider definition, if any, is active. */
+  private active(): PrismaModels['ConnectorModel'] {
+    return this.prisma.orm.public.ConnectorModel.where({ lifecycle: 'ACTIVE' }).where((model) =>
+      model.connector.some((connector) =>
+        and(
+          connector.isEnabled.eq(true),
+          or(
+            connector.providerDefinitionId.isNull(),
+            connector.providerDefinition.some({ isActive: true }),
+          ),
+        ),
+      ),
+    );
+  }
+
+  /** Writes to these models of one connector, without the REMOVED ones. Answers how many it changed. */
+  private updateExisting(
+    connectorId: string,
+    modelKeys: string[],
+    data: ConnectorModelUpdateInput,
+    provider?: ConnectorProvider,
+  ): Promise<number> {
+    return this.prisma.orm.public.ConnectorModel.where({ connectorId })
+      .where((model) => and(model.modelKey.in(modelKeys), model.lifecycle.neq('REMOVED')))
+      .with(optionalFilters({ provider }))
+      .updateAndCount(data);
   }
 }

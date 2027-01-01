@@ -1,4 +1,4 @@
-import { vi, type Mock } from 'vitest';
+import { type Mock, vi } from 'vitest';
 import type { Subscription } from '../../../../generated/prisma';
 import type { PlanCatalogClient } from '../../../plan-catalog/plan-catalog.client';
 import type { SubscriptionRepository } from '../../../subscriptions/repositories/subscription.repository';

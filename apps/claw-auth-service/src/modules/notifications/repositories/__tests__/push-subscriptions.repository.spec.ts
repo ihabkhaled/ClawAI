@@ -1,3 +1,4 @@
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import { UserNotificationsRepository } from '../user-notifications.repository';
 
 const input = {
@@ -16,7 +17,7 @@ function build(existing: { userId: string; auth: string } | null) {
     updateMany: vi.fn(),
   };
   return {
-    repository: new UserNotificationsRepository({ pushSubscription } as never),
+    repository: new UserNotificationsRepository(prismaDouble({ pushSubscription })),
     pushSubscription,
   };
 }

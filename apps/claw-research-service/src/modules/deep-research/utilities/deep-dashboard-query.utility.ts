@@ -1,4 +1,6 @@
-import { type Prisma, ResearchJobBilling, ResearchJobStatus } from '../../../generated/prisma';
+import { and, or } from '@prisma/orm-postgres/orm-client';
+
+import { ResearchJobBilling, ResearchJobStatus } from '../../../generated/prisma';
 import {
   DEEP_ADMIN_LIST_DEFAULT_WINDOW_DAYS,
   DEEP_DASHBOARD_MS_PER_DAY,
@@ -6,86 +8,93 @@ import {
 import { DEEP_BASE_PRICE_POLICY } from '../constants/deep-price-policy.constants';
 import { DeepJobStopReason } from '../enums/deep-job-stop-reason.enum';
 import type { DeepAdminJobsQueryDto } from '../dto/deep-dashboard.dto';
+import type {
+  DbCondition,
+  ResearchJobCondition,
+  ResearchJobFields,
+} from '../types/deep-job-condition.types';
 
 /**
  * The columns an administrator may read of another user's job. `topic`, `questions`, `title`, `focus`,
  * `report`, `reportMarkdown`, `researchPlan` and the sources are NOT here, and so cannot reach the reply.
  */
-export const adminJobSelect = {
-  id: true,
-  userId: true,
-  status: true,
-  stopReason: true,
-  planSlug: true,
-  origin: true,
-  size: true,
-  billing: true,
-  language: true,
-  stage: true,
-  pagesAttempted: true,
-  pagesRead: true,
-  sourcesFound: true,
-  searchCalls: true,
-  queriesUsed: true,
-  activeMs: true,
-  costMicroUsd: true,
-  vendorCostMicroUsd: true,
-  priceMicroUsd: true,
-  deletedAt: true,
-  removal: true,
-  createdAt: true,
-  finishedAt: true,
-} satisfies Prisma.ResearchJobSelect;
+export const adminJobSelect = [
+  'id',
+  'userId',
+  'status',
+  'stopReason',
+  'planSlug',
+  'origin',
+  'size',
+  'billing',
+  'language',
+  'stage',
+  'pagesAttempted',
+  'pagesRead',
+  'sourcesFound',
+  'searchCalls',
+  'queriesUsed',
+  'activeMs',
+  'costMicroUsd',
+  'vendorCostMicroUsd',
+  'priceMicroUsd',
+  'deletedAt',
+  'removal',
+  'createdAt',
+  'finishedAt',
+] as const;
 
 /**
  * Filters of the all-users table. The search is an exact job id or user id (the question text is not searchable
  * here, so the table cannot be used to probe it). Without a search or a `from`, the list looks back a fixed
  * number of days, so the `createdAt` index always bounds the scan.
  */
-export function adminJobWhere(
-  query: DeepAdminJobsQueryDto,
-  now: Date,
-): Prisma.ResearchJobWhereInput {
+export function adminJobWhere(query: DeepAdminJobsQueryDto, now: Date): ResearchJobCondition {
   const defaultFrom = new Date(
     now.getTime() - DEEP_ADMIN_LIST_DEFAULT_WINDOW_DAYS * DEEP_DASHBOARD_MS_PER_DAY,
   );
   const from = query.from ?? (query.q === undefined ? defaultFrom : undefined);
-  const created: Prisma.DateTimeFilter = {
-    ...(from === undefined ? {} : { gte: from }),
-    ...(query.to === undefined ? {} : { lte: query.to }),
-  };
-  return {
-    ...(Object.keys(created).length === 0 ? {} : { createdAt: created }),
-    ...(query.status === undefined ? {} : { status: query.status }),
-    ...(query.plan === undefined ? {} : { planSlug: query.plan }),
-    ...(query.q === undefined ? {} : { OR: [{ id: query.q }, { userId: query.q }] }),
+  const { to, status, plan, q } = query;
+  // Without a search there is always a `from`, so the list of conditions is never empty.
+  return (job) => {
+    const conditions: DbCondition[] = [
+      ...(from === undefined ? [] : [job.createdAt.gte(from)]),
+      ...(to === undefined ? [] : [job.createdAt.lte(to)]),
+      ...(status === undefined ? [] : [job.status.eq(status)]),
+      ...(plan === undefined ? [] : [job.planSlug.eq(plan)]),
+      ...(q === undefined ? [] : [or(job.id.eq(q), job.userId.eq(q))]),
+    ];
+    return conditions.reduce((left: DbCondition, right: DbCondition): DbCondition =>
+      and(left, right),
+    );
   };
 }
 
 /** Ended jobs that delivered nothing on the platform's side: failed, no report, or no search answered. */
-function undeliveredJobs(): Prisma.ResearchJobWhereInput[] {
+function undeliveredJobs(job: ResearchJobFields): readonly [DbCondition, DbCondition] {
   return [
-    { status: ResearchJobStatus.FAILED },
-    {
-      status: { in: [ResearchJobStatus.COMPLETED, ResearchJobStatus.COMPLETED_PARTIAL] },
-      OR: [
-        { reportMarkdown: null },
-        { reportMarkdown: '' },
+    job.status.eq(ResearchJobStatus.FAILED),
+    and(
+      job.status.in([ResearchJobStatus.COMPLETED, ResearchJobStatus.COMPLETED_PARTIAL]),
+      or(
+        job.reportMarkdown.isNull(),
+        job.reportMarkdown.eq(''),
         // every search it sent failed: no research happened, so the count and the dollar went back
-        { searchesAnswered: 0, failedQueries: { gt: 0 } },
-      ],
-    },
-  ];
+        and(job.searchesAnswered.eq(0), job.failedQueries.gt(0)),
+      ),
+    ),
+  ] as const;
 }
 
 /** Jobs ended since `since` that gave their owner the count and the price back because of us. A cancel is not one. */
-export function platformFaultRefundWhere(since: Date): Prisma.ResearchJobWhereInput {
-  return {
-    finishedAt: { gte: since },
-    requestKey: { not: null },
-    billing: { not: ResearchJobBilling.EXEMPT },
-    OR: undeliveredJobs(),
-  };
+export function platformFaultRefundWhere(since: Date): ResearchJobCondition {
+  return (job) =>
+    and(
+      job.finishedAt.gte(since),
+      job.requestKey.isNotNull(),
+      job.billing.neq(ResearchJobBilling.EXEMPT),
+      or(...undeliveredJobs(job)),
+    );
 }
 
 /**
@@ -93,25 +102,24 @@ export function platformFaultRefundWhere(since: Date): Prisma.ResearchJobWhereIn
  * job, a cancel before an answered search; under a newer price rule, a stop that was not the owner's), for jobs that ever held something (not EXEMPT, with a key). The
  * report text is only filtered on, never selected.
  */
-export function refundedJobWhere(from: Date): Prisma.ResearchJobWhereInput {
-  return {
-    createdAt: { gte: from },
-    requestKey: { not: null },
-    billing: { not: ResearchJobBilling.EXEMPT },
-    OR: [
-      ...undeliveredJobs(),
-      {
-        status: ResearchJobStatus.CANCELLED,
-        AND: [
-          { OR: [{ pricePolicyVersion: null }, { pricePolicyVersion: DEEP_BASE_PRICE_POLICY }] },
-          { OR: [{ queriesUsed: 0 }, { AND: [{ searchCalls: 0 }, { sourcesFound: 0 }] }] },
-        ],
-      },
-      {
-        status: ResearchJobStatus.CANCELLED,
-        pricePolicyVersion: { gt: DEEP_BASE_PRICE_POLICY },
-        OR: [{ stopReason: null }, { stopReason: { not: DeepJobStopReason.CANCELLED_BY_USER } }],
-      },
-    ],
-  };
+export function refundedJobWhere(from: Date): ResearchJobCondition {
+  return (job) =>
+    and(
+      job.createdAt.gte(from),
+      job.requestKey.isNotNull(),
+      job.billing.neq(ResearchJobBilling.EXEMPT),
+      or(
+        ...undeliveredJobs(job),
+        and(
+          job.status.eq(ResearchJobStatus.CANCELLED),
+          or(job.pricePolicyVersion.isNull(), job.pricePolicyVersion.eq(DEEP_BASE_PRICE_POLICY)),
+          or(job.queriesUsed.eq(0), and(job.searchCalls.eq(0), job.sourcesFound.eq(0))),
+        ),
+        and(
+          job.status.eq(ResearchJobStatus.CANCELLED),
+          job.pricePolicyVersion.gt(DEEP_BASE_PRICE_POLICY),
+          or(job.stopReason.isNull(), job.stopReason.neq(DeepJobStopReason.CANCELLED_BY_USER)),
+        ),
+      ),
+    );
 }

@@ -17,11 +17,10 @@ export class InvoiceRepository {
   // return another customer's billing history.
   async listForUser(userId: string, limit: number = INVOICE_LIST_LIMIT): Promise<Invoice[]> {
     this.logger.debug(`listForUser: user=${userId}`);
-    return this.prisma.invoice.findMany({
-      where: { userId },
-      orderBy: { issuedAt: 'desc' },
-      take: limit,
-    });
+    return this.prisma.orm.public.Invoice.where({ userId })
+      .orderBy((invoice) => invoice.issuedAt.desc())
+      .limit(limit)
+      .all();
   }
 
   // PAID invoices only, for figures that must reflect money actually
@@ -34,15 +33,14 @@ export class InvoiceRepository {
     limit: number = PAID_INVOICE_SCAN_LIMIT,
   ): Promise<Invoice[]> {
     this.logger.debug(`listPaidForUser: user=${userId}`);
-    return this.prisma.invoice.findMany({
-      where: { userId, status: InvoiceStatus.PAID },
-      orderBy: { issuedAt: 'desc' },
-      take: limit,
-    });
+    return this.prisma.orm.public.Invoice.where({ userId, status: InvoiceStatus.PAID })
+      .orderBy((invoice) => invoice.issuedAt.desc())
+      .limit(limit)
+      .all();
   }
 
   async findOwned(userId: string, invoiceId: string): Promise<Invoice | null> {
     this.logger.debug(`findOwned: user=${userId} invoice=${invoiceId}`);
-    return this.prisma.invoice.findFirst({ where: { id: invoiceId, userId } });
+    return this.prisma.orm.public.Invoice.where({ id: invoiceId, userId }).first();
   }
 }

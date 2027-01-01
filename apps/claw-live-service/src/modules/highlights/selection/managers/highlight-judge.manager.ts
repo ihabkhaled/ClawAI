@@ -1,7 +1,8 @@
 import { Injectable, Logger } from '@nestjs/common';
+import type { InputJsonValue } from '../../contracts/types/highlight-json.types';
 import { HighlightErrorCode, HighlightStage } from '@claw/shared-types';
 
-import { HighlightWorkUnitStatus, type Prisma } from '../../../../generated/prisma';
+import { HighlightWorkUnitStatus } from '../../../../generated/prisma';
 import { highlightVoteDetailsSchema } from '../../contracts/schemas/highlight-candidate.schema';
 import { HighlightModelResultKind } from '../../contracts/enums/highlight-model-result-kind.enum';
 import { HighlightUnitOutcomeKind } from '../../contracts/enums/highlight-unit-outcome-kind.enum';
@@ -103,7 +104,7 @@ export class HighlightJudgeManager {
       });
       await this.repository.saveVote(tx, position, vote, {
         score: Math.round(highlightVoteQuality(vote) * 10),
-        details: (details.success ? details.data : {}) as Prisma.InputJsonValue,
+        details: (details.success ? details.data : {}) as InputJsonValue,
       });
     }
   }

@@ -109,10 +109,8 @@ docker exec claw-pg-chat \
 
 **Fixes**:
 
-- Increase Prisma connection pool size in the DATABASE_URL:
-  ```
-  DATABASE_URL="postgresql://...?connection_limit=20"
-  ```
+- The pool lives in the service's Prisma 8 client. Its size is `poolOptions.max`, passed to `createPrismaDatabase` in
+  `PrismaService`. A `connection_limit` in the URL does nothing.
 - Check for long-running queries:
   ```sql
   SELECT pid, query, state, now() - query_start AS duration

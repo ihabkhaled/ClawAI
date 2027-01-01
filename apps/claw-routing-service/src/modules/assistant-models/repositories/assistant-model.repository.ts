@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
 import { AssistantModelRole } from '../../../generated/prisma';
+import { acquireTransactionLock } from '../../../common/utilities/advisory-lock.utility';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { ASSISTANT_MODEL_SEED_LOCK_ID } from '../constants/assistant-model-seed.constants';
 import type {
@@ -15,21 +16,20 @@ export class AssistantModelRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async findByRole(role: AssistantModelRole): Promise<AssistantModelRecord[]> {
-    return this.prisma.assistantModel.findMany({
-      where: { role },
-      orderBy: { order: 'asc' },
-      select: {
-        id: true,
-        role: true,
-        order: true,
-        enabled: true,
-        provider: true,
-        modelAlias: true,
-        deploymentId: true,
-        timeoutMs: true,
-        maxTokens: true,
-      },
-    });
+    return this.prisma.orm.public.AssistantModel.where({ role })
+      .select(
+        'id',
+        'role',
+        'order',
+        'enabled',
+        'provider',
+        'modelAlias',
+        'deploymentId',
+        'timeoutMs',
+        'maxTokens',
+      )
+      .orderBy((model) => model.order.asc())
+      .all();
   }
 
   /**
@@ -43,13 +43,13 @@ export class AssistantModelRepository {
     role: AssistantModelRole,
     entries: readonly AssistantModelInput[],
   ): Promise<void> {
-    await this.prisma.$transaction(async (tx) => {
-      await tx.assistantModel.deleteMany({ where: { role } });
+    await this.prisma.transaction(async (tx) => {
+      await tx.orm.public.AssistantModel.where({ role }).deleteAndCount();
       if (entries.length === 0) {
         return;
       }
-      await tx.assistantModel.createMany({
-        data: entries.map((entry, index) => ({
+      await tx.orm.public.AssistantModel.createAndCount(
+        entries.map((entry, index) => ({
           role,
           order: index + 1,
           enabled: entry.enabled,
@@ -59,7 +59,7 @@ export class AssistantModelRepository {
           timeoutMs: entry.timeoutMs,
           maxTokens: entry.maxTokens,
         })),
-      });
+      );
     });
     this.logger.log(`replaceRole: ${role} now has ${String(entries.length)} candidate(s)`);
   }
@@ -77,20 +77,26 @@ export class AssistantModelRepository {
    * re-seeding would silently undo their choice.
    */
   async seedOnce(entries: readonly AssistantModelSeedEntry[]): Promise<boolean> {
-    return this.prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(${ASSISTANT_MODEL_SEED_LOCK_ID})`;
+    return this.prisma.transaction(async (tx) => {
+      await acquireTransactionLock(tx, ASSISTANT_MODEL_SEED_LOCK_ID);
       const roles = [...new Set(entries.map((entry) => entry.role))];
       const empty: AssistantModelRole[] = [];
       for (const role of roles) {
-        if ((await tx.assistantModel.count({ where: { role } })) === 0) {
+        if (
+          (
+            await tx.orm.public.AssistantModel.where({ role }).aggregate((agg) => ({
+              total: agg.count(),
+            }))
+          ).total === 0
+        ) {
           empty.push(role);
         }
       }
       if (empty.length === 0) {
         return false;
       }
-      await tx.assistantModel.createMany({
-        data: entries
+      await tx.orm.public.AssistantModel.createAndCount(
+        entries
           .filter((entry) => empty.includes(entry.role))
           .map((entry) => ({
             role: entry.role,
@@ -100,7 +106,7 @@ export class AssistantModelRepository {
             timeoutMs: entry.timeoutMs,
             maxTokens: entry.maxTokens,
           })),
-      });
+      );
       return true;
     });
   }

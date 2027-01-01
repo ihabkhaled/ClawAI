@@ -12,7 +12,6 @@ import { type Mock, vi } from 'vitest';
 
 import type { HighlightRenderClip } from '../../types/highlight-render-records.types';
 import type { HighlightClipSpeechPort } from '../../types/highlight-clip-speech.types';
-import type { PrismaService } from '../../../../../infrastructure/database/prisma/prisma.service';
 import { HighlightChargeOutcomeKind } from '../../../contracts/enums/highlight-charge-outcome-kind.enum';
 import { HighlightModelResultKind } from '../../../contracts/enums/highlight-model-result-kind.enum';
 import { HighlightError } from '../../../contracts/errors/highlight.error';
@@ -42,6 +41,7 @@ import { HighlightRenderUnitManager } from '../../managers/highlight-render-unit
 import type { HighlightClipEditQueueRepository } from '../../repositories/highlight-clip-edit-queue.repository';
 import { HighlightRenderRepository } from '../../repositories/highlight-render.repository';
 import { HighlightRenderStageService } from '../../services/highlight-render-stage.service';
+import { prismaDouble } from '../../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 export const JOB_ID = 'job1';
 
@@ -100,7 +100,7 @@ export class HighlightRenderWorld {
     highlightTranscriptSegment: this.transcript,
   };
 
-  readonly tx = this.prisma as unknown as FencedTx;
+  readonly tx: FencedTx = prismaDouble(this.prisma);
 
   static async start(): Promise<HighlightRenderWorld> {
     const world = new HighlightRenderWorld();
@@ -220,7 +220,7 @@ export class HighlightRenderWorld {
 
   /** The caption manager alone, on the same fakes: no ffmpeg, no files. */
   captionManager(): HighlightCaptionManager {
-    const repository = new HighlightRenderRepository(this.prisma as unknown as PrismaService);
+    const repository = new HighlightRenderRepository(prismaDouble(this.prisma));
     const gateway = { invokePlatform: this.invokePlatform } as unknown as ModelGatewayPort;
     return new HighlightCaptionManager(
       repository,
@@ -236,7 +236,7 @@ export class HighlightRenderWorld {
   }
 
   stage(): HighlightRenderStageService {
-    const repository = new HighlightRenderRepository(this.prisma as unknown as PrismaService);
+    const repository = new HighlightRenderRepository(prismaDouble(this.prisma));
     const workspace = this.workspace();
     const tools = this.tools();
     const store = new HighlightClipVolumeAdapter(this.root);
@@ -289,7 +289,7 @@ export class HighlightRenderWorld {
 
   /** The re-cut manager on the same files; the clip is clip1, cut at 2 s to 12 s of a 14 s source. */
   edits(): HighlightClipEditManager {
-    const repository = new HighlightRenderRepository(this.prisma as unknown as PrismaService);
+    const repository = new HighlightRenderRepository(prismaDouble(this.prisma));
     const workspace = this.workspace();
     const tools = this.tools();
     const output = new HighlightRenderOutputManager(

@@ -39,6 +39,7 @@ import {
   renderHighlightClipSheet,
 } from '../utilities/highlight-clip-sheet.utility';
 import { buildHighlightCopyPrompt } from '../utilities/highlight-copy-prompt.utility';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const signal = new AbortController().signal;
 const QUOTE = 'the phoenix agent removes all 5 opponents in a round';
@@ -683,8 +684,8 @@ describe('the copy stage with research', () => {
       kind: HighlightUnitOutcomeKind.DONE as const,
       result: { clipId: 'clip-1', sheet: SHEET } as never,
     };
-    await stage.persist(tx as never, contextOf(), researchUnit(), outcome);
-    await stage.persist(tx as never, contextOf(), researchUnit(2), outcome);
+    await stage.persist(prismaDouble(tx), contextOf(), researchUnit(), outcome);
+    await stage.persist(prismaDouble(tx), contextOf(), researchUnit(2), outcome);
     expect(saved).not.toHaveBeenCalled();
   });
 

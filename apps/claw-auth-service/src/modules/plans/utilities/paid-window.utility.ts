@@ -1,3 +1,4 @@
+import { or } from '@prisma/orm-postgres/orm-client';
 import { EntitlementGrantType } from '../../../generated/prisma';
 import {
   type AssignmentReader,
@@ -15,14 +16,12 @@ export async function findPaidWindow(
   userId: string,
   now: Date,
 ): Promise<PaidWindow | null> {
-  const current = await client.userPlanAssignment.findFirst({
-    where: {
-      userId,
-      status: 'ACTIVE',
-      OR: [{ entitlementValidUntil: null }, { entitlementValidUntil: { gt: now } }],
-    },
-    orderBy: { startsAt: 'desc' },
-  });
+  const current = await client.orm.public.UserPlanAssignment.where({ userId, status: 'ACTIVE' })
+    .where((assignment) =>
+      or(assignment.entitlementValidUntil.isNull(), assignment.entitlementValidUntil.gt(now)),
+    )
+    .orderBy((assignment) => assignment.startsAt.desc())
+    .first();
   if (current?.grantType !== EntitlementGrantType.PAID_SUBSCRIPTION) {
     return null;
   }
@@ -30,14 +29,13 @@ export async function findPaidWindow(
   // own earlier row still has it.
   const anchored =
     !current.paidPeriodAnchorAt && current.sourceSubscriptionId
-      ? await client.userPlanAssignment.findFirst({
-          where: {
-            userId,
-            sourceSubscriptionId: current.sourceSubscriptionId,
-            paidPeriodAnchorAt: { not: null },
-          },
-          orderBy: { startsAt: 'desc' },
+      ? await client.orm.public.UserPlanAssignment.where({
+          userId,
+          sourceSubscriptionId: current.sourceSubscriptionId,
         })
+          .where((assignment) => assignment.paidPeriodAnchorAt.isNotNull())
+          .orderBy((assignment) => assignment.startsAt.desc())
+          .first()
       : current;
   const anchor = anchored?.paidPeriodAnchorAt;
   if (!anchor) {
@@ -53,9 +51,9 @@ async function findRefundedPeriods(
   client: AssignmentReader,
   userId: string,
 ): Promise<RefundedPeriod[]> {
-  const rows = await client.userPlanAssignment.findMany({
-    where: { userId, paidRefundedAt: { not: null } },
-  });
+  const rows = await client.orm.public.UserPlanAssignment.where({ userId })
+    .where((assignment) => assignment.paidRefundedAt.isNotNull())
+    .all();
   return rows.flatMap((row) => {
     const refundedAt = row.paidRefundedAt;
     if (!refundedAt) {

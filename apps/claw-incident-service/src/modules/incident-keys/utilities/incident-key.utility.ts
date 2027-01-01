@@ -1,18 +1,9 @@
+import { isUniqueViolation } from '@claw/shared-utilities';
+
 import { InstallationKeyStatus } from '../../incidents/enums/incident-stored.enum';
 import type { IncidentKeyView } from '../../incidents/types/incident-key.types';
-import { PRISMA_UNIQUE_VIOLATION } from '../constants/incident-keys.constants';
 import { IncidentKeyWriteOutcome } from '../enums/incident-key-write-outcome.enum';
 import type { IncidentKeyRow, IncidentKeyWriteResult } from '../types/incident-keys.types';
-
-/** Read by shape: the generated client's error class can exist twice in one process. */
-export function isUniqueViolation(error: unknown): boolean {
-  return (
-    typeof error === 'object' &&
-    error !== null &&
-    'code' in error &&
-    error.code === PRISMA_UNIQUE_VIOLATION
-  );
-}
 
 /** A write that loses a race on a unique column is a CONFLICT answer; any other failure goes on to the caller. */
 export async function conflictOnUniqueViolation(

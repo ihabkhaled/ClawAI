@@ -3,6 +3,7 @@ import { Test } from '@nestjs/testing';
 
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { InternalPaymentsRepository } from '../internal-payments.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('InternalPaymentsRepository', () => {
   const paymentTransaction = {
@@ -21,7 +22,7 @@ describe('InternalPaymentsRepository', () => {
         InternalPaymentsRepository,
         {
           provide: PrismaService,
-          useValue: { paymentTransaction, subscription },
+          useValue: prismaDouble({ paymentTransaction, subscription }),
         },
       ],
     }).compile();

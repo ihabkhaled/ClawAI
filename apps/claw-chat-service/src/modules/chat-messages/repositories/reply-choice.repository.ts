@@ -1,6 +1,9 @@
+import { and } from '@prisma/orm-postgres/orm-client';
+import { ParamRef } from '@prisma/orm-postgres/relational-core/ast';
 import { Injectable } from '@nestjs/common';
 
-import { Prisma } from '../../../generated/prisma';
+import { takeAdvisoryLock } from '../../../common/utilities/advisory-lock.utility';
+import { metadataTextIs } from '../../../common/utilities/json-path-condition.utility';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import {
   REPLY_CHOICE_METADATA_KEY,
@@ -21,40 +24,44 @@ export class ReplyChoiceRepository {
    */
   async choose(request: ReplyChoiceRequest): Promise<ReplyChoiceOutcome> {
     const { userId, threadId, messageId } = request;
-    return this.prisma.$transaction(async (transaction) => {
-      await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`message:${userId}`}, 0))`;
-      const picked = await transaction.chatMessage.findFirst({
-        where: { id: messageId, threadId, thread: { userId } },
-        select: { role: true, metadata: true },
-      });
+    return this.prisma.transaction(async (transaction) => {
+      await takeAdvisoryLock(transaction, `message:${userId}`);
+      const picked = await transaction.orm.public.ChatMessage.where({ id: messageId, threadId })
+        .where((message) => message.thread.some({ userId }))
+        .select('role', 'metadata')
+        .first();
       if (picked === null) return ReplyChoiceOutcome.NOT_FOUND;
       const lane = comparisonLaneOf(picked);
       if (lane?.isCompleted !== true) return ReplyChoiceOutcome.NOT_PICKABLE;
 
-      const lanes = await transaction.chatMessage.findMany({
-        where: { threadId, metadata: { path: ['parallelGroupId'], equals: lane.groupId } },
-        select: { id: true, createdAt: true },
-        orderBy: { createdAt: 'asc' },
-      });
+      const lanes = await transaction.orm.public.ChatMessage.where({ threadId })
+        .where(metadataTextIs(['parallelGroupId'], lane.groupId))
+        .select('id', 'createdAt')
+        .orderBy((message) => message.createdAt.asc())
+        .all();
       const [first] = lanes;
       if (first === undefined || lanes.length < REPLY_CHOICE_MIN_LANES) {
         return ReplyChoiceOutcome.NOT_PICKABLE;
       }
       const ids = lanes.map((row) => row.id);
-      const later = await transaction.chatMessage.findFirst({
-        where: { threadId, id: { notIn: ids }, createdAt: { gt: first.createdAt } },
-        select: { id: true },
-      });
+      const later = await transaction.orm.public.ChatMessage.where({ threadId })
+        .where((message) => and(message.id.notIn(ids), message.createdAt.gt(first.createdAt)))
+        .select('id')
+        .first();
       if (later !== null) return ReplyChoiceOutcome.CLOSED;
 
-      await transaction.$executeRaw`
+      await transaction.execute(
+        transaction.raw.sql`
         UPDATE "chat_messages"
         SET "metadata" = "metadata" || jsonb_build_object(
           ${REPLY_CHOICE_METADATA_KEY}::text,
           CASE WHEN "id" = ${messageId}
             THEN ${ReplyChoiceState.CHOSEN}::text ELSE ${ReplyChoiceState.NOT_CHOSEN}::text END
         )
-        WHERE "id" IN (${Prisma.join(ids)})`;
+        WHERE "id" = ANY(${ParamRef.of(ids, { codec: { codecId: 'pg/text@1', many: true } })})`
+          .affectedCount()
+          .build(),
+      );
       return ReplyChoiceOutcome.STORED;
     });
   }

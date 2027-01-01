@@ -1,6 +1,15 @@
+import { and, optionalFilters, or } from '@prisma/orm-postgres/orm-client';
+import { param } from '@prisma/orm-postgres/runtime';
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
-import { type MemoryRecord, MemoryType, Prisma } from '../../../generated/prisma';
+import { MemoryType } from '../../../generated/prisma';
+import { containsPattern } from '../../../common/utilities/like-pattern.utility';
+import type { InputJsonValue } from '../../../common/types/database-json.types';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
+import type {
+  MemoryRecord,
+  VisibleSession,
+} from '../../../infrastructure/database/prisma/visible-columns.types';
 import {
   type CreateMemoryData,
   type MemoryFilters,
@@ -16,90 +25,62 @@ export class MemoryRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(data: CreateMemoryData): Promise<MemoryRecord> {
-    return this.prisma.memoryRecord.create({
-      data: {
-        userId: data.userId,
-        type: data.type,
-        content: data.content,
-        sourceThreadId: data.sourceThreadId,
-        sourceMessageId: data.sourceMessageId,
-        scope: data.scope,
-        scopeRef: data.scopeRef,
-        tags: data.tags ?? undefined,
-        category: data.category,
-        priority: data.priority,
-        confidence: data.confidence,
-        source: data.source,
-        sensitivity: data.sensitivity,
-        textOrigin: data.textOrigin,
-        retentionPolicy: data.retentionPolicy,
-        expiresAt: data.expiresAt,
-        pinned: data.pinned,
-        provenanceJson:
-          data.provenanceJson === undefined
-            ? undefined
-            : (data.provenanceJson as Prisma.InputJsonValue),
-      },
-    });
+    return this.insert(this.prisma, data);
   }
 
   async createWithinLimit(
     data: CreateMemoryData,
     limit: number | null,
   ): Promise<MemoryRecord | null> {
-    return this.prisma.$transaction(async (transaction) => {
-      await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`memory:${data.userId}`}, 0))`;
-      return limit !== null &&
-        (await transaction.memoryRecord.count({ where: { userId: data.userId } })) >= limit
-        ? null
-        : transaction.memoryRecord.create({
-            data: {
-              userId: data.userId,
-              type: data.type,
-              content: data.content,
-              sourceThreadId: data.sourceThreadId,
-              sourceMessageId: data.sourceMessageId,
-              scope: data.scope,
-              scopeRef: data.scopeRef,
-              tags: data.tags ?? undefined,
-              category: data.category,
-              priority: data.priority,
-              confidence: data.confidence,
-              source: data.source,
-              sensitivity: data.sensitivity,
-              textOrigin: data.textOrigin,
-              retentionPolicy: data.retentionPolicy,
-              expiresAt: data.expiresAt,
-              pinned: data.pinned,
-              provenanceJson:
-                data.provenanceJson === undefined
-                  ? undefined
-                  : (data.provenanceJson as Prisma.InputJsonValue),
-            },
-          });
+    return this.prisma.transaction(async (tx) => {
+      const lock = tx.raw
+        .sql`SELECT pg_advisory_xact_lock(hashtextextended(${`memory:${data.userId}`}, 0))::text AS "locked"`
+        .returnsRow({ locked: 'pg/text@1' })
+        .build();
+      await tx.query(lock);
+      if (limit === null) return this.insert(tx, data);
+      const { total } = await tx.orm.public.MemoryRecord.where({ userId: data.userId }).aggregate(
+        (agg) => ({ total: agg.count() }),
+      );
+      return total >= limit ? null : this.insert(tx, data);
     });
   }
 
   /** The memory a given chat message already saved for this user, if any. */
   async findBySourceMessage(userId: string, sourceMessageId: string): Promise<MemoryRecord | null> {
-    return this.prisma.memoryRecord.findFirst({ where: { userId, sourceMessageId } });
+    return this.prisma.orm.public.MemoryRecord.where({ userId, sourceMessageId }).first();
   }
 
   async findById(id: string): Promise<MemoryRecord | null> {
-    return this.prisma.memoryRecord.findUnique({ where: { id } });
+    return this.prisma.orm.public.MemoryRecord.where({ id }).first();
   }
 
   async findAll(filters: MemoryFilters, page: number, limit: number): Promise<MemoryRecord[]> {
-    const where = this.buildWhereClause(filters);
-    const skip = (page - 1) * limit;
-    const orderBy = this.buildOrderBy(filters.sort);
-    return this.prisma.memoryRecord.findMany({ where, skip, take: limit, orderBy });
+    const matching = this.matching(filters);
+    const ordered = ((): typeof matching => {
+      switch (filters.sort) {
+        case 'oldest':
+          return matching.orderBy((r) => r.createdAt.asc());
+        case 'most_used':
+          return matching.orderBy([(r) => r.useCount.desc(), (r) => r.lastUsedAt.desc()]);
+        case 'lowest_confidence':
+          return matching.orderBy([(r) => r.confidence.asc(), (r) => r.createdAt.desc()]);
+        case 'expiring_soon':
+          return matching.orderBy([(r) => r.expiresAt.asc(), (r) => r.createdAt.desc()]);
+        case 'newest':
+        default:
+          return matching.orderBy((r) => r.createdAt.desc());
+      }
+    })();
+    return ordered
+      .offset((page - 1) * limit)
+      .limit(limit)
+      .all();
   }
 
   async update(id: string, data: UpdateMemoryData): Promise<MemoryRecord> {
-    return this.prisma.memoryRecord.update({
-      where: { id },
-      data: {
+    return this.prisma.orm.public.MemoryRecord.where({ id })
+      .updateFirst({
         ...(data.type !== undefined ? { type: data.type } : {}),
         ...(data.content !== undefined ? { content: data.content } : {}),
         ...(data.isEnabled !== undefined ? { isEnabled: data.isEnabled } : {}),
@@ -113,24 +94,25 @@ export class MemoryRepository {
         ...(data.sensitivity !== undefined ? { sensitivity: data.sensitivity } : {}),
         ...(data.pinned !== undefined ? { pinned: data.pinned } : {}),
         ...(data.pausedUntil !== undefined ? { pausedUntil: data.pausedUntil } : {}),
-      },
-    });
+      })
+      .then((row) => requireRow(row, 'MemoryRecord'));
   }
 
   async delete(id: string): Promise<MemoryRecord> {
-    return this.prisma.memoryRecord.delete({ where: { id } });
+    return this.prisma.orm.public.MemoryRecord.where({ id })
+      .deleteFirst()
+      .then((row) => requireRow(row, 'MemoryRecord'));
   }
 
   async findEnabledByUserId(userId: string, limit: number): Promise<MemoryRecord[]> {
-    return this.prisma.memoryRecord.findMany({
-      where: {
-        userId,
-        isEnabled: true,
-        OR: [{ pausedUntil: null }, { pausedUntil: { lt: new Date() } }],
-      },
-      orderBy: [{ pinned: 'desc' }, { updatedAt: 'desc' }],
-      take: limit,
-    });
+    return this.prisma.orm.public.MemoryRecord.where({ userId, isEnabled: true })
+      .where((record) => or(record.pausedUntil.isNull(), record.pausedUntil.lt(new Date())))
+      .orderBy([
+        (record, { fns }) => fns.raw`${record.pinned}`.returns('pg/int4@1').desc(),
+        (record) => record.updatedAt.desc(),
+      ])
+      .limit(limit)
+      .all();
   }
 
   async findLearnedPreferences(
@@ -138,64 +120,58 @@ export class MemoryRepository {
     actionKindFilter: string | undefined,
     limit: number,
   ): Promise<MemoryRecord[]> {
-    const baseFilter = {
+    return this.prisma.orm.public.MemoryRecord.where({
       userId,
       isEnabled: true,
       type: MemoryType.PREFERENCE,
-    };
-    return actionKindFilter !== undefined && actionKindFilter.length > 0
-      ? this.prisma.memoryRecord.findMany({
-          where: { ...baseFilter, content: { contains: actionKindFilter, mode: 'insensitive' } },
-          orderBy: { updatedAt: 'desc' },
-          take: limit,
-        })
-      : this.prisma.memoryRecord.findMany({
-          where: baseFilter,
-          orderBy: { updatedAt: 'desc' },
-          take: limit,
-        });
+    })
+      .with(
+        (query) =>
+          actionKindFilter !== undefined &&
+          actionKindFilter.length > 0 &&
+          query.where((record) => record.content.ilike(containsPattern(actionKindFilter))),
+      )
+      .orderBy((record) => record.updatedAt.desc())
+      .limit(limit)
+      .all();
   }
 
   async existsSimilar(userId: string, type: MemoryType, content: string): Promise<boolean> {
-    const existing = await this.prisma.memoryRecord.findFirst({
-      where: {
-        userId,
-        type,
-        content: { contains: content.slice(0, 100), mode: 'insensitive' },
-      },
-    });
+    const existing = await this.prisma.orm.public.MemoryRecord.where({ userId, type })
+      .where((record) => record.content.ilike(containsPattern(content.slice(0, 100))))
+      .first();
     return existing !== null;
   }
 
   /** Whether this user already has a memory whose content is exactly one of `contents` (any type, scope or state). */
   async existsByExactContent(userId: string, ...contents: string[]): Promise<boolean> {
-    const existing = await this.prisma.memoryRecord.findFirst({
-      where: { userId, content: { in: contents } },
-      select: { id: true },
-    });
+    const existing = await this.prisma.orm.public.MemoryRecord.where({ userId })
+      .where((record) => record.content.in(contents))
+      .select('id')
+      .first();
     return existing !== null;
   }
 
   async findExpired(now: Date, limit: number): Promise<MemoryRecord[]> {
-    return this.prisma.memoryRecord.findMany({
-      where: { expiresAt: { lt: now }, isEnabled: true },
-      take: limit,
-    });
+    return this.prisma.orm.public.MemoryRecord.where({ isEnabled: true })
+      .where((record) => record.expiresAt.lt(now))
+      .limit(limit)
+      .all();
   }
 
   async incrementUseCount(id: string): Promise<void> {
-    await this.prisma.memoryRecord.update({
-      where: { id },
-      data: {
-        useCount: { increment: 1 },
+    requireRow(
+      await this.prisma.orm.public.MemoryRecord.where({ id }).updateFirst((record, { fns }) => ({
+        useCount: fns.add(record.useCount, 1),
         lastUsedAt: new Date(),
-      },
-    });
+      })),
+      'MemoryRecord',
+    );
   }
 
   async countAll(filters: MemoryFilters): Promise<number> {
-    const where = this.buildWhereClause(filters);
-    return this.prisma.memoryRecord.count({ where });
+    const { total } = await this.matching(filters).aggregate((agg) => ({ total: agg.count() }));
+    return total;
   }
 
   async findByUserScopeForRetrieval(
@@ -205,44 +181,43 @@ export class MemoryRepository {
     projectId: string | undefined,
     limit: number,
   ): Promise<MemoryRecord[]> {
-    const scopeOr: Prisma.MemoryRecordWhereInput[] = [{ scope: 'USER' }];
-    if (threadId !== undefined) {
-      scopeOr.push({ scope: 'THREAD', scopeRef: threadId });
-    }
-    if (workspaceId !== undefined) {
-      scopeOr.push({ scope: 'WORKSPACE', scopeRef: workspaceId });
-    }
-    if (projectId !== undefined) {
-      scopeOr.push({ scope: 'PROJECT', scopeRef: projectId });
-    }
-    return this.prisma.memoryRecord.findMany({
-      where: {
-        userId,
-        isEnabled: true,
-        OR: scopeOr,
-        AND: [
-          {
-            OR: [{ pausedUntil: null }, { pausedUntil: { lt: new Date() } }],
-          },
-          {
-            OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }],
-          },
-        ],
-      },
-      orderBy: [{ pinned: 'desc' }, { priority: 'desc' }, { updatedAt: 'desc' }],
-      take: limit,
-    });
+    const now = new Date();
+    return (
+      this.prisma.orm.public.MemoryRecord.where({ userId, isEnabled: true })
+        .where((r) =>
+          or(
+            r.scope.eq('USER'),
+            ...(threadId !== undefined ? [and(r.scope.eq('THREAD'), r.scopeRef.eq(threadId))] : []),
+            ...(workspaceId !== undefined
+              ? [and(r.scope.eq('WORKSPACE'), r.scopeRef.eq(workspaceId))]
+              : []),
+            ...(projectId !== undefined
+              ? [and(r.scope.eq('PROJECT'), r.scopeRef.eq(projectId))]
+              : []),
+          ),
+        )
+        .where((r) => or(r.pausedUntil.isNull(), r.pausedUntil.lt(now)))
+        .where((r) => or(r.expiresAt.isNull(), r.expiresAt.gt(now)))
+        // A boolean has no order methods; the int codec only gives it `.desc()`, the SQL is the column.
+        .orderBy([
+          (r, { fns }) => fns.raw`${r.pinned}`.returns('pg/int4@1').desc(),
+          (r) => r.priority.desc(),
+          (r) => r.updatedAt.desc(),
+        ])
+        .limit(limit)
+        .all()
+    );
   }
 
   async upsertEmbedding(memoryId: string, vector: number[]): Promise<void> {
     const literal = this.toVectorLiteral(vector);
-    await this.prisma.$executeRawUnsafe(
-      `UPDATE "memory_records"
-         SET "embedding" = $1::vector, "embedded_at" = NOW()
-       WHERE "id" = $2`,
-      literal,
-      memoryId,
-    );
+    const plan = this.prisma.raw.sql`
+      UPDATE "memory_records"
+         SET "embedding" = ${literal}::vector, "embedded_at" = NOW()
+       WHERE "id" = ${memoryId}`
+      .affectedCount()
+      .build();
+    await this.prisma.execute(plan);
   }
 
   async cosineSearch(
@@ -251,72 +226,76 @@ export class MemoryRepository {
     topK: number,
   ): Promise<MemoryEmbeddingSearchResult[]> {
     const literal = this.toVectorLiteral(vector);
-    const conditions = [
-      '"user_id" = $2',
-      '"is_enabled" = true',
-      '"embedding" IS NOT NULL',
-      '("paused_until" IS NULL OR "paused_until" < NOW())',
-      '("expires_at" IS NULL OR "expires_at" > NOW())',
-    ];
-    const scopeClauses: string[] = [`"scope" = 'USER'`];
-    const params: unknown[] = [literal, filter.userId, topK];
-    let paramIndex = 4;
-    const addScope = (scopeKey: string, ref: string | undefined): void => {
-      if (ref === undefined) return;
-      scopeClauses.push(`("scope" = '${scopeKey}' AND "scope_ref" = $${String(paramIndex)})`);
-      params.push(ref);
-      paramIndex += 1;
-    };
-    addScope('THREAD', filter.threadId);
-    addScope('WORKSPACE', filter.workspaceId);
-    addScope('PROJECT', filter.projectId);
-    conditions.push(`(${scopeClauses.join(' OR ')})`);
-    const sql = `
+    // A scope with no reference is NULL, and `"scope_ref" = NULL` matches no row.
+    const text = { codecId: 'pg/text@1' } as const;
+    const thread = param(filter.threadId ?? null, text);
+    const workspace = param(filter.workspaceId ?? null, text);
+    const project = param(filter.projectId ?? null, text);
+    const plan = this.prisma.raw.sql`
       SELECT "id" as "memoryId",
-             1 - ("embedding" <=> $1::vector) as "score"
+             1 - ("embedding" <=> ${literal}::vector) as "score"
       FROM "memory_records"
-      WHERE ${conditions.join(' AND ')}
-      ORDER BY "embedding" <=> $1::vector
-      LIMIT $3`;
-    return this.prisma.$queryRawUnsafe<MemoryEmbeddingSearchResult[]>(sql, ...params);
+      WHERE "user_id" = ${filter.userId}
+        AND "is_enabled" = true
+        AND "embedding" IS NOT NULL
+        AND ("paused_until" IS NULL OR "paused_until" < NOW())
+        AND ("expires_at" IS NULL OR "expires_at" > NOW())
+        AND ("scope" = 'USER'
+          OR ("scope" = 'THREAD' AND "scope_ref" = ${thread})
+          OR ("scope" = 'WORKSPACE' AND "scope_ref" = ${workspace})
+          OR ("scope" = 'PROJECT' AND "scope_ref" = ${project}))
+      ORDER BY "embedding" <=> ${literal}::vector
+      LIMIT ${topK}`
+      .returnsRow({ memoryId: 'pg/text@1', score: 'pg/float8@1' })
+      .build();
+    return this.prisma.query(plan);
+  }
+
+  private async insert(session: VisibleSession, data: CreateMemoryData): Promise<MemoryRecord> {
+    return session.orm.public.MemoryRecord.create({
+      userId: data.userId,
+      type: data.type,
+      content: data.content,
+      sourceThreadId: data.sourceThreadId,
+      sourceMessageId: data.sourceMessageId,
+      scope: data.scope,
+      scopeRef: data.scopeRef,
+      tags: data.tags ?? undefined,
+      category: data.category,
+      priority: data.priority,
+      confidence: data.confidence,
+      source: data.source,
+      sensitivity: data.sensitivity,
+      textOrigin: data.textOrigin,
+      retentionPolicy: data.retentionPolicy,
+      expiresAt: data.expiresAt,
+      pinned: data.pinned,
+      provenanceJson:
+        data.provenanceJson === undefined ? undefined : (data.provenanceJson as InputJsonValue),
+    });
   }
 
   private toVectorLiteral(vector: number[]): string {
     return `[${vector.map((n) => n.toString()).join(',')}]`;
   }
 
-  private buildWhereClause(filters: MemoryFilters): Prisma.MemoryRecordWhereInput {
-    const where: Prisma.MemoryRecordWhereInput = { userId: filters.userId };
-    if (filters.type !== undefined) where.type = filters.type;
-    if (filters.isEnabled !== undefined) where.isEnabled = filters.isEnabled;
-    if (filters.scope !== undefined) where.scope = filters.scope;
-    if (filters.scopeRef !== undefined) where.scopeRef = filters.scopeRef;
-    if (filters.source !== undefined) where.source = filters.source;
-    if (filters.sensitivity !== undefined) where.sensitivity = filters.sensitivity;
-    if (filters.category !== undefined) where.category = filters.category;
-    if (filters.pinnedOnly) where.pinned = true;
-    if (filters.tag !== undefined) where.tags = { has: filters.tag };
-    if (filters.search) {
-      where.content = { contains: filters.search, mode: 'insensitive' };
-    }
-    return where;
-  }
-
-  private buildOrderBy(
-    sort: MemoryFilters['sort'],
-  ): Prisma.MemoryRecordOrderByWithRelationInput | Prisma.MemoryRecordOrderByWithRelationInput[] {
-    switch (sort) {
-      case 'oldest':
-        return { createdAt: 'asc' };
-      case 'most_used':
-        return [{ useCount: 'desc' }, { lastUsedAt: 'desc' }];
-      case 'lowest_confidence':
-        return [{ confidence: 'asc' }, { createdAt: 'desc' }];
-      case 'expiring_soon':
-        return [{ expiresAt: 'asc' }, { createdAt: 'desc' }];
-      case 'newest':
-      default:
-        return { createdAt: 'desc' };
-    }
+  /** The owner's rows that pass the list filters; `userId` is always part of it. */
+  private matching(filters: MemoryFilters): PrismaService['orm']['public']['MemoryRecord'] {
+    const { type, isEnabled, scope, scopeRef, source, sensitivity, category, tag, search } =
+      filters;
+    return this.prisma.orm.public.MemoryRecord.where({ userId: filters.userId })
+      .with(optionalFilters({ type, isEnabled, scope, scopeRef, source, sensitivity, category }))
+      .with((query) => filters.pinnedOnly === true && query.where({ pinned: true }))
+      .with(
+        (query) =>
+          tag !== undefined &&
+          query.where((r, { fns }) => fns.raw`${tag} = ANY(${r.tags})`.returns('pg/bool@1')),
+      )
+      .with(
+        (query) =>
+          search !== undefined &&
+          search !== '' &&
+          query.where((r) => r.content.ilike(containsPattern(search))),
+      );
   }
 }

@@ -1,0 +1,38 @@
+{
+  "prisma7Migrations": [
+    "20260725000000_init_seed_execution",
+    "20260725010000_add_billing_schema",
+    "20260726190000_add_reconciliation_runs",
+    "20260727013000_add_payment_method_setup_sessions",
+    "20260727040000_add_refunds",
+    "20260727050000_add_invoice_delivery",
+    "20260728110000_add_automatic_payment_compensation",
+    "20260728150000_allow_setup_verification_amount",
+    "20260801203000_add_scheduled_plan_change_reason",
+    "20260809140000_add_gateway_configurations",
+    "20260829120200_add_credit_topup_checkout",
+    "20261212100000_allow_account_erasure_invoice_anonymisation",
+    "20261212130000_tunable_settings",
+    "20261225000000_allow_credit_topup_refunds",
+    "20261225100000_refund_resolutions"
+  ],
+  "prisma7Files": {
+    "20260725000000_init_seed_execution/migration.sql": "cf6284ab7ef4e7016923894532dbfb54e486e2f4703fd9cd18e05f2409854b3c",
+    "20260725010000_add_billing_schema/migration.sql": "fef4d75062394f1d6b704250eee5dc3325d8e9f44c5a3a489ac40c4b0ba57698",
+    "20260726190000_add_reconciliation_runs/migration.sql": "b36b8ef2697b9f6a7a4dff2e441fa83cf37c8673e4684ca6928a0469e33981c9",
+    "20260727013000_add_payment_method_setup_sessions/migration.sql": "4c4af41f052b6d992358e58489dcbd055d839d50ccdee2f2ba5072f90583a668",
+    "20260727040000_add_refunds/migration.sql": "df8a3254f609b4d7b7b3a71313379adc45140aaa8ba2c06fce4f0a8c99618bd5",
+    "20260727050000_add_invoice_delivery/migration.sql": "ef756a75406d88dc703cf99a4fcc25f1095fd7a3368bd90436fa5b1caa15fff4",
+    "20260728110000_add_automatic_payment_compensation/migration.sql": "076f230d94da0adb6dc91675769404dd73dbec91ee056e2c4c4828fa8f40ba1d",
+    "20260728150000_allow_setup_verification_amount/migration.sql": "3e2ae49e829e95596a5358abccf95316dadcfbea580f34186898c374eacf7ffb",
+    "20260801203000_add_scheduled_plan_change_reason/migration.sql": "202af9eef0d03ef59f7d359c53504418968320a4a04fc4f8704bb3d6e1afbd3b",
+    "20260809140000_add_gateway_configurations/migration.sql": "1496ba3ab86206de3967cdec8d3f41dfce93d6e993efa6569cf914a4f1f24054",
+    "20260829120200_add_credit_topup_checkout/migration.sql": "5e51c8364717355b5f8b18125fdf7e0e0a027b772915d206e815daa95252f1bc",
+    "20261212100000_allow_account_erasure_invoice_anonymisation/migration.sql": "59b88a2862a909dfc9e5c3afed606582292756f529618e75ff688387f75b79ae",
+    "20261212130000_tunable_settings/migration.sql": "6a036bdd81c1d0cb56fdc00ea9a8e231383b591b19442e4498d39747be015175",
+    "20261225000000_allow_credit_topup_refunds/migration.sql": "55bd917cb86f283406c8e02bb68dbf2bc183f43fc330e05789f1b177813f779f",
+    "20261225100000_refund_resolutions/migration.sql": "ecd18ef66fa6553698ad0b0aad35cd2b2b96ad56e831bc31a832c2df92cddc60",
+    "migration_lock.toml": "99836963713b4f5b269ad49af0ed3d7b0b2e336115c2f92dc9ac683d139d0900",
+    "schema.prisma": "dd3502303707246ef0d505ed44a2b0527d2ffcac2fd57bb45270595ee29e6ba2"
+  }
+}

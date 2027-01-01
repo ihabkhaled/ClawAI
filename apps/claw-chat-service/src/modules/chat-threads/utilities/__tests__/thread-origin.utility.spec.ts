@@ -8,6 +8,7 @@ import { createThreadSchema } from '../../dto/create-thread.dto';
 import { listThreadsQuerySchema } from '../../dto/list-threads-query.dto';
 import { ChatThreadsRepository } from '../../repositories/chat-threads.repository';
 import { isCodingAgentOrigin, threadOriginCondition } from '../thread-origin.utility';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 // F094: the headless CLI has its own origin, but it shares one history with
 // the VS Code extension. These cases pin both halves of that.
@@ -50,7 +51,7 @@ describe('coding agent CLI origin', () => {
   it('reaches the repository query for both list and count', async () => {
     const findMany = vi.fn().mockResolvedValue([]);
     const count = vi.fn().mockResolvedValue(0);
-    const repository = new ChatThreadsRepository({ chatThread: { findMany, count } } as never);
+    const repository = new ChatThreadsRepository(prismaDouble({ chatThread: { findMany, count } }));
     const filters = { userId: 'user-1', origin: ThreadOrigin.CODING_AGENT };
 
     await repository.findAll(filters, 1, 20, 'updatedAt', SortOrder.DESC);

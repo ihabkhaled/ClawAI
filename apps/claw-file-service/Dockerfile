@@ -57,15 +57,13 @@ RUN --mount=type=cache,id=claw-npm,target=/root/.npm \
     --workspace=packages/shared-settings-nest \
     --workspace=packages/shared-types \
     --workspace=packages/shared-utilities
-# --ignore-scripts skips Prisma's download, and the runtime user must never have to fetch an engine.
-RUN node node_modules/@prisma/engines/scripts/postinstall.js \
-  && ls node_modules/@prisma/engines/schema-engine-* >/dev/null
 # Holds anything npm could not hoist to the root; usually empty.
 RUN mkdir -p apps/claw-file-service/node_modules
 
 FROM base AS builder
 COPY --from=deps /app /app
 COPY tools/typescript/ /app/tools/typescript/
+COPY tools/prisma/ /app/tools/prisma/
 COPY packages/ /app/packages/
 COPY apps/claw-file-service/ .
 # A dist/ from the build host must never reach the image: every package is compiled here.
@@ -80,10 +78,8 @@ RUN cd /app/packages/shared-constants && npm run build \
  && cd /app/packages/shared-output-verify && npm run build \
  && cd /app/packages/shared-auth && npm run build \
  && cd /app/packages/shared-entitlements && npm run build
-RUN npx --no-install prisma generate
+RUN npm run prisma:generate
 RUN npm run build
-RUN mkdir -p dist/generated && cp -r src/generated/prisma dist/generated/prisma
-RUN cp -r src/generated dist/generated 2>/dev/null || true
 # These hold build tools only. Anything the runtime needs comes from prod-deps.
 RUN rm -rf /app/packages/*/node_modules
 
@@ -122,6 +118,9 @@ RUN test -f /app/node_modules/7z-wasm/7zz.wasm
 COPY --from=builder /app/apps/claw-file-service/package.json ./package.json
 COPY --from=builder /app/apps/claw-file-service/prisma ./prisma
 COPY --from=builder /app/apps/claw-file-service/prisma.config.ts ./prisma.config.ts
+# The migration step reads the emitted contract where prisma.config.ts says it is.
+COPY --from=builder /app/apps/claw-file-service/src/generated/prisma/contract.json ./src/generated/prisma/
+COPY tools/prisma/migrate-service.mjs tools/prisma/orm-cli.mjs ./tools/prisma/
 COPY --from=prod-deps /app/packages /app/packages
 COPY --from=builder /app/packages /app/packages
 # Fails the build if any shipped import (lazy ones too) has no package in this production-only tree.

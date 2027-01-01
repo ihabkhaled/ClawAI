@@ -5,6 +5,7 @@ import {
   PlanFeatureWindow,
 } from '../../../../generated/prisma';
 import { PlansRepository } from '../plans.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 // The maxPluginCallsPerDay column is the payload; the PLUGIN_CALLS rule is what the quota
 // reservation enforces. These specs prove the two are written in ONE transaction: a
@@ -56,14 +57,14 @@ const buildFake = (options: { failRuleWrite?: boolean; stored?: Store['plan'] } 
     },
   };
   return {
-    repository: new PlansRepository(prisma as never),
+    repository: new PlansRepository(prismaDouble(prisma)),
     ruleUpsert,
     state: () => committed,
   };
 };
 
 const expectedRule = (accessMode: PlanFeatureAccessMode, limit: number | null) => ({
-  where: { planId_feature: { planId: expect.any(String), feature: PlanFeatureKey.PLUGIN_CALLS } },
+  where: { planId: expect.any(String), feature: PlanFeatureKey.PLUGIN_CALLS },
   update: { accessMode, limit, window: PlanFeatureWindow.DAY },
   create: expect.objectContaining({ accessMode, limit, window: PlanFeatureWindow.DAY }),
 });

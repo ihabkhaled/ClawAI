@@ -2,6 +2,10 @@
 
 > **Akinator is always on, no command needed: run the full pass on every change before calling it done ([rule 65](../../rules/65-akinator-runs-on-every-change.md)).**
 
+> **Migrations, VERY STRICT:** `deprecated-prisma7-migrations/` is REFERENCE ONLY: never used, run, edited, added to,
+> copied or named by a script (old migration names below are that history). Change `prisma/contract.prisma`, then
+> `npm run migrate:dev -- --name x` (`prisma/migrations/app`). [Rule 52](../../rules/52-every-schema-ships-a-migration.md), [ADR-360](../../docs/13-adr/adr-360-every-service-runs-on-prisma-8.md).
+
 ## Service Overview
 
 Owns everything financial: billing customers, checkout sessions, subscriptions,
@@ -115,7 +119,7 @@ Production **fails fast** on configured-but-sandbox PayPal.
 
 Startup migrates and seeds, but **exactly once**:
 
-- `prisma migrate deploy` consults the `_prisma_migrations` ledger, so a restart
+- `npm run migrate` consults the `prisma.ledger` table, so a restart
   applies nothing new.
 - A PostgreSQL advisory lock serializes concurrent replicas — one applies, the
   rest wait and observe.
@@ -235,7 +239,7 @@ npm run typecheck        # tsgo --noEmit
 npm run lint             # Oxlint
 npm run test             # vitest run
 npm run test:cov         # vitest run --coverage (92% floor enforced)
-npm run migrate          # prisma migrate deploy
+npm run migrate          # apply migrations
 npm run prisma:generate  # regenerate Prisma client
 ```
 

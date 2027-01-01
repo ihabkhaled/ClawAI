@@ -1,3 +1,4 @@
+import { and, or } from '@prisma/orm-postgres/orm-client';
 import { Injectable } from '@nestjs/common';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
@@ -27,40 +28,35 @@ export class AbuseSuspensionRepository {
    * downgraded to this timed one. Returns null when the account was already banned.
    */
   async apply(input: ApplySuspensionInput): Promise<AbuseSuspensionRow | null> {
-    return this.prisma.$transaction(async (tx) => {
-      const updated = await tx.user.updateMany({
-        where: {
-          id: input.userId,
-          OR: [{ bannedAt: null }, { bannedUntil: { lte: input.startedAt } }],
-        },
-        data: {
+    return this.prisma.transaction(async (tx) => {
+      const updated = await tx.orm.public.User.where({ id: input.userId })
+        .where((user) => or(user.bannedAt.isNull(), user.bannedUntil.lte(input.startedAt)))
+        .updateAndCount({
           bannedAt: input.startedAt,
           bannedUntil: input.endsAt,
           banReason: input.banReason,
           bannedByUserId: null,
-        },
-      });
-      if (updated.count !== 1) {
+        });
+      if (updated !== 1) {
         return null;
       }
-      return tx.abuseSuspension.create({
-        data: {
-          userId: input.userId,
-          level: input.level,
-          reasonCode: input.reasonCode,
-          evidence: input.evidence,
-          startedAt: input.startedAt,
-          endsAt: input.endsAt,
-        },
+      return tx.orm.public.AbuseSuspension.create({
+        userId: input.userId,
+        level: input.level,
+        reasonCode: input.reasonCode,
+        evidence: input.evidence,
+        startedAt: input.startedAt,
+        endsAt: input.endsAt,
       });
     });
   }
 
   /** Suspensions that still count towards the next rung: started inside the window and not lifted. */
   async countLiveSince(userId: string, since: Date): Promise<number> {
-    return this.prisma.abuseSuspension.count({
-      where: { userId, startedAt: { gte: since }, liftedAt: null },
-    });
+    return this.prisma.orm.public.AbuseSuspension.where({ userId, liftedAt: null })
+      .where((suspension) => suspension.startedAt.gte(since))
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 
   /**
@@ -68,11 +64,10 @@ export class AbuseSuspensionRepository {
    * who and when. One that already ended on its own is left as served (it stays on the ladder).
    */
   async liftActive(userId: string, actorUserId: string, now: Date): Promise<number> {
-    const result = await this.prisma.abuseSuspension.updateMany({
-      where: { userId, liftedAt: null, endsAt: { gt: now } },
-      data: { liftedAt: now, liftedByUserId: actorUserId },
-    });
-    return result.count;
+    const result = await this.prisma.orm.public.AbuseSuspension.where({ userId, liftedAt: null })
+      .where((suspension) => suspension.endsAt.gt(now))
+      .updateAndCount({ liftedAt: now, liftedByUserId: actorUserId });
+    return result;
   }
 
   /**
@@ -81,50 +76,50 @@ export class AbuseSuspensionRepository {
    * this account has no such running ban.
    */
   async liftAttackBan(ban: AttackBanWindow, actorUserId: string, now: Date): Promise<boolean> {
-    return this.prisma.$transaction(async (tx) => {
-      const lifted = await tx.abuseSuspension.updateMany({
-        where: {
-          userId: ban.userId,
-          reasonCode: AbuseSignalCode.ATTACK_BLOCK,
-          liftedAt: null,
-          endsAt: { gt: now },
-          startedAt: { gte: ban.startedFrom, lte: ban.startedTo },
-        },
-        data: { liftedAt: now, liftedByUserId: actorUserId },
-      });
-      if (lifted.count === 0) {
+    return this.prisma.transaction(async (tx) => {
+      const lifted = await tx.orm.public.AbuseSuspension.where({
+        userId: ban.userId,
+        reasonCode: AbuseSignalCode.ATTACK_BLOCK,
+        liftedAt: null,
+      })
+        .where((suspension) =>
+          and(
+            suspension.endsAt.gt(now),
+            suspension.startedAt.gte(ban.startedFrom),
+            suspension.startedAt.lte(ban.startedTo),
+          ),
+        )
+        .updateAndCount({ liftedAt: now, liftedByUserId: actorUserId });
+      if (lifted === 0) {
         return false;
       }
-      await tx.user.updateMany({
-        where: {
-          id: ban.userId,
-          bannedByUserId: null,
-          banReason: autoSuspensionReason(AbuseSignalCode.ATTACK_BLOCK),
-        },
-        data: { bannedAt: null, bannedUntil: null, banReason: null },
-      });
+      await tx.orm.public.User.where({
+        id: ban.userId,
+        bannedByUserId: null,
+        banReason: autoSuspensionReason(AbuseSignalCode.ATTACK_BLOCK),
+      }).updateAndCount({ bannedAt: null, bannedUntil: null, banReason: null });
       return true;
     });
   }
 
   /** Whether a ban from any attack block is still running on this account. */
   async hasLiveAttackBan(userId: string, now: Date): Promise<boolean> {
-    const live = await this.prisma.abuseSuspension.count({
-      where: {
+    const live = (
+      await this.prisma.orm.public.AbuseSuspension.where({
         userId,
         reasonCode: AbuseSignalCode.ATTACK_BLOCK,
         liftedAt: null,
-        endsAt: { gt: now },
-      },
-    });
+      })
+        .where((suspension) => suspension.endsAt.gt(now))
+        .aggregate((agg) => ({ total: agg.count() }))
+    ).total;
     return live > 0;
   }
 
   async listRecent(userId: string, limit = ADMIN_SUSPENSION_LIMIT): Promise<AbuseSuspensionRow[]> {
-    return this.prisma.abuseSuspension.findMany({
-      where: { userId },
-      orderBy: { startedAt: 'desc' },
-      take: limit,
-    });
+    return this.prisma.orm.public.AbuseSuspension.where({ userId })
+      .orderBy((suspension) => suspension.startedAt.desc())
+      .limit(limit)
+      .all();
   }
 }

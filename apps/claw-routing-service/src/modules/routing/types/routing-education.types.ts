@@ -1,11 +1,12 @@
 import type {
   FeedbackValue,
   JudgeOutcome,
-  Prisma,
   RoutingExecutionStatus,
   RoutingFeedbackRecord,
   RoutingOutcomeRecord,
 } from '../../../generated/prisma';
+import type { BigNumber } from '@prisma/orm-postgres/runtime';
+import type { InputJsonValue } from '../../../common/types/database-json.types';
 import type { RoutingDecisionResult } from './routing.types';
 import type { EvaluatorVersion, WeightedSample } from './evaluator-attribution.types';
 
@@ -15,11 +16,11 @@ export type RoutingDecisionWithEducation = {
   threadId: string;
   selectedProvider: string;
   selectedModel: string;
-  confidence: number | null;
+  confidence: number | BigNumber | null;
   routingMode: string;
   detectedCategory: string | null;
   secondaryCategory: string | null;
-  reasonTags: string[];
+  reasonTags: readonly string[];
   createdAt: Date;
   outcomes: RoutingOutcomeRecord[];
   feedbackRecords: RoutingFeedbackRecord[];
@@ -91,7 +92,7 @@ export type RouterModelProfileRecord = {
   scoreVersion: string | null;
   successRateLowerBound: number | null;
   successRateUpperBound: number | null;
-  evaluatorVersions: EvaluatorVersion[];
+  evaluatorVersions: readonly EvaluatorVersion[];
 };
 
 export type RouterTopicProfileRecord = {
@@ -113,7 +114,7 @@ export type RouterTopicProfileRecord = {
   scoreVersion: string | null;
   successRateLowerBound: number | null;
   successRateUpperBound: number | null;
-  evaluatorVersions: EvaluatorVersion[];
+  evaluatorVersions: readonly EvaluatorVersion[];
 };
 
 export type RoutingCalibrationSummary = {
@@ -240,10 +241,10 @@ export type AggregateBucket = {
 export type CommitCalibrationBatchInput = {
   version: string;
   windowDays: number;
-  summary: Prisma.InputJsonValue;
-  promptHints: Prisma.InputJsonValue;
-  modelProfiles: Prisma.InputJsonValue;
-  topicProfiles: Prisma.InputJsonValue;
+  summary: InputJsonValue;
+  promptHints: InputJsonValue;
+  modelProfiles: InputJsonValue;
+  topicProfiles: InputJsonValue;
   modelProfileRows: RouterModelProfileRecord[];
   topicProfileRows: RouterTopicProfileRecord[];
 };

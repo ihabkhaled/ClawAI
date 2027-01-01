@@ -3,12 +3,12 @@ import { RabbitMQService } from '@claw/shared-rabbitmq';
 import { EventPattern } from '@claw/shared-types';
 import {
   MemoryAuditAction,
-  type MemoryRecord,
   MemorySensitivity,
   MemorySource,
   type MemorySuggestion,
   MemorySuggestionStatus,
 } from '../../../generated/prisma';
+import type { MemoryRecord } from '../../../infrastructure/database/prisma/visible-columns.types';
 import { BusinessException, EntityNotFoundException } from '../../../common/errors';
 import type { PaginatedResult } from '../../../common/types';
 import { MemoryAuditService } from '../../memory-audit/services/memory-audit.service';

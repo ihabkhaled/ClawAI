@@ -1,4 +1,5 @@
 import { AccountDeletionRepository } from '../account-deletion.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 function buildRepository(installs: Array<{ pluginId: string }>) {
   const tx = {
@@ -24,7 +25,7 @@ function buildRepository(installs: Array<{ pluginId: string }>) {
   const prisma = {
     $transaction: vi.fn(async (work: (client: typeof tx) => Promise<unknown>) => work(tx)),
   };
-  return { tx, repository: new AccountDeletionRepository(prisma as never) };
+  return { tx, repository: new AccountDeletionRepository(prismaDouble(prisma)) };
 }
 
 describe('AccountDeletionRepository', () => {
@@ -121,9 +122,9 @@ describe('AccountDeletionRepository batches and admin references', () => {
       .fn()
       .mockResolvedValueOnce({ count: 2 })
       .mockResolvedValueOnce({ count: 1 });
-    const repository = new AccountDeletionRepository({
-      pluginInvocation: { findMany, deleteMany },
-    } as never);
+    const repository = new AccountDeletionRepository(
+      prismaDouble({ pluginInvocation: { findMany, deleteMany } }),
+    );
     await expect(repository.deleteInvocationsInBatches('user-1', 2, 10)).resolves.toEqual({
       removed: 3,
       complete: true,
@@ -139,20 +140,24 @@ describe('AccountDeletionRepository batches and admin references', () => {
   });
 
   it('reports incomplete when the cap is reached with rows left, and removes nothing when there are none', async () => {
-    const full = new AccountDeletionRepository({
-      pluginInvocation: {
-        findMany: vi.fn().mockResolvedValue([{ id: 'x' }]),
-        deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
-      },
-    } as never);
+    const full = new AccountDeletionRepository(
+      prismaDouble({
+        pluginInvocation: {
+          findMany: vi.fn().mockResolvedValue([{ id: 'x' }]),
+          deleteMany: vi.fn().mockResolvedValue({ count: 1 }),
+        },
+      }),
+    );
     await expect(full.deleteInvocationsInBatches('user-1', 1, 3)).resolves.toEqual({
       removed: 3,
       complete: false,
     });
     const deleteMany = vi.fn();
-    const empty = new AccountDeletionRepository({
-      pluginInvocation: { findMany: vi.fn().mockResolvedValue([]), deleteMany },
-    } as never);
+    const empty = new AccountDeletionRepository(
+      prismaDouble({
+        pluginInvocation: { findMany: vi.fn().mockResolvedValue([]), deleteMany },
+      }),
+    );
     await expect(empty.deleteInvocationsInBatches('user-1', 1, 3)).resolves.toEqual({
       removed: 0,
       complete: true,
@@ -167,10 +172,7 @@ describe('AccountDeletionRepository batches and admin references', () => {
       mcpServer: { updateMany: vi.fn() },
       pluginSetting: { updateMany: vi.fn() },
     };
-    const repository = new AccountDeletionRepository({
-      ...tables,
-      $transaction: vi.fn(async (work: unknown[]) => Promise.all(work)),
-    } as never);
+    const repository = new AccountDeletionRepository(prismaDouble(tables));
     await repository.anonymiseAdminReferences('user-1', 'deleted:abc');
     expect(tables.pluginAdminAudit.updateMany).toHaveBeenCalledWith({
       where: { actorId: 'user-1' },
@@ -191,13 +193,14 @@ describe('AccountDeletionRepository batches and admin references', () => {
   });
 
   it('lets a database failure propagate', async () => {
-    const repository = new AccountDeletionRepository({
-      pluginAdminAudit: { updateMany: vi.fn().mockRejectedValue(new Error('db down')) },
-      pluginHostRule: { updateMany: vi.fn() },
-      mcpServer: { updateMany: vi.fn() },
-      pluginSetting: { updateMany: vi.fn() },
-      $transaction: vi.fn(async (work: Promise<unknown>[]) => Promise.all(work)),
-    } as never);
+    const repository = new AccountDeletionRepository(
+      prismaDouble({
+        pluginAdminAudit: { updateMany: vi.fn().mockRejectedValue(new Error('db down')) },
+        pluginHostRule: { updateMany: vi.fn() },
+        mcpServer: { updateMany: vi.fn() },
+        pluginSetting: { updateMany: vi.fn() },
+      }),
+    );
     await expect(repository.anonymiseAdminReferences('user-1', 'deleted:abc')).rejects.toThrow(
       'db down',
     );

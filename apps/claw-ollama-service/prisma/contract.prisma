@@ -1,0 +1,299 @@
+// use prisma-8
+
+capabilities {
+  conn.interactiveTransactions
+  db.checkConstraint
+  db.defaultInInsert
+  db.distinctOn
+  db.forKeyShare
+  db.forNoKeyUpdate
+  db.forShare
+  db.forUpdate
+  db.fullJoin
+  db.indexNullsOrder
+  db.insertOnConflictSkip
+  db.insertOnConflictTarget
+  db.insertOnConflictWithoutTarget
+  db.jsonAgg
+  db.jsonAggWithoutTruncation
+  db.lateral
+  db.lockNowait
+  db.lockOf
+  db.lockSkipLocked
+  db.outerReferencesInDerivedTables
+  db.returning
+  db.rightJoin
+  db.scalarList
+}
+
+namespace public {
+  model DiscoverySource {
+    id             String                        @id @onCreate(cuid(2))
+    name           String
+    type           pg.enum(DiscoverySourceType)
+    baseUrl        String                        @map("base_url")
+    isEnabled      Boolean                       @default(true) @map("is_enabled")
+    categories     String[]                    @default([])
+    maxResults     Int                           @default(50) @map("max_results")
+    minQuality     Int                           @default(0) @map("min_quality")
+    lastRunAt      DateTime(storage: timestamp)? @map("last_run_at")
+    createdAt      DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt      DateTime(storage: timestamp)  @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    catalogEntries ModelCatalogEntry[]
+    runs           ModelDiscoveryRun[]
+
+    @@index([name], map: "discovery_sources_name_key", unique: true)
+    @@index([isEnabled], map: "discovery_sources_is_enabled_idx")
+    @@index([type], map: "discovery_sources_type_idx")
+    @@map("discovery_sources")
+  }
+
+  model LocalModel {
+    id           String                       @id @onCreate(cuid(2))
+    name         String
+    tag          String
+    runtime      pg.enum(RuntimeType)
+    sizeBytes    BigInt?                      @map("size_bytes")
+    family       String?
+    parameters   String?
+    quantization String?
+    category     pg.enum(ModelCategory)?
+    isInstalled  Boolean                      @default(true) @map("is_installed")
+    createdAt    DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt    DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    roles        LocalModelRoleAssignment[]
+
+    @@index([name, tag, runtime], map: "local_models_name_tag_runtime_key", unique: true)
+    @@index([runtime], map: "local_models_runtime_idx")
+    @@index([isInstalled], map: "local_models_is_installed_idx")
+    @@index([category], map: "local_models_category_idx")
+    @@map("local_models")
+  }
+
+  model LocalModelRoleAssignment {
+    id        String                       @id @onCreate(cuid(2))
+    modelId   String                       @map("model_id")
+    role      pg.enum(LocalModelRole)
+    isActive  Boolean                      @default(true) @map("is_active")
+    createdAt DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    model     LocalModel                   @relation(fields: [modelId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([role, isActive], map: "local_model_roles_role_is_active_key", unique: true)
+    @@index([modelId], map: "local_model_roles_model_id_idx")
+    @@index([role], map: "local_model_roles_role_idx")
+    @@map("local_model_roles")
+  }
+
+  model ModelCatalogEntry {
+    id                   String                        @id @onCreate(cuid(2))
+    name                 String
+    tag                  String
+    displayName          String                        @map("display_name")
+    category             pg.enum(ModelCategory)
+    description          String?
+    sizeBytes            BigInt?                       @map("size_bytes")
+    parameterCount       String?                       @map("parameter_count")
+    quantization         String?
+    runtime              pg.enum(RuntimeType)
+    ollamaName           String?                       @map("ollama_name")
+    sourceUrl            String?                       @map("source_url")
+    isRecommended        Boolean                       @default(false) @map("is_recommended")
+    capabilities         String[] @default([])
+    businessCategories   String[]                    @default([]) @map("business_categories")
+    hardwareProfiles     String[]                    @default([]) @map("hardware_profiles")
+    isDiscovered         Boolean                       @default(false) @map("is_discovered")
+    discoverySourceId    String?                       @map("discovery_source_id")
+    downloadStatus       pg.enum(DownloadStatus)       @default("UNKNOWN") @map("download_status")
+    lastVerifiedAt       DateTime(storage: timestamp)? @map("last_verified_at")
+    searchBrowserScore   Float?                        @map("search_browser_score")
+    searchBrowserScoreAt DateTime(storage: timestamp)? @map("search_browser_score_at")
+    searchBrowserReasons String[]                    @default([]) @map("search_browser_reasons")
+    createdAt            DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt            DateTime(storage: timestamp)  @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    discoverySource      DiscoverySource?              @relation(fields: [discoverySourceId], references: [id], onDelete: SetNull, onUpdate: Cascade, index: false)
+
+    @@index([name, tag, runtime], map: "model_catalog_entries_name_tag_runtime_key", unique: true)
+    @@index([category], map: "model_catalog_entries_category_idx")
+    @@index([runtime], map: "model_catalog_entries_runtime_idx")
+    @@index([isDiscovered], map: "model_catalog_entries_is_discovered_idx")
+    @@index([downloadStatus], map: "model_catalog_entries_download_status_idx")
+    @@index([searchBrowserScore], map: "model_catalog_entries_search_browser_score_idx")
+    @@map("model_catalog_entries")
+  }
+
+  model ModelDiscoveryRun {
+    id              String                        @id @onCreate(cuid(2))
+    sourceId        String                        @map("source_id")
+    status          pg.enum(DiscoveryRunStatus)   @default("PENDING")
+    isDryRun        Boolean                       @default(false) @map("is_dry_run")
+    discoveredCount Int                           @default(0) @map("discovered_count")
+    importedCount   Int                           @default(0) @map("imported_count")
+    skippedCount    Int                           @default(0) @map("skipped_count")
+    failedCount     Int                           @default(0) @map("failed_count")
+    errorMessage    String?                       @map("error_message")
+    triggeredBy     String?                       @map("triggered_by")
+    startedAt       DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("started_at")
+    completedAt     DateTime(storage: timestamp)? @map("completed_at")
+    candidates      ModelDiscoveryCandidate[]
+    source          DiscoverySource               @relation(fields: [sourceId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([sourceId], map: "discovery_runs_source_id_idx")
+    @@index([status], map: "discovery_runs_status_idx")
+    @@index([startedAt], map: "discovery_runs_started_at_idx")
+    @@map("discovery_runs")
+  }
+
+  model ModelDiscoveryCandidate {
+    id                 String                       @id @onCreate(cuid(2))
+    runId              String                       @map("run_id")
+    name               String
+    tag                String
+    displayName        String                       @map("display_name")
+    ollamaName         String                       @map("ollama_name")
+    description        String?
+    sizeBytes          BigInt?                      @map("size_bytes")
+    parameterCount     String?                      @map("parameter_count")
+    familyName         String?                      @map("family_name")
+    runtime            pg.enum(RuntimeType)         @default("OLLAMA")
+    capabilities       String[]                   @default([])
+    suggestedCategory  pg.enum(ModelCategory)       @map("suggested_category")
+    businessCategories String[]                   @default([]) @map("business_categories")
+    hardwareProfiles   String[]                   @default([]) @map("hardware_profiles")
+    downloadStatus     pg.enum(DownloadStatus)      @default("UNKNOWN") @map("download_status")
+    confidence         Float                        @default(0)
+    sourceUrl          String?                      @map("source_url")
+    status             pg.enum(CandidateStatus)     @default("PENDING")
+    duplicateOfId      String?                      @map("duplicate_of_id")
+    importedEntryId    String?                      @map("imported_entry_id")
+    rejectionReason    String?                      @map("rejection_reason")
+    createdAt          DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt          DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    run                ModelDiscoveryRun            @relation(fields: [runId], references: [id], onDelete: Cascade, onUpdate: Cascade, index: "discovery_candidates_run_id_name_tag_key")
+
+    @@index([runId, name, tag], map: "discovery_candidates_run_id_name_tag_key", unique: true)
+    @@index([status], map: "discovery_candidates_status_idx")
+    @@index([suggestedCategory], map: "discovery_candidates_suggested_category_idx")
+    @@index([downloadStatus], map: "discovery_candidates_download_status_idx")
+    @@index([ollamaName], map: "discovery_candidates_ollama_name_idx")
+    @@map("discovery_candidates")
+  }
+
+  model PullJob {
+    id              String                        @id @onCreate(cuid(2))
+    modelName       String                        @map("model_name")
+    runtime         pg.enum(RuntimeType)
+    status          pg.enum(PullJobStatus)        @default("PENDING")
+    phase           pg.enum(PullJobPhase)         @default("QUEUED")
+    progress        Int?
+    totalBytes      BigInt?                       @map("total_bytes")
+    downloadedBytes BigInt?                       @map("downloaded_bytes")
+    installStep     String?                       @map("install_step")
+    installAttempts Int                           @default(0) @map("install_attempts")
+    retryAttempts   Int                           @default(0) @map("retry_attempts")
+    resumedAt       DateTime(storage: timestamp)? @map("resumed_at")
+    lastProgressAt  DateTime(storage: timestamp)? @map("last_progress_at")
+    errorMessage    String?                       @map("error_message")
+    startedAt       DateTime(storage: timestamp)  @default(now()) @onCreate(now()) @map("started_at")
+    completedAt     DateTime(storage: timestamp)? @map("completed_at")
+
+    @@index([status], map: "pull_jobs_status_idx")
+    @@index([runtime], map: "pull_jobs_runtime_idx")
+    @@map("pull_jobs")
+  }
+
+  model RuntimeConfig {
+    id        String                       @id @onCreate(cuid(2))
+    runtime   pg.enum(RuntimeType)
+    baseUrl   String                       @map("base_url")
+    isEnabled Boolean                      @default(true) @map("is_enabled")
+    createdAt DateTime(storage: timestamp) @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+    @@index([runtime], map: "runtime_configs_runtime_key", unique: true)
+    @@map("runtime_configs")
+  }
+
+  native_enum LocalModelRole {
+    ROUTER = "ROUTER"
+    LOCAL_FALLBACK_CHAT = "LOCAL_FALLBACK_CHAT"
+    LOCAL_REASONING = "LOCAL_REASONING"
+    LOCAL_CODING = "LOCAL_CODING"
+    LOCAL_FILE_GENERATION = "LOCAL_FILE_GENERATION"
+    LOCAL_THINKING = "LOCAL_THINKING"
+    LOCAL_IMAGE_GENERATION = "LOCAL_IMAGE_GENERATION"
+  }
+
+  native_enum RuntimeType {
+    OLLAMA = "OLLAMA"
+    VLLM = "VLLM"
+    LLAMA_CPP = "LLAMA_CPP"
+    LOCAL_AI = "LOCAL_AI"
+    COMFYUI = "COMFYUI"
+  }
+
+  native_enum ModelCategory {
+    CODING = "CODING"
+    FILE_GENERATION = "FILE_GENERATION"
+    IMAGE_GENERATION = "IMAGE_GENERATION"
+    ROUTING = "ROUTING"
+    REASONING = "REASONING"
+    THINKING = "THINKING"
+    GENERAL = "GENERAL"
+    MEDICAL = "MEDICAL"
+    MARKETING = "MARKETING"
+    BUSINESS = "BUSINESS"
+    LITERATURE = "LITERATURE"
+    AGENT = "AGENT"
+    SUMMARIZATION = "SUMMARIZATION"
+    JUDGE = "JUDGE"
+    TRANSLATION = "TRANSLATION"
+    VISION = "VISION"
+    EMBEDDING = "EMBEDDING"
+  }
+
+  native_enum PullJobStatus {
+    PENDING = "PENDING"
+    IN_PROGRESS = "IN_PROGRESS"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
+    INSTALLING = "INSTALLING"
+  }
+
+  native_enum PullJobPhase {
+    QUEUED = "QUEUED"
+    DOWNLOADING = "DOWNLOADING"
+    INSTALLING = "INSTALLING"
+    FINALIZING = "FINALIZING"
+    DONE = "DONE"
+  }
+
+  native_enum DiscoverySourceType {
+    OLLAMA_REGISTRY = "OLLAMA_REGISTRY"
+    OLLAMA_LIBRARY = "OLLAMA_LIBRARY"
+    MANUAL = "MANUAL"
+  }
+
+  native_enum DiscoveryRunStatus {
+    PENDING = "PENDING"
+    RUNNING = "RUNNING"
+    COMPLETED = "COMPLETED"
+    FAILED = "FAILED"
+    CANCELLED = "CANCELLED"
+  }
+
+  native_enum CandidateStatus {
+    PENDING = "PENDING"
+    APPROVED = "APPROVED"
+    REJECTED = "REJECTED"
+    IMPORTED = "IMPORTED"
+    DUPLICATE = "DUPLICATE"
+    STALE = "STALE"
+  }
+
+  native_enum DownloadStatus {
+    AVAILABLE = "AVAILABLE"
+    UNAVAILABLE = "UNAVAILABLE"
+    CLOUD_ONLY = "CLOUD_ONLY"
+    UNKNOWN = "UNKNOWN"
+  }
+}

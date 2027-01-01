@@ -1,4 +1,5 @@
 import { AdminSettingsRepository } from '../admin-settings.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 function buildRepository() {
   const prisma = {
@@ -6,9 +7,9 @@ function buildRepository() {
       findMany: vi.fn().mockResolvedValue([]),
       upsert: vi.fn((args: unknown) => ({ args })),
     },
-    $transaction: vi.fn().mockResolvedValue([]),
+    $transaction: vi.fn(async (work: () => Promise<unknown>) => work()),
   };
-  return { prisma, repository: new AdminSettingsRepository(prisma as never) };
+  return { prisma, repository: new AdminSettingsRepository(prismaDouble(prisma)) };
 }
 
 describe('AdminSettingsRepository', () => {
@@ -38,6 +39,6 @@ describe('AdminSettingsRepository', () => {
       create: { key: 'userServers.enabled', value: false, updatedBy: 'admin-1' },
       update: { value: false, updatedBy: 'admin-1' },
     });
-    expect(prisma.$transaction.mock.calls[0]?.[0]).toHaveLength(2);
+    expect(prisma.pluginSetting.upsert).toHaveBeenCalledTimes(2);
   });
 });

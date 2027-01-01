@@ -1,5 +1,7 @@
 import { vi } from 'vitest';
 import { AdminUsageAnalyticsRepository } from '../admin-usage-analytics.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
+import { renderCall } from './support/render-sql.helper';
 
 describe('AdminUsageAnalyticsRepository', () => {
   const scope = {
@@ -16,41 +18,47 @@ describe('AdminUsageAnalyticsRepository', () => {
       },
       user: { findMany: vi.fn().mockResolvedValue([{ id: 'u1', email: 'a@b.co' }]) },
     };
-    return { prisma, repo: new AdminUsageAnalyticsRepository(prisma as never) };
+    return { prisma, repo: new AdminUsageAnalyticsRepository(prismaDouble(prisma)) };
   }
 
   it('parameterises the user id and the window instead of interpolating them', async () => {
     const { prisma, repo } = build();
     await repo.totals(scope);
-    const [strings, ...values] = prisma.$queryRaw.mock.calls[0] ?? [];
-    const sql = (strings as string[]).join('?');
-    expect(sql).not.toContain('u1');
-    expect(values).toBeDefined();
+    const { text, values } = renderCall(prisma.$queryRaw.mock.calls[0]);
+    expect(text).not.toContain('u1');
+    expect(values).toContain('u1');
   });
 
   it('bounds the model query with a LIMIT parameter and excludes released rows', async () => {
     const { prisma, repo } = build();
     await repo.byModel(scope, 51);
-    const call = prisma.$queryRaw.mock.calls[0] ?? [];
-    const sqlText = JSON.stringify(call);
-    expect(sqlText).toContain('LIMIT');
-    expect(sqlText).toContain('RELEASED');
-    expect(call).toContain(51);
+    const { text, values } = renderCall(prisma.$queryRaw.mock.calls[0]);
+    expect(text).toContain('LIMIT');
+    expect(text).toContain('RELEASED');
+    expect(values).toContain(51);
   });
 
   it('omits the user predicate for the all-users scope', async () => {
     const { prisma, repo } = build();
     await repo.activeUsers({ ...scope, userId: null });
-    expect(JSON.stringify(prisma.$queryRaw.mock.calls[0])).not.toContain('user_id = ');
+    expect(renderCall(prisma.$queryRaw.mock.calls[0]).text).not.toContain('user_id = ');
   });
 
-  it('counts only consumed tools inside the window, capped by take', async () => {
+  it('counts only consumed tools inside the window, capped by the limit', async () => {
     const { prisma, repo } = build();
     const rows = await repo.tools(scope, 10);
     expect(rows).toEqual([{ feature: 'WEB_FETCH', count: 2 }]);
     const args = prisma.featureUsageRecord.groupBy.mock.calls[0]?.[0];
-    expect(args.where).toMatchObject({ state: 'CONSUMED', userId: 'u1' });
-    expect(args.take).toBe(10);
+    expect(args.where).toMatchObject({
+      state: 'CONSUMED',
+      userId: 'u1',
+      consumedAt: { gte: scope.from, lt: scope.to },
+    });
+    prisma.featureUsageRecord.groupBy.mockResolvedValueOnce([
+      { feature: 'WEB_SEARCH', _count: { _all: 1 } },
+      { feature: 'WEB_FETCH', _count: { _all: 5 } },
+    ]);
+    expect(await repo.tools(scope, 1)).toEqual([{ feature: 'WEB_FETCH', count: 5 }]);
   });
 
   it('does not query users when there are no ids', async () => {

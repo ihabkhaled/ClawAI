@@ -95,8 +95,10 @@ it still uses its own per-database credentials (the findings list the superuser 
 A dev volume older than this role can hold functions still owned by the bootstrap superuser. A migration that does
 `CREATE OR REPLACE FUNCTION` on one then fails with "must be owner of function" and the service restarts for ever
 (payment, `20261225000000_allow_credit_topup_refunds`). As the bootstrap superuser run
-`ALTER FUNCTION <name>() OWNER TO claw_app;` for each function of that database, then
-`npx prisma migrate resolve --rolled-back <migration>`, and restart. A database moved to a non-superuser role later
+`ALTER FUNCTION <name>() OWNER TO claw_app;` for each function of that database and
+restart: a failed Prisma 8 migration is rolled back, so the next start runs it again. A volume whose last Prisma 7
+migration is unfinished is refused until the last Prisma 7 release has finished it
+([runbook](../11-runbooks/runbook-prisma-8-migration.md)). A database moved to a non-superuser role later
 needs its functions' ownership moved with its tables.
 
 A `*_PORT` value that the compose files publish on the host (`PG_*_PORT` host ports, `REDIS_PORT`, `FRONTEND_PORT`, …)
@@ -596,7 +598,7 @@ live-service also reads `RESEARCH_SERVICE_URL` (2026-11-24, ADR-221 batch 5: the
 
 ## Per-Service Database URLs
 
-Prisma reads from `DATABASE_URL` per service. Each service's `.env` or the root `.env` sets a namespaced variable:
+Each service's `prisma.config.ts` and config read one namespaced variable, set in the service's `.env` or the root `.env`:
 
 | Variable                        | Service         |
 | ------------------------------- | --------------- |

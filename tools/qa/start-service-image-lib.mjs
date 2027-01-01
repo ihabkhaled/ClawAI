@@ -76,7 +76,7 @@ export function requiredEnvKeys(source) {
 
 export function databaseKeys(source) {
   const found = source.match(/\b[A-Z][A-Z0-9_]*_(?:DATABASE_URL|MONGODB_URI)\b/g) ?? [];
-  // A shadow or test database is a developer's tool: given the real one, `migrate deploy` fails.
+  // A shadow or test database is a developer's tool: given the real one, a migration command fails.
   return [...new Set(found)].filter((key) => !/_(SHADOW|TEST)_/.test(key));
 }
 

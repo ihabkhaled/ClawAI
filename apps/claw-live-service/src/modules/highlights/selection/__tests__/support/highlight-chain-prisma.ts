@@ -3,7 +3,8 @@
 // the raw claim statement are only proven against a real Postgres.
 import { randomUUID } from 'node:crypto';
 
-import { Prisma } from '../../../../../generated/prisma';
+import { prismaDouble } from '../../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
+import type { PrismaService } from '../../../../../infrastructure/database/prisma/prisma.service';
 
 export type Row = Record<string, unknown>;
 
@@ -173,8 +174,9 @@ function matchesValue(actual: unknown, wanted: unknown): boolean {
 }
 
 function nextValue(current: unknown, value: unknown): unknown {
-  if (value === Prisma.DbNull || value === Prisma.JsonNull) return null;
   if (value instanceof Date || typeof value !== 'object' || value === null) return value;
+  // `fns.raw`'null'::jsonb``: the JSON null a Json column holds.
+  if ('raw' in value && value.raw === "'null'::jsonb") return null;
   if ('increment' in value) return (current as number) + (value.increment as number);
   if ('decrement' in value) return (current as number) - (value.decrement as number);
   return structuredClone(value);
@@ -210,7 +212,7 @@ export class HighlightChainPrisma {
     return rows;
   }
 
-  client(): Record<string, Record<string, (args?: unknown) => Promise<unknown>>> {
+  client(): PrismaService {
     const client: Row = {
       $executeRaw: async () => 1,
       $queryRaw: async (strings: TemplateStringsArray, ...values: unknown[]) =>
@@ -224,19 +226,16 @@ export class HighlightChainPrisma {
       );
       Reflect.set(client, table, Object.fromEntries(operations));
     }
-    return client as unknown as Record<
-      string,
-      Record<string, (args?: unknown) => Promise<unknown>>
-    >;
+    return prismaDouble(client);
   }
 
   /** The claim statement of the lease repository: the oldest claimable job. */
   private claim(strings: TemplateStringsArray, values: unknown[]): Row[] {
     if (!strings.join(' ').includes('SKIP LOCKED')) throw new Error('chain prisma: unknown SQL');
-    const [owner, leaseSeconds, statuses, ignoreResumeAt] = values as [
+    const [owner, leaseSeconds, { value: statuses }, ignoreResumeAt] = values as [
       string,
       number,
-      string[],
+      { value: string[] },
       boolean,
     ];
     const now = Date.now();
@@ -269,6 +268,8 @@ export class HighlightChainPrisma {
   private matches(table: string, row: Row, where: unknown): boolean {
     return Object.entries(asRow(where)).every(([field, wanted]) => {
       if (wanted === undefined) return true;
+      if (field === 'OR') return (wanted as Row[]).some((part) => this.matches(table, row, part));
+      if (field === 'AND') return (wanted as Row[]).every((part) => this.matches(table, row, part));
       const link = RELATIONS.get(table)?.get(field);
       if (link !== undefined) {
         return this.related(table, row, field).some((other) =>

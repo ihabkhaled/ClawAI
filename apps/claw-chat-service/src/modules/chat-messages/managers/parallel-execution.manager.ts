@@ -60,7 +60,7 @@ import {
 } from '../types/research-transcript.types';
 import { type LlmResponse, type ThreadSettings } from '../types/execution.types';
 import { type AssembledContext } from '../types/context.types';
-import { type Prisma } from '../../../generated/prisma';
+import {} from '../../../generated/prisma';
 import { AppConfig } from '../../../app/config/app.config';
 import { buildFileDeliveryEntries } from '../../../common/utilities';
 import { resolveLaneJudgeState } from '../utilities/compare-judge.utility';
@@ -94,6 +94,7 @@ import {
   PAYG_COMPARE_ALL_OR_NOTHING_CODE,
   PAYG_WORKFLOW_COMPARE_LANE,
 } from '../constants/payg.constants';
+import type { InputJsonValue } from '../../../common/types/database-json.types';
 
 @Injectable()
 export class ParallelExecutionManager {
@@ -1104,7 +1105,7 @@ export class ParallelExecutionManager {
           ...metadata,
           // The pick order; the rows are written together, so their timestamps cannot keep it.
           parallelLaneIndex: laneIndex,
-        } as Prisma.InputJsonValue,
+        } as InputJsonValue,
       });
     });
     const storedMessages = await Promise.all(storePromises);

@@ -44,10 +44,9 @@ export class WebhookEventConsumer implements OnModuleInit {
   }
 
   private async resolveUserId(connectorId: string): Promise<string | null> {
-    const connector = await this.prisma.workspaceConnector.findUnique({
-      where: { id: connectorId },
-      select: { userId: true },
-    });
+    const connector = await this.prisma.orm.public.WorkspaceConnector.where({ id: connectorId })
+      .select('userId')
+      .first();
     return connector?.userId ?? null;
   }
 }

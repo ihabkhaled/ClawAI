@@ -1,4 +1,4 @@
-import { type Prisma, ResearchJobStatus } from '../../../generated/prisma';
+import { type ResearchJob, ResearchJobStatus } from '../../../generated/prisma';
 import { DEEP_DASHBOARD_MS_PER_SECOND } from '../constants/deep-dashboard.constants';
 import { removedByOwner } from './deep-job-removal.utility';
 import { availabilityOf } from './deep-research-availability.utility';
@@ -76,7 +76,7 @@ export const waitSeconds = (since: Date | null, now: Date): number | null =>
     ? null
     : Math.max(0, Math.round((now.getTime() - since.getTime()) / DEEP_DASHBOARD_MS_PER_SECOND));
 
-type SelectedJob = Prisma.ResearchJobGetPayload<{ select: typeof adminJobSelect }>;
+type SelectedJob = Pick<ResearchJob, (typeof adminJobSelect)[number]>;
 
 /** The table row: counters and codes only, money as plain numbers. */
 export function toAdminJobRow(job: SelectedJob): DeepAdminJobRow {

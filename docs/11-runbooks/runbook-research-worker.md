@@ -35,7 +35,7 @@ containers against one database without raising `jobsAtOnce` knowingly: each tak
 
 ## Rolling back after a release that ran migrations
 
-A rollback (`scripts/deploy-prod.sh`) puts the previous images back; it never reverses a migration, and the database keeps the new columns and enum values. Old code cannot read a new enum value (Prisma throws on a row it does not know), so do this in order:
+A rollback (`scripts/deploy-prod.sh`) puts the previous images back; it never reverses a migration, and the database keeps the new columns and enum values. Old code cannot read a new enum value (a Prisma 7 client throws on a row it does not know), so do this in order:
 
 1. Switch deep research off (the research jobs setting `enabled`) so nothing new is queued, and stop the worker (`docker compose stop research-worker`) so no job is mid-slice.
 2. Settle what is held: every job that is RUNNING, waiting on a credit hold or not yet settled with auth-service must end through the NEW code (cancel it, let it finish, or let the settlement loop run). Check the `/research/deep-dashboard` unsettled gauge reads 0.

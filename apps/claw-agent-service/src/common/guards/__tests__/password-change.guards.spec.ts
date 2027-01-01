@@ -13,7 +13,7 @@ import { DeviceAccessGuard } from '../device-access.guard';
 import { RunnerTokenGuard } from '../runner-token.guard';
 import { useAgentTestConfig } from '../../testing/agent-test-env';
 import { issueRunnerToken } from '../../utilities/runner-token.utility';
-import { type PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import { AgentSessionRepository } from '../../../modules/agent/repositories/agent-session.repository';
 import { DeviceRepository } from '../../../modules/agent/repositories/device.repository';
 import { RunnerCredentialRepository } from '../../../modules/agent/repositories/runner-credential.repository';
@@ -41,11 +41,13 @@ function contextWith(authorization: string): ExecutionContextHost {
 }
 
 const legacyGuard = (): AgentKeyGuard =>
-  new AgentKeyGuard({
-    agentSession: {
-      findUnique: vi.fn().mockResolvedValue({ id: 's1', userId: 'user-1', status: 'CONNECTED' }),
-    },
-  } as unknown as PrismaService);
+  new AgentKeyGuard(
+    prismaDouble({
+      agentSession: {
+        findUnique: vi.fn().mockResolvedValue({ id: 's1', userId: 'user-1', status: 'CONNECTED' }),
+      },
+    }),
+  );
 
 const deviceGuard = (): DeviceAccessGuard =>
   new DeviceAccessGuard(

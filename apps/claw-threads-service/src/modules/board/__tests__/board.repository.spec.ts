@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 
+import { renderSql } from '../../../infrastructure/database/prisma/__tests__/support/render-sql.helper';
 import type { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { BoardMaintenanceRepository } from '../repositories/board-maintenance.repository';
 import { BoardRepository } from '../repositories/board.repository';
@@ -21,16 +22,16 @@ function fakePrisma(rows: unknown[] = []): {
 } {
   const calls: string[] = [];
   const tx = {
-    $queryRaw: vi.fn((query: { sql: string }) => {
-      calls.push(query.sql.includes('set_config') ? 'thresholds' : 'read');
+    query: vi.fn((plan: Parameters<typeof renderSql>[0]) => {
+      calls.push(renderSql(plan).sql.includes('set_config') ? 'thresholds' : 'read');
       return Promise.resolve(rows);
     }),
-    $executeRaw: vi.fn(() => Promise.resolve(0)),
+    execute: vi.fn(() => Promise.resolve({ affectedRows: 0 })),
   };
   const direct = vi.fn(() => Promise.resolve(rows));
   const prisma = {
-    $transaction: vi.fn((run: (client: typeof tx) => Promise<unknown>) => run(tx)),
-    $queryRaw: direct,
+    transaction: vi.fn((run: (client: typeof tx) => Promise<unknown>) => run(tx)),
+    query: direct,
   } as unknown as PrismaService;
   return { prisma, calls, direct };
 }

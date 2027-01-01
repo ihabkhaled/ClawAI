@@ -1,3 +1,7 @@
+import { and, or } from '@prisma/orm-postgres/orm-client';
+import type { OrExpr } from '@prisma/orm-postgres/relational-core/ast';
+import type { Expression } from '@prisma/orm-family-sql/relational-core/expression';
+
 import { recordGet } from '../../../common/utilities';
 import { DeploymentType, RouterProvider } from '../../../generated/prisma';
 import { DEPLOYMENT_KEY_SEPARATOR } from '../constants/deployment-seed.constants';
@@ -5,7 +9,7 @@ import {
   CONNECTOR_PROVIDER_TO_ROUTER_PROVIDER,
   DISCOVERY_METADATA_SOURCE,
 } from '../constants/model-discovery.constants';
-import type { DiscoveredModel, ModelImportRow } from '../types/model-discovery.types';
+import type { DiscoveredModel, KeyedModel, ModelImportRow } from '../types/model-discovery.types';
 
 export function inChunks<T>(items: readonly T[], size: number): T[][] {
   const chunks: T[][] = [];
@@ -24,6 +28,18 @@ export function byProvider(
     grouped.set(provider, [...(grouped.get(provider) ?? []), modelKey]);
   }
   return [...grouped].map(([provider, modelKeys]) => ({ provider, modelKey: { in: modelKeys } }));
+}
+
+/** A filter for the rows that hold any of these (provider, modelKey) pairs; none when the list is empty. */
+export function matchesKeys(
+  model: KeyedModel,
+  keys: ReadonlyArray<{ provider: string; modelKey: string }>,
+): OrExpr | Expression<{ codecId: 'pg/bool@1'; nullable: boolean }> {
+  return or(
+    ...byProvider(keys).map(({ provider, modelKey }) =>
+      and(model.provider.eq(provider), model.modelKey.in(modelKey.in)),
+    ),
+  );
 }
 
 export function registryKey(row: { provider: string; modelKey: string }): string {

@@ -1,4 +1,6 @@
-import type { Prisma } from '../../../generated/prisma';
+import { toInputJson } from '../../../common/utilities/prisma-json.utility';
+import type { PrismaSession } from '../../../generated/prisma/client';
+import type { ResearchJobCondition } from '../types/deep-job-condition.types';
 import { moneyStateOf } from './deep-job-removal.utility';
 
 /**
@@ -6,14 +8,13 @@ import { moneyStateOf } from './deep-job-removal.utility';
  * that removed their texts, AFTER that write: the rows are locked by then, so no checkpoint slips in between.
  */
 export async function stripPlanStates(
-  tx: Prisma.TransactionClient,
-  where: Prisma.ResearchJobWhereInput,
+  tx: PrismaSession,
+  where: ResearchJobCondition,
 ): Promise<void> {
-  const rows = await tx.researchJob.findMany({ where, select: { id: true, planState: true } });
+  const rows = await tx.orm.public.ResearchJob.where(where).select('id', 'planState').all();
   for (const row of rows) {
-    await tx.researchJob.updateMany({
-      where: { id: row.id },
-      data: { planState: moneyStateOf(row.planState) as unknown as Prisma.InputJsonObject },
+    await tx.orm.public.ResearchJob.where({ id: row.id }).updateAndCount({
+      planState: toInputJson(moneyStateOf(row.planState)),
     });
   }
 }

@@ -4,9 +4,9 @@
 // WHY THIS FILE EXISTS
 // --------------------
 // `tools/release/seed-versioned.mjs` picks a workspace by the presence of
-// `prisma/seed.cjs|js|ts` and runs `npx prisma db seed` in it. routing-service had
+// `prisma/seed.cjs|js|ts`. routing-service had
 // `seed-router-models.ts`, `seed-taxonomy.ts` and `seed-workflows.ts` — none of
-// them named `seed.js`/`seed.cjs`, and `prisma.config.ts` declared no `migrations.seed` —
+// them named `seed.js`/`seed.cjs` —
 // so the documented release lane (`npm run release:prepare` -> `seed:versioned`)
 // SKIPPED routing-service entirely.
 //
@@ -29,24 +29,16 @@
 const path = require('path');
 
 const distRoot = path.resolve(__dirname, '..', 'dist');
-const { PrismaClient } = require(path.join(distRoot, 'generated', 'prisma'));
+const { createSeedClient } = require('./seed-client.cjs');
 const { ModelCostSeedRepository } = require(
   path.join(distRoot, 'modules', 'router-models', 'repositories', 'model-cost-seed.repository'),
 );
 const { ModelCostSeedService } = require(
   path.join(distRoot, 'modules', 'router-models', 'services', 'model-cost-seed.service'),
 );
-const { PrismaPg } = require('@prisma/adapter-pg');
 
 async function main() {
-  const connectionString = process.env.ROUTING_DATABASE_URL;
-  if (!connectionString) {
-    // Failing loudly beats seeding nothing quietly: an empty price table is
-    // invisible until a user is refused or over-charged by a fallback rate.
-    throw new Error('ROUTING_DATABASE_URL is not set — cannot seed model costs');
-  }
-
-  const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString }) });
+  const prisma = createSeedClient();
   try {
     // The repository is a Nest provider whose only dependency is the client;
     // constructing it directly keeps this script free of a DI container it
@@ -57,7 +49,7 @@ async function main() {
       `[seed] model-cost: ${result.outcome} inserted=${result.inserted} repriced=${result.repriced.length} skipped=${result.skipped}`,
     );
   } finally {
-    await prisma.$disconnect();
+    await prisma.close();
   }
 }
 

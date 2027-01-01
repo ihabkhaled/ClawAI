@@ -53,15 +53,13 @@ export type OrganizationUsageScope = {
   memberUserIds: string[];
 };
 
-/** The sums a Prisma groupBy returns for one attribution group. */
+/** The count and sums of one attribution group; a sum over no values is null. */
 export type UsageGroupedSums = {
-  _count: { _all: number };
-  _sum: {
-    weightedTokens: number | null;
-    rawInputTokens: number | null;
-    rawCachedTokens?: number | null;
-    rawCacheWriteTokens?: number | null;
-    rawOutputTokens: number | null;
-    rawReasoningTokens?: number | null;
-  };
+  requests: number;
+  weightedTokens: number | null;
+  rawInputTokens: number | null;
+  rawCachedTokens?: number | null;
+  rawCacheWriteTokens?: number | null;
+  rawOutputTokens: number | null;
+  rawReasoningTokens?: number | null;
 };

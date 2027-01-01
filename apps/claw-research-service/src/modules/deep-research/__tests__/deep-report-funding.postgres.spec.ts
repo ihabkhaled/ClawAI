@@ -1,18 +1,20 @@
+import { requireRow } from '@claw/shared-utilities';
+import { all } from '@prisma/orm-postgres/orm-client';
 import { DeepResearchReportCallOutcome as Outcome } from '@claw/shared-types';
 
 import {
-  type PrismaClient,
   ResearchChargeStatus,
   type ResearchJob,
   ResearchJobStatus,
 } from '../../../generated/prisma';
+import type { PrismaDatabase } from '../../../generated/prisma/client';
 import { DeepJobHoldResult } from '../enums/deep-job-hold-result.enum';
 import { ResearchJobChargeRepository } from '../repositories/research-job-charge.repository';
 import { ResearchJobReportChargeRepository } from '../repositories/research-job-report-charge.repository';
 import { ResearchJobRepository } from '../repositories/research-job.repository';
 import { DeepReportFundingService } from '../services/deep-report-funding.service';
 import { DeepPlannerLimitsService } from '../services/deep-planner-limits.service';
-import { addJob, connect, emptyJobs, NEWER } from './deep-price-policy-pg-harness';
+import { addJob, connect, emptyJobs, jobById, NEWER } from './deep-price-policy-pg-harness';
 import { modelRates } from './deep-report-funding-fixture';
 
 vi.mock('../constants/deep-price-policy.constants', async (original) => ({
@@ -24,7 +26,7 @@ vi.mock('../constants/deep-price-policy.constants', async (original) => ({
 const URL = process.env['DEEP_REPORT_PG_URL'];
 
 describe.skipIf(URL === undefined)('the reserve a report is paid from', () => {
-  let prisma: PrismaClient;
+  let prisma: PrismaDatabase;
   let charges: ResearchJobChargeRepository;
   let reportCharges: ResearchJobReportChargeRepository;
 
@@ -40,7 +42,7 @@ describe.skipIf(URL === undefined)('the reserve a report is paid from', () => {
   const hold = (job: ResearchJob, operationId: string, maxMicroUsd: number) =>
     reportCharges.hold({ jobId: job.id, operationId, maxMicroUsd, modelRates: modelRates() });
   const money = async (id: string): Promise<{ held: number; cost: number; reserve: number }> => {
-    const row = await prisma.researchJob.findUniqueOrThrow({ where: { id } });
+    const row = await jobById(prisma, id);
     return {
       held: Number(row.heldMicroUsd),
       cost: Number(row.costMicroUsd),
@@ -54,12 +56,12 @@ describe.skipIf(URL === undefined)('the reserve a report is paid from', () => {
     reportCharges = new ResearchJobReportChargeRepository(prisma as never);
   });
   beforeEach(async () => {
-    await prisma.researchJobCharge.deleteMany({});
+    await prisma.orm.public.ResearchJobCharge.where(all()).deleteAndCount();
     await emptyJobs(prisma);
   });
   afterAll(async () => {
-    await prisma.researchJobCharge.deleteMany({});
-    await prisma.$disconnect();
+    await prisma.orm.public.ResearchJobCharge.where(all()).deleteAndCount();
+    await prisma.close();
   });
 
   it.each([
@@ -129,9 +131,10 @@ describe.skipIf(URL === undefined)('the reserve a report is paid from', () => {
 
     await charges.settle(job.id, 'report:b', 80);
     expect(await money(job.id)).toEqual({ held: 0, cost: 370, reserve: 130 });
-    const row = await prisma.researchJobCharge.findFirstOrThrow({
-      where: { operationId: 'report:b' },
-    });
+    const row = requireRow(
+      await prisma.orm.public.ResearchJobCharge.where({ operationId: 'report:b' }).first(),
+      'ResearchJobCharge',
+    );
     expect(Number(row.costMicroUsd)).toBe(80);
   });
 
@@ -239,7 +242,9 @@ describe.skipIf(URL === undefined)('the reserve a report is paid from', () => {
     await expect(reportCharges.countHeld(job.id)).resolves.toBe(0);
     expect(await money(job.id)).toEqual({ held: 0, cost: 315, reserve: 185 });
     await expect(
-      prisma.researchJobCharge.findFirstOrThrow({ where: { jobId: job.id } }),
+      prisma.orm.public.ResearchJobCharge.where({ jobId: job.id })
+        .first()
+        .then((row) => requireRow(row, 'ResearchJobCharge')),
     ).resolves.toMatchObject({ fromReserve: true, status: ResearchChargeStatus.SETTLED });
   });
 

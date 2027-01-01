@@ -4,6 +4,7 @@ import { IncidentAuditAction } from '../../incidents/enums/incident-audit-action
 import { IncidentConfigKey } from '../../incidents/enums/incident-config-key.enum';
 import { IncidentAuditRepository } from '../repositories/incident-audit.repository';
 import { IncidentConfigRepository } from '../repositories/incident-config.repository';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const change = {
   key: IncidentConfigKey.INGEST,
@@ -26,8 +27,8 @@ function make(current: { value: string; version: number } | null, written = 1) {
     $transaction: (run: (client: typeof tx) => unknown) => run(tx),
     incidentAudit: { create: vi.fn() },
   };
-  const audit = new IncidentAuditRepository(prisma as never);
-  return { repository: new IncidentConfigRepository(prisma as never, audit), tx, prisma };
+  const audit = new IncidentAuditRepository(prismaDouble(prisma));
+  return { repository: new IncidentConfigRepository(prismaDouble(prisma), audit), tx, prisma };
 }
 
 describe('IncidentConfigRepository', () => {

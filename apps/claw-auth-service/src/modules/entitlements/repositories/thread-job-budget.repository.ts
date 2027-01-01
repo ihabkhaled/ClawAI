@@ -1,3 +1,4 @@
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
@@ -17,6 +18,7 @@ import {
   reserveCallInTransaction,
   settleCallRow,
 } from '../utilities/thread-job-budget-transaction.utility';
+import { sqlTimestamp } from '../../../common/utilities/sql-param.utility';
 
 /**
  * Every transaction here runs SERIALIZABLE on one budget row, so concurrent
@@ -36,9 +38,7 @@ export class ThreadJobBudgetRepository {
   }
 
   findByRequest(userId: string, requestId: string): Promise<ThreadJobBudget | null> {
-    return this.prisma.threadJobBudget.findUnique({
-      where: { userId_requestId: { userId, requestId } },
-    });
+    return this.prisma.orm.public.ThreadJobBudget.where({ userId, requestId }).first();
   }
 
   create(input: {
@@ -47,14 +47,14 @@ export class ThreadJobBudgetRepository {
     capMicroUsd: bigint;
     featureReservationIds: string[];
   }): Promise<ThreadJobBudget> {
-    return this.prisma.threadJobBudget.create({ data: input });
+    return this.prisma.orm.public.ThreadJobBudget.create(input);
   }
 
   reserveCall(input: ThreadCallReserveInput): Promise<ThreadCallReserveResult> {
     // A unique violation is a lost create race for the same request id: running
     // again finds the winner's row and answers from it.
     return this.retry(
-      () => this.prisma.$transaction((tx) => reserveCallInTransaction(tx, input), SERIALIZABLE),
+      () => this.prisma.transaction((tx) => reserveCallInTransaction(tx, input), SERIALIZABLE),
       [PRISMA_UNIQUE_VIOLATION_CODE],
     );
   }
@@ -62,10 +62,8 @@ export class ThreadJobBudgetRepository {
   /** Settles a call at the amount the caller reports. Already-settled is a no-op that succeeds. */
   settleCall(budgetId: string, requestId: string, settledMicroUsd: bigint): Promise<boolean> {
     return this.retry(() =>
-      this.prisma.$transaction(async (tx) => {
-        const call = await tx.threadJobBudgetCall.findUnique({
-          where: { budgetId_requestId: { budgetId, requestId } },
-        });
+      this.prisma.transaction(async (tx) => {
+        const call = await tx.orm.public.ThreadJobBudgetCall.where({ budgetId, requestId }).first();
         if (!call) return false;
         if (call.status === 'FINALIZED') return true;
         if (call.status !== 'RESERVED' || settledMicroUsd > call.reservedMicroUsd) return false;
@@ -84,8 +82,8 @@ export class ThreadJobBudgetRepository {
     chargedMicroUsd: bigint,
   ): Promise<boolean> {
     return this.retry(() =>
-      this.prisma.$transaction(async (tx) => {
-        const call = await tx.threadJobBudgetCall.findUnique({ where: { creditReservationId } });
+      this.prisma.transaction(async (tx) => {
+        const call = await tx.orm.public.ThreadJobBudgetCall.where({ creditReservationId }).first();
         if (call?.status !== 'RESERVED') return false;
         const amount =
           chargedMicroUsd < call.reservedMicroUsd ? chargedMicroUsd : call.reservedMicroUsd;
@@ -98,21 +96,26 @@ export class ThreadJobBudgetRepository {
   /** Gives a call's hold back. Already-released is a no-op that succeeds. */
   releaseCall(budgetId: string, requestId: string): Promise<boolean> {
     return this.retry(() =>
-      this.prisma.$transaction(async (tx) => {
-        const call = await tx.threadJobBudgetCall.findUnique({
-          where: { budgetId_requestId: { budgetId, requestId } },
-        });
+      this.prisma.transaction(async (tx) => {
+        const call = await tx.orm.public.ThreadJobBudgetCall.where({ budgetId, requestId }).first();
         if (!call) return false;
         if (call.status === 'RELEASED') return true;
         if (call.status !== 'RESERVED') return false;
-        await tx.threadJobBudgetCall.update({
-          where: { id: call.id },
-          data: { status: 'RELEASED', settledAt: new Date() },
-        });
-        await tx.threadJobBudget.update({
-          where: { id: budgetId },
-          data: { reservedMicroUsd: { decrement: call.reservedMicroUsd } },
-        });
+        requireRow(
+          await tx.orm.public.ThreadJobBudgetCall.where({ id: call.id }).updateFirst({
+            status: 'RELEASED',
+            settledAt: new Date(),
+          }),
+          'ThreadJobBudgetCall',
+        );
+        requireRow(
+          await tx.orm.public.ThreadJobBudget.where({ id: budgetId }).updateFirst(
+            (budget, { fns }) => ({
+              reservedMicroUsd: fns.subtract(budget.reservedMicroUsd, call.reservedMicroUsd),
+            }),
+          ),
+          'ThreadJobBudget',
+        );
         return true;
       }, SERIALIZABLE),
     );
@@ -126,27 +129,31 @@ export class ThreadJobBudgetRepository {
    */
   close(budgetId: string, status: ThreadJobBudgetState): Promise<ThreadBudgetCloseResult> {
     return this.retry(() =>
-      this.prisma.$transaction(async (tx) => {
-        const flipped = await tx.threadJobBudget.updateMany({
-          where: { id: budgetId, status: 'ACTIVE' },
-          data: { status, settledAt: new Date() },
-        });
-        if (flipped.count === 0) {
+      this.prisma.transaction(async (tx) => {
+        const flipped = await tx.orm.public.ThreadJobBudget.where({
+          id: budgetId,
+          status: 'ACTIVE',
+        }).updateAndCount({ status, settledAt: new Date() });
+        if (flipped === 0) {
           return { closed: false, releasedCreditReservationIds: [] };
         }
-        const inFlight = await tx.threadJobBudgetCall.findMany({
-          where: { budgetId, status: 'RESERVED' },
-        });
+        const inFlight = await tx.orm.public.ThreadJobBudgetCall.where({
+          budgetId,
+          status: 'RESERVED',
+        }).all();
         if (inFlight.length > 0) {
-          const held = inFlight.reduce((sum, call) => sum + call.reservedMicroUsd, 0n);
-          await tx.threadJobBudgetCall.updateMany({
-            where: { id: { in: inFlight.map((call) => call.id) }, status: 'RESERVED' },
-            data: { status: 'RELEASED', settledAt: new Date() },
-          });
-          await tx.threadJobBudget.update({
-            where: { id: budgetId },
-            data: { reservedMicroUsd: { decrement: held } },
-          });
+          const held = inFlight.reduce((sum, row) => sum + row.reservedMicroUsd, 0n);
+          await tx.orm.public.ThreadJobBudgetCall.where({ status: 'RESERVED' })
+            .where((row) => row.id.in(inFlight.map((hold) => hold.id)))
+            .updateAndCount({ status: 'RELEASED', settledAt: new Date() });
+          requireRow(
+            await tx.orm.public.ThreadJobBudget.where({ id: budgetId }).updateFirst(
+              (budget, { fns }) => ({
+                reservedMicroUsd: fns.subtract(budget.reservedMicroUsd, held),
+              }),
+            ),
+            'ThreadJobBudget',
+          );
         }
         return {
           closed: true,
@@ -159,17 +166,17 @@ export class ThreadJobBudgetRepository {
   }
 
   get(budgetId: string): Promise<ThreadJobBudget | null> {
-    return this.prisma.threadJobBudget.findUnique({ where: { id: budgetId } });
+    return this.prisma.orm.public.ThreadJobBudget.where({ id: budgetId }).first();
   }
 
   /** ACTIVE budgets created before `cutoff`: their job died without closing them. */
-  findStaleActive(cutoff: Date, limit: number): Promise<{ id: string }[]> {
-    return this.prisma.threadJobBudget.findMany({
-      where: { status: 'ACTIVE', createdAt: { lt: cutoff } },
-      orderBy: { createdAt: 'asc' },
-      take: limit,
-      select: { id: true },
-    });
+  async findStaleActive(cutoff: Date, limit: number): Promise<{ id: string }[]> {
+    return this.prisma.orm.public.ThreadJobBudget.where({ status: 'ACTIVE' })
+      .where((budget) => budget.createdAt.lt(cutoff))
+      .select('id')
+      .orderBy((budget) => budget.createdAt.asc())
+      .limit(limit)
+      .all();
   }
 
   /**
@@ -177,7 +184,8 @@ export class ThreadJobBudgetRepository {
    * `cutoff` (the process died between closing the budget and settling them).
    */
   async findStrandedFeatureReservationIds(cutoff: Date, limit: number): Promise<string[]> {
-    const rows = await this.prisma.$queryRaw<{ id: string }[]>`
+    const rows = await this.prisma.query(
+      this.prisma.raw.sql`
       SELECT f.id
       FROM feature_usage_records f
       WHERE f.state = 'RESERVED'
@@ -185,11 +193,14 @@ export class ThreadJobBudgetRepository {
           SELECT 1 FROM thread_job_budgets b
           WHERE f.id = ANY (b.feature_reservation_ids)
             AND b.status <> 'ACTIVE'
-            AND b.settled_at < ${cutoff}
+            AND b.settled_at < ${sqlTimestamp(cutoff)}
         )
       ORDER BY f.reserved_at ASC
       LIMIT ${limit}
-    `;
+    `
+        .returnsRow({ id: 'pg/text@1' })
+        .build(),
+    );
     return rows.map((row) => row.id);
   }
 }

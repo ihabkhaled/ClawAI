@@ -1,4 +1,4 @@
-import type { ContextPackItem } from '../../../generated/prisma';
+import type { ContextPackItem } from '../../../infrastructure/database/prisma/visible-columns.types';
 
 export type VersionedItemSnapshot = Pick<
   ContextPackItem,

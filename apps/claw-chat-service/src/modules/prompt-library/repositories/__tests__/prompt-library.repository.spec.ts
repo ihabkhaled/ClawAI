@@ -1,6 +1,6 @@
 import { vi } from 'vitest';
-import type { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { PromptLibraryRepository } from '../prompt-library.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 function build() {
   const promptTemplate = {
@@ -17,7 +17,7 @@ function build() {
     $queryRaw: vi.fn().mockResolvedValue([]),
     $transaction: vi.fn(async (fn: (client: unknown) => Promise<unknown>) => fn(tx)),
   };
-  const repository = new PromptLibraryRepository(prisma as unknown as PrismaService);
+  const repository = new PromptLibraryRepository(prismaDouble(prisma));
   return { repository, promptTemplate, tx, prisma };
 }
 
@@ -28,7 +28,7 @@ describe('PromptLibraryRepository', () => {
     expect(promptTemplate.findMany).toHaveBeenCalledWith({
       where: { userId: 'u1' },
       orderBy: [
-        { isFavorite: 'desc' },
+        { raw: { raw: '?::int', values: ['<isFavorite>'] }, direction: 'desc' },
         { lastUsedAt: { sort: 'desc', nulls: 'last' } },
         { updatedAt: 'desc' },
         { id: 'asc' },
@@ -53,7 +53,8 @@ describe('PromptLibraryRepository', () => {
         where: {
           userId: 'u1',
           isFavorite: true,
-          tags: { has: 'work' },
+          raw: '? @> ARRAY[?]::text[]',
+          values: ['<tags>', 'work'],
           OR: [
             { title: { contains: 'plan', mode: 'insensitive' } },
             { body: { contains: 'plan', mode: 'insensitive' } },

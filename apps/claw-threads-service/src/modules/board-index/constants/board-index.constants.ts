@@ -1,10 +1,6 @@
 import { z } from 'zod';
 
-import {
-  PublicationSafetyStatus,
-  PublicationStatus,
-  RevisionReviewStatus,
-} from '../../../generated/prisma';
+import { PublicationSafetyStatus, RevisionReviewStatus } from '../../../generated/prisma';
 
 /** Normalised body characters kept per search row. */
 export const BOARD_BODY_MAX_CHARS = 20_000;
@@ -89,11 +85,6 @@ export const BOARD_VISIBLE_REVISION = {
   reviewStatus: RevisionReviewStatus.OWNER_APPROVED,
   safetyStatus: PublicationSafetyStatus.APPROVED,
   indexEligible: true,
-} as const;
-/** The same predicate the public discovery uses: PUBLISHED, owner approved, safety approved, index eligible. */
-export const BOARD_VISIBLE_PUBLICATION = {
-  status: PublicationStatus.PUBLISHED,
-  revisions: { some: BOARD_VISIBLE_REVISION },
 } as const;
 /** Word segmenters for unspaced scripts; the script, not the article locale, picks the dictionary. */
 export const BOARD_UNSPACED_WORD_SEGMENTERS = {

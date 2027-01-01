@@ -79,7 +79,7 @@ Chat-service maintains SSE connections. When scaled horizontally:
 
 **Connection Pooling (PgBouncer)**:
 
-- Prisma default pool: 5 connections per service
+- Prisma 8 pools connections inside the client (node-postgres, default 10 per service); a query waits at most 20 s for one (file-service 30 s)
 - With PgBouncer: 100+ concurrent connections multiplexed over fewer DB connections
 - Critical before scaling services horizontally (each instance opens its own pool)
 

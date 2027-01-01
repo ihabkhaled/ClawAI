@@ -1,6 +1,9 @@
 import type { CachedSettingsReader } from '@claw/shared-settings';
 
-import { type ChatMessage, MessageRole, type Prisma } from '../../../generated/prisma';
+import { type ChatMessage, MessageRole } from '../../../generated/prisma';
+import type { JsonObject } from '../../../common/types/database-json.types';
+import { isJsonObject } from '../../../common/utilities/json-object.utility';
+import { metadataTextIs } from '../../../common/utilities/json-path-condition.utility';
 import { chatSettingsRegistry } from '../../tunable-settings/settings/chat.settings';
 import { readChatSetting } from '../../tunable-settings/utilities/chat-setting-reader.utility';
 import {
@@ -9,7 +12,7 @@ import {
   REPLY_CHOICE_MIN_LANES,
 } from '../constants/reply-choice.constants';
 import { ReplyChoiceState } from '../enums/reply-choice-state.enum';
-import type { ComparisonLane, ReplyChoiceReader } from '../types/reply-choice.types';
+import type { ComparisonLane, ReplyChoiceReader, ReplyScope } from '../types/reply-choice.types';
 
 export function isReplyChoiceOn(settings: CachedSettingsReader | undefined): boolean {
   return readChatSetting(settings, chatSettingsRegistry.settings.replyChoiceEnabled);
@@ -22,9 +25,7 @@ export function comparisonLaneOf(
   const { metadata } = message;
   if (
     message.role !== MessageRole.ASSISTANT ||
-    typeof metadata !== 'object' ||
-    metadata === null ||
-    Array.isArray(metadata) ||
+    !isJsonObject(metadata) ||
     metadata['parallelExecution'] !== true
   ) {
     return null;
@@ -36,25 +37,29 @@ export function comparisonLaneOf(
 }
 
 /**
- * The extra `where` that leaves out the answers the user did not pick; `{}` when the switch is off or nothing was
+ * The ids of the answers the user did not pick, to be left out; none when the switch is off or nothing was
  * picked. The ids are looked up first because a JSON `NOT` in SQL also drops every row that has no such key.
  */
-export async function withoutUnusedReplies(
+export async function findUnusedReplyIds(
   client: ReplyChoiceReader,
   settings: CachedSettingsReader | undefined,
-  scope: Prisma.ChatMessageWhereInput,
-): Promise<Prisma.ChatMessageWhereInput> {
+  { threadIds, ownerUserId }: ReplyScope,
+): Promise<string[]> {
   if (!isReplyChoiceOn(settings)) {
-    return {};
+    return [];
   }
-  const unused = await client.chatMessage.findMany({
-    where: {
-      ...scope,
-      metadata: { path: [REPLY_CHOICE_METADATA_KEY], equals: ReplyChoiceState.NOT_CHOSEN },
-    },
-    select: { id: true },
-  });
-  return unused.length === 0 ? {} : { id: { notIn: unused.map((row) => row.id) } };
+  const unused = await client.orm.public.ChatMessage.where((message) =>
+    message.threadId.in([...threadIds]),
+  )
+    .with(
+      (query) =>
+        ownerUserId !== undefined &&
+        query.where((message) => message.thread.some({ userId: ownerUserId })),
+    )
+    .where(metadataTextIs([REPLY_CHOICE_METADATA_KEY], ReplyChoiceState.NOT_CHOSEN))
+    .select('id')
+    .all();
+  return unused.map((row) => row.id);
 }
 
 /**
@@ -87,7 +92,7 @@ function asPickable(message: ChatMessage): ChatMessage {
     ? {
         ...message,
         metadata: {
-          ...(message.metadata as Prisma.JsonObject),
+          ...(message.metadata as JsonObject),
           [CAN_PICK_REPLY_METADATA_KEY]: true,
         },
       }

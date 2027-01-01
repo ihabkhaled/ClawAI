@@ -19,6 +19,7 @@ const planRow = (overrides: Record<string, unknown> = {}) => ({
   maxThreadGenerationsPerMonth: null,
   maxThreadGenerationsLifetime: null,
   modelAccess: [],
+  allowedCostClasses: [],
   ...overrides,
 });
 

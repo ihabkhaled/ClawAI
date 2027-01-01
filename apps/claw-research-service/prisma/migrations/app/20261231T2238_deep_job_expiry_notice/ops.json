@@ -1,0 +1,62 @@
+[
+  {
+    "id": "column.public.research_jobs.expiryNoticeAt",
+    "label": "Add column \"expiryNoticeAt\" to \"research_jobs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "expiryNoticeAt",
+        "table": "research_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"expiryNoticeAt\" is missing",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "research_jobs",
+          "expiryNoticeAt"
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "column \"expiryNoticeAt\" on \"research_jobs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add column \"expiryNoticeAt\"",
+        "sql": "ALTER TABLE \"public\".\"research_jobs\" ADD COLUMN \"expiryNoticeAt\" timestamp(3)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"expiryNoticeAt\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "research_jobs",
+          "expiryNoticeAt"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"expiryNoticeAt\" on \"research_jobs\""
+        }
+      },
+      {
+        "description": "verify column \"expiryNoticeAt\" has type \"timestamp(3) without time zone\"",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_attribute\" AS \"a\" INNER JOIN \"pg_class\" AS \"c\" ON \"c\".\"oid\" = \"a\".\"attrelid\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"relnamespace\" WHERE (\"n\".\"nspname\" = $1 AND \"c\".\"relname\" = $2 AND \"a\".\"attname\" = $3 AND (format_type(\"a\".\"atttypid\", \"a\".\"atttypmod\")) = $4 AND NOT (\"a\".\"attisdropped\"))) AS \"result\"",
+        "params": [
+          "public",
+          "research_jobs",
+          "expiryNoticeAt",
+          "timestamp(3) without time zone"
+        ]
+      }
+    ]
+  }
+]

@@ -215,7 +215,7 @@ Last updated: 2026-09-10
 - **Severity**: Medium
 - **Effort**: Medium
 - **Location**: All PostgreSQL services
-- **Detail**: Prisma internal pool (5 connections). Can exhaust under load.
+- **Detail**: node-postgres pool inside each Prisma 8 client (10 connections). Can exhaust under load.
 - **Impact**: Connection errors under concurrent load.
 - **Remediation**: PgBouncer per PostgreSQL instance.
 

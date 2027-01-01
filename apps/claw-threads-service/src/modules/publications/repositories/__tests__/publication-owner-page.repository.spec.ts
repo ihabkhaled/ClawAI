@@ -1,6 +1,8 @@
 import { PublicationGenerationState, PublicationStatus } from '../../../../generated/prisma';
 import { PUBLISHABLE_REVISION_WHERE } from '../../constants/publication-publish.constants';
 import { PublicationOwnerPageRepository } from '../publication-owner-page.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
+import { renderSql } from '../../../../infrastructure/database/prisma/__tests__/support/render-sql.helper';
 
 const created = new Date('2026-10-30T10:00:00Z');
 
@@ -28,7 +30,12 @@ function setup() {
     threadPublication: { findMany: vi.fn().mockResolvedValue([]) },
     threadPublicationRevision: { findMany: vi.fn().mockResolvedValue([]) },
   };
-  return { repository: new PublicationOwnerPageRepository(prisma as never), prisma };
+  // Real statements are built, so the raw handlers receive the built plan.
+  const client = Object.assign(prismaDouble(prisma), {
+    query: prisma.$queryRaw,
+    execute: async (plan: unknown) => ({ affectedRows: await prisma.$executeRaw(plan) }),
+  });
+  return { repository: new PublicationOwnerPageRepository(client), prisma };
 }
 
 describe('PublicationOwnerPageRepository.findPageIds', () => {
@@ -185,10 +192,10 @@ describe('PublicationOwnerPageRepository state bookkeeping', () => {
     prisma.$queryRaw.mockResolvedValue([]);
     const stale = new Date();
     await repository.findUnresolved('owner-1', stale, 20);
-    const sql = prisma.$queryRaw.mock.calls[0]?.[0] as { text: string; values: unknown[] };
-    expect(sql.text).toContain('"owner_id" = $1');
-    expect(sql.text).toContain(`"status" = 'DRAFT'`);
-    expect(sql.text).toContain('LIMIT');
+    const sql = renderSql(prisma.$queryRaw.mock.calls[0]?.[0]);
+    expect(sql.sql).toContain('"owner_id" = $1');
+    expect(sql.sql).toContain(`"status" = 'DRAFT'`);
+    expect(sql.sql).toContain('LIMIT');
     expect(sql.values).toEqual(['owner-1', stale, 20]);
   });
 
@@ -201,9 +208,9 @@ describe('PublicationOwnerPageRepository state bookkeeping', () => {
       failureRetryable: true,
     });
     expect(ok).toBe(true);
-    const sql = prisma.$executeRaw.mock.calls[0]?.[0] as { text: string; values: unknown[] };
-    expect(sql.text).toContain('"generation_job_id" = ');
-    expect(sql.text).not.toContain('updated_at');
+    const sql = renderSql(prisma.$executeRaw.mock.calls[0]?.[0]);
+    expect(sql.sql).toContain('"generation_job_id" = ');
+    expect(sql.sql).not.toContain('updated_at');
     expect(sql.values).toContain('job-1');
   });
 

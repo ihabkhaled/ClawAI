@@ -5,12 +5,10 @@
 // Two exceptions, also idempotent: the 2026-11-24 and 2026-11-26 upgrades (see `upgrade`).
 // `activeKey = 'active'` is the emulated partial unique index that marks the one live version.
 //
-// Run: `npm run seed` (dev entrypoint, `prisma db seed` when SEED_ON_START=true in prod). It also
+// Run: `npm run seed` (dev entrypoint, the entrypoint when SEED_ON_START=true). It also
 // seeds the Highlight Studio policy (highlight-policy.seeder.cjs), so there is one seed entrypoint.
 
-const fs = require('node:fs');
-const path = require('node:path');
-
+const { createSeedClient } = require('../seed-client.cjs');
 const highlightPolicySeeder = require('./highlight-policy.seeder.cjs');
 
 const ACTIVE_KEY = 'active';
@@ -156,15 +154,15 @@ const DEFAULT_POLICY_CONFIG = {
 
 /** @param {any} prisma */
 async function run(prisma) {
-  const existing = await prisma.livePolicyVersion.count();
+  const { total: existing } = await prisma.orm.public.LivePolicyVersion.aggregate((agg) => ({
+    total: agg.count(),
+  }));
   if (existing > 0) return upgrade(prisma);
-  await prisma.livePolicyVersion.create({
-    data: {
-      version: 1,
-      activeKey: ACTIVE_KEY,
-      config: DEFAULT_POLICY_CONFIG,
-      note: SEED_NOTE,
-    },
+  await prisma.orm.public.LivePolicyVersion.create({
+    version: 1,
+    activeKey: ACTIVE_KEY,
+    config: DEFAULT_POLICY_CONFIG,
+    note: SEED_NOTE,
   });
   return { inserted: true, reason: 'seeded version 1' };
 }
@@ -179,7 +177,9 @@ async function run(prisma) {
  * @param {any} prisma
  */
 async function upgrade(prisma) {
-  const active = await prisma.livePolicyVersion.findUnique({ where: { activeKey: ACTIVE_KEY } });
+  const active = await prisma.orm.public.LivePolicyVersion.where({
+    activeKey: ACTIVE_KEY,
+  }).first();
   if (!active || active.config === null || typeof active.config !== 'object') {
     return { inserted: false, reason: 'policy rows already exist' };
   }
@@ -226,30 +226,14 @@ async function upgrade(prisma) {
  * @param {string} note
  */
 async function insertActiveVersion(prisma, config, note) {
-  return prisma.$transaction(async (tx) => {
-    const latest = await tx.livePolicyVersion.aggregate({ _max: { version: true } });
-    await tx.livePolicyVersion.updateMany({
-      where: { activeKey: ACTIVE_KEY },
-      data: { activeKey: null },
-    });
-    const next = (latest._max.version ?? 0) + 1;
-    await tx.livePolicyVersion.create({
-      data: { version: next, activeKey: ACTIVE_KEY, config, note },
-    });
+  return prisma.transaction(async (tx) => {
+    const versions = tx.orm.public.LivePolicyVersion;
+    const latest = await versions.aggregate((agg) => ({ version: agg.max('version') }));
+    await versions.where({ activeKey: ACTIVE_KEY }).updateAndCount({ activeKey: null });
+    const next = (latest.version ?? 0) + 1;
+    await versions.create({ version: next, activeKey: ACTIVE_KEY, config, note });
     return next;
   });
-}
-
-function loadGeneratedClient() {
-  const candidates = [
-    path.join(__dirname, '..', '..', 'dist', 'generated', 'prisma'),
-    path.join(__dirname, '..', '..', 'src', 'generated', 'prisma'),
-  ];
-  const found = candidates.find((candidate) => fs.existsSync(path.join(candidate, 'index.js')));
-  if (!found) {
-    throw new Error('Generated Prisma client not found; run `npm run prisma:generate` first');
-  }
-  return require(found);
 }
 
 /**
@@ -285,14 +269,12 @@ async function main() {
   if (!url) {
     throw new Error('LIVE_DATABASE_URL is required to seed the live policy');
   }
-  const { PrismaClient } = loadGeneratedClient();
-  const { PrismaPg } = require('@prisma/adapter-pg');
-  const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url }) });
+  const prisma = createSeedClient(url);
   try {
     const failures = await seedAll(prisma);
     if (failures.length > 0) process.exitCode = 1;
   } finally {
-    await prisma.$disconnect();
+    await prisma.close();
   }
 }
 

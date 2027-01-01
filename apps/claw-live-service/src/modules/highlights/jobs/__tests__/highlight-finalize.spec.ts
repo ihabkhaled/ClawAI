@@ -6,6 +6,7 @@ import { HighlightFinalizeRepository } from '../repositories/highlight-finalize.
 import { HighlightFinalizeStageService } from '../services/highlight-finalize-stage.service';
 import type { HighlightFinalizeClip } from '../types/highlight-finalize.types';
 import { planHighlightFinalize } from '../utilities/highlight-finalize.utility';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 function clip(
   id: string,
@@ -69,10 +70,11 @@ describe('HighlightFinalizeRepository.applyRanks', () => {
       highlightClip: {
         update: vi.fn(async (args: { where: { id: string }; data: { rank: number } }) => {
           written.push([args.where.id, args.data.rank]);
+          return { id: args.where.id };
         }),
       },
     };
-    await new HighlightFinalizeRepository().applyRanks(tx as never, [
+    await new HighlightFinalizeRepository().applyRanks(prismaDouble(tx), [
       { id: 'a', rank: 2 },
       { id: 'b', rank: 1 },
     ]);
@@ -115,8 +117,9 @@ describe('HighlightFinalizeStageService', () => {
 
   it('settles the clips inside the transaction it is given, and never ends the job', async () => {
     const { stage, repository } = build();
-    const tx = { highlightJob: { update: vi.fn(), updateMany: vi.fn() } };
-    await stage.persist(tx as never, ctx, {} as never, done);
+    const jobTable = { update: vi.fn(), updateMany: vi.fn() };
+    const tx = prismaDouble({ highlightJob: jobTable });
+    await stage.persist(tx, ctx, {} as never, done);
     expect(repository.applyStatuses).toHaveBeenCalledWith(tx, [
       { id: 'a', status: 'READY', errorCode: null },
     ]);
@@ -126,8 +129,8 @@ describe('HighlightFinalizeStageService', () => {
       'HIGHLIGHT_RENDER_FAILED',
     );
     // The engine ends the job from the clip statuses.
-    expect(tx.highlightJob.update).not.toHaveBeenCalled();
-    expect(tx.highlightJob.updateMany).not.toHaveBeenCalled();
+    expect(jobTable.update).not.toHaveBeenCalled();
+    expect(jobTable.updateMany).not.toHaveBeenCalled();
   });
 
   it('writes nothing for any other outcome', async () => {

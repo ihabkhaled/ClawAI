@@ -34,6 +34,7 @@ import {
 } from '../../services/__tests__/support/fake-search-prisma';
 import { SearchProviderAdminController } from '../search-provider-admin.controller';
 import { SearchProviderController } from '../search-provider.controller';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 /**
  * The provider routes through a real HTTP app: the roles guard, the permission guard, the pipes and the exception filter,
@@ -71,7 +72,7 @@ const holder: { prisma?: FakeSearchPrisma } = {};
     SearchProviderTryController,
   ],
   providers: [
-    { provide: PrismaService, useFactory: () => holder.prisma },
+    { provide: PrismaService, useFactory: () => prismaDouble(holder.prisma as FakeSearchPrisma) },
     SearchProviderRepository,
     SearchProviderTemplateRepository,
     SearchProviderAuditService,

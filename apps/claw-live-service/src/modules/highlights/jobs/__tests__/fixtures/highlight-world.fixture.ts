@@ -19,6 +19,7 @@ import type { Request } from 'express';
 import type { Mock } from 'vitest';
 
 import { PrismaService } from '../../../../../infrastructure/database/prisma/prisma.service';
+import { prismaDouble } from '../../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import { LIVE_REDIS_CLIENT } from '../../../../../infrastructure/redis/constants/redis.constants';
 import { HighlightAdminModule } from '../../../admin/highlight-admin.module';
 import {
@@ -195,7 +196,10 @@ export class HighlightWorld {
   }
 
   private async boot(): Promise<void> {
-    const outside = [{ provide: PrismaService, useValue: this.prisma }, ...this.providers()];
+    const outside = [
+      { provide: PrismaService, useValue: prismaDouble(this.prisma) },
+      ...this.providers(),
+    ];
     const provided: Provider[] = outside;
     const tokens = outside.map((provider) => provider.provide);
 

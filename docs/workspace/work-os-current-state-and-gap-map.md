@@ -130,7 +130,7 @@ pack's entire target provider list** (Jira/Confluence/GitHub/GitLab/Bitbucket/Gm
 Slack/ClickUp/Calendar/OneDrive/SharePoint/Figma). Provider _breadth_ is not the gap; provider
 _capability depth and manifest truthfulness_ (Phase 02, Phase 13) is unverified in this pass.
 
-`apps/claw-workspace-service/prisma/schema.prisma` already defines, among others:
+`apps/claw-workspace-service/prisma/contract.prisma` already defines, among others:
 
 | Existing model                                                       | Maps to pack concept                                                                                                                                                                                                               |
 | -------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |

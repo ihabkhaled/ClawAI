@@ -14,6 +14,7 @@
 | A curated MCP server must be added or blocked, or a user's server waits for approval                                  | [runbook-plugin-admin.md](runbook-plugin-admin.md) → catalog curation screen, approval queue, rules, audit log                                                                                                                      |
 | A platform shows "needs admin setup", or a user cannot connect GitHub, Google, Jira, Slack and the like               | [runbook-platform-app-setup.md](runbook-platform-app-setup.md) → which platforms need an app, the callback address, per-vendor steps, the test                                                                                      |
 | A service won't start / crash-loops                                                                                   | [runbook-service-crash.md](runbook-service-crash.md) → check Docker logs, DB reachability, migrations                                                                                                                               |
+| A service stops with `[migrate] FAILED`                                                                               | [runbook-prisma-8-migration.md](runbook-prisma-8-migration.md) → the refusal table: grant, old database, unfinished migration                                                                                                       |
 | A deployed service crash-loops after a release (Nest cannot resolve dependencies)                                     | [runbook-prod-service-crash-loop.md](runbook-prod-service-crash-loop.md) → docker logs, module providers, compile spec                                                                                                              |
 | Uploads rejected: `antivirus_scan … ECONNREFUSED …:3310`                                                              | [runbook-clamav-unreachable.md](runbook-clamav-unreachable.md) → clamd died (OOM) inside a still-running container; restart, watchdog prevents recurrence                                                                           |
 | Converting, editing, trimming or zipping a file from chat fails or waits; status page: File conversion worker Down    | [runbook-convert-worker.md](runbook-convert-worker.md) → health, the code on the failed card, busy or stuck jobs, limits, switches, first deploy, rollback                                                                          |
@@ -105,6 +106,8 @@
 - [runbook-high-latency.md](runbook-high-latency.md)
 - [runbook-backups.md](runbook-backups.md) — nightly encrypted backups to Google Drive, install, restore, and the outside uptime check
 - [runbook-database-recovery.md](runbook-database-recovery.md)
+- [runbook-prisma-8-migration.md](runbook-prisma-8-migration.md) — the move from Prisma 7, and what to do when a database is refused
+- [runbook-old-prisma-7-database.md](runbook-old-prisma-7-database.md) — a database older than `v1.367.4`: backup, start that release once, upgrade, way back
 - [troubleshoot-tls.md](troubleshoot-tls.md)
 
 ### Routing & models

@@ -11,11 +11,13 @@ import {
   insertSession,
   insertSubscription,
   insertTopupSession,
+  must,
   newUser,
   payment,
   PRICE_MINOR,
   type RealWorld,
 } from '../../../checkout/services/__tests__/support/real-database.harness';
+import { outboxEventsOfUser } from '../../../outbox/utilities/outbox-events-of-user.utility';
 import { BillingException } from '../../../../common/errors';
 
 const URL = process.env['PAYMENT_RACE_PG_URL'];
@@ -50,13 +52,16 @@ describe.skipIf(URL === undefined)('refunds on a real PostgreSQL', () => {
   }, 60_000);
 
   afterAll(async () => {
-    await world.prisma.$disconnect();
+    await world.prisma.close();
   });
 
   const chargeOf = async (userId: string, captureId: string): Promise<Bought> => {
-    const row = await world.prisma.paymentTransaction.findFirstOrThrow({
-      where: { userId, providerTransactionId: captureId },
-    });
+    const row = await must(
+      world.prisma.orm.public.PaymentTransaction.where({
+        userId,
+        providerTransactionId: captureId,
+      }).first(),
+    );
     return { userId, captureId, chargeId: row.id };
   };
 
@@ -80,9 +85,9 @@ describe.skipIf(URL === undefined)('refunds on a real PostgreSQL', () => {
   };
 
   const compensate = async ({ userId, captureId, chargeId }: Bought): Promise<void> => {
-    const row = await world.prisma.paymentTransaction.findUniqueOrThrow({
-      where: { id: chargeId },
-    });
+    const row = await must(
+      world.prisma.orm.public.PaymentTransaction.where({ id: chargeId }).first(),
+    );
     await world.compensation.compensate({
       checkoutSessionId: row.checkoutSessionId as string,
       userId,
@@ -124,14 +129,14 @@ describe.skipIf(URL === undefined)('refunds on a real PostgreSQL', () => {
     chargeId,
   }: Bought): Promise<{ refunds: string[]; reversals: number; creditEvents: number }> => {
     const [rows, reversals, creditEvents] = await Promise.all([
-      world.prisma.refund.findMany({ where: { paymentTransactionId: chargeId } }),
-      world.prisma.paymentTransaction.count({ where: { userId, type: 'REFUND' } }),
-      world.prisma.outboxEvent.count({
-        where: {
-          pattern: EventPattern.BILLING_CREDIT_TOPUP_REVERSED,
-          payloadJson: { path: ['userId'], equals: userId },
-        },
-      }),
+      world.prisma.orm.public.Refund.where({ paymentTransactionId: chargeId }).all(),
+      world.prisma.orm.public.PaymentTransaction.where({ userId, type: 'REFUND' })
+        .aggregate((found) => ({ total: found.count() }))
+        .then((found) => found.total),
+      outboxEventsOfUser(world.prisma.orm, userId)
+        .where({ pattern: EventPattern.BILLING_CREDIT_TOPUP_REVERSED })
+        .aggregate((found) => ({ total: found.count() }))
+        .then((found) => found.total),
     ]);
     return { refunds: rows.map((row) => row.status).sort(), reversals, creditEvents };
   };
@@ -166,10 +171,9 @@ describe.skipIf(URL === undefined)('refunds on a real PostgreSQL', () => {
           if (attempts > 0) {
             world.paypal.refundCapture.mockRejectedValueOnce(new Error('down'));
             await compensate(bought).catch(() => undefined);
-            await world.prisma.refund.updateMany({
-              where: { paymentTransactionId: bought.chargeId },
-              data: { attempts },
-            });
+            await world.prisma.orm.public.Refund.where({
+              paymentTransactionId: bought.chargeId,
+            }).updateAndCount({ attempts });
           }
           webhookThenTimeout(bought);
           await compensate(bought);
@@ -467,9 +471,8 @@ describe.skipIf(URL === undefined)('refunds on a real PostgreSQL', () => {
       // The balance still shows the old figure.
       await expect(handRefund(bought, UNSPENT_MAX)).rejects.toMatchObject(refusedWith(0));
 
-      await world.prisma.outboxEvent.updateMany({
-        where: { payloadJson: { path: ['userId'], equals: bought.userId } },
-        data: { publishedAt: new Date(Date.now() - DAY_MS) },
+      await outboxEventsOfUser(world.prisma.orm, bought.userId).updateAndCount({
+        publishedAt: new Date(Date.now() - DAY_MS),
       });
       await expect(handRefund(bought, UNSPENT_MAX)).resolves.toMatchObject({ status: 'SUCCEEDED' });
     });

@@ -1,11 +1,15 @@
+import { and, optionalFilters, or } from '@prisma/orm-postgres/orm-client';
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
-import {
-  type ContextPack,
-  type ContextPackItem,
-  ContextPackScope,
-  Prisma,
-} from '../../../generated/prisma';
+import { type ContextPack, ContextPackScope } from '../../../generated/prisma';
+import { sqlTextList } from '../../../common/utilities/sql-param.utility';
+import { containsPattern } from '../../../common/utilities/like-pattern.utility';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
+import type {
+  ContextPackItem,
+  VisibleSession,
+} from '../../../infrastructure/database/prisma/visible-columns.types';
+import { CONTEXT_PACK_ITEM_COLUMNS } from '../../../infrastructure/database/prisma/constants/visible-columns.constants';
 import {
   type AddContextPackItemData,
   type ChatPackOption,
@@ -22,79 +26,55 @@ export class ContextPacksRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(data: CreateContextPackData): Promise<ContextPack> {
-    return this.prisma.contextPack.create({
-      data: {
-        userId: data.userId,
-        ownerUserId: data.ownerUserId ?? data.userId,
-        name: data.name,
-        description: data.description,
-        scope: data.scope,
-        scopeRef: data.scopeRef,
-        legacyScope: data.legacyScope,
-        tags: data.tags ?? undefined,
-        visibility: data.visibility,
-        color: data.color,
-        icon: data.icon,
-        templateId: data.templateId,
-        pinned: data.pinned,
-      },
-    });
+    return this.insert(this.prisma, data);
   }
 
   async createWithinLimit(
     data: CreateContextPackData,
     limit: number | null,
   ): Promise<ContextPack | null> {
-    return this.prisma.$transaction(async (transaction) => {
-      await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`context-pack:${data.userId}`}, 0))`;
-      return limit !== null &&
-        (await transaction.contextPack.count({ where: { userId: data.userId } })) >= limit
-        ? null
-        : transaction.contextPack.create({
-            data: {
-              userId: data.userId,
-              ownerUserId: data.ownerUserId ?? data.userId,
-              name: data.name,
-              description: data.description,
-              scope: data.scope,
-              scopeRef: data.scopeRef,
-              legacyScope: data.legacyScope,
-              tags: data.tags ?? undefined,
-              visibility: data.visibility,
-              color: data.color,
-              icon: data.icon,
-              templateId: data.templateId,
-              pinned: data.pinned,
-            },
-          });
+    return this.prisma.transaction(async (tx) => {
+      const lock = tx.raw
+        .sql`SELECT pg_advisory_xact_lock(hashtextextended(${`context-pack:${data.userId}`}, 0))::text AS "locked"`
+        .returnsRow({ locked: 'pg/text@1' })
+        .build();
+      await tx.query(lock);
+      if (limit === null) return this.insert(tx, data);
+      const { total } = await tx.orm.public.ContextPack.where({ userId: data.userId }).aggregate(
+        (agg) => ({ total: agg.count() }),
+      );
+      return total >= limit ? null : this.insert(tx, data);
     });
   }
 
   /** The user's packs as choices for a chat save: newest first, owner-scoped. */
   async findChatOptions(userId: string, limit: number): Promise<ChatPackOption[]> {
-    const rows = await this.prisma.contextPack.findMany({
-      where: { userId },
-      orderBy: { updatedAt: 'desc' },
-      take: limit,
-      select: { id: true, name: true, updatedAt: true, _count: { select: { items: true } } },
-    });
+    const rows = await this.prisma.orm.public.ContextPack.where({ userId })
+      .select('id', 'name', 'updatedAt')
+      .include('items', (items) => items.count())
+      .orderBy((pack) => pack.updatedAt.desc())
+      .limit(limit)
+      .all();
     return rows.map((row) => ({
       id: row.id,
       name: row.name,
       updatedAt: row.updatedAt,
-      itemCount: row._count.items,
+      itemCount: row.items,
     }));
   }
 
   async findByUserAndTag(userId: string, tag: string): Promise<ContextPack | null> {
-    return this.prisma.contextPack.findFirst({ where: { userId, tags: { has: tag } } });
+    return this.prisma.orm.public.ContextPack.where({ userId })
+      .where((pack, { fns }) => fns.raw`${tag} = ANY(${pack.tags})`.returns('pg/bool@1'))
+      .first();
   }
 
   async findById(id: string): Promise<ContextPackWithItems | null> {
-    return this.prisma.contextPack.findUnique({
-      where: { id },
-      include: { items: { orderBy: { sortOrder: 'asc' } } },
-    });
+    return this.prisma.orm.public.ContextPack.where({ id })
+      .include('items', (items) =>
+        items.select(...CONTEXT_PACK_ITEM_COLUMNS).orderBy((item) => item.sortOrder.asc()),
+      )
+      .first();
   }
 
   /**
@@ -110,41 +90,45 @@ export class ContextPacksRepository {
     now: Date,
     limit: number,
   ): Promise<ContextPackWithItems[]> {
-    const applies: Prisma.ContextPackWhereInput[] = [{ scope: ContextPackScope.USER }];
-    if (packIds.length > 0) applies.push({ id: { in: [...packIds] } });
-    if (threadId !== undefined) {
-      applies.push({ scope: ContextPackScope.THREAD, scopeRef: threadId });
-    }
-    return this.prisma.contextPack.findMany({
-      where: {
-        userId,
-        isEnabled: true,
-        OR: [{ pausedUntil: null }, { pausedUntil: { lt: now } }],
-        AND: [{ OR: applies }],
-      },
-      include: {
-        items: { where: { isEnabled: true }, orderBy: [{ pinned: 'desc' }, { sortOrder: 'asc' }] },
-      },
-      orderBy: [{ pinned: 'desc' }, { updatedAt: 'desc' }],
-      take: limit,
-    });
+    return this.prisma.orm.public.ContextPack.where({ userId, isEnabled: true })
+      .where((pack) => or(pack.pausedUntil.isNull(), pack.pausedUntil.lt(now)))
+      .where((pack) =>
+        or(
+          pack.scope.eq(ContextPackScope.USER),
+          ...(packIds.length > 0 ? [pack.id.in([...packIds])] : []),
+          ...(threadId !== undefined
+            ? [and(pack.scope.eq(ContextPackScope.THREAD), pack.scopeRef.eq(threadId))]
+            : []),
+        ),
+      )
+      .include('items', (items) =>
+        items
+          .select(...CONTEXT_PACK_ITEM_COLUMNS)
+          .where({ isEnabled: true })
+          .orderBy([
+            (item, { fns }) => fns.raw`${item.pinned}`.returns('pg/int4@1').desc(),
+            (item) => item.sortOrder.asc(),
+          ]),
+      )
+      .orderBy([
+        (pack, { fns }) => fns.raw`${pack.pinned}`.returns('pg/int4@1').desc(),
+        (pack) => pack.updatedAt.desc(),
+      ])
+      .limit(limit)
+      .all();
   }
 
   async findAll(filters: ContextPackFilters, page: number, limit: number): Promise<ContextPack[]> {
-    const where = this.buildWhereClause(filters);
-    const skip = (page - 1) * limit;
-    return this.prisma.contextPack.findMany({
-      where,
-      skip,
-      take: limit,
-      orderBy: { createdAt: 'desc' },
-    });
+    return this.matching(filters)
+      .orderBy((pack) => pack.createdAt.desc())
+      .offset((page - 1) * limit)
+      .limit(limit)
+      .all();
   }
 
   async update(id: string, data: UpdateContextPackData): Promise<ContextPack> {
-    return this.prisma.contextPack.update({
-      where: { id },
-      data: {
+    return this.prisma.orm.public.ContextPack.where({ id })
+      .updateFirst((pack, { fns }) => ({
         ...(data.name !== undefined ? { name: data.name } : {}),
         ...(data.description !== undefined ? { description: data.description } : {}),
         ...(data.scope !== undefined ? { scope: data.scope } : {}),
@@ -156,18 +140,20 @@ export class ContextPacksRepository {
         ...(data.pinned !== undefined ? { pinned: data.pinned } : {}),
         ...(data.color !== undefined ? { color: data.color } : {}),
         ...(data.icon !== undefined ? { icon: data.icon } : {}),
-        version: { increment: 1 },
-      },
-    });
+        version: fns.add(pack.version, 1),
+      }))
+      .then((row) => requireRow(row, 'ContextPack'));
   }
 
   async delete(id: string): Promise<ContextPack> {
-    return this.prisma.contextPack.delete({ where: { id } });
+    return this.prisma.orm.public.ContextPack.where({ id })
+      .deleteFirst()
+      .then((row) => requireRow(row, 'ContextPack'));
   }
 
   async countAll(filters: ContextPackFilters): Promise<number> {
-    const where = this.buildWhereClause(filters);
-    return this.prisma.contextPack.count({ where });
+    const { total } = await this.matching(filters).aggregate((agg) => ({ total: agg.count() }));
+    return total;
   }
 
   async findAttachmentsForScope(
@@ -177,12 +163,11 @@ export class ContextPacksRepository {
   ): Promise<ContextPack[]> {
     return scope === undefined
       ? []
-      : this.prisma.contextPack.findMany({
-          where: {
-            attachments: { some: { scope, scopeRef, isActive: true } },
-          },
-          take: limit,
-        });
+      : this.prisma.orm.public.ContextPack.where((pack) =>
+          pack.attachments.some({ scope, scopeRef, isActive: true }),
+        )
+          .limit(limit)
+          .all();
   }
 
   /** An item of this pack holding exactly this text, if one exists (chat-save idempotency). */
@@ -190,31 +175,28 @@ export class ContextPacksRepository {
     contextPackId: string,
     content: string,
   ): Promise<ContextPackItem | null> {
-    return this.prisma.contextPackItem.findFirst({ where: { contextPackId, content } });
+    return this.prisma.orm.public.ContextPackItem.where({ contextPackId, content }).first();
   }
 
   async addItem(data: AddContextPackItemData): Promise<ContextPackItem> {
-    return this.prisma.contextPackItem.create({
-      data: {
-        contextPackId: data.contextPackId,
-        itemType: data.itemType,
-        legacyType: data.legacyType,
-        content: data.content,
-        fileId: data.fileId,
-        url: data.url,
-        memoryRefId: data.memoryRefId,
-        sortOrder: data.sortOrder ?? 0,
-        isEnabled: data.isEnabled,
-        pinned: data.pinned,
-        tokenCountEstimate: data.tokenCountEstimate,
-      },
+    return this.prisma.orm.public.ContextPackItem.create({
+      contextPackId: data.contextPackId,
+      itemType: data.itemType,
+      legacyType: data.legacyType,
+      content: data.content,
+      fileId: data.fileId,
+      url: data.url,
+      memoryRefId: data.memoryRefId,
+      sortOrder: data.sortOrder ?? 0,
+      isEnabled: data.isEnabled,
+      pinned: data.pinned,
+      tokenCountEstimate: data.tokenCountEstimate,
     });
   }
 
   async updateItem(id: string, data: UpdateContextPackItemData): Promise<ContextPackItem> {
-    return this.prisma.contextPackItem.update({
-      where: { id },
-      data: {
+    return this.prisma.orm.public.ContextPackItem.where({ id })
+      .updateFirst({
         ...(data.itemType !== undefined ? { itemType: data.itemType } : {}),
         ...(data.content !== undefined ? { content: data.content } : {}),
         ...(data.fileId !== undefined ? { fileId: data.fileId } : {}),
@@ -226,33 +208,36 @@ export class ContextPacksRepository {
         ...(data.tokenCountEstimate !== undefined
           ? { tokenCountEstimate: data.tokenCountEstimate }
           : {}),
-      },
-    });
+      })
+      .then((row) => requireRow(row, 'ContextPackItem'));
   }
 
   async removeItem(id: string): Promise<ContextPackItem> {
-    return this.prisma.contextPackItem.delete({ where: { id } });
+    return this.prisma.orm.public.ContextPackItem.where({ id })
+      .deleteFirst()
+      .then((row) => requireRow(row, 'ContextPackItem'));
   }
 
   async reorderItems(_contextPackId: string, itemIds: string[]): Promise<void> {
-    const updates = itemIds.map((id, index) =>
-      this.prisma.contextPackItem.update({
-        where: { id },
-        data: { sortOrder: index },
-      }),
-    );
-    await this.prisma.$transaction(updates);
+    await this.prisma.transaction(async (tx) => {
+      for (const [index, id] of itemIds.entries()) {
+        requireRow(
+          await tx.orm.public.ContextPackItem.where({ id }).updateFirst({ sortOrder: index }),
+          'ContextPackItem',
+        );
+      }
+    });
   }
 
   async upsertItemEmbedding(itemId: string, vector: number[]): Promise<void> {
     const literal = this.toVectorLiteral(vector);
-    await this.prisma.$executeRawUnsafe(
-      `UPDATE "context_pack_items"
-         SET "embedding" = $1::vector, "embedded_at" = NOW()
-       WHERE "id" = $2`,
-      literal,
-      itemId,
-    );
+    const plan = this.prisma.raw.sql`
+      UPDATE "context_pack_items"
+         SET "embedding" = ${literal}::vector, "embedded_at" = NOW()
+       WHERE "id" = ${itemId}`
+      .affectedCount()
+      .build();
+    await this.prisma.execute(plan);
   }
 
   async cosineSearchItems(
@@ -264,36 +249,55 @@ export class ContextPacksRepository {
       return [];
     }
     const literal = this.toVectorLiteral(vector);
-    const placeholders = packIds.map((_, i) => `$${String(i + 3)}`).join(',');
-    return this.prisma.$queryRawUnsafe<ContextPackItemEmbeddingHit[]>(
-      `SELECT "id" as "itemId",
-              "context_pack_id" as "contextPackId",
-              1 - ("embedding" <=> $1::vector) as "score"
-       FROM "context_pack_items"
-       WHERE "is_enabled" = true
-         AND "embedding" IS NOT NULL
-         AND "context_pack_id" IN (${placeholders})
-       ORDER BY "embedding" <=> $1::vector
-       LIMIT $2`,
-      literal,
-      topK,
-      ...packIds,
-    );
+    const ids = sqlTextList(packIds);
+    const plan = this.prisma.raw.sql`
+      SELECT "id" as "itemId",
+             "context_pack_id" as "contextPackId",
+             1 - ("embedding" <=> ${literal}::vector) as "score"
+      FROM "context_pack_items"
+      WHERE "is_enabled" = true
+        AND "embedding" IS NOT NULL
+        AND "context_pack_id" = ANY(${ids})
+      ORDER BY "embedding" <=> ${literal}::vector
+      LIMIT ${topK}`
+      .returnsRow({ itemId: 'pg/text@1', contextPackId: 'pg/text@1', score: 'pg/float8@1' })
+      .build();
+    return this.prisma.query(plan);
+  }
+
+  private async insert(session: VisibleSession, data: CreateContextPackData): Promise<ContextPack> {
+    return session.orm.public.ContextPack.create({
+      userId: data.userId,
+      ownerUserId: data.ownerUserId ?? data.userId,
+      name: data.name,
+      description: data.description,
+      scope: data.scope,
+      scopeRef: data.scopeRef,
+      legacyScope: data.legacyScope,
+      tags: data.tags ?? undefined,
+      visibility: data.visibility,
+      color: data.color,
+      icon: data.icon,
+      templateId: data.templateId,
+      pinned: data.pinned,
+    });
   }
 
   private toVectorLiteral(vector: number[]): string {
     return `[${vector.map((n) => n.toString()).join(',')}]`;
   }
 
-  private buildWhereClause(filters: ContextPackFilters): Prisma.ContextPackWhereInput {
-    const where: Prisma.ContextPackWhereInput = { userId: filters.userId };
-    if (filters.search) {
-      where.name = { contains: filters.search, mode: 'insensitive' };
-    }
-    if (filters.scope !== undefined) where.scope = filters.scope;
-    if (filters.scopeRef !== undefined) where.scopeRef = filters.scopeRef;
-    if (filters.visibility !== undefined) where.visibility = filters.visibility;
-    if (filters.enabledOnly) where.isEnabled = true;
-    return where;
+  /** The owner's packs that pass the list filters; `userId` is always part of it. */
+  private matching(filters: ContextPackFilters): PrismaService['orm']['public']['ContextPack'] {
+    const { search, scope, scopeRef, visibility } = filters;
+    return this.prisma.orm.public.ContextPack.where({ userId: filters.userId })
+      .with(
+        (query) =>
+          search !== undefined &&
+          search !== '' &&
+          query.where((pack) => pack.name.ilike(containsPattern(search))),
+      )
+      .with(optionalFilters({ scope, scopeRef, visibility }))
+      .with((query) => filters.enabledOnly === true && query.where({ isEnabled: true }));
   }
 }

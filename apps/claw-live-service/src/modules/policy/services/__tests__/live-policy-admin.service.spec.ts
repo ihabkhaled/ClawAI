@@ -10,6 +10,7 @@ import { PlatformModelChoiceService } from '../../../model-choice/services/platf
 import { LivePolicyAdminRepository } from '../../repositories/live-policy-admin.repository';
 import { LivePolicyAdminService } from '../live-policy-admin.service';
 import { SERVER_PULL_PLATFORMS } from '../../../sources/constants/server-pull.constants';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const validConfig = {
   featureEnabled: true,
@@ -178,7 +179,7 @@ describe('LivePolicyAdminService', () => {
 
   it('answers 409 when two admins publish at once and rethrows other failures', async () => {
     const { service, repository, policy } = build();
-    repository.createAndActivate.mockRejectedValue({ code: 'P2002' });
+    repository.createAndActivate.mockRejectedValue({ sqlState: '23505' });
     await expect(service.publish('admin1', validConfig, undefined)).rejects.toBeInstanceOf(
       ConflictException,
     );
@@ -292,7 +293,7 @@ describe('LivePolicyAdminService and stale saves (baseVersion)', () => {
       },
     };
     const prisma = { $transaction: vi.fn((fn: (client: unknown) => unknown) => fn(tx)) };
-    const repository = new LivePolicyAdminRepository(prisma as never);
+    const repository = new LivePolicyAdminRepository(prismaDouble(prisma));
 
     await expect(repository.createAndActivate(validConfig, null, 'a1', 3)).resolves.toBeNull();
     expect(order).toEqual(['lock', 'read']);
@@ -326,7 +327,7 @@ describe('LivePolicyAdminRepository.createAndActivate', () => {
       },
     };
     const prisma = { $transaction: vi.fn((fn: (client: unknown) => unknown) => fn(tx)) };
-    const created = await new LivePolicyAdminRepository(prisma as never).createAndActivate(
+    const created = await new LivePolicyAdminRepository(prismaDouble(prisma)).createAndActivate(
       validConfig,
       null,
       'a1',
@@ -356,7 +357,7 @@ describe('LivePolicyAdminRepository.createAndActivate', () => {
       $transaction: vi.fn((fn: (client: unknown) => unknown) => fn(tx)),
       livePolicyVersion: model,
     };
-    const repository = new LivePolicyAdminRepository(prisma as never);
+    const repository = new LivePolicyAdminRepository(prismaDouble(prisma));
     expect(await repository.createAndActivate(validConfig, null, null)).toMatchObject({
       version: 1,
     });

@@ -8,14 +8,13 @@ export class HealthEventsRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async create(data: CreateHealthEventData): Promise<ConnectorHealthEvent> {
-    return this.prisma.connectorHealthEvent.create({ data });
+    return this.prisma.orm.public.ConnectorHealthEvent.create(data);
   }
 
   async findByConnectorId(connectorId: string, limit: number): Promise<ConnectorHealthEvent[]> {
-    return this.prisma.connectorHealthEvent.findMany({
-      where: { connectorId },
-      orderBy: { checkedAt: 'desc' },
-      take: limit,
-    });
+    return this.prisma.orm.public.ConnectorHealthEvent.where({ connectorId })
+      .orderBy((event) => event.checkedAt.desc())
+      .limit(limit)
+      .all();
   }
 }

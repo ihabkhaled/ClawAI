@@ -9,23 +9,13 @@ export class EnhanceRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   findEvent(eventId: string): Promise<EnhanceEventRow | null> {
-    return this.prisma.liveFeedEvent.findUnique({
-      where: { id: eventId },
-      select: {
-        id: true,
-        runId: true,
-        version: true,
-        startAt: true,
-        endAt: true,
-        title: true,
-        body: true,
-        evidence: true,
-      },
-    });
+    return this.prisma.orm.public.LiveFeedEvent.where({ id: eventId })
+      .select('id', 'runId', 'version', 'startAt', 'endAt', 'title', 'body', 'evidence')
+      .first();
   }
 
   findByRequestId(requestId: string): Promise<StoredEnhancement | null> {
-    return this.prisma.liveEnhancement.findUnique({ where: { requestId } });
+    return this.prisma.orm.public.LiveEnhancement.where({ requestId }).first();
   }
 
   /**
@@ -34,31 +24,27 @@ export class EnhanceRepository {
    * A charge chat did not confirm is written as owed in the same transaction.
    */
   save(input: NewEnhancement): Promise<StoredEnhancement> {
-    return this.prisma.$transaction(async (tx) => {
-      const row = await tx.liveEnhancement.create({
-        data: {
-          userId: input.userId,
-          sessionId: input.sessionId,
-          eventId: input.eventId,
-          eventVersion: input.eventVersion,
-          modelId: input.modelId,
-          body: input.body,
-          costMicroUsd: BigInt(input.costMicroUsd),
-          requestId: input.requestId,
-        },
+    return this.prisma.transaction(async (tx) => {
+      const row = await tx.orm.public.LiveEnhancement.create({
+        userId: input.userId,
+        sessionId: input.sessionId,
+        eventId: input.eventId,
+        eventVersion: input.eventVersion,
+        modelId: input.modelId,
+        body: input.body,
+        costMicroUsd: BigInt(input.costMicroUsd),
+        requestId: input.requestId,
       });
-      await tx.liveUsageCharge.create({
-        data: {
-          idempotencyKey: `enhance:${input.requestId}`,
-          userId: input.userId,
-          sessionId: input.sessionId,
-          runId: input.runId,
-          kind: LiveChargeKind.ENHANCEMENT,
-          microUsd: BigInt(input.costMicroUsd),
-          policyVersion: input.policyVersion,
-        },
+      await tx.orm.public.LiveUsageCharge.create({
+        idempotencyKey: `enhance:${input.requestId}`,
+        userId: input.userId,
+        sessionId: input.sessionId,
+        runId: input.runId,
+        kind: LiveChargeKind.ENHANCEMENT,
+        microUsd: BigInt(input.costMicroUsd),
+        policyVersion: input.policyVersion,
       });
-      if (input.owed !== null) await tx.liveOwedCharge.create({ data: input.owed });
+      if (input.owed !== null) await tx.orm.public.LiveOwedCharge.create(input.owed);
       return row;
     });
   }

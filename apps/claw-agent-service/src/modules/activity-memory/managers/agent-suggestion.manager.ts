@@ -6,7 +6,6 @@ import {
   SUGGESTION_SCAN_CRON,
 } from '../constants/suggestion.constants';
 import { AgentSuggestionRepository } from '../repositories/agent-suggestion.repository';
-import { Prisma } from '../../../generated/prisma';
 
 /**
  * V2 Stream 05 — AgentSuggestionManager.
@@ -40,12 +39,8 @@ export class AgentSuggestionManager {
           await this.repo.upsertPending(group.userId, group.kind, {
             summary: this.makeSummary(group.kind, group.latestSummary, group.occurrences),
             occurrencesLast7d: group.occurrences,
-            // sampleIds is string[]; Prisma's InputJsonValue accepts arrays
-            // of strings directly. No cast needed.
             sourceActivityIds: group.sampleIds,
-            // Prisma JSON nullable fields require Prisma.JsonNull (not
-            // bare null) to write a SQL NULL.
-            suggestedRecipeDsl: Prisma.JsonNull,
+            suggestedRecipeDsl: null,
           });
         } catch (err) {
           this.logger.error(
@@ -63,7 +58,8 @@ export class AgentSuggestionManager {
   }
 
   private makeSummary(kind: string, latestSummary: string, count: number): string {
-    const trimmed = latestSummary.length > 120 ? `${latestSummary.slice(0, 117)}...` : latestSummary;
+    const trimmed =
+      latestSummary.length > 120 ? `${latestSummary.slice(0, 117)}...` : latestSummary;
     return `You've performed "${kind}" ${String(count)} times this week (last: ${trimmed}). Want to bundle this into a recipe?`;
   }
 }

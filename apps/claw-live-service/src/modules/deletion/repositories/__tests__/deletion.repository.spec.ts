@@ -1,5 +1,6 @@
 import { LiveRunStatus } from '../../../../generated/prisma';
 import { DeletionRepository } from '../deletion.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 type Run = { status: LiveRunStatus; coverageLeft: number };
 
@@ -66,7 +67,7 @@ function build(options: {
     },
   );
   const prisma = { $transaction: vi.fn((fn: (client: unknown) => unknown) => fn(tx)) };
-  return { repository: new DeletionRepository(prisma as never), handlers, touched, calls };
+  return { repository: new DeletionRepository(prismaDouble(prisma)), handlers, touched, calls };
 }
 
 const scope = { userId: 'u1', includeActive: false, purgeBillingState: false };
@@ -174,7 +175,7 @@ describe('DeletionRepository.deleteForScope', () => {
     const prisma = {
       liveViewerSession: { findFirst: vi.fn().mockResolvedValue({ id: 's1', state: 'DETACHED' }) },
     };
-    const repository = new DeletionRepository(prisma as never);
+    const repository = new DeletionRepository(prismaDouble(prisma));
     await expect(repository.findOwnedSession('u1', 's1')).resolves.toEqual({
       id: 's1',
       state: 'DETACHED',
@@ -198,7 +199,7 @@ describe('DeletionRepository.anonymiseAccountRecords', () => {
       tunableSettingHistory: { updateMany: vi.fn() },
     };
     const prisma = { $transaction: vi.fn((fn: (client: unknown) => unknown) => fn(tx)) };
-    return { repository: new DeletionRepository(prisma as never), tx };
+    return { repository: new DeletionRepository(prismaDouble(prisma)), tx };
   };
 
   it('deletes the counters and keeps the ledgers under a placeholder, scoped to that user only', async () => {
@@ -255,7 +256,7 @@ describe('DeletionRepository.deleteOwnStreams', () => {
       liveRunTombstone: { createMany: vi.fn() },
     };
     const prisma = { $transaction: vi.fn((fn: (client: unknown) => unknown) => fn(tx)) };
-    return { repository: new DeletionRepository(prisma as never), tx };
+    return { repository: new DeletionRepository(prismaDouble(prisma)), tx };
   };
 
   it('asks only for this user private and summary streams that no viewer or worker holds', async () => {

@@ -27,56 +27,72 @@ export class HighlightPlatformBudgetRepository {
    * every replica (a transaction-scoped advisory lock).
    */
   claim(claim: HighlightBudgetClaim): Promise<HighlightBudgetOutcome> {
-    return this.prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${HIGHLIGHT_BUDGET_LOCK_PREFIX}${claim.bucket}`}, 0))`;
-      if (claim.dialLimit !== undefined) {
-        const dialled = await tx.highlightProviderCost.count({
-          where: { idempotencyKey: { startsWith: claim.dialLimit.keyPrefix } },
-        });
-        if (dialled >= claim.dialLimit.max) return HighlightBudgetOutcome.DIALLED_OUT;
+    return this.prisma.transaction(async (tx) => {
+      const bucketLock = `${HIGHLIGHT_BUDGET_LOCK_PREFIX}${claim.bucket}`;
+      await tx.execute(
+        tx.raw.sql`SELECT pg_advisory_xact_lock(hashtextextended(${bucketLock}, 0))`
+          .affectedCount()
+          .build(),
+      );
+      const { dialLimit } = claim;
+      if (dialLimit !== undefined) {
+        const dialled = (
+          await tx.orm.public.HighlightProviderCost.where((cost) =>
+            cost.idempotencyKey.like(`${dialLimit.keyPrefix}%`),
+          ).aggregate((agg) => ({ total: agg.count() }))
+        ).total;
+        if (dialled >= dialLimit.max) return HighlightBudgetOutcome.DIALLED_OUT;
       }
       const spent = this.total(await this.spendIn(tx, claim.freeJob, claim.since));
       if (spent + claim.reservedMicroUsd > claim.capMicroUsd) {
         return HighlightBudgetOutcome.BUDGET_SPENT;
       }
-      await tx.highlightProviderCost.create({
-        data: {
-          ...claim.row,
-          freeJob: claim.freeJob,
-          costMicroUsd: claim.reservedMicroUsd,
-          succeeded: false,
-        },
+      await tx.orm.public.HighlightProviderCost.create({
+        ...claim.row,
+        freeJob: claim.freeJob,
+        costMicroUsd: claim.reservedMicroUsd,
+        succeeded: false,
       });
       return HighlightBudgetOutcome.RESERVED;
     });
   }
 
   async settle(idempotencyKey: string, facts: HighlightBudgetSettlement): Promise<void> {
-    await this.prisma.highlightProviderCost.updateMany({ where: { idempotencyKey }, data: facts });
+    await this.prisma.orm.public.HighlightProviderCost.where({ idempotencyKey }).updateAndCount(
+      facts,
+    );
   }
 
   /** The unusable replies one model gave this job, billed picks and Free picks alike. */
   countUnusable(jobId: string, provider: string, model: string): Promise<number> {
-    return this.prisma.highlightProviderCost.count({
-      where: { jobId, provider, model, unusableReply: true },
-    });
+    return this.prisma.orm.public.HighlightProviderCost.where({
+      jobId,
+      provider,
+      model,
+      unusableReply: true,
+    })
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 
   /** What one user's unpaid calls cost since `since`, deleted jobs included. */
   async absorbedMicroUsd(userId: string, since: Date): Promise<bigint> {
-    const where = { absorbedUserId: userId, createdAt: { gte: since } };
-    const known = await this.prisma.highlightProviderCost.aggregate({
-      where,
-      _sum: { costMicroUsd: true },
-    });
-    const unknownCalls = await this.prisma.highlightProviderCost.count({
-      where: { ...where, costMicroUsd: null },
-    });
-    return this.total({ knownMicroUsd: known._sum.costMicroUsd ?? 0n, unknownCalls });
+    const known = await this.prisma.orm.public.HighlightProviderCost.where({
+      absorbedUserId: userId,
+    })
+      .where((cost) => cost.createdAt.gte(since))
+      .aggregate((agg) => ({ sumCostMicroUsd: agg.sumBigInt('costMicroUsd') }));
+    const { total: unknownCalls } = await this.prisma.orm.public.HighlightProviderCost.where({
+      absorbedUserId: userId,
+      costMicroUsd: null,
+    })
+      .where((cost) => cost.createdAt.gte(since))
+      .aggregate((agg) => ({ total: agg.count() }));
+    return this.total({ knownMicroUsd: known.sumCostMicroUsd ?? 0n, unknownCalls });
   }
 
   async remove(idempotencyKey: string): Promise<void> {
-    await this.prisma.highlightProviderCost.deleteMany({ where: { idempotencyKey } });
+    await this.prisma.orm.public.HighlightProviderCost.where({ idempotencyKey }).deleteAndCount();
   }
 
   /** What one bucket counts since `since`: unknown costs at the fixed figure, never zero. */
@@ -89,14 +105,15 @@ export class HighlightPlatformBudgetRepository {
     freeJob: boolean,
     since: Date,
   ): Promise<HighlightPlatformSpend> {
-    const known = await client.highlightProviderCost.aggregate({
-      where: { freeJob, createdAt: { gte: since } },
-      _sum: { costMicroUsd: true },
-    });
-    const unknownCalls = await client.highlightProviderCost.count({
-      where: { freeJob, createdAt: { gte: since }, costMicroUsd: null },
-    });
-    return { knownMicroUsd: known._sum.costMicroUsd ?? 0n, unknownCalls };
+    const known = await client.orm.public.HighlightProviderCost.where({ freeJob })
+      .where((cost) => cost.createdAt.gte(since))
+      .aggregate((agg) => ({ sumCostMicroUsd: agg.sumBigInt('costMicroUsd') }));
+    const unknownCalls = (
+      await client.orm.public.HighlightProviderCost.where({ freeJob, costMicroUsd: null })
+        .where((cost) => cost.createdAt.gte(since))
+        .aggregate((agg) => ({ total: agg.count() }))
+    ).total;
+    return { knownMicroUsd: known.sumCostMicroUsd ?? 0n, unknownCalls };
   }
 
   private total(spend: HighlightPlatformSpend): bigint {

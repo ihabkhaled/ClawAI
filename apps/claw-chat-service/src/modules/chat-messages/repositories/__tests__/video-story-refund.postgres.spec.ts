@@ -1,11 +1,10 @@
 // The refund intention and the hourly limit on a real PostgreSQL. Opt-in: VIDEO_PG_URL=<url of a migrated
-// throwaway database> runs it; without it the file is skipped.
+// throwaway database> runs it, else the run's spec database; without both it is skipped.
 import { randomUUID } from 'node:crypto';
 
-import { PrismaPg } from '@prisma/adapter-pg';
 import { afterAll, beforeAll, describe, expect, it, type Mock, vi } from 'vitest';
 
-import { PrismaClient } from '../../../../generated/prisma';
+import { createPrismaDatabase, type PrismaDatabase } from '../../../../generated/prisma/client';
 import { VideoStoryRefundManager } from '../../managers/video-story-refund.manager';
 import { VideoStoryRefundRepository } from '../video-story-refund.repository';
 
@@ -18,7 +17,7 @@ vi.mock('../../../../app/config/app.config', () => ({
   AppConfig: { get: () => ({ AUTH_SERVICE_URL: 'http://auth.test' }) },
 }));
 
-const URL = process.env['VIDEO_PG_URL'];
+const URL = process.env['VIDEO_PG_URL'] ?? process.env['CLAW_SPEC_DATABASE_URL'];
 /** Every registry default, except that an unsettled story counts as abandoned at once. */
 const settings = {
   get: (definition: { key: string; default: number }) =>
@@ -26,12 +25,10 @@ const settings = {
 };
 
 describe.skipIf(URL === undefined)('video story refunds on PostgreSQL', () => {
-  let clients: PrismaClient[] = [];
+  let clients: PrismaDatabase[] = [];
   // Made here, not in the body: the body runs even when the suite is skipped.
   beforeAll(() => {
-    clients = [0, 1].map(
-      () => new PrismaClient({ adapter: new PrismaPg({ connectionString: URL ?? '' }) }),
-    );
+    clients = [0, 1].map(() => createPrismaDatabase(URL ?? ''));
   });
   /** Two server copies over one database. */
   const copies = (): VideoStoryRefundManager[] =>
@@ -43,10 +40,11 @@ describe.skipIf(URL === undefined)('video story refunds on PostgreSQL', () => {
         ),
     );
   afterAll(async () => {
-    await Promise.all(clients.map((client) => client.$disconnect()));
+    await Promise.all(clients.map((client) => client.close()));
   });
 
-  const rowsOf = (userId: string) => clients[0]!.videoStoryRefund.findMany({ where: { userId } });
+  const rowsOf = async (userId: string) =>
+    clients[0]!.orm.public.VideoStoryRefund.where({ userId }).all();
   const sent = async (): Promise<unknown[]> => {
     const { httpRequest } = (await vi.importMock('../../../../common/utilities')) as {
       httpRequest: Mock;
@@ -56,16 +54,27 @@ describe.skipIf(URL === undefined)('video story refunds on PostgreSQL', () => {
     );
   };
 
-  it('gives back an abandoned story once, however many copies sweep', async () => {
+  // A copy may find the row another copy is just sending and send it too: auth-service books a hold once, by the
+  // unique key of its ledger. What must hold here is one claim, one content and one settled row.
+  it('claims an abandoned story once, however many copies sweep, and settles it', async () => {
     const userId = `u-${randomUUID()}`;
     const id = `video-director:${randomUUID()}:1`;
+    const claim = vi.spyOn(VideoStoryRefundRepository.prototype, 'claim');
     const [first, second] = copies();
     await first!.open(userId, [id]); // then the process dies
 
     await Promise.all([first!.sweep(), second!.sweep()]);
+    const sends = async (): Promise<number> =>
+      (await sent()).filter((ids) => String(ids) === id).length;
+    const before = await sends();
     await second!.sweep();
 
-    expect((await sent()).filter((ids) => String(ids) === id)).toHaveLength(1);
+    const claims = await Promise.all(claim.mock.results.map((result) => result.value as unknown));
+    claim.mockRestore();
+    expect(claims.filter((answer) => answer === 'claimed')).toHaveLength(1);
+    expect(before).toBeGreaterThanOrEqual(1);
+    expect(before).toBeLessThanOrEqual(2);
+    expect(await sends()).toBe(before); // a settled story is never sent again
     expect(await rowsOf(userId)).toMatchObject([{ id, state: 'DONE', attempts: 1 }]);
   });
 

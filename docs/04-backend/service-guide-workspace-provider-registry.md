@@ -1,5 +1,8 @@
 # Workspace Provider Registry
 
+> Migrations named here with a 14-digit date are Prisma 7 history, in `apps/claw-workspace-service/deprecated-prisma7-migrations/`: reference
+> only, never run, edit or add to it. The schema is `prisma/contract.prisma` ([ADR-360](../13-adr/adr-360-every-service-runs-on-prisma-8.md)).
+
 ## Overview
 
 The workspace service now has a **DB-backed provider registry** replacing environment-variable-driven provider credentials. Provider definitions, auth modes, field schemas, supported objects, and supported actions are the single source of truth in `workspace_provider_definitions`. Per-provider app credentials (OAuth client IDs/secrets, PATs, tenant IDs) live in `workspace_provider_app_configs` with AES-256-GCM-encrypted secrets.

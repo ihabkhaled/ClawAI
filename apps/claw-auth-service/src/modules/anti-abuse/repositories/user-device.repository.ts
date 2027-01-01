@@ -1,3 +1,4 @@
+import { and, or } from '@prisma/orm-postgres/orm-client';
 import { Injectable, Logger } from '@nestjs/common';
 
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
@@ -20,8 +21,7 @@ export class UserDeviceRepository {
   async upsert(input: DeviceRecordInput): Promise<void> {
     const { userId, device, origin, seenAt } = input;
     this.logger.debug(`upsert: device row for user ${userId}`);
-    await this.prisma.userDevice.upsert({
-      where: { userId_fingerprintHash: { userId, fingerprintHash: device.fingerprintHash } },
+    await this.prisma.orm.public.UserDevice.upsert({
       create: {
         userId,
         fingerprintHash: device.fingerprintHash,
@@ -40,43 +40,41 @@ export class UserDeviceRepository {
         countryCode: origin.countryCode,
         lastSeenAt: seenAt,
       },
+      conflictOn: ['userId', 'fingerprintHash'],
     });
   }
 
   /** Trial redemptions held by ANY account seen on this fingerprint or device id. */
   async countTrialsSharingDevice(device: HashedDevice): Promise<number> {
-    return this.prisma.planTrialRedemption.count({
-      where: {
-        user: {
-          devices: {
-            some: {
-              OR: [
-                { fingerprintHash: device.fingerprintHash },
-                { deviceIdHash: device.deviceIdHash },
-              ],
-            },
-          },
-        },
-      },
-    });
+    return this.prisma.orm.public.PlanTrialRedemption.where((redemption) =>
+      redemption.user.some((user) =>
+        user.devices.some((seen) =>
+          or(
+            seen.fingerprintHash.eq(device.fingerprintHash),
+            seen.deviceIdHash.eq(device.deviceIdHash),
+          ),
+        ),
+      ),
+    )
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 
   /** Trial redemptions started since `since` by accounts registered from `network`. */
   async countNetworkTrialsSince(network: string, since: Date): Promise<number> {
-    return this.prisma.planTrialRedemption.count({
-      where: { startedAt: { gte: since }, user: { registrationNetwork: network } },
-    });
+    return this.prisma.orm.public.PlanTrialRedemption.where((redemption) =>
+      and(redemption.startedAt.gte(since), redemption.user.some({ registrationNetwork: network })),
+    )
+      .aggregate((agg) => ({ total: agg.count() }))
+      .then(({ total }) => total);
   }
 
   /** The inspected account's device hashes and registration network; null when it does not exist. */
   async findLinkingSignals(userId: string): Promise<LinkingSignals | null> {
-    const user = await this.prisma.user.findUnique({
-      where: { id: userId },
-      select: {
-        registrationNetwork: true,
-        devices: { select: { fingerprintHash: true, deviceIdHash: true } },
-      },
-    });
+    const user = await this.prisma.orm.public.User.where({ id: userId })
+      .select('registrationNetwork')
+      .include('devices', (devices) => devices.select('fingerprintHash', 'deviceIdHash'))
+      .first();
     return user === null
       ? null
       : {
@@ -87,41 +85,44 @@ export class UserDeviceRepository {
   }
 
   async findUserIdsByFingerprints(hashes: string[], excludeUserId: string): Promise<string[]> {
-    const rows = await this.prisma.userDevice.findMany({
-      where: { fingerprintHash: { in: hashes }, userId: { not: excludeUserId } },
-      select: { userId: true },
-      distinct: ['userId'],
-      take: LINKED_ACCOUNTS_LIMIT,
-    });
+    const rows = await this.prisma.orm.public.UserDevice.where((row) =>
+      and(row.fingerprintHash.in(hashes), row.userId.neq(excludeUserId)),
+    )
+      .select('userId')
+      .orderBy((row) => row.userId.asc())
+      .distinctOn('userId')
+      .limit(LINKED_ACCOUNTS_LIMIT)
+      .all();
     return rows.map((row) => row.userId);
   }
 
   async findUserIdsByDeviceIds(hashes: string[], excludeUserId: string): Promise<string[]> {
-    const rows = await this.prisma.userDevice.findMany({
-      where: { deviceIdHash: { in: hashes }, userId: { not: excludeUserId } },
-      select: { userId: true },
-      distinct: ['userId'],
-      take: LINKED_ACCOUNTS_LIMIT,
-    });
+    const rows = await this.prisma.orm.public.UserDevice.where((row) =>
+      and(row.deviceIdHash.in(hashes), row.userId.neq(excludeUserId)),
+    )
+      .select('userId')
+      .orderBy((row) => row.userId.asc())
+      .distinctOn('userId')
+      .limit(LINKED_ACCOUNTS_LIMIT)
+      .all();
     return rows.map((row) => row.userId);
   }
 
   async findUserIdsByNetwork(network: string, excludeUserId: string): Promise<string[]> {
-    const rows = await this.prisma.user.findMany({
-      where: { registrationNetwork: network, id: { not: excludeUserId } },
-      select: { id: true },
-      orderBy: { createdAt: 'desc' },
-      take: LINKED_ACCOUNTS_LIMIT,
-    });
+    const rows = await this.prisma.orm.public.User.where({ registrationNetwork: network })
+      .where((user) => user.id.neq(excludeUserId))
+      .select('id')
+      .orderBy((user) => user.createdAt.desc())
+      .limit(LINKED_ACCOUNTS_LIMIT)
+      .all();
     return rows.map((row) => row.id);
   }
 
   async findUsersByIds(ids: string[]): Promise<LinkedUserRow[]> {
-    return this.prisma.user.findMany({
-      where: { id: { in: ids } },
-      select: { id: true, email: true, status: true, bannedAt: true, createdAt: true },
-      orderBy: { createdAt: 'desc' },
-      take: LINKED_ACCOUNTS_LIMIT,
-    });
+    return this.prisma.orm.public.User.where((user) => user.id.in(ids))
+      .select('id', 'email', 'status', 'bannedAt', 'createdAt')
+      .orderBy((user) => user.createdAt.desc())
+      .limit(LINKED_ACCOUNTS_LIMIT)
+      .all();
   }
 }

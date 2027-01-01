@@ -19,7 +19,7 @@ import {
   extensionReadMarketplaceAllowlist,
   extensionTransportSchema,
 } from '../../__fixtures__/extension-organization-policy.contract';
-import { OrganizationRole, Prisma } from '../../../../generated/prisma';
+import { OrganizationRole } from '../../../../generated/prisma';
 
 const ORG_A = 'org-a';
 const ORG_B = 'org-b';
@@ -47,9 +47,6 @@ const pipe = new ZodValidationPipe(updateOrganizationPolicySchema);
 const validated = (body: unknown): UpdateOrganizationPolicyDto =>
   pipe.transform(body, { type: 'body' }) as UpdateOrganizationPolicyDto;
 
-/** The database turns `Prisma.DbNull` into SQL NULL, which Prisma reads back as `null`. */
-const column = (value: unknown): unknown => (value === Prisma.DbNull ? null : value);
-
 const wire = (value: unknown): Record<string, unknown> =>
   JSON.parse(JSON.stringify(value)) as Record<string, unknown>;
 
@@ -61,8 +58,8 @@ describe('FleetController organization plugin marketplace allowlist (F081)', () 
       id: 'policy-id',
       organizationId: 'secret-org-id',
       ...data,
-      allowedPluginMarketplaces: column(data['allowedPluginMarketplaces']),
-      allowedRunnerPlatforms: column(data['allowedRunnerPlatforms']),
+      allowedPluginMarketplaces: data['allowedPluginMarketplaces'],
+      allowedRunnerPlatforms: data['allowedRunnerPlatforms'],
       createdAt: new Date(),
       updatedAt: new Date(),
     };

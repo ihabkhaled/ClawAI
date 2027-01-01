@@ -16,17 +16,18 @@ export class TurnChargeRepository implements TurnChargeClaims {
    */
   async claim(charge: TurnChargeClaim): Promise<boolean> {
     try {
-      const { count } = await this.prisma.turnCharge.createMany({
-        data: [charge],
-        skipDuplicates: true,
+      const count = await this.prisma.orm.public.TurnCharge.createAndCount([charge], {
+        onConflict: 'skip',
       });
       if (count === 1) {
         return true;
       }
-      const owner = await this.prisma.turnCharge.findUnique({
-        where: { turnKey_slot: { turnKey: charge.turnKey, slot: charge.slot } },
-        select: { runId: true },
-      });
+      const owner = await this.prisma.orm.public.TurnCharge.where({
+        turnKey: charge.turnKey,
+        slot: charge.slot,
+      })
+        .select('runId')
+        .first();
       return owner === null || owner.runId === charge.runId;
     } catch (error: unknown) {
       const reason = error instanceof Error ? error.name : 'unknown error';
@@ -36,6 +37,8 @@ export class TurnChargeRepository implements TurnChargeClaims {
   }
 
   async removeOlderThan(before: Date): Promise<void> {
-    await this.prisma.turnCharge.deleteMany({ where: { createdAt: { lt: before } } });
+    await this.prisma.orm.public.TurnCharge.where((charge) =>
+      charge.createdAt.lt(before),
+    ).deleteAndCount();
   }
 }

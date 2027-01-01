@@ -1,5 +1,6 @@
 import { vi } from 'vitest';
 
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import { SearchProviderRepository } from '../search-provider.repository';
 
 describe('SearchProviderRepository: job-only rows stay out of chat', () => {
@@ -8,7 +9,7 @@ describe('SearchProviderRepository: job-only rows stay out of chat', () => {
     findMany: ReturnType<typeof vi.fn>;
   } => {
     const findMany = vi.fn(async () => []);
-    const repository = new SearchProviderRepository({ searchProvider: { findMany } } as never);
+    const repository = new SearchProviderRepository(prismaDouble({ searchProvider: { findMany } }));
     return { repository, findMany };
   };
   const whereOf = (findMany: ReturnType<typeof vi.fn>, call = 0): Record<string, unknown> =>

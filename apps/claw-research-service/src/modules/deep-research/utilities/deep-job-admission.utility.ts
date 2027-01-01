@@ -11,7 +11,7 @@ import {
   DEEP_JOB_PAGES_CEILING,
   DEEP_JOB_QUERIES_CEILING,
 } from '../constants/deep-research.constants';
-import { DEEP_TRANSACTION_UNAVAILABLE_PRISMA_CODE } from '../constants/deep-admission.constants';
+import { DEEP_TRANSACTION_UNAVAILABLE_CODES } from '../constants/deep-admission.constants';
 import { DeepJobRefusal } from '../enums/deep-job-refusal.enum';
 import { newestPricePolicy } from './deep-price-policy.utility';
 import { mayUseWhileSwitch } from './deep-research-availability.utility';
@@ -27,12 +27,12 @@ import type {
   DeepJobUserFacts,
 } from '../types/deep-research.types';
 
-/** True for Prisma's P2028. Read by shape: the generated client can exist twice. */
+/** The transaction could not start, or ran out of time: nothing was saved and the caller may try again. */
 export function isTransactionUnavailable(error: unknown): boolean {
   return (
     typeof error === 'object' &&
     error !== null &&
-    (error as { code?: unknown }).code === DEEP_TRANSACTION_UNAVAILABLE_PRISMA_CODE
+    DEEP_TRANSACTION_UNAVAILABLE_CODES.has((error as { code?: unknown }).code)
   );
 }
 

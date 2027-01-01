@@ -1,3 +1,4 @@
+import { prismaDouble } from '../../../src/infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 const planCatalogSeeder = require('../plan-catalog.seeder.cjs');
 
 // Production, Team plan: a catalog version bump found a priced plan whose daily quota equalled the pre-billing
@@ -29,10 +30,10 @@ function fakePrisma(hasMonthlyPrice: boolean) {
         hasMonthlyPrice && where.activeKey.startsWith('plan-team:') ? { id: 'price' } : null,
       create: async () => ({}),
     },
-    planFeatureRule: { count: async () => 1, upsert: async () => ({}) },
+    planFeatureRule: { count: async () => 1, createMany: async () => ({ count: 1 }) },
     userPlanAssignment: { updateMany: async () => ({ count: 0 }) },
   };
-  return { prisma, updates };
+  return { prisma: prismaDouble(prisma), updates };
 }
 
 describe('plan-catalog on a plan that already has a price', () => {
@@ -56,6 +57,6 @@ describe('plan-catalog on a plan that already has a price', () => {
     const report = await planCatalogSeeder.run(prisma);
 
     expect(report.upgraded).toContain('team');
-    expect(updates[0]?.data).toHaveProperty('priceMonthly', 60);
+    expect(Number(updates[0]?.data['priceMonthly'])).toBe(60);
   });
 });

@@ -3,11 +3,12 @@ import { LIVE_SERVICE } from '@claw/shared-constants';
 
 import { HighlightEngineState } from '../../../highlights/contracts/enums/highlight-engine-state.enum';
 import { HealthService } from '../health.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('HealthService', () => {
   it('reports the Live service and owned database as healthy', async () => {
     const prisma = { $queryRaw: vi.fn().mockResolvedValue([{ '?column?': 1 }]) };
-    const result = await new HealthService(prisma as never).check();
+    const result = await new HealthService(prismaDouble(prisma)).check();
 
     expect(result.status).toBe(HealthCheckStatus.OK);
     expect(result.service).toBe(LIVE_SERVICE);
@@ -17,7 +18,7 @@ describe('HealthService', () => {
 
   it('leaves the highlights field out while no engine is installed', async () => {
     const prisma = { $queryRaw: vi.fn().mockResolvedValue([{ '?column?': 1 }]) };
-    const result = await new HealthService(prisma as never).check();
+    const result = await new HealthService(prismaDouble(prisma)).check();
 
     expect(Object.hasOwn(result, 'highlights')).toBe(false);
   });
@@ -27,7 +28,7 @@ describe('HealthService', () => {
     async (state) => {
       const prisma = { $queryRaw: vi.fn().mockResolvedValue([{ '?column?': 1 }]) };
       const engine = { health: () => ({ state, missingStages: [] }) };
-      const result = await new HealthService(prisma as never, engine as never).check();
+      const result = await new HealthService(prismaDouble(prisma), engine as never).check();
 
       expect(result.highlights).toBe(state);
       expect(result.status).toBe(HealthCheckStatus.OK);
@@ -39,7 +40,7 @@ describe('HealthService', () => {
     const engine = {
       health: () => ({ state: HighlightEngineState.DEGRADED, missingStages: ['JUDGE'] }),
     };
-    const result = await new HealthService(prisma as never, engine as never).check();
+    const result = await new HealthService(prismaDouble(prisma), engine as never).check();
 
     expect(result.highlights).toBe('degraded');
     expect(result.status).toBe(HealthCheckStatus.OK);
@@ -54,7 +55,11 @@ describe('HealthService', () => {
         scannerSignatureAgeSeconds: 200_000,
       }),
     };
-    const result = await new HealthService(prisma as never, undefined, scanner as never).check();
+    const result = await new HealthService(
+      prismaDouble(prisma),
+      undefined,
+      scanner as never,
+    ).check();
 
     expect(result.services).toEqual({
       highlightClamav: 'up',
@@ -68,7 +73,11 @@ describe('HealthService', () => {
   it('stays healthy, and reports no scanner, when the scanner row cannot be read', async () => {
     const prisma = { $queryRaw: vi.fn().mockResolvedValue([{ '?column?': 1 }]) };
     const scanner = { report: vi.fn().mockRejectedValue(new Error('no such table')) };
-    const result = await new HealthService(prisma as never, undefined, scanner as never).check();
+    const result = await new HealthService(
+      prismaDouble(prisma),
+      undefined,
+      scanner as never,
+    ).check();
 
     expect(result.status).toBe(HealthCheckStatus.OK);
     expect(Object.hasOwn(result, 'services')).toBe(false);
@@ -77,7 +86,11 @@ describe('HealthService', () => {
   it('does not ask for the scanner row when the database check failed', async () => {
     const prisma = { $queryRaw: vi.fn().mockRejectedValue(new Error('unavailable')) };
     const scanner = { report: vi.fn().mockResolvedValue({}) };
-    const result = await new HealthService(prisma as never, undefined, scanner as never).check();
+    const result = await new HealthService(
+      prismaDouble(prisma),
+      undefined,
+      scanner as never,
+    ).check();
 
     expect(result.database).toBe('down');
     expect(scanner.report).not.toHaveBeenCalled();
@@ -89,7 +102,7 @@ describe('HealthService', () => {
     const scanner = { report: vi.fn().mockResolvedValue({ services: { highlightClamav: 'up' } }) };
     const processes = { report: vi.fn().mockResolvedValue({ videoDownloader: 'down' }) };
     const result = await new HealthService(
-      prisma as never,
+      prismaDouble(prisma),
       undefined,
       scanner as never,
       processes as never,
@@ -102,7 +115,7 @@ describe('HealthService', () => {
 
   it('reports down when the owned database cannot be reached', async () => {
     const prisma = { $queryRaw: vi.fn().mockRejectedValue(new Error('unavailable')) };
-    const result = await new HealthService(prisma as never).check();
+    const result = await new HealthService(prismaDouble(prisma)).check();
 
     expect(result.status).toBe(HealthCheckStatus.DOWN);
     expect(result.database).toBe('down');

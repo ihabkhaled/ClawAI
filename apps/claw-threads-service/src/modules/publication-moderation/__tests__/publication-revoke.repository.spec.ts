@@ -1,4 +1,5 @@
 import { PublicationRevokeRepository } from '../repositories/publication-revoke.repository';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 describe('PublicationRevokeRepository', () => {
   function create(status: string | null) {
@@ -14,7 +15,7 @@ describe('PublicationRevokeRepository', () => {
         findFirst: vi.fn().mockResolvedValue({ publicationId: 'p1', commentId: null }),
       },
     };
-    return { repo: new PublicationRevokeRepository(prisma as never), tx, prisma };
+    return { repo: new PublicationRevokeRepository(prismaDouble(prisma)), tx, prisma };
   }
 
   it('sets REVOKED on a published row', async () => {

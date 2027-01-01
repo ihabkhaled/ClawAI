@@ -1,9 +1,14 @@
+import { optionalFilters, or } from '@prisma/orm-postgres/orm-client';
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 import { CachedSettingsReader } from '@claw/shared-settings';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
-import { ChatDailyUsageKind, type ChatThread, Prisma } from '../../../generated/prisma';
+import { ChatDailyUsageKind, type ChatThread } from '../../../generated/prisma';
+import type { PrismaModels } from '../../../generated/prisma/client';
+import type { JsonValue } from '../../../common/types/database-json.types';
+import { takeAdvisoryLock } from '../../../common/utilities/advisory-lock.utility';
 import { threadOriginCondition } from '../utilities/thread-origin.utility';
-import { type SortOrder } from '../../../common/enums';
+import { SortOrder } from '../../../common/enums';
 import { escapeLikePattern } from '../../../common/utilities/like-pattern.utility';
 import { withCurrentThreadModels } from '../../../common/utilities/model-retirement.utility';
 import {
@@ -18,7 +23,7 @@ import {
   type UpdateThreadData,
 } from '../types/chat-threads.types';
 import { readDailyUsage, takeDailyUsage } from '../../chat-messages/utilities/daily-usage.utility';
-import { withoutUnusedReplies } from '../../chat-messages/utilities/reply-choice.utility';
+import { findUnusedReplyIds } from '../../chat-messages/utilities/reply-choice.utility';
 
 @Injectable()
 export class ChatThreadsRepository {
@@ -29,14 +34,14 @@ export class ChatThreadsRepository {
 
   /** A thread no limit check precedes (labs, seeded threads). It still counts toward the day. */
   async create(data: CreateThreadData): Promise<ChatThread> {
-    return this.prisma.$transaction(async (transaction) => {
-      await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`chat:${data.userId}`}, 0))`;
+    return this.prisma.transaction(async (transaction) => {
+      await takeAdvisoryLock(transaction, `chat:${data.userId}`);
       await takeDailyUsage(transaction, {
         userId: data.userId,
         kind: ChatDailyUsageKind.CHAT,
         limit: null,
       });
-      return transaction.chatThread.create({ data });
+      return transaction.orm.public.ChatThread.create(data);
     });
   }
 
@@ -49,14 +54,14 @@ export class ChatThreadsRepository {
     data: CreateThreadData,
     limit: number | null,
   ): Promise<ChatThread | null> {
-    return this.prisma.$transaction(async (transaction) => {
-      await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`chat:${data.userId}`}, 0))`;
+    return this.prisma.transaction(async (transaction) => {
+      await takeAdvisoryLock(transaction, `chat:${data.userId}`);
       const counted = await takeDailyUsage(transaction, {
         userId: data.userId,
         kind: ChatDailyUsageKind.CHAT,
         limit,
       });
-      return counted ? transaction.chatThread.create({ data }) : null;
+      return counted ? transaction.orm.public.ChatThread.create(data) : null;
     });
   }
 
@@ -87,8 +92,8 @@ export class ChatThreadsRepository {
     upToCreatedAt: Date,
     includePivot = true,
   ): Promise<ChatThread | null> {
-    return this.prisma.$transaction(async (transaction) => {
-      await transaction.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`chat:${data.userId}`}, 0))`;
+    return this.prisma.transaction(async (transaction) => {
+      await takeAdvisoryLock(transaction, `chat:${data.userId}`);
       const counted = await takeDailyUsage(transaction, {
         userId: data.userId,
         kind: ChatDailyUsageKind.CHAT,
@@ -96,16 +101,15 @@ export class ChatThreadsRepository {
       });
       if (!counted) return null;
 
-      const branch = await transaction.chatThread.create({ data });
-      const source = await transaction.chatMessage.findMany({
-        where: {
-          threadId: sourceThreadId,
-          createdAt: includePivot ? { lte: upToCreatedAt } : { lt: upToCreatedAt },
-        },
-        orderBy: { createdAt: 'asc' },
-      });
-      await transaction.chatMessage.createMany({
-        data: source.map((message) => ({
+      const branch = await transaction.orm.public.ChatThread.create(data);
+      const source = await transaction.orm.public.ChatMessage.where({ threadId: sourceThreadId })
+        .where((message) =>
+          includePivot ? message.createdAt.lte(upToCreatedAt) : message.createdAt.lt(upToCreatedAt),
+        )
+        .orderBy((message) => message.createdAt.asc())
+        .all();
+      await transaction.orm.public.ChatMessage.createAndCount(
+        source.map((message) => ({
           threadId: branch.id,
           role: message.role,
           content: message.content,
@@ -118,19 +122,27 @@ export class ChatThreadsRepository {
           outputTokens: message.outputTokens,
           estimatedCost: message.estimatedCost,
           latencyMs: message.latencyMs,
-          metadata: message.metadata ?? Prisma.JsonNull,
+          metadata: message.metadata,
           createdAt: message.createdAt,
           originalContent: message.originalContent,
           editedAt: message.editedAt,
         })),
-      });
+      );
+      // A copy of a message without metadata holds a JSON null, not SQL NULL: the ORM writes only the latter.
+      await transaction.execute(
+        transaction.raw.sql`
+          UPDATE "chat_messages" SET "metadata" = 'null'::jsonb
+          WHERE "thread_id" = ${branch.id} AND "metadata" IS NULL`
+          .affectedCount()
+          .build(),
+      );
       return branch;
     });
   }
 
   /** A stored pick of a retired model reads as its successor. */
   async findById(id: string): Promise<ChatThread | null> {
-    const thread = await this.prisma.chatThread.findUnique({ where: { id } });
+    const thread = await this.prisma.orm.public.ChatThread.where({ id }).first();
     return thread ? withCurrentThreadModels(thread) : thread;
   }
 
@@ -145,45 +157,44 @@ export class ChatThreadsRepository {
       role: string;
       content: string;
       createdAt: Date;
-      metadata: Prisma.JsonValue | null;
+      metadata: JsonValue | null;
     }>;
   } | null> {
-    return this.prisma.$transaction(
+    return this.prisma.transaction(
       async (transaction) => {
-        const thread = await transaction.chatThread.findFirst({
-          where: { id: threadId, userId },
-          select: { id: true, title: true, createdAt: true },
-        });
+        const thread = await transaction.orm.public.ChatThread.where({ id: threadId, userId })
+          .select('id', 'title', 'createdAt')
+          .first();
         if (!thread) return null;
-        const used = await withoutUnusedReplies(transaction, this.settings, { threadId });
-        const messages = await transaction.chatMessage.findMany({
-          where: { threadId, ...used },
-          select: { id: true, role: true, content: true, createdAt: true, metadata: true },
-          orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
-          take,
+        const unused = await findUnusedReplyIds(transaction, this.settings, {
+          threadIds: [threadId],
         });
+        const messages = await transaction.orm.public.ChatMessage.where({ threadId })
+          .with((query) => unused.length > 0 && query.where((message) => message.id.notIn(unused)))
+          .select('id', 'role', 'content', 'createdAt', 'metadata')
+          .orderBy([(message) => message.createdAt.asc(), (message) => message.id.asc()])
+          .limit(take)
+          .all();
         return { thread, messages };
       },
-      { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+      { isolationLevel: 'Serializable' },
     );
   }
 
   /** One lineage entry, owner-scoped. Null when absent or someone else's. */
   async findLineageEntry(userId: string, threadId: string): Promise<ThreadLineageEntry | null> {
-    return this.prisma.chatThread.findFirst({
-      where: { id: threadId, userId },
-      select: THREAD_LINEAGE_SELECT,
-    });
+    return this.prisma.orm.public.ChatThread.where({ id: threadId, userId })
+      .select(...THREAD_LINEAGE_SELECT)
+      .first();
   }
 
   /** Direct branches of one thread, oldest first, owner-scoped. */
   async findDirectBranches(userId: string, threadId: string): Promise<ThreadLineageEntry[]> {
-    return this.prisma.chatThread.findMany({
-      where: { userId, branchedFromThreadId: threadId },
-      orderBy: { createdAt: 'asc' },
-      take: THREAD_LINEAGE_BRANCH_LIMIT,
-      select: THREAD_LINEAGE_SELECT,
-    });
+    return this.prisma.orm.public.ChatThread.where({ userId, branchedFromThreadId: threadId })
+      .select(...THREAD_LINEAGE_SELECT)
+      .orderBy((thread) => thread.createdAt.asc())
+      .limit(THREAD_LINEAGE_BRANCH_LIMIT)
+      .all();
   }
 
   async findAll(
@@ -193,58 +204,61 @@ export class ChatThreadsRepository {
     sortBy: string,
     sortOrder: SortOrder,
   ): Promise<ThreadWithMessageCount[]> {
-    const where = this.buildWhereClause(filters);
-    const skip = (page - 1) * limit;
-
-    const threads = (await this.prisma.chatThread.findMany({
-      where,
-      skip,
-      take: limit,
-      orderBy: { [sortBy]: sortOrder },
-      include: { _count: { select: { messages: true } } },
-    })) as ThreadWithMessageCount[];
-    return threads.map((thread) => withCurrentThreadModels(thread));
+    const column = sortBy === 'createdAt' || sortBy === 'title' ? sortBy : 'updatedAt';
+    const threads = await this.filtered(filters)
+      .include('messages', (messages) => messages.count())
+      .orderBy((thread) => {
+        const time = column === 'createdAt' ? thread.createdAt : thread.updatedAt;
+        const field = column === 'title' ? thread.title : time;
+        return sortOrder === SortOrder.ASC ? field.asc() : field.desc();
+      })
+      .offset((page - 1) * limit)
+      .limit(limit)
+      .all();
+    return threads.map(({ messages, ...thread }) =>
+      withCurrentThreadModels({ ...thread, _count: { messages } }),
+    );
   }
 
   async update(id: string, data: UpdateThreadData): Promise<ChatThread> {
-    return this.prisma.chatThread.update({ where: { id }, data });
+    return this.prisma.orm.public.ChatThread.where({ id })
+      .updateFirst(data)
+      .then((row) => requireRow(row, 'ChatThread'));
   }
 
   async delete(id: string): Promise<ChatThread> {
-    return this.prisma.chatThread.delete({ where: { id } });
+    return this.prisma.orm.public.ChatThread.where({ id })
+      .deleteFirst()
+      .then((row) => requireRow(row, 'ChatThread'));
   }
 
   async countAll(filters: ThreadFilters): Promise<number> {
-    const where = this.buildWhereClause(filters);
-    return this.prisma.chatThread.count({ where });
+    const { total } = await this.filtered(filters).aggregate((agg) => ({ total: agg.count() }));
+    return total;
   }
 
-  private buildWhereClause(filters: ThreadFilters): Prisma.ChatThreadWhereInput {
-    const where: Prisma.ChatThreadWhereInput = {
-      userId: filters.userId,
-      // Always narrowed to one origin. Leaving it off would list every
-      // conversation the user has, which is how the coding agent's runs ended
-      // up in the web chat list in the first place.
-      // CODING_AGENT admits the CLI's threads too (F094): one shared history.
-      origin: threadOriginCondition(filters.origin),
-    };
-
-    if (filters.isPinned !== undefined) {
-      where.isPinned = filters.isPinned;
-    }
-
-    if (filters.isArchived !== undefined) {
-      where.isArchived = filters.isArchived;
-    }
-
-    if (filters.search) {
-      const search = escapeLikePattern(filters.search);
-      where.OR = [
-        { title: { contains: search, mode: 'insensitive' } },
-        { messages: { some: { content: { contains: search, mode: 'insensitive' } } } },
-      ];
-    }
-
-    return where;
+  private filtered(filters: ThreadFilters): PrismaModels['ChatThread'] {
+    // Always narrowed to one origin. Leaving it off would list every
+    // conversation the user has, which is how the coding agent's runs ended
+    // up in the web chat list in the first place.
+    // CODING_AGENT admits the CLI's threads too (F094): one shared history.
+    const origin = threadOriginCondition(filters.origin);
+    const { isPinned, isArchived } = filters;
+    const search = filters.search ? `%${escapeLikePattern(filters.search)}%` : undefined;
+    return this.prisma.orm.public.ChatThread.where({ userId: filters.userId })
+      .where((thread) =>
+        typeof origin === 'string' ? thread.origin.eq(origin) : thread.origin.in(origin.in),
+      )
+      .with(optionalFilters({ isPinned, isArchived }))
+      .with(
+        (query) =>
+          search !== undefined &&
+          query.where((thread) =>
+            or(
+              thread.title.ilike(search),
+              thread.messages.some((message) => message.content.ilike(search)),
+            ),
+          ),
+      );
   }
 }

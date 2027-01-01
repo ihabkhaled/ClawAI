@@ -1,0 +1,328 @@
+[
+  {
+    "id": "clean.highlight_jobs.categories",
+    "label": "Turn a NULL list in \"highlight_jobs\".\"categories\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"highlight_jobs\" SET \"categories\" = COALESCE(array_remove(\"categories\", NULL), '{}') WHERE \"categories\" IS NULL OR array_position(\"categories\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"highlight_jobs\" WHERE \"categories\" IS NULL OR array_position(\"categories\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "clean.highlight_youtube_accounts.scopes",
+    "label": "Turn a NULL list in \"highlight_youtube_accounts\".\"scopes\" into an empty one and drop NULL elements",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "only rows that hold a NULL",
+        "sql": "UPDATE \"highlight_youtube_accounts\" SET \"scopes\" = COALESCE(array_remove(\"scopes\", NULL), '{}') WHERE \"scopes\" IS NULL OR array_position(\"scopes\", NULL) IS NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "no NULL left",
+        "sql": "SELECT NOT EXISTS (SELECT 1 FROM \"highlight_youtube_accounts\" WHERE \"scopes\" IS NULL OR array_position(\"scopes\", NULL) IS NOT NULL)"
+      }
+    ]
+  },
+  {
+    "id": "alterNullability.setNotNull.highlight_jobs.categories",
+    "label": "Set NOT NULL on \"highlight_jobs\".\"categories\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "categories",
+        "table": "highlight_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"categories\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "highlight_jobs",
+          "categories"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"categories\" on \"highlight_jobs\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"categories\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"highlight_jobs\" WHERE \"categories\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "highlight_jobs",
+            "column": "categories",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"categories\"",
+        "sql": "ALTER TABLE \"public\".\"highlight_jobs\" ALTER COLUMN \"categories\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"categories\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "highlight_jobs",
+          "categories",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "setDefault.highlight_jobs.categories",
+    "label": "Set default on \"highlight_jobs\".\"categories\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "categories",
+        "table": "highlight_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"categories\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "highlight_jobs",
+          "categories"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"categories\" on \"highlight_jobs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set default on \"categories\"",
+        "sql": "ALTER TABLE \"public\".\"highlight_jobs\" ALTER COLUMN \"categories\" SET DEFAULT '{}'"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "alterNullability.setNotNull.highlight_youtube_accounts.scopes",
+    "label": "Set NOT NULL on \"highlight_youtube_accounts\".\"scopes\"",
+    "operationClass": "widening",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "scopes",
+        "table": "highlight_youtube_accounts"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"scopes\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "highlight_youtube_accounts",
+          "scopes"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"scopes\" on \"highlight_youtube_accounts\""
+        }
+      },
+      {
+        "description": "ensure no NULL values in \"scopes\"",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"public\".\"highlight_youtube_accounts\" WHERE \"scopes\" IS NULL) AS \"result\"",
+        "params": [],
+        "meta": {
+          "requiredColumn": {
+            "table": "highlight_youtube_accounts",
+            "column": "scopes",
+            "reason": "nullValues"
+          }
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set NOT NULL on \"scopes\"",
+        "sql": "ALTER TABLE \"public\".\"highlight_youtube_accounts\" ALTER COLUMN \"scopes\" SET NOT NULL"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify column \"scopes\" is NOT NULL",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3 AND \"is_nullable\" = $4)) AS \"result\"",
+        "params": [
+          "public",
+          "highlight_youtube_accounts",
+          "scopes",
+          "NO"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "setDefault.highlight_youtube_accounts.scopes",
+    "label": "Set default on \"highlight_youtube_accounts\".\"scopes\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "column",
+        "name": "scopes",
+        "table": "highlight_youtube_accounts"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure column \"scopes\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"information_schema\".\"columns\" WHERE (\"table_schema\" = $1 AND \"table_name\" = $2 AND \"column_name\" = $3)) AS \"result\"",
+        "params": [
+          "public",
+          "highlight_youtube_accounts",
+          "scopes"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "column \"scopes\" on \"highlight_youtube_accounts\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "set default on \"scopes\"",
+        "sql": "ALTER TABLE \"public\".\"highlight_youtube_accounts\" ALTER COLUMN \"scopes\" SET DEFAULT '{}'"
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "checkConstraint.highlight_jobs.highlight_jobs_categories_elem_not_null_959d4498",
+    "label": "Add check constraint \"highlight_jobs_categories_elem_not_null_959d4498\" on \"highlight_jobs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "highlight_jobs_categories_elem_not_null_959d4498",
+        "table": "highlight_jobs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"highlight_jobs_categories_elem_not_null_959d4498\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "highlight_jobs_categories_elem_not_null_959d4498",
+          "public",
+          "\"public\".\"highlight_jobs\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"highlight_jobs_categories_elem_not_null_959d4498\" on \"highlight_jobs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"highlight_jobs_categories_elem_not_null_959d4498\"",
+        "sql": "ALTER TABLE \"public\".\"highlight_jobs\" ADD CONSTRAINT \"highlight_jobs_categories_elem_not_null_959d4498\" CHECK (array_position(\"categories\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"highlight_jobs_categories_elem_not_null_959d4498\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "highlight_jobs_categories_elem_not_null_959d4498",
+          "public",
+          "\"public\".\"highlight_jobs\"",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "checkConstraint.highlight_youtube_accounts.highlight_youtube_accounts_scopes_elem_not_null_de6fcc8e",
+    "label": "Add check constraint \"highlight_youtube_accounts_scopes_elem_not_null_de6fcc8e\" on \"highlight_youtube_accounts\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "checkConstraint",
+        "name": "highlight_youtube_accounts_scopes_elem_not_null_de6fcc8e",
+        "table": "highlight_youtube_accounts"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure constraint \"highlight_youtube_accounts_scopes_elem_not_null_de6fcc8e\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "highlight_youtube_accounts_scopes_elem_not_null_de6fcc8e",
+          "public",
+          "\"public\".\"highlight_youtube_accounts\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "constraint \"highlight_youtube_accounts_scopes_elem_not_null_de6fcc8e\" on \"highlight_youtube_accounts\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add check constraint \"highlight_youtube_accounts_scopes_elem_not_null_de6fcc8e\"",
+        "sql": "ALTER TABLE \"public\".\"highlight_youtube_accounts\" ADD CONSTRAINT \"highlight_youtube_accounts_scopes_elem_not_null_de6fcc8e\" CHECK (array_position(\"scopes\", NULL) IS NULL)"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify check constraint \"highlight_youtube_accounts_scopes_elem_not_null_de6fcc8e\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4)) AS \"result\"",
+        "params": [
+          "highlight_youtube_accounts_scopes_elem_not_null_de6fcc8e",
+          "public",
+          "\"public\".\"highlight_youtube_accounts\"",
+          "c"
+        ]
+      }
+    ]
+  }
+]

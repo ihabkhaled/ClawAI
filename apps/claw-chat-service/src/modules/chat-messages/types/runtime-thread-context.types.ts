@@ -6,7 +6,7 @@
  * }` — which silently dropped the user's cross-thread setting.
  */
 export interface RuntimeThreadContext {
-  readonly contextPackIds?: string[] | null;
+  readonly contextPackIds?: readonly string[] | null;
   readonly useCrossThreadContext?: boolean | null;
   readonly systemPrompt?: string | null;
   readonly useMemory?: boolean | null;

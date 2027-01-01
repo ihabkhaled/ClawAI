@@ -101,9 +101,9 @@ describe('PluginCredentialsService', () => {
       expect(logs()).toContain(`install=${INSTALL_ID}`);
     });
 
-    it('answers 404 PLUGIN_INSTALL_NOT_FOUND when an uninstall wins the race (P2003)', async () => {
+    it('answers 404 PLUGIN_INSTALL_NOT_FOUND when an uninstall wins the race (23503)', async () => {
       const { service, secrets } = buildService();
-      secrets.saveCredential.mockRejectedValue({ code: 'P2003' });
+      secrets.saveCredential.mockRejectedValue({ sqlState: '23503' });
 
       const failure = await service
         .put(OWNER_ID, INSTALL_ID, { kind: 'API_KEY', value: SECRET })

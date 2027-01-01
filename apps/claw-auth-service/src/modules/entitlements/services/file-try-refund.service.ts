@@ -108,7 +108,7 @@ export class FileTryRefundService {
     since: Date,
     charged: readonly TokenCallCharge[],
   ): Promise<string[]> {
-    const ids = new Set(charged.map((charge) => charge.chargeId));
+    const ids = new Set<string>(charged.map((charge) => charge.chargeId));
     for (const id of await this.creditLedger.findHoldRequestIdsByPrefix(userId, prefix, since)) {
       ids.add(id);
     }

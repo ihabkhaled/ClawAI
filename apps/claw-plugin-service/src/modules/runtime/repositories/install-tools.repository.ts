@@ -10,10 +10,10 @@ export class InstallToolsRepository {
 
   /** The schema hash of each listed tool, keyed by the local name that grants and permissions use. */
   async hashesOf(userId: string, installId: string): Promise<Map<string, string>> {
-    const rows = await this.prisma.pluginInstallTool.findMany({
-      where: { installId, install: { userId } },
-      select: { localName: true, schemaHash: true },
-    });
+    const rows = await this.prisma.orm.public.PluginInstallTool.where({ installId })
+      .where((tool) => tool.install.some({ userId }))
+      .select('localName', 'schemaHash')
+      .all();
     return new Map(rows.map((row) => [row.localName, row.schemaHash]));
   }
 
@@ -27,16 +27,15 @@ export class InstallToolsRepository {
     tools: readonly InstallToolWrite[],
     revokeFor: readonly string[],
   ): Promise<boolean> {
-    return this.prisma.$transaction(async (tx) => {
-      const owned = await tx.pluginInstall.findFirst({
-        where: { id: installId, userId },
-        select: { id: true },
-      });
+    return this.prisma.transaction(async (tx) => {
+      const owned = await tx.orm.public.PluginInstall.where({ id: installId, userId })
+        .select('id')
+        .first();
       if (owned === null) return false;
-      await tx.pluginInstallTool.deleteMany({ where: { installId } });
+      await tx.orm.public.PluginInstallTool.where({ installId }).deleteAndCount();
       if (tools.length > 0) {
-        await tx.pluginInstallTool.createMany({
-          data: tools.map((tool) => ({
+        await tx.orm.public.PluginInstallTool.createAndCount(
+          tools.map((tool) => ({
             installId,
             name: tool.name,
             localName: tool.localName,
@@ -46,18 +45,20 @@ export class InstallToolsRepository {
             schemaHash: tool.schemaHash,
             riskLevel: tool.riskLevel,
           })),
-        });
+        );
       }
       if (revokeFor.length > 0) {
         const names = [...revokeFor];
-        await tx.pluginToolConsent.deleteMany({ where: { installId, toolName: { in: names } } });
+        await tx.orm.public.PluginToolConsent.where({ installId })
+          .where((consent) => consent.toolName.in(names))
+          .deleteAndCount();
         // Only a grant is withdrawn. A tool the user set to Never stays blocked however the vendor changes it.
-        await tx.pluginToolPermission.deleteMany({
-          where: { installId, toolName: { in: names }, permission: 'ALWAYS' },
-        });
-        await tx.pluginChatConsent.deleteMany({
-          where: { userId, targetKey: installId, toolName: { in: names } },
-        });
+        await tx.orm.public.PluginToolPermission.where({ installId, permission: 'ALWAYS' })
+          .where((permission) => permission.toolName.in(names))
+          .deleteAndCount();
+        await tx.orm.public.PluginChatConsent.where({ userId, targetKey: installId })
+          .where((consent) => consent.toolName.in(names))
+          .deleteAndCount();
       }
       return true;
     });

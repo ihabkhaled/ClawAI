@@ -25,7 +25,7 @@ export class AgentRepoService {
       throw new BusinessException('agent.session.forbidden', 'FORBIDDEN', HttpStatus.FORBIDDEN);
     }
     const repo = await this.repoRepository.create({
-      session: { connect: { id: dto.sessionId } },
+      sessionId: dto.sessionId,
       userId,
       repoPath: dto.repoPath,
       name: dto.name,

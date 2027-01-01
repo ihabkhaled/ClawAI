@@ -2,6 +2,7 @@ import { Injectable } from '@nestjs/common';
 import { type ContextPackVersion } from '../../../generated/prisma';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { toPrismaJsonInput } from '../../../common/utilities/prisma-json.utility';
+import { columnsWithout } from '../../../infrastructure/database/prisma/columns-without.utility';
 import type { VersionPayload } from '../types/context-pack-version.types';
 
 @Injectable()
@@ -15,14 +16,12 @@ export class ContextPackVersionRepository {
     changedBy: string,
     summary: string | null,
   ): Promise<ContextPackVersion> {
-    return this.prisma.contextPackVersion.create({
-      data: {
-        contextPackId,
-        version,
-        payloadJson: toPrismaJsonInput(payload),
-        changedBy,
-        summary,
-      },
+    return this.prisma.orm.public.ContextPackVersion.create({
+      contextPackId,
+      version,
+      payloadJson: toPrismaJsonInput(payload),
+      changedBy,
+      summary,
     });
   }
 
@@ -31,31 +30,29 @@ export class ContextPackVersionRepository {
     contextPackId: string,
     limit = 50,
   ): Promise<Omit<ContextPackVersion, 'payloadJson'>[]> {
-    return this.prisma.contextPackVersion.findMany({
-      where: { contextPackId },
-      orderBy: { version: 'desc' },
-      take: limit,
-      omit: { payloadJson: true },
-    });
+    return this.prisma.orm.public.ContextPackVersion.where({ contextPackId })
+      .select(
+        ...columnsWithout<ContextPackVersion, 'payloadJson'>('ContextPackVersion', ['payloadJson']),
+      )
+      .orderBy((version) => version.version.desc())
+      .limit(limit)
+      .all();
   }
 
   async findByVersion(contextPackId: string, version: number): Promise<ContextPackVersion | null> {
-    return this.prisma.contextPackVersion.findUnique({
-      where: { contextPackId_version: { contextPackId, version } },
-    });
+    return this.prisma.orm.public.ContextPackVersion.where({ contextPackId, version }).first();
   }
 
   async prune(contextPackId: string, keep: number): Promise<number> {
-    const all = await this.prisma.contextPackVersion.findMany({
-      where: { contextPackId },
-      orderBy: { version: 'desc' },
-      select: { id: true, version: true },
-    });
+    const all = await this.prisma.orm.public.ContextPackVersion.where({ contextPackId })
+      .select('id', 'version')
+      .orderBy((version) => version.version.desc())
+      .all();
     const toDelete = all.slice(keep).map((v) => v.id);
     if (toDelete.length === 0) return 0;
-    const result = await this.prisma.contextPackVersion.deleteMany({
-      where: { id: { in: toDelete } },
-    });
-    return result.count;
+    const result = await this.prisma.orm.public.ContextPackVersion.where((version) =>
+      version.id.in(toDelete),
+    ).deleteAndCount();
+    return result;
   }
 }

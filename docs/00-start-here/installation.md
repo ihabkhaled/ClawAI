@@ -225,6 +225,9 @@ openssl rand -hex 32
 
 ## Step 2: Start All Services
 
+Upgrading an installation older than release `v1.367.4`: start that release once first. The
+`deprecated-prisma7-migrations/` folders are reference only: never run or edit them ([ADR-360](../13-adr/adr-360-every-service-runs-on-prisma-8.md)).
+
 ```bash
 ./scripts/claw.sh up -d
 ```

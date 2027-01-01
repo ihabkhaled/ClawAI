@@ -7,12 +7,10 @@ export function toUsageAggregateRow(
 ): UsageAggregateRow {
   return {
     key,
-    requests: sums._count._all,
-    weightedTokens: sums._sum.weightedTokens ?? 0,
+    requests: sums.requests,
+    weightedTokens: sums.weightedTokens ?? 0,
     inputTokens:
-      (sums._sum.rawInputTokens ?? 0) +
-      (sums._sum.rawCachedTokens ?? 0) +
-      (sums._sum.rawCacheWriteTokens ?? 0),
-    outputTokens: (sums._sum.rawOutputTokens ?? 0) + (sums._sum.rawReasoningTokens ?? 0),
+      (sums.rawInputTokens ?? 0) + (sums.rawCachedTokens ?? 0) + (sums.rawCacheWriteTokens ?? 0),
+    outputTokens: (sums.rawOutputTokens ?? 0) + (sums.rawReasoningTokens ?? 0),
   };
 }

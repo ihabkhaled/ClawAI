@@ -4,6 +4,7 @@ import { HIGHLIGHT_STAGE_ORDER } from '../../contracts/constants/highlight-stage
 import { HighlightUnitOutcomeKind } from '../../contracts/enums/highlight-unit-outcome-kind.enum';
 import type { HighlightUnitTally, StageContext } from '../../contracts/types/highlight-stage.types';
 import {
+  closePrisma,
   createEngine,
   createPrisma,
   done,
@@ -48,7 +49,7 @@ afterEach(async () => {
   await engine.reconciler.onModuleDestroy();
 });
 afterAll(async () => {
-  await prisma.$disconnect?.();
+  await closePrisma(prisma);
 });
 
 /** Runs passes, making backoffs due, until the job leaves QUEUED and RUNNING. */
@@ -125,9 +126,8 @@ describe('a job that succeeds', () => {
     build({ handlers: { [HighlightStage.OBSERVE]: { runUnit: async () => creditPause } } });
     const jobId = await seedJob(prisma);
     await engine.pass();
-    await prisma.highlightJob.updateMany({
-      where: { id: jobId },
-      data: { sourceExpiresAt: new Date(Date.now() - 1000) },
+    await prisma.orm.public.HighlightJob.where({ id: jobId }).updateAndCount({
+      sourceExpiresAt: new Date(Date.now() - 1000),
     });
     engine.policy.byVersion.mockRejectedValue(new Error('no such version'));
 
@@ -411,15 +411,13 @@ describe('retries and backoff', () => {
         [HighlightStage.COPY]: {
           persist: async (tx, ctx) => {
             calls += 1;
-            await tx.highlightCandidate.create({
-              data: {
-                jobId: ctx.job.id,
-                candidateKey: 'from-persist',
-                startMs: 0,
-                endMs: 1,
-                category: 'FUNNY',
-                reason: 'spec',
-              },
+            await tx.orm.public.HighlightCandidate.create({
+              jobId: ctx.job.id,
+              candidateKey: 'from-persist',
+              startMs: 0,
+              endMs: 1,
+              category: 'FUNNY',
+              reason: 'spec',
             });
             if (calls === 1) throw new Error('bad row');
           },
@@ -430,10 +428,22 @@ describe('retries and backoff', () => {
     const jobId = await seedJob(prisma);
 
     await engine.pass();
-    expect(await prisma.highlightCandidate.count({ where: { jobId } })).toBe(0);
+    expect(
+      (
+        await prisma.orm.public.HighlightCandidate.where({ jobId }).aggregate((agg) => ({
+          total: agg.count(),
+        }))
+      ).total,
+    ).toBe(0);
 
     await finishJob(jobId);
-    expect(await prisma.highlightCandidate.count({ where: { jobId } })).toBe(1);
+    expect(
+      (
+        await prisma.orm.public.HighlightCandidate.where({ jobId }).aggregate((agg) => ({
+          total: agg.count(),
+        }))
+      ).total,
+    ).toBe(1);
     expect(calls).toBe(2);
   });
 });
@@ -583,7 +593,7 @@ describe('pause for credit', () => {
     await engine.pass();
     expect(seen).toHaveLength(2);
 
-    await prisma.highlightJob.updateMany({ where: { id: jobId }, data: { status: 'RUNNING' } });
+    await prisma.orm.public.HighlightJob.where({ id: jobId }).updateAndCount({ status: 'RUNNING' });
     expect((await finishJob(jobId)).status).toBe('COMPLETED');
     expect((await readJob(prisma, jobId)).sourceExpiresAt).not.toBeNull();
     expect(seen.filter((key) => key === 'unit:1')).toHaveLength(1);
@@ -656,9 +666,8 @@ describe('pause for credit', () => {
     build({ handlers: { [HighlightStage.OBSERVE]: { runUnit: async () => pause } } });
     const jobId = await seedJob(prisma);
     await engine.pass();
-    await prisma.highlightJob.updateMany({
-      where: { id: jobId },
-      data: { sourceExpiresAt: new Date(Date.now() - 1000) },
+    await prisma.orm.public.HighlightJob.where({ id: jobId }).updateAndCount({
+      sourceExpiresAt: new Date(Date.now() - 1000),
     });
 
     await engine.pass();

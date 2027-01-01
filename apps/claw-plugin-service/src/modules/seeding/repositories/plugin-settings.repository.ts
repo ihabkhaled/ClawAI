@@ -9,10 +9,10 @@ export class PluginSettingsRepository {
 
   /** Inserts the keys that do not exist yet; existing values are never touched. */
   async insertMissing(defaults: readonly PluginSettingDefault[]): Promise<number> {
-    const result = await this.prisma.pluginSetting.createMany({
-      data: defaults.map((setting) => ({ key: setting.key, value: setting.value })),
-      skipDuplicates: true,
-    });
-    return result.count;
+    const result = await this.prisma.orm.public.PluginSetting.createAndCount(
+      defaults.map((setting) => ({ key: setting.key, value: setting.value })),
+      { onConflict: 'skip' },
+    );
+    return result;
   }
 }

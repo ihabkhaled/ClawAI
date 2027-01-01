@@ -1,13 +1,14 @@
 import type { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
-// The Prisma calls of the Live billing repositories, over plain arrays. A transaction rolls back on
-// a throw, and the unique ledger and charge keys raise P2002, as Postgres does.
+// The query handlers of the Live billing repositories, over plain arrays. A transaction rolls back on
+// a throw, and the unique ledger and charge keys raise 23505, as Postgres does.
 
 type Row = Record<string, unknown>;
-type Condition = { lte?: Date | number; gt?: Date | number; not?: unknown };
+type Condition = { lte?: Date | number; gte?: number; gt?: Date | number; not?: unknown };
 
 class UniqueViolation extends Error {
-  readonly code = 'P2002';
+  readonly sqlState = '23505';
 }
 
 function matches(row: Row, where: Row): boolean {
@@ -24,6 +25,7 @@ function matches(row: Row, where: Row): boolean {
 function matchesCondition(actual: unknown, condition: Condition): boolean {
   if ('not' in condition) return actual !== condition.not;
   if (condition.gt !== undefined) return (actual as Date | number) > condition.gt;
+  if (condition.gte !== undefined) return (actual as number) >= condition.gte;
   return condition.lte !== undefined && (actual as Date | number) <= condition.lte;
 }
 
@@ -65,9 +67,10 @@ export class FakeLiveMoneyDb {
     return row;
   }
 
-  asPrisma(): PrismaService {
-    const client = this.client();
-    return {
+  /** `extra` adds the handlers of a model the billing repositories do not touch. */
+  asPrisma(extra: Row = {}): PrismaService {
+    const client = { ...this.client(), ...extra };
+    return prismaDouble({
       ...client,
       $transaction: async <T>(work: (tx: unknown) => Promise<T>): Promise<T> => {
         const before = [this.sessions, this.charges, this.owed, this.months, this.enhancements].map(
@@ -86,7 +89,7 @@ export class FakeLiveMoneyDb {
           throw error;
         }
       },
-    } as unknown as PrismaService;
+    });
   }
 
   private client(): Row {
@@ -159,23 +162,20 @@ export class FakeLiveMoneyDb {
           update(this.owed, where, data),
       },
       liveUsageMonth: {
-        upsert: async ({
-          where,
-          create,
-          update: change,
-        }: {
-          where: { userId_month: { userId: string; month: string } };
-          create: Row;
-          update: Row;
-        }) => {
-          const existing = monthOf(where.userId_month.userId, where.userId_month.month);
-          if (existing !== undefined) {
-            apply(existing, change);
-            return { ...existing };
-          }
+        upsert: async ({ create }: { create: Row }) => {
+          const { userId, month } = create as { userId: string; month: string };
+          const existing = monthOf(userId, month);
+          if (existing !== undefined) return { ...existing };
           const row: Row = { freeSecondsUsed: 0, paidSeconds: 0, ...create };
           this.months.push(row);
           return { ...row };
+        },
+        createMany: async ({ data }: { data: Row[] }) => {
+          const fresh = data.filter(
+            (row) => monthOf(row['userId'] as string, row['month'] as string) === undefined,
+          );
+          for (const row of fresh) this.months.push({ freeSecondsUsed: 0, paidSeconds: 0, ...row });
+          return { count: fresh.length };
         },
         updateMany: async ({ where, data }: { where: Row; data: Row }) =>
           update(this.months, where, data),

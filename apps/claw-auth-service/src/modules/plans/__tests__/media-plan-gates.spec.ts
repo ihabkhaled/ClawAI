@@ -3,13 +3,11 @@
 // Owner decision (2026-09-25): Free keeps the basics (image understanding,
 // voice notes, short video); every paid tier gets image generation / edit,
 // helper vision, text-to-speech and 600 s of video. The catalog feeds fresh
-// installs; the migration moves existing rows. Both are checked here, because a
-// catalog that says one thing and a migration that says another is exactly how
-// a free account ends up with unlimited video.
-import { readFileSync } from 'node:fs';
-import { join } from 'node:path';
+// installs and the column defaults cover any other row. Both are checked here,
+// because a wrong default is exactly how a free account ends up with unlimited video.
 
 import catalogData from '../../../../prisma/seeders/plan-catalog.json';
+import { MIGRATION_SQL } from './support/baseline-sql.helper';
 
 type MediaBlock = {
   imageGeneration: boolean;
@@ -22,17 +20,6 @@ type MediaCatalogEntry = { slug: string; monthlyMinor: number; media: MediaBlock
 
 const catalog = catalogData.plans as MediaCatalogEntry[];
 const PAID_SLUGS = ['starter', 'plus', 'pro', 'team', 'scale', 'unlimited'];
-const MIGRATION_PATH = join(
-  __dirname,
-  '..',
-  '..',
-  '..',
-  '..',
-  'prisma',
-  'migrations',
-  '20260925200000_add_media_plan_gates',
-  'migration.sql',
-);
 
 describe('media plan gates (ADR-122)', () => {
   it('gives Free the basics only: no generation, no helper, no speech, 60 s of video', () => {
@@ -92,25 +79,12 @@ describe('media plan gates (ADR-122)', () => {
     });
   });
 
-  describe('migration 20260925200000_add_media_plan_gates', () => {
-    const sql = readFileSync(MIGRATION_PATH, 'utf8');
-
+  describe('baseline columns', () => {
     it('adds the four columns with opt-in defaults and a free-sized video cap', () => {
-      expect(sql).toContain('"allow_image_generation" BOOLEAN NOT NULL DEFAULT false');
-      expect(sql).toContain('"allow_helper_vision" BOOLEAN NOT NULL DEFAULT false');
-      expect(sql).toContain('"allow_text_to_speech" BOOLEAN NOT NULL DEFAULT false');
-      expect(sql).toContain('"max_video_seconds" INTEGER DEFAULT 60');
-    });
-
-    it('opts every paid slug in, matching the catalog', () => {
-      const paidList = PAID_SLUGS.map((slug) => `'${slug}'`).join(', ');
-      expect(sql).toContain(`WHERE "slug" IN (${paidList});`);
-      expect(sql).toContain('"max_video_seconds" = 600');
-    });
-
-    it('pins free and the legacy trial row to the basics', () => {
-      expect(sql).toContain(`WHERE "slug" IN ('trial', 'free');`);
-      expect(sql).toContain('"max_video_seconds" = 60');
+      expect(MIGRATION_SQL).toContain('"allow_image_generation" bool DEFAULT false NOT NULL');
+      expect(MIGRATION_SQL).toContain('"allow_helper_vision" bool DEFAULT false NOT NULL');
+      expect(MIGRATION_SQL).toContain('"allow_text_to_speech" bool DEFAULT false NOT NULL');
+      expect(MIGRATION_SQL).toContain('"max_video_seconds" int4 DEFAULT 60');
     });
   });
 });

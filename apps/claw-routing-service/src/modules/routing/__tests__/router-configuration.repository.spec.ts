@@ -1,7 +1,7 @@
-import { vi, type Mock } from 'vitest';
+import { BigNumber } from '@prisma/orm-postgres/runtime';
+import { type Mock, vi } from 'vitest';
 import {
   BillingModel,
-  Prisma,
   type RouterChainEntry,
   RouterChainEntryRole,
   type RouterConfiguration,
@@ -9,9 +9,9 @@ import {
   RouterConfigurationStatus,
   RouterProvider,
 } from '../../../generated/prisma';
-import { type PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { RouterConfigurationRepository } from '../repositories/router-configuration.repository';
 import type { ChainEntryInput } from '../../router-configuration-admin/types/router-configuration-admin.types';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const entryRow = (overrides: Partial<RouterChainEntry> = {}): RouterChainEntry => ({
   id: 'entry_1',
@@ -49,7 +49,7 @@ const configRow = (
   maxAttempts: 6,
   maxRouterInputTokens: 1800,
   maxRouterOutputTokens: 320,
-  minConfidence: new Prisma.Decimal(0.75),
+  minConfidence: new BigNumber('0.75'),
   lowConfidenceAction: 'QUALITY_ESCALATION_THEN_DETERMINISTIC' as never,
   failClosedWhenNoEligibleRouter: true,
   skipProviderOnProviderWideFailure: true,
@@ -67,7 +67,6 @@ const configRow = (
 interface TransactionMocks {
   configFindFirst: Mock;
   configFindUnique: Mock;
-  configFindUniqueOrThrow: Mock;
   configCreate: Mock;
   configUpdate: Mock;
   configCount: Mock;
@@ -79,12 +78,10 @@ interface TransactionMocks {
 const buildRepository = (): {
   repository: RouterConfigurationRepository;
   mocks: TransactionMocks;
-  arrayTransaction: Mock;
 } => {
   const mocks: TransactionMocks = {
     configFindFirst: vi.fn(),
     configFindUnique: vi.fn(),
-    configFindUniqueOrThrow: vi.fn(),
     configCreate: vi.fn(),
     configUpdate: vi.fn(),
     configCount: vi.fn(),
@@ -97,7 +94,6 @@ const buildRepository = (): {
     routerConfiguration: {
       findFirst: mocks.configFindFirst,
       findUnique: mocks.configFindUnique,
-      findUniqueOrThrow: mocks.configFindUniqueOrThrow,
       create: mocks.configCreate,
       update: mocks.configUpdate,
       count: mocks.configCount,
@@ -109,15 +105,8 @@ const buildRepository = (): {
     },
   };
 
-  const arrayTransaction = vi.fn();
-
   const prisma = {
-    $transaction: vi.fn().mockImplementation((arg: unknown) => {
-      if (Array.isArray(arg)) {
-        return arrayTransaction(arg);
-      }
-      return (arg as (tx: unknown) => unknown)(transaction);
-    }),
+    $transaction: vi.fn().mockImplementation((work: (tx: unknown) => unknown) => work(transaction)),
     routerConfiguration: {
       findFirst: mocks.configFindFirst,
       findUnique: mocks.configFindUnique,
@@ -128,17 +117,17 @@ const buildRepository = (): {
   };
 
   return {
-    repository: new RouterConfigurationRepository(prisma as unknown as PrismaService),
+    repository: new RouterConfigurationRepository(prismaDouble(prisma)),
     mocks,
-    arrayTransaction,
   };
 };
 
 describe('RouterConfigurationRepository (admin methods)', () => {
   describe('listRevisions', () => {
     it('scopes by status when provided and maps rows with entryCount', async () => {
-      const { repository, arrayTransaction } = buildRepository();
-      arrayTransaction.mockResolvedValue([[configRow({}, [entryRow()])], 1]);
+      const { repository, mocks } = buildRepository();
+      mocks.configFindMany.mockResolvedValue([configRow({}, [entryRow()])]);
+      mocks.configCount.mockResolvedValue(1);
 
       const result = await repository.listRevisions({
         scope: 'GLOBAL',
@@ -153,8 +142,9 @@ describe('RouterConfigurationRepository (admin methods)', () => {
     });
 
     it('omits the status filter when not given', async () => {
-      const { repository, mocks, arrayTransaction } = buildRepository();
-      arrayTransaction.mockResolvedValue([[], 0]);
+      const { repository, mocks } = buildRepository();
+      mocks.configFindMany.mockResolvedValue([]);
+      mocks.configCount.mockResolvedValue(0);
 
       await repository.listRevisions({ scope: 'GLOBAL', skip: 0, take: 20 });
 
@@ -199,7 +189,7 @@ describe('RouterConfigurationRepository (admin methods)', () => {
       mocks.configFindFirst.mockResolvedValueOnce(null); // latest revision lookup
       mocks.configFindFirst.mockResolvedValueOnce(null); // published-source lookup
       mocks.configCreate.mockResolvedValue(configRow({ revision: 1 }));
-      mocks.configFindUniqueOrThrow.mockResolvedValue(configRow({ revision: 1 }));
+      mocks.configFindUnique.mockResolvedValue(configRow({ revision: 1 }));
 
       const result = await repository.createDraft('GLOBAL');
 
@@ -220,7 +210,7 @@ describe('RouterConfigurationRepository (admin methods)', () => {
       mocks.configFindFirst.mockResolvedValueOnce({ revision: 5 }); // latest revision lookup
       mocks.configFindFirst.mockResolvedValueOnce(published); // published-source lookup
       mocks.configCreate.mockResolvedValue(configRow({ id: 'config_new', revision: 6 }));
-      mocks.configFindUniqueOrThrow.mockResolvedValue(
+      mocks.configFindUnique.mockResolvedValue(
         configRow({ id: 'config_new', revision: 6 }, [entryRow({ configurationId: 'config_new' })]),
       );
 
@@ -304,13 +294,13 @@ describe('RouterConfigurationRepository (admin methods)', () => {
     it('converts minConfidence to a Decimal when provided', async () => {
       const { repository, mocks } = buildRepository();
       mocks.configFindUnique.mockResolvedValue(configRow());
-      mocks.configUpdate.mockResolvedValue(configRow({ minConfidence: new Prisma.Decimal(0.6) }));
+      mocks.configUpdate.mockResolvedValue(configRow({ minConfidence: new BigNumber('0.6') }));
 
       await repository.updateFields('config_1', { minConfidence: 0.6 });
 
       const call = mocks.configUpdate.mock.calls[0]?.[0] as { data: { minConfidence: unknown } };
-      expect(call.data.minConfidence).toBeInstanceOf(Prisma.Decimal);
-      expect((call.data.minConfidence as Prisma.Decimal).toNumber()).toBe(0.6);
+      expect(call.data.minConfidence).toBeInstanceOf(BigNumber);
+      expect(String(call.data.minConfidence)).toBe('0.6');
     });
 
     it('returns null when the configuration does not exist', async () => {

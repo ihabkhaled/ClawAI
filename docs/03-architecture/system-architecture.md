@@ -274,7 +274,7 @@ Summary of layers:
 
 ### Horizontal Scaling
 
-Each service is stateless (except SSE connection state in streaming services) and can be scaled horizontally behind a load balancer. Database connections are pooled via Prisma.
+Each service is stateless (except SSE connection state in streaming services) and can be scaled horizontally behind a load balancer. Database connections are pooled inside each Prisma 8 client (node-postgres).
 
 ```text
                     +-- chat-service (instance 1)
@@ -328,7 +328,7 @@ RabbitMQ supports clustering and federation. Consumer groups allow multiple inst
 | Frontend           | Next.js, React, TanStack Query, Zustand, Tailwind, shadcn/ui | 16, 19, 5, 4, 3.4, latest |
 | Backend Framework  | NestJS                                                       | 11.x                      |
 | Language           | TypeScript                                                   | 5.6+                      |
-| ORM (SQL)          | Prisma                                                       | 5.22+                     |
+| ORM (SQL)          | Prisma                                                       | 8                         |
 | ODM (Mongo)        | Mongoose                                                     | latest                    |
 | Validation         | Zod                                                          | 3.24                      |
 | Message Broker     | RabbitMQ                                                     | 3.13+                     |

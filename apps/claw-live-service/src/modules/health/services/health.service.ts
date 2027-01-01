@@ -29,7 +29,9 @@ export class HealthService {
     let status = HealthCheckStatus.OK;
     let database: HealthStatus['database'] = 'up';
     try {
-      await this.prisma.$queryRaw`SELECT 1`;
+      await this.prisma.query(
+        this.prisma.raw.sql`SELECT 1 AS ok`.returnsRow({ ok: 'pg/int4@1' }).build(),
+      );
     } catch {
       status = HealthCheckStatus.DOWN;
       database = 'down';

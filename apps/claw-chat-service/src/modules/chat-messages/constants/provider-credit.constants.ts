@@ -87,8 +87,6 @@ export const PROVIDER_REQUEST_FAILED_MESSAGE =
 export const DATABASE_FAILURE_MESSAGE =
   'We could not save this answer. Please try again; if it keeps happening, tell support.';
 
-// Shapes of Prisma and Postgres error text. Matching the text, not the class, covers
-// errors that were re-thrown as plain Error or serialised on the way up.
 /** The web's allow-listed key for that sentence. */
 export const PROVIDER_REQUEST_FAILED_MESSAGE_KEY = 'chat.allProvidersFailed';
 
@@ -96,8 +94,11 @@ export const PROVIDER_REQUEST_FAILED_MESSAGE_KEY = 'chat.allProvidersFailed';
 export const TRANSPORT_FAILURE_PATTERN =
   /did not resolve to any address|getaddrinfo|\bE(?:NOTFOUND|CONNREFUSED|CONNRESET|TIMEDOUT|AI_AGAIN|HOSTUNREACH|NETUNREACH)\b|refusing (?:the )?(?:internal host|cloud metadata|protocol)|answered with a redirect|^fetch failed$/iu;
 
+// Shapes of Prisma, Postgres and pg driver error text. Matching the text, not the class, covers
+// errors that were re-thrown as plain Error or serialised on the way up. Prisma 8 passes the
+// pg message through unwrapped, so connection, lock and timeout wording is listed too.
 export const DATABASE_FAILURE_PATTERN =
-  /\bprisma\b|PrismaClient|Invalid `|invalid input (syntax|value)|violates (unique|foreign key|check|not-null)|duplicate key value|relation "|column "|SQLSTATE|\bP20\d\d\b/iu;
+  /\bprisma\b|PrismaClient|Invalid `|invalid input (syntax|value)|violates (unique|foreign key|check|not-null)|duplicate key value|relation "|column "|SQLSTATE|\bP20\d\d\b|database connection failed|transaction callback exceeded|postgres (driver|client is closed|connection is closed)|connection terminated|not queryable|timeout exceeded when trying to connect|E(CONNREFUSED|TIMEDOUT) \S+:5432\b|deadlock detected|could not serialize access|canceling statement due to|value too long for type|current transaction is aborted|too many clients|the database system is|password authentication failed/iu;
 
 // connector-service: the executing key's remaining provider credit.
 export const PROVIDER_CREDIT_HEADROOM_PATH = '/api/v1/internal/connectors/credit-headroom';

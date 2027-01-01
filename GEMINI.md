@@ -8,7 +8,7 @@ This is [`AGENTS.md`](AGENTS.md), the canonical router, with a short Gemini emph
 - Ground every stated fact: when you name a port, event or route, cite the manifest it came from (`.ai/manifests/*`). Link policy; do not paraphrase it from memory.
 - Delegated runs follow [rule 64](rules/64-subagent-model-selection.md): the smallest fast model for read-only (never QA) work, the strong model for code and QA, medium effort, never a flagship or max effort, and ask the owner when unsure which model to use.
 
-This file routes every agent. `CODEX.md`, `GEMINI.md`, `DEEPSEEK.md`, `GLM.md`, `KIMI.md`,
+`CODEX.md`, `GEMINI.md`, `DEEPSEEK.md`, `GLM.md`, `KIMI.md`,
 `MISTRAL.md` and `QWEN.md` are generated from it; `CLAUDE.md`, `cursor.md` and
 `.cursorrules` add tool-specific notes and point back here
 ([ADR-170](docs/13-adr/adr-170-agents-md-is-the-canonical-router.md)).
@@ -24,8 +24,8 @@ This file routes every agent. `CODEX.md`, `GEMINI.md`, `DEEPSEEK.md`, `GLM.md`, 
 **"Every AI, one workspace."** Positioning:
 [product vision](docs/01-executive-context/product-vision.md) ·
 flagships: [flagship features](docs/02-business-product/flagship-features.md).
-A local-first AI orchestration platform: NestJS services, a Next.js frontend and
-shared packages in one npm-workspace monorepo (live counts:
+A local-first AI orchestration platform: NestJS, Next.js and shared packages in
+one npm monorepo (live counts:
 [`.ai/manifests/repository.json`](.ai/manifests/repository.json)). Events flow over
 RabbitMQ (`claw.events`); nginx proxies `/api/v1/*`. Map:
 [architecture map](context/architecture-map.md).
@@ -49,15 +49,14 @@ npm run knowledge:context -- --task="<what you are doing>"
 Then read `.ai/local/current-context.md`.
 Bootstrap: [`.ai/BOOTSTRAP.md`](.ai/BOOTSTRAP.md).
 
-A prompt pack, plan or brief runs the intake
-protocol before any code:
+A pack, plan or brief runs intake first:
 [rules/26](rules/26-prompt-pack-intake-protocol.md) ·
 [`execute-prompt-pack`](skills/execute-prompt-pack.md). Policy outranks
-the pack; state every deviation.
+it; state deviations.
 
 ## Akinator and marketing pages
 
-Each change runs Akinator ([`rules/65`](rules/65-akinator-runs-on-every-change.md), [`skills/akinator/SKILL.md`](skills/akinator/SKILL.md)). A new flagship ships its marketing page ([`rules/66`](rules/66-every-flagship-feature-ships-a-public-marketing-page.md)).
+Changes run Akinator ([`rules/65`](rules/65-akinator-runs-on-every-change.md), [`skills/akinator/SKILL.md`](skills/akinator/SKILL.md)). A new flagship ships its marketing page ([`rules/66`](rules/66-every-flagship-feature-ships-a-public-marketing-page.md)).
 
 ## Landing a change
 
@@ -76,7 +75,7 @@ Full list: [`rules/00`](rules/00-non-negotiable-rules.md).
 - **NEVER** cross a service database boundary — HTTP or RabbitMQ only.
 - **NEVER** put logic in a controller, a DB call outside a repository, or `process.env` outside AppConfig.
 - **NEVER** log or expose a secret, token, password or API key.
-- **NEVER** add user-facing text without i18n in all 13 locales, or code without a test.
+- **NEVER** add text without i18n in 13 locales, or code without a test.
 - **NEVER** declare a type/enum/const inline in a logic file ([rules/12](rules/12-types-enums-constants-and-declaration-ownership.md)).
 - **NEVER** ship stale docs: same commit; "documented?" is `npm run record` ([rules/63](rules/63-docs-move-with-code.md)).
 - **NEVER** change normal chat alone — Compare, Consensus, Escalation, the labs and the judge share it ([rules/59](rules/59-chat-surfaces-are-one-pipeline.md)).
@@ -85,6 +84,7 @@ Full list: [`rules/00`](rules/00-non-negotiable-rules.md).
 - **NEVER** use a user's bytes before ClamAV and the multi-check pipeline cleared them ([rules/73](rules/73-every-byte-a-user-hands-us-is-scanned-before-use.md)).
 - **NEVER** type or hand-list a model ([rules/71](rules/71-admins-choose-models-from-the-shared-picker.md)).
 - **NEVER** add a tunable-looking constant or env var ([rules/76](rules/76-business-and-operational-numbers-are-registry-settings.md)) or land a mixed batch ([rules/77](rules/77-work-lands-in-small-slices.md)).
+- **NEVER** run, edit, copy or name `deprecated-prisma7-migrations/` (reference only, [52](rules/52-every-schema-ships-a-migration.md)).
 - **NEVER** invent a repository fact — derive it from `.ai/manifests/` or the code.
 - **NEVER** do a big task or many test rounds alone ([parallel slices](rules/48-lint-and-test-only-what-changed.md#parallel-slices); models: [rules/64](rules/64-subagent-model-selection.md)).
 
@@ -99,7 +99,7 @@ Full list: [`rules/00`](rules/00-non-negotiable-rules.md).
 
 ## Communication
 
-Headache mode, always on: numbered points, each task and its status;
+Headache mode: numbered points, task and status;
 never chopped; `Blocked: <thing>` when blocked
 ([rules/29](rules/29-communication-style.md) · [skills/communicate-briefly](skills/communicate-briefly.md)).
 Open each chat with the board, resend every 2 min of work: `npm run progress:board`

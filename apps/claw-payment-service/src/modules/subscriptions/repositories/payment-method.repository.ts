@@ -1,3 +1,4 @@
+import { not } from '@prisma/orm-postgres/orm-client';
 import { Injectable, Logger } from '@nestjs/common';
 import { PaymentMethodStatus } from '@claw/shared-types';
 
@@ -13,15 +14,22 @@ export class PaymentMethodRepository {
 
   async listActiveForUser(userId: string): Promise<PaymentMethod[]> {
     this.logger.debug(`listActiveForUser: user=${userId}`);
-    return this.prisma.paymentMethod.findMany({
-      where: { userId, deletedAt: null, status: PaymentMethodStatus.ACTIVE },
-      orderBy: [{ isDefault: 'desc' }, { createdAt: 'desc' }],
-    });
+    return this.prisma.orm.public.PaymentMethod.where({
+      userId,
+      deletedAt: null,
+      status: PaymentMethodStatus.ACTIVE,
+    })
+      .orderBy([
+        // The default card first. A boolean column has no order of its own in the ORM.
+        (method, { fns }) => fns.raw`${method.isDefault}::int`.returns('pg/int4@1').desc(),
+        (method) => method.createdAt.desc(),
+      ])
+      .all();
   }
 
   async findOwned(userId: string, id: string): Promise<PaymentMethod | null> {
     this.logger.debug(`findOwned: user=${userId} method=${id}`);
-    return this.prisma.paymentMethod.findFirst({ where: { id, userId, deletedAt: null } });
+    return this.prisma.orm.public.PaymentMethod.where({ id, userId, deletedAt: null }).first();
   }
 
   /**
@@ -37,9 +45,7 @@ export class PaymentMethodRepository {
     tokenBlindIndex: string,
   ): Promise<PaymentMethod | null> {
     this.logger.debug(`findByBlindIndex: user=${userId} gateway=${gateway}`);
-    return this.prisma.paymentMethod.findUnique({
-      where: { userId_gateway_tokenBlindIndex: { userId, gateway, tokenBlindIndex } },
-    });
+    return this.prisma.orm.public.PaymentMethod.where({ userId, gateway, tokenBlindIndex }).first();
   }
 
   /**
@@ -53,34 +59,31 @@ export class PaymentMethodRepository {
    */
   async create(input: CreatePaymentMethodData): Promise<PaymentMethod> {
     this.logger.debug(`create: user=${input.userId} gateway=${input.gateway}`);
-    return this.prisma.paymentMethod.create({
-      data: {
-        id: input.id,
-        userId: input.userId,
-        billingCustomerId: input.billingCustomerId,
-        gateway: input.gateway,
-        encryptedToken: input.encryptedToken,
-        encryptionKeyVersion: input.encryptionKeyVersion,
-        tokenBlindIndex: input.tokenBlindIndex,
-        type: input.type,
-        brand: input.brand,
-        last4: input.last4,
-        expiryMonth: input.expiryMonth,
-        expiryYear: input.expiryYear,
-        status: PaymentMethodStatus.ACTIVE,
-        isDefault: input.isDefault,
-        consentedAt: input.consentedAt,
-      },
+    return this.prisma.orm.public.PaymentMethod.create({
+      id: input.id,
+      userId: input.userId,
+      billingCustomerId: input.billingCustomerId,
+      gateway: input.gateway,
+      encryptedToken: input.encryptedToken,
+      encryptionKeyVersion: input.encryptionKeyVersion,
+      tokenBlindIndex: input.tokenBlindIndex,
+      type: input.type,
+      brand: input.brand,
+      last4: input.last4,
+      expiryMonth: input.expiryMonth,
+      expiryYear: input.expiryYear,
+      status: PaymentMethodStatus.ACTIVE,
+      isDefault: input.isDefault,
+      consentedAt: input.consentedAt,
     });
   }
 
   /** Clears the default flag on every other method for this user. */
   async clearDefaultExcept(userId: string, keepId: string): Promise<void> {
     this.logger.debug(`clearDefaultExcept: user=${userId} keep=${keepId}`);
-    await this.prisma.paymentMethod.updateMany({
-      where: { userId, isDefault: true, NOT: { id: keepId } },
-      data: { isDefault: false },
-    });
+    await this.prisma.orm.public.PaymentMethod.where({ userId, isDefault: true })
+      .where((method) => not(method.id.eq(keepId)))
+      .updateAndCount({ isDefault: false });
   }
 
   /**
@@ -92,10 +95,15 @@ export class PaymentMethodRepository {
    */
   async softDelete(userId: string, id: string): Promise<number> {
     this.logger.debug(`softDelete: user=${userId} method=${id}`);
-    const result = await this.prisma.paymentMethod.updateMany({
-      where: { id, userId, deletedAt: null },
-      data: { deletedAt: new Date(), status: PaymentMethodStatus.DELETED, isDefault: false },
+    const result = await this.prisma.orm.public.PaymentMethod.where({
+      id,
+      userId,
+      deletedAt: null,
+    }).updateAndCount({
+      deletedAt: new Date(),
+      status: PaymentMethodStatus.DELETED,
+      isDefault: false,
     });
-    return result.count;
+    return result;
   }
 }

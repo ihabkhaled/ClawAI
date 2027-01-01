@@ -1,3 +1,4 @@
+import { and } from '@prisma/orm-postgres/orm-client';
 import { ChatDailyUsageKind } from '../../../generated/prisma';
 import { runtimeV2MessageMetadataSchema } from '../types/runtime-v2-run.types';
 import {
@@ -25,10 +26,14 @@ async function countStoredToday(
   start: Date,
 ): Promise<number> {
   return kind === ChatDailyUsageKind.CHAT
-    ? client.chatThread.count({ where: { userId, createdAt: { gte: start } } })
-    : client.chatMessage.count({
-        where: { role: 'USER', createdAt: { gte: start }, thread: { userId } },
-      });
+    ? client.orm.public.ChatThread.where({ userId })
+        .where((thread) => thread.createdAt.gte(start))
+        .aggregate((agg) => ({ total: agg.count() }))
+        .then(({ total }) => total)
+    : client.orm.public.ChatMessage.where({ role: 'USER' })
+        .where((message) => and(message.createdAt.gte(start), message.thread.some({ userId })))
+        .aggregate((agg) => ({ total: agg.count() }))
+        .then(({ total }) => total);
 }
 
 /**
@@ -42,9 +47,11 @@ export async function readDailyUsage(
   at: Date = new Date(),
 ): Promise<number> {
   const { day, start } = utcUsageDay(at);
-  const row = await client.chatDailyUsage.findUnique({
-    where: { userId_day_kind: { userId: key.userId, day, kind: key.kind } },
-  });
+  const row = await client.orm.public.ChatDailyUsage.where({
+    userId: key.userId,
+    day,
+    kind: key.kind,
+  }).first();
   return row === null ? countStoredToday(client, key, start) : row.used;
 }
 
@@ -61,10 +68,10 @@ export async function takeDailyUsage(
   const used = await readDailyUsage(client, request, at);
   if (request.limit !== null && used >= request.limit) return false;
   const row = { userId: request.userId, day: utcUsageDay(at).day, kind: request.kind };
-  await client.chatDailyUsage.upsert({
-    where: { userId_day_kind: row },
+  await client.orm.public.ChatDailyUsage.upsert({
     create: { ...row, used: used + 1 },
     update: { used: used + 1 },
+    conflictOn: ['userId', 'day', 'kind'],
   });
   return true;
 }
@@ -75,13 +82,11 @@ export async function returnDailyUsage(
   key: DailyUsageKey,
   countedAt: Date,
 ): Promise<void> {
-  await client.chatDailyUsage.updateMany({
-    where: {
-      userId: key.userId,
-      kind: key.kind,
-      day: utcUsageDay(countedAt).day,
-      used: { gt: 0 },
-    },
-    data: { used: { decrement: 1 } },
-  });
+  await client.orm.public.ChatDailyUsage.where({
+    userId: key.userId,
+    kind: key.kind,
+    day: utcUsageDay(countedAt).day,
+  })
+    .where((usage) => usage.used.gt(0))
+    .updateAndCount((usage, { fns }) => ({ used: fns.subtract(usage.used, 1) }));
 }

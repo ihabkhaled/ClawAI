@@ -1,7 +1,10 @@
+import { and, or } from '@prisma/orm-postgres/orm-client';
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 import { HighlightErrorCode } from '@claw/shared-types';
 
-import { HighlightYoutubeAccountStatus, type Prisma } from '../../../../generated/prisma';
+import { HighlightYoutubeAccountStatus } from '../../../../generated/prisma';
+import { type PrismaSession } from '../../../../generated/prisma/client';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { HIGHLIGHT_CHANNEL_LOCK_PREFIX } from '../constants/highlight-youtube.constants';
 import { HIGHLIGHT_WAITING_PUBLICATION_STATUSES } from '../constants/highlight-youtube-upload.constants';
@@ -22,33 +25,36 @@ import type {
 export class HighlightYoutubeAccountRepository {
   constructor(private readonly prisma: PrismaService) {}
 
-  listVisible(userId: string): Promise<HighlightStoredAccount[]> {
-    return this.prisma.highlightYoutubeAccount.findMany({
-      where: { userId, status: { not: HighlightYoutubeAccountStatus.REVOKED } },
-      orderBy: { createdAt: 'asc' },
-    });
+  async listVisible(userId: string): Promise<HighlightStoredAccount[]> {
+    return this.prisma.orm.public.HighlightYoutubeAccount.where({ userId })
+      .where((account) => account.status.neq(HighlightYoutubeAccountStatus.REVOKED))
+      .orderBy((account) => account.createdAt.asc())
+      .all();
   }
 
   /** True when the user has at least one working connected channel. */
   async hasActive(userId: string): Promise<boolean> {
-    const count = await this.prisma.highlightYoutubeAccount.count({
-      where: { userId, status: HighlightYoutubeAccountStatus.ACTIVE },
-    });
+    const count = (
+      await this.prisma.orm.public.HighlightYoutubeAccount.where({
+        userId,
+        status: HighlightYoutubeAccountStatus.ACTIVE,
+      }).aggregate((agg) => ({ total: agg.count() }))
+    ).total;
     return count > 0;
   }
 
   findOwned(userId: string, accountId: string): Promise<HighlightStoredAccount | null> {
-    return this.prisma.highlightYoutubeAccount.findFirst({
-      where: { id: accountId, userId, status: { not: HighlightYoutubeAccountStatus.REVOKED } },
-    });
+    return this.prisma.orm.public.HighlightYoutubeAccount.where({ id: accountId, userId })
+      .where((account) => account.status.neq(HighlightYoutubeAccountStatus.REVOKED))
+      .first();
   }
 
   findById(accountId: string): Promise<HighlightStoredAccount | null> {
-    return this.prisma.highlightYoutubeAccount.findUnique({ where: { id: accountId } });
+    return this.prisma.orm.public.HighlightYoutubeAccount.where({ id: accountId }).first();
   }
 
-  listAllForUser(userId: string): Promise<HighlightStoredAccount[]> {
-    return this.prisma.highlightYoutubeAccount.findMany({ where: { userId } });
+  async listAllForUser(userId: string): Promise<HighlightStoredAccount[]> {
+    return this.prisma.orm.public.HighlightYoutubeAccount.where({ userId }).all();
   }
 
   /**
@@ -57,44 +63,49 @@ export class HighlightYoutubeAccountRepository {
    * grant. Uploads that waited for the user to connect again are released.
    */
   link(link: HighlightAccountLink): Promise<HighlightAccountLinkResult> {
-    return this.prisma.$transaction(async (tx) => {
-      await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${HIGHLIGHT_CHANNEL_LOCK_PREFIX}${link.channelId}`}, 0))`;
+    return this.prisma.transaction(async (tx) => {
+      await tx.execute(
+        tx.raw
+          .sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${HIGHLIGHT_CHANNEL_LOCK_PREFIX}${link.channelId}`}, 0))`
+          .affectedCount()
+          .build(),
+      );
       const refusal = await this.refusalFor(tx, link);
       if (refusal !== null) return { kind: refusal };
-      await tx.highlightYoutubeAccount.deleteMany({
-        where: {
-          channelId: link.channelId,
-          userId: { not: link.userId },
-          status: HighlightYoutubeAccountStatus.REVOKED,
-        },
-      });
+      await tx.orm.public.HighlightYoutubeAccount.where({
+        channelId: link.channelId,
+        status: HighlightYoutubeAccountStatus.REVOKED,
+      })
+        .where((account) => account.userId.neq(link.userId))
+        .deleteAndCount();
       const account = await this.upsert(tx, link);
-      await tx.highlightPublication.updateMany({
-        where: {
-          accountId: account.id,
-          status: { in: [...HIGHLIGHT_WAITING_PUBLICATION_STATUSES] },
-          errorCode: HighlightErrorCode.HIGHLIGHT_YOUTUBE_REAUTH_REQUIRED,
-        },
-        data: { errorCode: null, nextAttemptAt: null },
-      });
+      await tx.orm.public.HighlightPublication.where({
+        accountId: account.id,
+        errorCode: HighlightErrorCode.HIGHLIGHT_YOUTUBE_REAUTH_REQUIRED,
+      })
+        .where((publication) => publication.status.in([...HIGHLIGHT_WAITING_PUBLICATION_STATUSES]))
+        .updateAndCount({ errorCode: null, nextAttemptAt: null });
       return { kind: HighlightAccountLinkKind.LINKED, account };
     });
   }
 
   /** Compare-and-set on the token version; true only for the call that changed it. */
   async markReauth(accountId: string, tokenVersion: number): Promise<boolean> {
-    const changed = await this.prisma.highlightYoutubeAccount.updateMany({
-      where: { id: accountId, tokenVersion, status: HighlightYoutubeAccountStatus.ACTIVE },
-      data: { status: HighlightYoutubeAccountStatus.REAUTH_REQUIRED, refreshLeaseExpiresAt: null },
+    const changed = await this.prisma.orm.public.HighlightYoutubeAccount.where({
+      id: accountId,
+      tokenVersion,
+      status: HighlightYoutubeAccountStatus.ACTIVE,
+    }).updateAndCount({
+      status: HighlightYoutubeAccountStatus.REAUTH_REQUIRED,
+      refreshLeaseExpiresAt: null,
     });
-    if (changed.count !== 1) return false;
-    await this.prisma.highlightPublication.updateMany({
-      where: { accountId, status: { in: [...HIGHLIGHT_WAITING_PUBLICATION_STATUSES] } },
-      data: {
+    if (changed !== 1) return false;
+    await this.prisma.orm.public.HighlightPublication.where({ accountId })
+      .where((publication) => publication.status.in([...HIGHLIGHT_WAITING_PUBLICATION_STATUSES]))
+      .updateAndCount({
         errorCode: HighlightErrorCode.HIGHLIGHT_YOUTUBE_REAUTH_REQUIRED,
         nextAttemptAt: null,
-      },
-    });
+      });
     return true;
   }
 
@@ -105,29 +116,34 @@ export class HighlightYoutubeAccountRepository {
     now: Date,
     until: Date,
   ): Promise<boolean> {
-    const claimed = await this.prisma.highlightYoutubeAccount.updateMany({
-      where: {
-        id: accountId,
-        tokenVersion,
-        status: HighlightYoutubeAccountStatus.ACTIVE,
-        OR: [{ refreshLeaseExpiresAt: null }, { refreshLeaseExpiresAt: { lt: now } }],
-      },
-      data: { refreshLeaseExpiresAt: until },
-    });
-    return claimed.count === 1;
+    const claimed = await this.prisma.orm.public.HighlightYoutubeAccount.where({
+      id: accountId,
+      tokenVersion,
+      status: HighlightYoutubeAccountStatus.ACTIVE,
+    })
+      .where((account) =>
+        or(account.refreshLeaseExpiresAt.isNull(), account.refreshLeaseExpiresAt.lt(now)),
+      )
+      .updateAndCount({ refreshLeaseExpiresAt: until });
+    return claimed === 1;
   }
 
   /** Releases the lease and stores a replacement refresh token. False when the row moved on. */
   async finishRefresh(write: HighlightRefreshWrite): Promise<boolean> {
-    const replaced =
-      write.refreshTokenCipher === null
-        ? {}
-        : { refreshTokenCipher: write.refreshTokenCipher, tokenVersion: { increment: 1 } };
-    const finished = await this.prisma.highlightYoutubeAccount.updateMany({
-      where: { id: write.accountId, tokenVersion: write.tokenVersion },
-      data: { refreshLeaseExpiresAt: null, ...replaced },
+    const { refreshTokenCipher } = write;
+    const held = this.prisma.orm.public.HighlightYoutubeAccount.where({
+      id: write.accountId,
+      tokenVersion: write.tokenVersion,
     });
-    return finished.count === 1;
+    const finished =
+      refreshTokenCipher === null
+        ? await held.updateAndCount({ refreshLeaseExpiresAt: null })
+        : await held.updateAndCount((account, { fns }) => ({
+            refreshLeaseExpiresAt: null,
+            refreshTokenCipher,
+            tokenVersion: fns.add(account.tokenVersion, 1),
+          }));
+    return finished === 1;
   }
 
   /**
@@ -135,109 +151,124 @@ export class HighlightYoutubeAccountRepository {
    * sealed token stays only until the grant is revoked.
    */
   async markRevoked(userId: string, accountId: string, now: Date): Promise<boolean> {
-    const changed = await this.prisma.highlightYoutubeAccount.updateMany({
-      where: { id: accountId, userId, status: { not: HighlightYoutubeAccountStatus.REVOKED } },
-      data: {
+    const changed = await this.prisma.orm.public.HighlightYoutubeAccount.where({
+      id: accountId,
+      userId,
+    })
+      .where((account) => account.status.neq(HighlightYoutubeAccountStatus.REVOKED))
+      .updateAndCount((account, { fns }) => ({
         status: HighlightYoutubeAccountStatus.REVOKED,
         channelTitle: '',
         lastVerifiedAt: now,
         refreshLeaseExpiresAt: now,
-        tokenVersion: { increment: 1 },
-      },
-    });
-    if (changed.count !== 1) return false;
-    await this.prisma.highlightPublication.deleteMany({ where: { accountId, userId } });
+        tokenVersion: fns.add(account.tokenVersion, 1),
+      }));
+    if (changed !== 1) return false;
+    await this.prisma.orm.public.HighlightPublication.where({ accountId, userId }).deleteAndCount();
     return true;
   }
 
-  listRevocationsDue(now: Date, take: number): Promise<HighlightStoredAccount[]> {
-    return this.prisma.highlightYoutubeAccount.findMany({
-      where: {
-        status: HighlightYoutubeAccountStatus.REVOKED,
-        OR: [{ refreshLeaseExpiresAt: null }, { refreshLeaseExpiresAt: { lte: now } }],
-      },
-      take,
-    });
+  async listRevocationsDue(now: Date, take: number): Promise<HighlightStoredAccount[]> {
+    return this.prisma.orm.public.HighlightYoutubeAccount.where({
+      status: HighlightYoutubeAccountStatus.REVOKED,
+    })
+      .where((account) =>
+        or(account.refreshLeaseExpiresAt.isNull(), account.refreshLeaseExpiresAt.lte(now)),
+      )
+      .limit(take)
+      .all();
   }
 
   async deferRevocation(accountId: string, until: Date): Promise<void> {
-    await this.prisma.highlightYoutubeAccount.updateMany({
-      where: { id: accountId, status: HighlightYoutubeAccountStatus.REVOKED },
-      data: { refreshLeaseExpiresAt: until },
-    });
+    await this.prisma.orm.public.HighlightYoutubeAccount.where({
+      id: accountId,
+      status: HighlightYoutubeAccountStatus.REVOKED,
+    }).updateAndCount({ refreshLeaseExpiresAt: until });
   }
 
   async deleteRevoked(accountId: string): Promise<void> {
-    await this.prisma.highlightYoutubeAccount.deleteMany({
-      where: { id: accountId, status: HighlightYoutubeAccountStatus.REVOKED },
-    });
+    await this.prisma.orm.public.HighlightYoutubeAccount.where({
+      id: accountId,
+      status: HighlightYoutubeAccountStatus.REVOKED,
+    }).deleteAndCount();
   }
 
   /** Removes everything linked to a deleted user. */
   async deleteAllForUser(userId: string): Promise<void> {
-    await this.prisma.$transaction([
-      this.prisma.highlightPublication.deleteMany({ where: { userId } }),
-      this.prisma.highlightOauthState.deleteMany({ where: { userId } }),
-      this.prisma.highlightYoutubeAccount.deleteMany({ where: { userId } }),
-    ]);
+    await this.prisma.transaction(async (tx) => {
+      await tx.orm.public.HighlightPublication.where({ userId }).deleteAndCount();
+      await tx.orm.public.HighlightOauthState.where({ userId }).deleteAndCount();
+      await tx.orm.public.HighlightYoutubeAccount.where({ userId }).deleteAndCount();
+    });
   }
 
   /** Oldest check first. */
-  listVerificationDue(verifiedBefore: Date, take: number): Promise<HighlightStoredAccount[]> {
-    return this.prisma.highlightYoutubeAccount.findMany({
-      where: {
-        status: HighlightYoutubeAccountStatus.ACTIVE,
-        lastVerifiedAt: { lt: verifiedBefore },
-      },
-      orderBy: { lastVerifiedAt: 'asc' },
-      take,
-    });
+  async listVerificationDue(verifiedBefore: Date, take: number): Promise<HighlightStoredAccount[]> {
+    return this.prisma.orm.public.HighlightYoutubeAccount.where({
+      status: HighlightYoutubeAccountStatus.ACTIVE,
+    })
+      .where((account) => account.lastVerifiedAt.lt(verifiedBefore))
+      .orderBy((account) => account.lastVerifiedAt.asc())
+      .limit(take)
+      .all();
   }
 
   /** Channels whose stored data could not be checked for too long. */
-  listUnverifiable(verifiedBefore: Date, take: number): Promise<HighlightStoredAccount[]> {
-    return this.prisma.highlightYoutubeAccount.findMany({
-      where: {
-        status: { not: HighlightYoutubeAccountStatus.REVOKED },
-        lastVerifiedAt: { lt: verifiedBefore },
-      },
-      take,
-    });
+  async listUnverifiable(verifiedBefore: Date, take: number): Promise<HighlightStoredAccount[]> {
+    return this.prisma.orm.public.HighlightYoutubeAccount.where((account) =>
+      and(
+        account.status.neq(HighlightYoutubeAccountStatus.REVOKED),
+        account.lastVerifiedAt.lt(verifiedBefore),
+      ),
+    )
+      .limit(take)
+      .all();
   }
 
   async recordVerified(accountId: string, channelTitle: string, at: Date): Promise<void> {
-    await this.prisma.highlightYoutubeAccount.updateMany({
-      where: { id: accountId, status: HighlightYoutubeAccountStatus.ACTIVE },
-      data: { channelTitle, lastVerifiedAt: at },
-    });
+    await this.prisma.orm.public.HighlightYoutubeAccount.where({
+      id: accountId,
+      status: HighlightYoutubeAccountStatus.ACTIVE,
+    }).updateAndCount({ channelTitle, lastVerifiedAt: at });
   }
 
   private async refusalFor(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     link: HighlightAccountLink,
   ): Promise<HighlightAccountLinkKind.CHANNEL_TAKEN | HighlightAccountLinkKind.TOO_MANY | null> {
-    const holders = await tx.highlightYoutubeAccount.count({
-      where: {
-        channelId: link.channelId,
-        userId: { not: link.userId },
-        status: { not: HighlightYoutubeAccountStatus.REVOKED },
-      },
-    });
+    const holders = (
+      await tx.orm.public.HighlightYoutubeAccount.where({ channelId: link.channelId })
+        .where((account) =>
+          and(
+            account.userId.neq(link.userId),
+            account.status.neq(HighlightYoutubeAccountStatus.REVOKED),
+          ),
+        )
+        .aggregate((agg) => ({ total: agg.count() }))
+    ).total;
     if (holders > 0) return HighlightAccountLinkKind.CHANNEL_TAKEN;
-    const others = await tx.highlightYoutubeAccount.count({
-      where: {
-        userId: link.userId,
-        channelId: { not: link.channelId },
-        status: { not: HighlightYoutubeAccountStatus.REVOKED },
-      },
-    });
+    const others = (
+      await tx.orm.public.HighlightYoutubeAccount.where({ userId: link.userId })
+        .where((account) =>
+          and(
+            account.channelId.neq(link.channelId),
+            account.status.neq(HighlightYoutubeAccountStatus.REVOKED),
+          ),
+        )
+        .aggregate((agg) => ({ total: agg.count() }))
+    ).total;
     return others >= link.maxAccounts ? HighlightAccountLinkKind.TOO_MANY : null;
   }
 
-  private upsert(
-    tx: Prisma.TransactionClient,
+  /**
+   * A reconnect moves the token version on. The caller holds the channel's lock, so nobody else can
+   * insert this pair between the update and the create.
+   */
+  private async upsert(
+    tx: PrismaSession,
     link: HighlightAccountLink,
   ): Promise<HighlightStoredAccount> {
+    const { userId, channelId } = link;
     const granted = {
       channelTitle: link.channelTitle,
       refreshTokenCipher: link.refreshTokenCipher,
@@ -248,10 +279,13 @@ export class HighlightYoutubeAccountRepository {
       lastVerifiedAt: link.at,
       refreshLeaseExpiresAt: null,
     };
-    return tx.highlightYoutubeAccount.upsert({
-      where: { userId_channelId: { userId: link.userId, channelId: link.channelId } },
-      create: { userId: link.userId, channelId: link.channelId, ...granted },
-      update: { ...granted, tokenVersion: { increment: 1 } },
-    });
+    const existing = tx.orm.public.HighlightYoutubeAccount.where({ userId, channelId });
+    const updated = await existing.updateAndCount((account, { fns }) => ({
+      ...granted,
+      tokenVersion: fns.add(account.tokenVersion, 1),
+    }));
+    return updated === 0
+      ? tx.orm.public.HighlightYoutubeAccount.create({ userId, channelId, ...granted })
+      : requireRow(await existing.first(), 'HighlightYoutubeAccount');
   }
 }

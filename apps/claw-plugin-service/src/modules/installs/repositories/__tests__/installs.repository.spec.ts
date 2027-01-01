@@ -1,6 +1,7 @@
 import { CatalogStatus } from '../../../../common/enums/catalog-status.enum';
 import { InstallStatus } from '../../../../common/enums/install-status.enum';
 import { InstallsRepository } from '../installs.repository';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 function installRow(overrides: Record<string, unknown> = {}) {
   return {
@@ -51,7 +52,7 @@ function buildRepository() {
     pluginVersion: { findMany: vi.fn().mockResolvedValue([{ id: 'version-2', version: '1.1.0' }]) },
     $transaction: vi.fn(async (work: (client: typeof tx) => Promise<unknown>) => work(tx)),
   };
-  return { prisma, tx, repository: new InstallsRepository(prisma as never) };
+  return { prisma, tx, repository: new InstallsRepository(prismaDouble(prisma)) };
 }
 
 const INPUT = { userId: 'user-1', pluginId: 'entry-1', versionId: 'version-1', settings: {} };
@@ -154,6 +155,7 @@ describe('InstallsRepository', () => {
         status: 'DRAFT',
         globallyEnabled: false,
         currentVersionId: 'version-1',
+        allowedPlanSlugs: [],
         versions: [{ id: 'version-1', version: '1.0.0', manifest: {} }],
       });
 
@@ -163,6 +165,7 @@ describe('InstallsRepository', () => {
         status: CatalogStatus.DRAFT,
         globallyEnabled: false,
         currentVersionId: 'version-1',
+        allowedPlanSlugs: [],
         versions: [{ id: 'version-1', version: '1.0.0', manifest: {} }],
       });
     });
@@ -305,10 +308,10 @@ describe('InstallsRepository', () => {
   describe('remove', () => {
     it('deletes the owner install and lowers the plugin install count', async () => {
       const { tx, repository } = buildRepository();
-      tx.pluginInstall.findFirst.mockResolvedValue({ pluginId: 'entry-1' });
+      tx.pluginInstall.findUnique.mockResolvedValue({ pluginId: 'entry-1' });
 
       await expect(repository.remove('install-1', 'user-1')).resolves.toBe(true);
-      expect(tx.pluginInstall.findFirst).toHaveBeenCalledWith({
+      expect(tx.pluginInstall.findUnique).toHaveBeenCalledWith({
         where: { id: 'install-1', userId: 'user-1' },
         select: { pluginId: true },
       });
@@ -321,7 +324,7 @@ describe('InstallsRepository', () => {
 
     it("deletes nothing for another user's install id", async () => {
       const { tx, repository } = buildRepository();
-      tx.pluginInstall.findFirst.mockResolvedValue(null);
+      tx.pluginInstall.findUnique.mockResolvedValue(null);
 
       await expect(repository.remove('install-1', 'intruder')).resolves.toBe(false);
       expect(tx.pluginInstall.delete).not.toHaveBeenCalled();

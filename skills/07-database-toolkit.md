@@ -6,50 +6,44 @@
 
 ## Prisma Workflow
 
+**VERY STRICT:** `apps/<service>/deprecated-prisma7-migrations/` is reference only: never run, edit, add to, copy or
+name it ([rule 52](../rules/52-every-schema-ships-a-migration.md), [ADR-360](../docs/13-adr/adr-360-every-service-runs-on-prisma-8.md)).
+
 ### Create Migration (Dev)
 
 ```bash
 cd apps/claw-<service>-service
 
-# Create and apply migration
-npx prisma migrate dev --name <descriptive_name>
+# Plan the next migration from prisma/contract.prisma (no database needed), then apply it
+npm run migrate:dev -- --name <descriptive_name>
+npm run migrate
 
 # Examples:
-npx prisma migrate dev --name add_model_lifecycle_field
-npx prisma migrate dev --name add_connector_base_url
-npx prisma migrate dev --name create_routing_policy_table
+npm run migrate:dev -- --name add_model_lifecycle_field
+npm run migrate:dev -- --name add_connector_base_url
 ```
 
 ### Apply Existing Migrations (Production/Docker)
 
 ```bash
-# This runs automatically in the service Dockerfile entrypoint
-npx prisma migrate deploy
-
+# This runs automatically in the service entrypoint (tools/prisma/migrate-service.mjs)
 # Manual run inside container
-docker exec claw-chat-service npx prisma migrate deploy
+docker restart claw-chat-service
 ```
+
+What was applied is in `prisma.ledger`. A refusal is explained in the
+[Prisma 8 runbook](../docs/11-runbooks/runbook-prisma-8-migration.md).
 
 ### Reset DB (Dev only — destroys all data)
 
-```bash
-cd apps/claw-<service>-service
-npx prisma migrate reset
-```
+Remove the service's dev database volume (or drop and recreate the database), then start the service:
+an empty database gets every migration.
 
-### Generate Prisma Client (after schema changes)
+### Generate Prisma Client (after contract changes)
 
 ```bash
 cd apps/claw-<service>-service
-npx prisma generate
-```
-
-### View DB in Prisma Studio
-
-```bash
-cd apps/claw-<service>-service
-npx prisma studio
-# Opens at http://localhost:5555
+npm run prisma:generate
 ```
 
 ---
@@ -186,19 +180,19 @@ drop_<table>_table               → drop_legacy_sessions_table
 
 ---
 
-## Common Prisma Schema Patterns
+## Common Prisma Contract Patterns
 
 ### Cuid IDs (standard)
 
 ```prisma
-id String @id @default(cuid())
+id String @id @onCreate(cuid(2))
 ```
 
 ### Timestamps (always include)
 
 ```prisma
-createdAt DateTime @default(now())
-updatedAt DateTime @updatedAt
+createdAt DateTime(storage: timestamp) @default(now()) @onCreate(now())
+updatedAt DateTime(storage: timestamp) @onCreate(now()) @onUpdate(now())
 ```
 
 ### Soft delete (if needed)

@@ -3,8 +3,7 @@ import { ContextPackItemType } from '../../../generated/prisma';
 import { ContextPackChatService } from '../services/context-pack-chat.service';
 import { ContextPacksRepository } from '../repositories/context-packs.repository';
 import { type ContextPacksService } from '../services/context-packs.service';
-
-import type { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 function build(options: {
   addItem?: ReturnType<typeof vi.fn>;
@@ -15,12 +14,12 @@ function build(options: {
   findMany: ReturnType<typeof vi.fn>;
 } {
   const findMany = options.findMany ?? vi.fn().mockResolvedValue([]);
-  const prisma = {
+  const prisma = prismaDouble({
     contextPack: {
       findMany,
       findUnique: vi.fn().mockResolvedValue({ id: 'pack-1', name: 'Trip notes', items: [] }),
     },
-  } as unknown as PrismaService;
+  });
   const addItem = options.addItem ?? vi.fn().mockResolvedValue({ id: 'item-1' });
   const packs = { addItem } as unknown as ContextPacksService;
   return {
@@ -77,14 +76,14 @@ describe('ContextPackChatService (ADR-134)', () => {
 
   it('returns the existing item when the same text is already in the pack (regenerate)', async () => {
     const addItem = vi.fn();
-    const prisma = {
+    const prisma = prismaDouble({
       contextPack: {
         findUnique: vi
           .fn()
           .mockResolvedValue({ id: 'pack-1', name: 'Trips', userId: 'user-1', items: [] }),
       },
       contextPackItem: { findFirst: vi.fn().mockResolvedValue({ id: 'item-9' }) },
-    } as unknown as PrismaService;
+    });
     const service = new ContextPackChatService(new ContextPacksRepository(prisma), {
       addItem,
     } as unknown as ContextPacksService);

@@ -1,5 +1,6 @@
 import { Injectable, Logger, type OnModuleInit, Optional } from '@nestjs/common';
 
+import { toInputJson } from '../../../common/utilities/prisma-json.utility';
 import { SearchProviderStatus } from '../../../common/enums/search-provider-status.enum';
 import { describeErrorForLog } from '../../../common/utilities/describe-fetch-failure.utility';
 import { SearchProviderRepository } from '../repositories/search-provider.repository';
@@ -9,7 +10,7 @@ import { SEEDED_PROVIDER_ROWS } from '../seeds/search-provider-row.seed';
 import { SEEDED_PROVIDER_TEMPLATES } from '../seeds/search-provider-template.seed';
 import { publicConfigFor, readTemplateConfig } from '../utilities/provider-from-template.utility';
 import { isUniqueViolation } from '../utilities/provider-errors.utility';
-import type { Prisma } from '../../../generated/prisma';
+import type { SearchProviderTemplateCreateInput } from '../../../generated/prisma';
 
 /**
  * Seeds the vendor templates and one switched-off provider row per ready set-up (ADR-308). It only ever adds what is
@@ -61,10 +62,10 @@ export class SearchProviderSeedService implements OnModuleInit {
           vendor: seed.vendor,
           label: seed.label,
           description: seed.description,
-          kind: seed.kind as Prisma.SearchProviderTemplateCreateInput['kind'],
+          kind: seed.kind as SearchProviderTemplateCreateInput['kind'],
           purpose: seed.purpose,
           baseUrl: seed.baseUrl,
-          config: seed.config as unknown as Prisma.InputJsonValue,
+          config: toInputJson(seed.config),
           platform: seed.platform ?? null,
           deepResearchOnly: seed.deepResearchOnly,
           costMicroUsdPerCall: seed.costMicroUsdPerCall,
@@ -110,7 +111,7 @@ export class SearchProviderSeedService implements OnModuleInit {
           enabled: false,
           status: SearchProviderStatus.DISABLED,
           priority: template.defaultPriority,
-          publicConfig: publicConfig as Prisma.InputJsonValue,
+          publicConfig: toInputJson(publicConfig),
           allowlistDomains: [],
           blocklistDomains: [],
           timeoutMs: template.timeoutMs,
@@ -118,7 +119,7 @@ export class SearchProviderSeedService implements OnModuleInit {
           vendor: template.vendor,
           deepResearchOnly: template.deepResearchOnly,
           costMicroUsdPerCall: template.costMicroUsdPerCall,
-          template: { connect: { id: template.id } },
+          templateId: template.id,
         });
       });
     }

@@ -1,3 +1,4 @@
+import { requireRow, withRelation } from '@claw/shared-utilities';
 import { Injectable, Logger } from '@nestjs/common';
 
 import { InvoiceDeliveryStatus } from '../../../generated/prisma';
@@ -15,38 +16,39 @@ export class InvoiceDocumentRepository {
 
   async findOwnedWithLines(userId: string, invoiceId: string): Promise<InvoiceWithLines | null> {
     this.logger.debug(`findOwnedWithLines: user=${userId} invoice=${invoiceId}`);
-    return this.prisma.invoice.findFirst({
-      where: { id: invoiceId, userId },
-      include: { lines: { orderBy: { sortOrder: 'asc' } } },
-    });
+    return this.prisma.orm.public.Invoice.where({ id: invoiceId, userId })
+      .include('lines', (lines) => lines.orderBy((line) => line.sortOrder.asc()))
+      .first();
   }
 
   async findByIdWithLines(invoiceId: string): Promise<InvoiceWithLines | null> {
     this.logger.debug(`findByIdWithLines: invoice=${invoiceId}`);
-    return this.prisma.invoice.findUnique({
-      where: { id: invoiceId },
-      include: { lines: { orderBy: { sortOrder: 'asc' } } },
-    });
+    return this.prisma.orm.public.Invoice.where({ id: invoiceId })
+      .include('lines', (lines) => lines.orderBy((line) => line.sortOrder.asc()))
+      .first();
   }
 
   async listDue(limit: number, now: Date): Promise<InvoiceDeliveryCandidate[]> {
-    return this.prisma.invoiceDelivery.findMany({
-      where: { status: InvoiceDeliveryStatus.PENDING, availableAt: { lte: now } },
-      include: { invoice: { select: { number: true } } },
-      orderBy: { createdAt: 'asc' },
-      take: limit,
-    });
+    const due = await this.prisma.orm.public.InvoiceDelivery.where({
+      status: InvoiceDeliveryStatus.PENDING,
+    })
+      .where((delivery) => delivery.availableAt.lte(now))
+      .include('invoice', (invoice) => invoice.select('number'))
+      .orderBy((delivery) => delivery.createdAt.asc())
+      .limit(limit)
+      .all();
+    return due.map((row) => withRelation(row, 'invoice'));
   }
 
   async markDelivered(id: string, deliveredAt: Date): Promise<void> {
-    await this.prisma.invoiceDelivery.update({
-      where: { id },
-      data: {
+    requireRow(
+      await this.prisma.orm.public.InvoiceDelivery.where({ id }).updateFirst({
         status: InvoiceDeliveryStatus.DELIVERED,
         deliveredAt,
         lastErrorCode: null,
-      },
-    });
+      }),
+      'InvoiceDelivery',
+    );
   }
 
   async markFailed(
@@ -56,15 +58,15 @@ export class InvoiceDocumentRepository {
     retryAt: Date,
     errorCode: string,
   ): Promise<void> {
-    await this.prisma.invoiceDelivery.update({
-      where: { id },
-      data: {
+    requireRow(
+      await this.prisma.orm.public.InvoiceDelivery.where({ id }).updateFirst({
         status:
           attempts >= maxAttempts ? InvoiceDeliveryStatus.FAILED : InvoiceDeliveryStatus.PENDING,
         attempts,
         availableAt: retryAt,
         lastErrorCode: errorCode,
-      },
-    });
+      }),
+      'InvoiceDelivery',
+    );
   }
 }

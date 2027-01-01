@@ -13,9 +13,8 @@
 //
 // Needs: the dev image `claw-live-service:latest` (Linux node_modules, ffmpeg, yt-dlp) and a compiled dist of
 // the current source. In apps/claw-live-service:
-//   node ../../tools/typescript/run-ts7.mjs -p tsconfig.build.json
-//   node ../../tools/typescript/copy-generated-prisma.mjs
-//   npx tsc-alias -p tsconfig.build.json -f
+//   npm run prisma:generate
+//   npm run build
 // Usage: node scripts/qa/highlight-worker-network-proof.mjs     (exit 0 = every expectation held)
 
 import { spawnSync } from 'node:child_process';
@@ -157,9 +156,7 @@ function buildProject(certs, secrets) {
     'live-service': appContainer('live-service', {
       entrypoint: ['sh', '-c'],
       command: [
-        // The CLI is in the workspace's own node_modules on some images and hoisted to the repository root on others
-        // (`$$` is compose's escape for a literal dollar sign).
-        'P=./node_modules/.bin/prisma; [ -x "$$P" ] || P=../../node_modules/.bin/prisma; "$$P" migrate deploy >/dev/null && node prisma/seeders/live-policy.seeder.cjs && exec node dist/main.js',
+        'node ../../tools/prisma/migrate-service.mjs >/dev/null && node prisma/seeders/live-policy.seeder.cjs && exec node dist/main.js',
       ],
       environment: {
         NODE_ENV: 'production',
@@ -185,6 +182,7 @@ function buildProject(certs, secrets) {
         ...code,
         `${slashes(repoPath('apps/claw-live-service/prisma'))}:${APP}/prisma:ro`,
         `${slashes(repoPath('apps/claw-live-service/prisma.config.ts'))}:${APP}/prisma.config.ts:ro`,
+        `${slashes(repoPath('tools/prisma'))}:/app/tools/prisma:ro`,
         `${certs}:/certs:ro`,
       ],
       // Production publishes 127.0.0.1:4022 from this container: a second, internal network must not break it.

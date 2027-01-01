@@ -1,3 +1,4 @@
+import { requireRow } from '@claw/shared-utilities';
 import { HttpStatus, Injectable, Logger } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import {
@@ -23,7 +24,8 @@ import {
   PAYMENT_PRODUCER,
 } from '../../billing/constants/billing.constants';
 import { OutboxRepository } from '../../outbox/repositories/outbox.repository';
-import { type Prisma, RefundStatus } from '../../../generated/prisma';
+import { type PrismaSession } from '../../../generated/prisma/client';
+import { RefundStatus } from '../../../generated/prisma';
 import { RefundRepository } from '../repositories/refund.repository';
 import {
   PROVIDER_ACTOR_PREFIX,
@@ -49,17 +51,14 @@ export class RefundCompletionService {
     providerRefundId: string,
     correlationId: string,
   ): Promise<RefundRecord> {
-    return this.prisma.$transaction(async (tx) => {
+    return this.prisma.transaction(async (tx) => {
       await this.refunds.lockChargeOfRefund(tx, refundId);
       return this.completeInTransaction(tx, refundId, providerRefundId, correlationId);
     });
   }
 
-  async withChargeLock<T>(
-    chargeId: string,
-    work: (tx: Prisma.TransactionClient) => Promise<T>,
-  ): Promise<T> {
-    return this.prisma.$transaction(async (tx) => {
+  async withChargeLock<T>(chargeId: string, work: (tx: PrismaSession) => Promise<T>): Promise<T> {
+    return this.prisma.transaction(async (tx) => {
       await this.refunds.lockCharge(tx, chargeId);
       return work(tx);
     });
@@ -68,7 +67,7 @@ export class RefundCompletionService {
   // Records the id our gateway call returned, on the row it belongs to. A gateway event for the
   // same refund may have got here first, on this row or on an equal one.
   async recordAnswer(refundId: string, providerRefundId: string): Promise<RefundRecord> {
-    return this.prisma.$transaction(async (tx) => {
+    return this.prisma.transaction(async (tx) => {
       await this.refunds.lockChargeOfRefund(tx, refundId);
       const own = await this.refunds.findById(tx, refundId);
       const holder = await this.refunds.findByProviderRefundId(own.gateway, providerRefundId, tx);
@@ -85,7 +84,7 @@ export class RefundCompletionService {
   }
 
   async completeInTransaction(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     refundId: string,
     providerRefundId: string,
     correlationId: string,
@@ -126,7 +125,7 @@ export class RefundCompletionService {
   }
 
   private async settleHeldAnswer(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     own: RefundRecord,
     holder: RefundRecord,
   ): Promise<RefundRecord> {
@@ -142,7 +141,7 @@ export class RefundCompletionService {
   // An event for a different refund closed our row, so this answer is money of its own: it goes to
   // the equal refund still waiting, or gets a row.
   private async recordClosedRowAnswer(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     own: RefundRecord,
     providerRefundId: string,
   ): Promise<RefundRecord> {
@@ -190,7 +189,7 @@ export class RefundCompletionService {
    * is a far better outcome than a wallet quietly wrong by an unknown amount.
    */
   private async enqueueCreditReversal(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     context: RefundCompletionContext,
     reversal: { reversalId: string; providerRefundId: string; correlationId: string },
   ): Promise<boolean> {
@@ -234,7 +233,7 @@ export class RefundCompletionService {
   }
 
   private async applyEntitlementPolicy(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     context: RefundCompletionContext,
   ): Promise<boolean> {
     if (context.subscription === null) {
@@ -244,19 +243,21 @@ export class RefundCompletionService {
     if (total !== context.charge.amountMinor) {
       return false;
     }
-    await tx.subscription.update({
-      where: { id: context.subscription.id },
-      data: {
-        status: SubscriptionStatus.REFUNDED,
-        uniqueActiveKey: null,
-        version: { increment: 1 },
-      },
-    });
+    requireRow(
+      await tx.orm.public.Subscription.where({ id: context.subscription.id }).updateFirst(
+        (subscription, { fns }) => ({
+          status: SubscriptionStatus.REFUNDED,
+          uniqueActiveKey: null,
+          version: fns.add(subscription.version, 1),
+        }),
+      ),
+      'Subscription',
+    );
     return true;
   }
 
   private async recordRefundTransaction(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     context: RefundCompletionContext,
     providerRefundId: string,
   ): Promise<string | null> {
@@ -278,7 +279,7 @@ export class RefundCompletionService {
   }
 
   private async enqueueEvent(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     context: NonNullable<Awaited<ReturnType<RefundRepository['findForCompletion']>>>,
     reversalId: string,
     correlationId: string,

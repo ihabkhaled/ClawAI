@@ -4,6 +4,7 @@ import { encodeCaptureChunk } from '../../utilities/capture-chunk.utility';
 import { pcmToWav } from '../../utilities/wav.utility';
 import { CaptureChunkSource } from '../capture-chunk-source';
 import { RunWorker } from '../run-worker';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const wav = pcmToWav(Buffer.alloc(6 * 32_000), 16_000, 1);
 
@@ -63,7 +64,7 @@ describe('RunWorker in capture mode (LPOP → STT → transcript commit)', () =>
       renew: vi.fn().mockResolvedValue(LiveRunStatus.ACTIVE),
       recordWork: vi.fn(),
       commit: vi.fn(async (_lease: unknown, write: (client: unknown) => Promise<unknown>) =>
-        write(tx),
+        write(prismaDouble(tx)),
       ),
     };
     const events = { emit: vi.fn() };

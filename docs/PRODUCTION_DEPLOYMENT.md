@@ -174,7 +174,7 @@ that is already live takes no backup.
 | pre-release  | every release, with or without a migration; after the build, before any container is recreated or reloaded | old release | the deployment is aborted, nothing recreated, image tags put back                | a migration is never reversed, and new code writes data from its first second          |
 | post-release | every release; after the healthy rollout is recorded, before the disk clean-up                             | new release | the release stays live and green; the log and a warning on the GitHub run say so | a restore point that matches the new schema; failing a healthy release repairs nothing |
 
-Before 2026-12-15 the pre-release run was taken only for a release with a `prisma/migrations/*/migration.sql` (or a
+Before 2026-12-15 the pre-release run was taken only for a release with a Prisma migration file (or a
 first deployment). Before 2026-12-24 a release that rebuilt no service (documents, nginx, the scanner, image-only
 containers) took neither.
 
@@ -489,11 +489,12 @@ service, a SIGTERM or the orphan guard.
    never stop serving.
 4. **All services of the release go back together**, the healthy ones too, so
    production matches the recorded SHA.
-5. **The previous image must be able to read the new rows.** A Prisma client
+5. **The previous image must be able to read the new rows.** A Prisma 7 client
    refuses a whole query when one row holds an enum value it does not know. So a
    new value lands one release before the first row that uses it (expand, then
    use), and going back one release needs nobody. For going back further, or
-   when one release carried both, `scripts/rollback/<migration>.sql` exists (a
+   when one release carried both, `scripts/rollback/<migration>.sql` exists (the files named after Prisma 7
+   migrations are only for a database Prisma 8 has not signed; a
    guard requires it: `tools/__tests__/rollback-sql.test.mjs`). The deployer
    never runs it. It prints `THE OLDER IMAGE CANNOT READ the rows` with the file's
    name: run it at once, as one transaction, on that service's database
@@ -502,19 +503,19 @@ service, a SIGTERM or the orphan guard.
 6. Each recreated service is waited for, and the log ends with a **Rollback
    summary**. The exit status stays non-zero.
 
-| Summary line                                    | Meaning                                                                                    | What to do                                                 |
-| ----------------------------------------------- | ------------------------------------------------------------------------------------------ | ---------------------------------------------------------- |
-| `Rolled back to the previous image and healthy` | Those services serve the previous release again                                            | Fix the commit and release again                           |
-| `Container never replaced; image tag put back`  | The failure came before their turn                                                         | Nothing                                                    |
-| `ROLLBACK FAILED, these need a person NOW`      | The previous image did not turn healthy either                                             | Read the logs printed above the summary                    |
-| `NO PREVIOUS IMAGE (nothing to roll back to)`   | First deployment, or a service this release adds. What was started for it is still running | Fix forward, or stop that container with `docker stop`     |
-| `Not covered by rollback`                       | Image-only containers, `clamav` and nginx configuration keep what this release gave them   | Check each; the scanners have their own rules (§2.3a)      |
-| `DATABASE MIGRATIONS RAN ... NOT reversed`      | A new container applied them; the previous image now runs against the new schema           | Fix forward. Never reverse a migration by hand             |
-| `This release carries database migrations`      | The release has migration files but no new container logged applying one                   | Check `_prisma_migrations` before assuming nothing changed |
-| `THE OLDER IMAGE CANNOT READ the rows`          | The way back goes past the release that added the value, so that image fails on the rows   | Run the `scripts/rollback` file it names, at once          |
+| Summary line                                    | Meaning                                                                                    | What to do                                             |
+| ----------------------------------------------- | ------------------------------------------------------------------------------------------ | ------------------------------------------------------ |
+| `Rolled back to the previous image and healthy` | Those services serve the previous release again                                            | Fix the commit and release again                       |
+| `Container never replaced; image tag put back`  | The failure came before their turn                                                         | Nothing                                                |
+| `ROLLBACK FAILED, these need a person NOW`      | The previous image did not turn healthy either                                             | Read the logs printed above the summary                |
+| `NO PREVIOUS IMAGE (nothing to roll back to)`   | First deployment, or a service this release adds. What was started for it is still running | Fix forward, or stop that container with `docker stop` |
+| `Not covered by rollback`                       | Image-only containers, `clamav` and nginx configuration keep what this release gave them   | Check each; the scanners have their own rules (§2.3a)  |
+| `DATABASE MIGRATIONS RAN ... NOT reversed`      | A new container applied them; the previous image now runs against the new schema           | Fix forward. Never reverse a migration by hand         |
+| `This release carries database migrations`      | The release has migration files but no new container logged applying one                   | Check `prisma.ledger` before assuming nothing changed  |
+| `THE OLDER IMAGE CANNOT READ the rows`          | The way back goes past the release that added the value, so that image fails on the rows   | Run the `scripts/rollback` file it names, at once      |
 
 A migration that failed half way can stop the previous image from starting too
-(`prisma migrate deploy` refuses a database with a failed migration). That shows
+(the migration step refuses a database it cannot bring up to date). That shows
 as `ROLLBACK FAILED` and needs the database fixed by hand
 ([database recovery](11-runbooks/runbook-database-recovery.md)).
 
@@ -632,11 +633,13 @@ db:up` / `ollama:up` by hand. Automatic deployment must never risk taking a
   database down. (`clamav`, which is a scanner and not a database, is the one
   service of that file it recreates: §2.3a.)
 - **Prisma migrations**: `scripts/docker-entrypoint.prod.sh` already runs
-  `prisma migrate deploy` (forward-only) on every container start. This
+  `tools/prisma/migrate-service.mjs` (forward-only) on every container start. The first Prisma 8 release signs
+  each existing database once ([runbook](11-runbooks/runbook-prisma-8-migration.md)). This
   automation does not add, remove, or reverse that behavior. A migration must
   stay backward-compatible with the previous release, because the rollback of a
   failed deployment (§2.5a) starts the previous image against the migrated
-  database.
+  database. `apps/<service>/deprecated-prisma7-migrations/` is reference only: never run, edit, add to or ship it
+  ([ADR-360](13-adr/adr-360-every-service-runs-on-prisma-8.md)).
 - **Nginx restarts**: config changes get a `nginx -s reload`, never a
   container recreate.
 

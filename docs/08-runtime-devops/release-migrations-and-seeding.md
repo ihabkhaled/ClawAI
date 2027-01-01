@@ -2,12 +2,15 @@
 
 How schema and data changes reach production without corrupting it.
 
+> **Old Prisma 7 migrations** (`apps/<service>/deprecated-prisma7-migrations/`) are reference only: never run, edit or add
+> to them, and point no script at them ([ADR-360](../13-adr/adr-360-every-service-runs-on-prisma-8.md)).
+
 ## Two safe paths, not one
 
-| Path                 | When                  | Guard                                                  |
-| -------------------- | --------------------- | ------------------------------------------------------ |
-| Container start      | every service boot    | `_prisma_migrations` ledger + PostgreSQL advisory lock |
-| One-shot release job | before a deploy rolls | the same guards, run once, ahead of the fleet          |
+| Path                 | When                  | Guard                                            |
+| -------------------- | --------------------- | ------------------------------------------------ |
+| Container start      | every service boot    | `prisma.ledger` table + PostgreSQL advisory lock |
+| One-shot release job | before a deploy rolls | the same guards, run once, ahead of the fleet    |
 
 Both are safe. The release job exists because running migrations **before any
 replica starts** means a rolling deploy never has two schema versions live at the
@@ -15,12 +18,12 @@ same moment, and a failed migration aborts the release rather than half-starting
 the fleet.
 
 ```bash
-npm run migrate:all       # prisma migrate deploy for all 14 database-owning services
+npm run migrate:all       # migrate-service.mjs for all 19 database-owning services
 npm run seed:versioned    # versioned data seeders, exactly once each
 npm run release:prepare   # both, in order
 ```
 
-The service list is **derived** from which apps ship a `prisma/schema.prisma`,
+The service list is **derived** from which apps ship a `prisma/contract.prisma`,
 so a newly added service cannot be forgotten here.
 
 **One image, two containers: only one migrates.** Production runs the live-service
@@ -29,7 +32,7 @@ image twice. `live-service` (`LIVE_ROLE=api`) runs migrations and seeds on boot;
 (`apps/claw-live-service/docker-entrypoint.prod.sh`) starts node directly and the
 worker waits for the tables and for its database role. live-service (`api`) writes
 that role, `claw_highlight_worker`, at every boot after migrating and before it
-listens (grants in code, not a Prisma migration; ADR-237), so a new highlight table
+listens (grants in code, not a database migration; ADR-237), so a new highlight table
 is denied to the worker until its grant is added. Development's single container runs `all`, which
 migrates. Unset means `api` (the service's own default); an unknown role refuses to
 start (exit 64).

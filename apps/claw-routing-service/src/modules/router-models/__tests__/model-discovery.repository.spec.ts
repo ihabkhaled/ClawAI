@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 
 import { ModelDiscoveryRepository } from '../repositories/model-discovery.repository';
+import { prismaDouble } from '../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const models = Array.from({ length: 1200 }, (_, index) => ({
   provider: 'OPENAI',
@@ -21,7 +22,7 @@ function build(failOnCreate = false) {
   const prisma = {
     $transaction: vi.fn(async (work: (client: typeof tx) => Promise<unknown>) => work(tx)),
   };
-  return { tx, prisma, repository: new ModelDiscoveryRepository(prisma as never) };
+  return { tx, prisma, repository: new ModelDiscoveryRepository(prismaDouble(prisma)) };
 }
 
 describe('ModelDiscoveryRepository.importModels', () => {

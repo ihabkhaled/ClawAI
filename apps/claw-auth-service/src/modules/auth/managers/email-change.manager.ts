@@ -88,7 +88,7 @@ export class EmailChangeManager {
     );
     const now = new Date();
     const request = await this.emailChangeRepository.createRequest({
-      user: { connect: { id: userId } },
+      userId,
       newEmail,
       stage: EmailChangeStage.OLD_EMAIL_PENDING,
       oldEmailOtpHash,

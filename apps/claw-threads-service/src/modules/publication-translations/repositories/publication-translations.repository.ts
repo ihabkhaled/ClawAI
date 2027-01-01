@@ -1,9 +1,11 @@
+import type { SqlFragment } from '../../../infrastructure/database/prisma/types/sql.types';
 import { Injectable } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type { Locale } from '@claw/shared-types';
 
-import { Prisma, PublicationStatus, TranslationStatus } from '../../../generated/prisma';
+import { PublicationStatus, TranslationStatus } from '../../../generated/prisma';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
+import { sqlFragment, textArray } from '../../../infrastructure/database/prisma/sql.utility';
 import { PUBLIC_REVISION_WHERE } from '../../publications/constants/public-revision.constants';
 import { resolveCitationMarkers } from '../../publications/utilities/citation-marker.utility';
 import { resolvePublicationTitle } from '../../publications/utilities/publication-readable-title.utility';
@@ -15,7 +17,6 @@ import {
 } from '../constants/publication-translation.constants';
 import { translationSourceContentSchema } from '../schemas/translation-source-content.schema';
 import type {
-  DueTranslationRow,
   ReadyTranslation,
   TranslatedSitemapItem,
   TranslationSource,
@@ -32,7 +33,7 @@ export class PublicationTranslationsRepository {
    * older revision, failed and past its back-off, or running past its lease. Newest first, so a Thread published today is not queued behind the backfill.
    */
   async findDue(limit: number): Promise<TranslationTarget[]> {
-    const rows = await this.prisma.$queryRaw<DueTranslationRow[]>(Prisma.sql`
+    const plan = this.prisma.raw.sql`
       SELECT p.id AS "publicationId", l.locale AS "locale",
              p.content_locale AS "sourceLocale", r.revision AS "revision"
       FROM thread_publications p
@@ -44,7 +45,7 @@ export class PublicationTranslationsRepository {
           AND index_eligible = true
         ORDER BY revision DESC LIMIT 1
       ) r ON true
-      CROSS JOIN unnest(${[...TRANSLATION_TARGET_LOCALES]}::text[]) AS l(locale)
+      CROSS JOIN unnest(${textArray(TRANSLATION_TARGET_LOCALES)}::text[]) AS l(locale)
       LEFT JOIN thread_publication_translations t
         ON t.publication_id = p.id AND t.locale = l.locale
       WHERE p.status = ${PublicationStatus.PUBLISHED}::"PublicationStatus"
@@ -62,7 +63,15 @@ export class PublicationTranslationsRepository {
         )
       ORDER BY p.published_at DESC, l.locale ASC
       LIMIT ${limit}
-    `);
+    `
+      .returnsRow({
+        publicationId: 'pg/text@1',
+        locale: 'pg/text@1',
+        sourceLocale: 'pg/text@1',
+        revision: 'pg/int4@1',
+      })
+      .build();
+    const rows = await this.prisma.query(plan);
     return rows.map((row) => ({
       publicationId: row.publicationId,
       locale: row.locale as Locale,
@@ -76,7 +85,7 @@ export class PublicationTranslationsRepository {
    * current. A new revision restarts the attempt count; a retry of the same one adds to it.
    */
   async claim(target: TranslationTarget): Promise<string | null> {
-    const rows = await this.prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
+    const plan = this.prisma.raw.sql`
       INSERT INTO thread_publication_translations
         (id, publication_id, locale, source_revision, status, attempts, started_at, created_at, updated_at)
       VALUES (${randomUUID()}, ${target.publicationId}, ${target.locale}, ${target.revision},
@@ -95,21 +104,23 @@ export class PublicationTranslationsRepository {
              OR thread_publication_translations.updated_at
                 < now() - make_interval(secs => ${TRANSLATION_LEASE_SECONDS}))
       RETURNING id
-    `);
+    `
+      .returnsRow({ id: 'pg/text@1' })
+      .build();
+    const rows = await this.prisma.query(plan);
     return rows[0]?.id ?? null;
   }
 
   /** The served revision's title and text, citation markers resolved as readers see them. */
   async loadSource(publicationId: string, revision: number): Promise<TranslationSource | null> {
-    const row = await this.prisma.threadPublicationRevision.findFirst({
-      where: {
-        publicationId,
-        revision,
-        ...PUBLIC_REVISION_WHERE,
-        publication: { status: PublicationStatus.PUBLISHED },
-      },
-      select: { title: true, content: true },
-    });
+    const row = await this.prisma.orm.public.ThreadPublicationRevision.where({
+      publicationId,
+      revision,
+      ...PUBLIC_REVISION_WHERE,
+    })
+      .where((found) => found.publication.some({ status: PublicationStatus.PUBLISHED }))
+      .select('title', 'content')
+      .first();
     const content = translationSourceContentSchema.safeParse(row?.content);
     if (!row || !content.success) return null;
     return {
@@ -129,42 +140,48 @@ export class PublicationTranslationsRepository {
     revision: number,
     result: { title: string; markdown: string; model: string },
   ): Promise<boolean> {
-    const updated = await this.prisma.threadPublicationTranslation.updateMany({
-      where: { id, sourceRevision: revision, status: TranslationStatus.RUNNING },
-      data: {
-        status: TranslationStatus.READY,
-        title: result.title,
-        markdown: result.markdown,
-        model: result.model,
-        failureCode: null,
-        translatedAt: new Date(),
-      },
+    const updated = await this.prisma.orm.public.ThreadPublicationTranslation.where({
+      id,
+      sourceRevision: revision,
+      status: TranslationStatus.RUNNING,
+    }).updateAndCount({
+      status: TranslationStatus.READY,
+      title: result.title,
+      markdown: result.markdown,
+      model: result.model,
+      failureCode: null,
+      translatedAt: new Date(),
     });
-    return updated.count === 1;
+    return updated === 1;
   }
 
   /** Proves the worker is alive between chunks, so a long Thread keeps its claim past the lease. */
   async touch(id: string, revision: number): Promise<void> {
-    await this.prisma.threadPublicationTranslation.updateMany({
-      where: { id, sourceRevision: revision, status: TranslationStatus.RUNNING },
-      data: { startedAt: new Date() },
-    });
+    await this.prisma.orm.public.ThreadPublicationTranslation.where({
+      id,
+      sourceRevision: revision,
+      status: TranslationStatus.RUNNING,
+    }).updateAndCount({ startedAt: new Date() });
   }
 
   async fail(id: string, revision: number, code: string): Promise<void> {
-    await this.prisma.threadPublicationTranslation.updateMany({
-      where: { id, sourceRevision: revision, status: TranslationStatus.RUNNING },
-      data: { status: TranslationStatus.FAILED, failureCode: code.slice(0, 64) },
-    });
+    await this.prisma.orm.public.ThreadPublicationTranslation.where({
+      id,
+      sourceRevision: revision,
+      status: TranslationStatus.RUNNING,
+    }).updateAndCount({ status: TranslationStatus.FAILED, failureCode: code.slice(0, 64) });
   }
 
   /** Languages with a current copy for this revision. */
   async listReadyLocales(publicationId: string, revision: number): Promise<Locale[]> {
-    const rows = await this.prisma.threadPublicationTranslation.findMany({
-      where: { publicationId, sourceRevision: revision, status: TranslationStatus.READY },
-      select: { locale: true },
-      orderBy: { locale: 'asc' },
-    });
+    const rows = await this.prisma.orm.public.ThreadPublicationTranslation.where({
+      publicationId,
+      sourceRevision: revision,
+      status: TranslationStatus.READY,
+    })
+      .select('locale')
+      .orderBy((translation) => translation.locale.asc())
+      .all();
     return rows.map((row) => row.locale as Locale);
   }
 
@@ -173,18 +190,25 @@ export class PublicationTranslationsRepository {
     locale: Locale,
     revision: number,
   ): Promise<ReadyTranslation | null> {
-    const row = await this.prisma.threadPublicationTranslation.findFirst({
-      where: { publicationId, locale, sourceRevision: revision, status: TranslationStatus.READY },
-      select: { title: true, markdown: true },
-    });
+    const row = await this.prisma.orm.public.ThreadPublicationTranslation.where({
+      publicationId,
+      locale,
+      sourceRevision: revision,
+      status: TranslationStatus.READY,
+    })
+      .select('title', 'markdown')
+      .first();
     return row?.title && row.markdown ? { title: row.title, markdown: row.markdown } : null;
   }
 
   /** Translated pages of one language that search engines may crawl: current, public, published. */
   async countTranslatedSitemap(locale: Locale): Promise<number> {
-    const rows = await this.prisma.$queryRaw<{ total: bigint }[]>(Prisma.sql`
+    const plan = this.prisma.raw.sql`
       SELECT count(*) AS total ${this.sitemapFrom(locale)}
-    `);
+    `
+      .returnsRow({ total: 'pg/int8@1' })
+      .build();
+    const rows = await this.prisma.query(plan);
     return Number(rows[0]?.total ?? 0);
   }
 
@@ -193,16 +217,18 @@ export class PublicationTranslationsRepository {
     skip: number,
     take: number,
   ): Promise<TranslatedSitemapItem[]> {
-    const rows = await this.prisma.$queryRaw<{ slug: string; translatedAt: Date }[]>(Prisma.sql`
+    const plan = this.prisma.raw.sql`
       SELECT p.slug AS "slug", t.translated_at AS "translatedAt" ${this.sitemapFrom(locale)}
       ORDER BY p.published_at DESC, p.slug DESC
       OFFSET ${skip} LIMIT ${take}
-    `);
-    return rows;
+    `
+      .returnsRow({ slug: 'pg/text@1', translatedAt: 'pg/timestamp-date@1' })
+      .build();
+    return this.prisma.query(plan);
   }
 
-  private sitemapFrom(locale: Locale): Prisma.Sql {
-    return Prisma.sql`
+  private sitemapFrom(locale: Locale): SqlFragment {
+    return sqlFragment`
       FROM thread_publication_translations t
       JOIN thread_publications p ON p.id = t.publication_id
       JOIN LATERAL (

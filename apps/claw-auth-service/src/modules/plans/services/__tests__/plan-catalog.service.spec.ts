@@ -13,6 +13,7 @@ function makePlan(overrides: PlanRow = {}): PlanRow {
   return {
     id: 'plan-pro',
     slug: 'pro',
+    allowedCostClasses: [],
     name: 'Pro',
     description: 'For daily use',
     displayOrder: 2,

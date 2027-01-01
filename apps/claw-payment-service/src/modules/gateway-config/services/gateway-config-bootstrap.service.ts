@@ -1,6 +1,5 @@
 import { HttpStatus, Injectable, type OnModuleInit } from '@nestjs/common';
 import { BillingGateway } from '@claw/shared-types';
-import type { Prisma } from '../../../generated/prisma';
 
 import { AppConfig } from '../../../app/config/app.config';
 import { BusinessException } from '../../../common/errors';
@@ -80,11 +79,15 @@ export class GatewayConfigBootstrapService implements OnModuleInit {
     for (const [field, value] of credentials) {
       if (value === undefined) continue;
       configuredCount += 1;
-      encryptedCredentials[field] = encryptGatewayToken(
-        value,
-        config.PAYMENT_TOKEN_ENCRYPTION_KEY,
-        config.PAYMENT_TOKEN_KEY_VERSION,
-        { userId: GATEWAY_CONFIG_VAULT_OWNER, gateway, paymentMethodId: field },
+      Reflect.set(
+        encryptedCredentials,
+        field,
+        encryptGatewayToken(
+          value,
+          config.PAYMENT_TOKEN_ENCRYPTION_KEY,
+          config.PAYMENT_TOKEN_KEY_VERSION,
+          { userId: GATEWAY_CONFIG_VAULT_OWNER, gateway, paymentMethodId: field },
+        ),
       );
     }
     const compactOptions = Object.fromEntries(
@@ -94,8 +97,8 @@ export class GatewayConfigBootstrapService implements OnModuleInit {
       gateway,
       isEnabled: configuredCount === credentials.length,
       mode,
-      encryptedCredentials: encryptedCredentials as Prisma.InputJsonObject,
-      options: compactOptions as Prisma.InputJsonObject,
+      encryptedCredentials: encryptedCredentials,
+      options: compactOptions,
       encryptionKeyVersion: config.PAYMENT_TOKEN_KEY_VERSION,
     };
   }

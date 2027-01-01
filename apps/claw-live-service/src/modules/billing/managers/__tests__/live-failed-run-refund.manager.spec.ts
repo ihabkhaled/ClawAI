@@ -46,7 +46,9 @@ describe('LiveFailedRunRefundManager', () => {
   });
 
   it('never gives the same charge back twice', async () => {
-    repository.createCharge.mockRejectedValue(Object.assign(new Error('dup'), { code: 'P2002' }));
+    repository.createCharge.mockRejectedValue(
+      Object.assign(new Error('dup'), { sqlState: '23505' }),
+    );
     await expect(manager.refund('run-1')).resolves.toBe(0);
     expect(repository.giveBackFreeSeconds).not.toHaveBeenCalled();
   });

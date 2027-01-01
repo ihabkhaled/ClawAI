@@ -1,12 +1,16 @@
 import { ConflictException } from '@nestjs/common';
 
 import { PublicationGenerationState, PublicationStatus } from '../../../../generated/prisma';
-import { PUBLISHABLE_REVISION_WHERE } from '../../constants/publication-publish.constants';
+import {
+  PUBLISHABLE_REVIEW_STATUSES,
+  PUBLISHABLE_REVISION_WHERE,
+} from '../../constants/publication-publish.constants';
 import { PublicationsRepository } from '../../repositories/publications.repository';
 import { canOwnerDelete, canOwnerPublish } from '../../utilities/owner-page-status.utility';
 import { GenerationStartGate } from '../generation-start-gate.service';
 import { PublicationGenerationOwnerService } from '../publication-generation-owner.service';
 import { allowedAccess } from '../../../generation-access/__tests__/access.fixture';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 /**
  * The list's canPublish and canDelete are not a second copy of the rules: these tests run the real
@@ -85,7 +89,7 @@ describe('owner list parity with the real publish and delete rules (ADR-205)', (
     const prisma = {
       $transaction: vi.fn((callback: (tx: unknown) => unknown) => callback(transaction)),
     };
-    return { repository: new PublicationsRepository(prisma as never), findFirst };
+    return { repository: new PublicationsRepository(prismaDouble(prisma)), findFirst };
   }
 
   it.each(
@@ -102,7 +106,10 @@ describe('owner list parity with the real publish and delete rules (ADR-205)', (
     const { repository, findFirst } = publishRepository(status, has);
     const outcome = await repository.publishReadyRevision('p', 'o');
     expect(canOwnerPublish(status, has)).toBe(outcome?.kind === 'PUBLISHED');
-    expect(findFirst.mock.calls[0]?.[0].select.revisions.where).toBe(PUBLISHABLE_REVISION_WHERE);
+    expect(findFirst.mock.calls[0]?.[0].select.revisions.where).toEqual({
+      ...PUBLISHABLE_REVISION_WHERE,
+      reviewStatus: { in: PUBLISHABLE_REVIEW_STATUSES },
+    });
   });
 
   it('an already published article is not offered Publish again', () => {

@@ -1,3 +1,4 @@
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 import { HighlightErrorCode } from '@claw/shared-types';
 
@@ -8,14 +9,14 @@ import {
   HighlightStage,
   HighlightStageStatus,
   HighlightWorkUnitStatus,
-  Prisma,
 } from '../../../../generated/prisma';
+import { type PrismaSession } from '../../../../generated/prisma/client';
 import { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import { HIGHLIGHT_ADMISSION_LOCK_PREFIX } from '../constants/highlight-job.constants';
 import {
-  HIGHLIGHT_MAYBE_CANDIDATE_SELECT,
+  HIGHLIGHT_MAYBE_CANDIDATE_COLUMNS,
   HIGHLIGHT_MAYBE_CANDIDATE_STATUS,
-  HIGHLIGHT_MAYBE_JOB_SELECT,
+  HIGHLIGHT_MAYBE_JOB_COLUMNS,
   HIGHLIGHT_MAYBE_PICKABLE_JOB_STATUSES,
   HIGHLIGHT_MAYBE_REOPENED_STAGES,
 } from '../constants/highlight-maybe.constants';
@@ -48,34 +49,33 @@ export class HighlightMaybeRepository {
   ) {}
 
   findJob(userId: string, jobId: string): Promise<HighlightMaybeJobRow | null> {
-    return this.prisma.highlightJob.findFirst({
-      where: { id: jobId, userId, status: { not: HighlightJobStatus.DELETING } },
-      select: HIGHLIGHT_MAYBE_JOB_SELECT,
-    });
+    return this.ownedJob(this.prisma, userId, jobId);
   }
 
   /** The time ranges of the clips the job has (a deleted clip no longer holds its moment). */
-  liveClipRanges(jobId: string): Promise<HighlightMaybeRange[]> {
-    return this.prisma.highlightClip.findMany({
-      where: { jobId, status: { not: HighlightClipStatus.DELETED } },
-      select: { startMs: true, endMs: true },
-    });
+  async liveClipRanges(jobId: string): Promise<HighlightMaybeRange[]> {
+    return this.prisma.orm.public.HighlightClip.where({ jobId })
+      .where((clip) => clip.status.neq(HighlightClipStatus.DELETED))
+      .select('startMs', 'endMs')
+      .all();
   }
 
-  listRejectedCandidates(jobId: string): Promise<HighlightMaybeCandidateRow[]> {
-    return this.prisma.highlightCandidate.findMany({
-      where: { jobId, status: HIGHLIGHT_MAYBE_CANDIDATE_STATUS },
-      select: HIGHLIGHT_MAYBE_CANDIDATE_SELECT,
-    });
+  async listRejectedCandidates(jobId: string): Promise<HighlightMaybeCandidateRow[]> {
+    return this.prisma.orm.public.HighlightCandidate.where({
+      jobId,
+      status: HIGHLIGHT_MAYBE_CANDIDATE_STATUS,
+    })
+      .select(...HIGHLIGHT_MAYBE_CANDIDATE_COLUMNS)
+      .all();
   }
 
-  listVotes(candidateIds: readonly string[]): Promise<HighlightMaybeVoteRow[]> {
-    if (candidateIds.length === 0) return Promise.resolve([]);
-    return this.prisma.highlightVote.findMany({
-      where: { candidateId: { in: [...candidateIds] } },
-      orderBy: { modelPosition: 'asc' },
-      select: { candidateId: true, score: true, comment: true },
-    });
+  async listVotes(candidateIds: readonly string[]): Promise<HighlightMaybeVoteRow[]> {
+    return candidateIds.length === 0
+      ? []
+      : this.prisma.orm.public.HighlightVote.where((vote) => vote.candidateId.in([...candidateIds]))
+          .select('candidateId', 'score', 'comment')
+          .orderBy((vote) => vote.modelPosition.asc())
+          .all();
   }
 
   /** The clip a candidate became, if any: a picked maybe asked for again answers with it. */
@@ -83,15 +83,14 @@ export class HighlightMaybeRepository {
     jobId: string,
     candidateId: string,
   ): Promise<{ id: string; status: HighlightClipStatus } | null> {
-    return this.prisma.highlightClip.findFirst({
-      where: { jobId, candidateId },
-      select: { id: true, status: true },
-    });
+    return this.prisma.orm.public.HighlightClip.where({ jobId, candidateId })
+      .select('id', 'status')
+      .first();
   }
 
   async pick(request: HighlightMaybePickRequest): Promise<HighlightMaybePickResult> {
     try {
-      return await this.prisma.$transaction((tx) => this.pickLocked(tx, request));
+      return await this.prisma.transaction((tx) => this.pickLocked(tx, request));
     } catch (error: unknown) {
       return error instanceof HighlightMaybeRaced
         ? { kind: 'REFUSED', errorCode: HighlightErrorCode.HIGHLIGHT_INVALID_STATE }
@@ -100,34 +99,34 @@ export class HighlightMaybeRepository {
   }
 
   private async pickLocked(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     request: HighlightMaybePickRequest,
   ): Promise<HighlightMaybePickResult> {
     const { userId, jobId, candidateId } = request;
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`${HIGHLIGHT_ADMISSION_LOCK_PREFIX}${userId}`}, 0))`;
-    const job = await tx.highlightJob.findFirst({
-      where: { id: jobId, userId, status: { not: HighlightJobStatus.DELETING } },
-      select: HIGHLIGHT_MAYBE_JOB_SELECT,
-    });
+    await tx.execute(
+      tx.raw
+        .sql`SELECT pg_advisory_xact_lock(hashtextextended(${`${HIGHLIGHT_ADMISSION_LOCK_PREFIX}${userId}`}, 0))`
+        .affectedCount()
+        .build(),
+    );
+    const job = await this.ownedJob(tx, userId, jobId);
     if (job === null) return this.refused(HighlightErrorCode.HIGHLIGHT_NOT_FOUND);
     // Asked twice (or at once twice): the second answer is the first clip.
-    const existing = await tx.highlightClip.findFirst({
-      where: { jobId, candidateId },
-      select: { id: true, status: true },
-    });
+    const existing = await tx.orm.public.HighlightClip.where({ jobId, candidateId })
+      .select('id', 'status')
+      .first();
     if (existing !== null) {
       return existing.status === HighlightClipStatus.DELETED
         ? this.refused(HighlightErrorCode.HIGHLIGHT_NOT_FOUND)
         : { kind: 'PICKED', clipId: existing.id, created: false };
     }
-    const candidate = await tx.highlightCandidate.findFirst({
-      where: { id: candidateId, jobId },
-      select: HIGHLIGHT_MAYBE_CANDIDATE_SELECT,
-    });
-    const live = await tx.highlightClip.findMany({
-      where: { jobId, status: { not: HighlightClipStatus.DELETED } },
-      select: { startMs: true, endMs: true },
-    });
+    const candidate = await tx.orm.public.HighlightCandidate.where({ id: candidateId, jobId })
+      .select(...HIGHLIGHT_MAYBE_CANDIDATE_COLUMNS)
+      .first();
+    const live = await tx.orm.public.HighlightClip.where({ jobId })
+      .where((clip) => clip.status.neq(HighlightClipStatus.DELETED))
+      .select('startMs', 'endMs')
+      .all();
     const isMaybe =
       candidate !== null &&
       candidate.status === HighlightCandidateStatus.REJECTED &&
@@ -141,28 +140,29 @@ export class HighlightMaybeRepository {
     });
     if (!decision.allowed) return this.refused(decision.errorCode);
     if (candidate === null) return this.refused(HighlightErrorCode.HIGHLIGHT_NOT_FOUND);
-    const votes = await tx.highlightVote.findMany({
-      where: { candidateId },
-      orderBy: { modelPosition: 'asc' },
-      select: { candidateId: true, score: true, comment: true },
-    });
+    const votes = await tx.orm.public.HighlightVote.where({ candidateId })
+      .select('candidateId', 'score', 'comment')
+      .orderBy((vote) => vote.modelPosition.asc())
+      .all();
     // (jobId, rank) is unique and FINALIZE only moves ranks between clips: the next number is free.
-    const top = await tx.highlightClip.aggregate({ where: { jobId }, _max: { rank: true } });
-    const rank = (top._max.rank ?? 0) + 1;
-    const clip = await tx.highlightClip.create({
-      data: {
-        ...request.build(candidate, votes, rank),
-        jobId,
-        candidateId,
+    const top = await tx.orm.public.HighlightClip.where({ jobId }).aggregate((agg) => ({
+      maxRank: agg.max('rank'),
+    }));
+    const rank = (top.maxRank ?? 0) + 1;
+    const clip = await tx.orm.public.HighlightClip.select('id').create({
+      ...request.build(candidate, votes, rank),
+      jobId,
+      candidateId,
+      rank,
+      status: HighlightClipStatus.PENDING,
+    });
+    requireRow(
+      await tx.orm.public.HighlightCandidate.where({ id: candidateId }).updateFirst({
+        status: HighlightCandidateStatus.SELECTED,
         rank,
-        status: HighlightClipStatus.PENDING,
-      },
-      select: { id: true },
-    });
-    await tx.highlightCandidate.update({
-      where: { id: candidateId },
-      data: { status: HighlightCandidateStatus.SELECTED, rank },
-    });
+      }),
+      'HighlightCandidate',
+    );
     // Somebody changed the job after the check: reject so the clip written above is rolled back too.
     const reopened = await this.reopen(tx, request, decision.approvedMaxMicroUsd);
     return reopened
@@ -175,25 +175,24 @@ export class HighlightMaybeRepository {
    * False when the job or its stage runs were not as a finished job's are (nothing is kept).
    */
   private async reopen(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     request: HighlightMaybePickRequest,
     approvedMaxMicroUsd: bigint,
   ): Promise<boolean> {
     const { userId, jobId } = request;
-    const reopened = await tx.highlightJob.updateMany({
-      where: {
-        id: jobId,
-        userId,
-        status: { in: [...HIGHLIGHT_MAYBE_PICKABLE_JOB_STATUSES] },
-        leaseOwner: null,
-        resultsWipedAt: null,
-        deleteRequestedAt: null,
-      },
-      data: {
+    const reopened = await tx.orm.public.HighlightJob.where({
+      id: jobId,
+      userId,
+      leaseOwner: null,
+      resultsWipedAt: null,
+      deleteRequestedAt: null,
+    })
+      .where((job) => job.status.in([...HIGHLIGHT_MAYBE_PICKABLE_JOB_STATUSES]))
+      .updateAndCount({
         status: HighlightJobStatus.QUEUED,
         approvedMaxMicroUsd,
         failureCode: null,
-        failureReasons: Prisma.DbNull,
+        failureReasons: null,
         currentStage: null,
         // A fresh run budget: the job finished long ago and must not time out at once.
         startedAt: null,
@@ -204,26 +203,35 @@ export class HighlightMaybeRepository {
         resumeAt: null,
         pauseReason: null,
         staleClaims: 0,
-      },
-    });
-    if (reopened.count !== 1) return false;
+      });
+    if (reopened !== 1) return false;
     const stages = [...HIGHLIGHT_MAYBE_REOPENED_STAGES];
-    const runs = await tx.highlightStageRun.updateMany({
-      where: { jobId, stage: { in: stages } },
-      data: { status: HighlightStageStatus.PENDING, errorCode: null, finishedAt: null },
-    });
-    if (runs.count !== stages.length) return false;
+    const runs = await tx.orm.public.HighlightStageRun.where({ jobId })
+      .where((run) => run.stage.in(stages))
+      .updateAndCount({ status: HighlightStageStatus.PENDING, errorCode: null, finishedAt: null });
+    if (runs !== stages.length) return false;
     // FINALIZE has one unit and it is done: it has to run again to settle the new clip and the ranks.
-    await tx.highlightWorkUnit.updateMany({
-      where: { jobId, stage: HighlightStage.FINALIZE },
-      data: {
-        status: HighlightWorkUnitStatus.PENDING,
-        attempts: 0,
-        nextAttemptAt: null,
-        errorCode: null,
-      },
+    await tx.orm.public.HighlightWorkUnit.where({
+      jobId,
+      stage: HighlightStage.FINALIZE,
+    }).updateAndCount({
+      status: HighlightWorkUnitStatus.PENDING,
+      attempts: 0,
+      nextAttemptAt: null,
+      errorCode: null,
     });
     return true;
+  }
+
+  private ownedJob(
+    db: PrismaSession,
+    userId: string,
+    jobId: string,
+  ): Promise<HighlightMaybeJobRow | null> {
+    return db.orm.public.HighlightJob.where({ id: jobId, userId })
+      .where((job) => job.status.neq(HighlightJobStatus.DELETING))
+      .select(...HIGHLIGHT_MAYBE_JOB_COLUMNS)
+      .first();
   }
 
   private refused(errorCode: HighlightErrorCode): HighlightMaybePickResult {

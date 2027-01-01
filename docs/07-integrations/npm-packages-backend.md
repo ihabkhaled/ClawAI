@@ -24,12 +24,19 @@ The backend NestJS services share a common dependency set. This document catalog
 
 ## Database
 
-| Package            | Version | Purpose                               | Used By                                                               |
-| ------------------ | ------- | ------------------------------------- | --------------------------------------------------------------------- |
-| `@prisma/client`   | ^7.10.1 | Prisma ORM client (type-safe queries) | auth, chat, connector, routing, memory, file, ollama, image, file-gen |
-| `prisma`           | ^7.10.1 | Prisma CLI (migrations, generate)     | Same as @prisma/client                                                |
-| `@nestjs/mongoose` | ^12.0.3 | NestJS Mongoose integration module    | audit, client-logs, server-logs                                       |
-| `mongoose`         | ^9.13.6 | MongoDB ODM                           | audit, client-logs, server-logs                                       |
+| Package                       | Version | Purpose                                | Used By                         |
+| ----------------------------- | ------- | -------------------------------------- | ------------------------------- |
+| `@prisma/orm-postgres`        | ^8.0.1  | Prisma 8 client and config             | Every PostgreSQL service        |
+| `@prisma/orm-framework`       | ^8.0.1  | Prisma 8 core                          | Every PostgreSQL service        |
+| `@prisma/orm-family-sql`      | ^8.0.1  | Prisma 8 SQL layer                     | Every PostgreSQL service        |
+| `@prisma/orm-target-postgres` | ^8.0.1  | PostgreSQL target                      | Every PostgreSQL service        |
+| `@prisma/orm-toolchain`       | ^8.0.1  | `contract`, `migration`, `db` commands | Every PostgreSQL service        |
+| `@prisma/cli-engine`          | 0.12.5  | `prisma.config.ts` helper              | Every PostgreSQL service        |
+| `temporal-polyfill`           | ^1.0.8  | Date types the client needs            | Every PostgreSQL service        |
+| `pg`                          | ^8.22.0 | PostgreSQL driver                      | Every PostgreSQL service        |
+| `prisma`                      | ^8.0.1  | CLI, development dependency only       | Every PostgreSQL service        |
+| `@nestjs/mongoose`            | ^12.0.3 | NestJS Mongoose integration module     | audit, client-logs, server-logs |
+| `mongoose`                    | ^9.13.6 | MongoDB ODM                            | audit, client-logs, server-logs |
 
 ## Messaging and Caching
 

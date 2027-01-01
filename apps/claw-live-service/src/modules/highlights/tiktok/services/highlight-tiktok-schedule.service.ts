@@ -1,7 +1,8 @@
 import { Inject, Injectable } from '@nestjs/common';
 import { HighlightErrorCode } from '@claw/shared-types';
 
-import { HighlightTiktokPostStatus, type Prisma } from '../../../../generated/prisma';
+import { HighlightTiktokPostStatus } from '../../../../generated/prisma';
+import { type PrismaSession } from '../../../../generated/prisma/client';
 import { HIGHLIGHT_POLICY_PORT } from '../../contracts/constants/highlight-tokens.constants';
 import type { HighlightPolicyPort } from '../../contracts/ports/highlight-policy.port';
 import { HIGHLIGHT_SCHEDULE_MS_PER_DAY } from '../../youtube/constants/highlight-youtube-upload.constants';
@@ -47,7 +48,7 @@ export class HighlightTiktokScheduleService {
   }
 
   private async giveUpExpired(
-    db: Prisma.TransactionClient,
+    db: PrismaSession,
     waiting: readonly HighlightTiktokPostRow[],
     now: Date,
   ): Promise<HighlightTiktokPostRow[]> {
@@ -56,13 +57,14 @@ export class HighlightTiktokScheduleService {
       if (post.holdUntil > now) {
         kept.push(post);
       } else {
-        await db.highlightTiktokPost.updateMany({
-          where: { id: post.id, generation: post.generation, status: post.status },
-          data: {
-            status: HighlightTiktokPostStatus.FAILED,
-            errorCode: HighlightErrorCode.HIGHLIGHT_TIKTOK_HOLD_EXPIRED,
-            activeKey: null,
-          },
+        await db.orm.public.HighlightTiktokPost.where({
+          id: post.id,
+          generation: post.generation,
+          status: post.status,
+        }).updateAndCount({
+          status: HighlightTiktokPostStatus.FAILED,
+          errorCode: HighlightErrorCode.HIGHLIGHT_TIKTOK_HOLD_EXPIRED,
+          activeKey: null,
         });
       }
     }

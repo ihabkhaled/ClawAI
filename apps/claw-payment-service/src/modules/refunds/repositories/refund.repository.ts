@@ -1,10 +1,14 @@
+import { and, or } from '@prisma/orm-postgres/orm-client';
+import { requireRow, withRelation } from '@claw/shared-utilities';
 import { Injectable, Logger } from '@nestjs/common';
 import { EventPattern, PaymentTransactionStatus, PaymentTransactionType } from '@claw/shared-types';
 import { CachedSettingsReader } from '@claw/shared-settings';
 
+import { outboxEventsOfUser } from '../../outbox/utilities/outbox-events-of-user.utility';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { paymentSettingsRegistry } from '../../tunable-settings/settings/payment.settings';
-import { type PaymentTransaction, type Prisma, RefundStatus } from '../../../generated/prisma';
+import { type PrismaSession } from '../../../generated/prisma/client';
+import { type PaymentTransaction, RefundStatus } from '../../../generated/prisma';
 import { AutomaticAttemptOutcome } from '../enums/automatic-attempt-outcome.enum';
 import {
   type AutomaticCompensationInput,
@@ -51,37 +55,41 @@ export class RefundRepository {
     requestedByUserId: string,
     idempotencyKey: string,
   ): Promise<RefundRecord | null> {
-    return this.prisma.refund.findUnique({
-      where: {
-        requestedByUserId_idempotencyKey: { requestedByUserId, idempotencyKey },
-      },
-    });
+    return this.prisma.orm.public.Refund.where({ requestedByUserId, idempotencyKey }).first();
   }
 
   // Every decision about which row a gateway answer or event belongs to is taken while holding the
   // charge's row lock, the same lock the balance trigger takes.
-  async lockCharge(tx: Prisma.TransactionClient, chargeId: string): Promise<void> {
-    await tx.$queryRaw`SELECT "id" FROM "payment_transactions" WHERE "id" = ${chargeId} FOR UPDATE`;
+  async lockCharge(tx: PrismaSession, chargeId: string): Promise<void> {
+    await tx.query(
+      tx.raw.sql`SELECT "id" FROM "payment_transactions" WHERE "id" = ${chargeId} FOR UPDATE`
+        .returnsRow({ id: 'pg/text@1' })
+        .build(),
+    );
   }
 
-  async lockChargeOfRefund(tx: Prisma.TransactionClient, refundId: string): Promise<void> {
-    await tx.$queryRaw`SELECT p."id" FROM "payment_transactions" p
-      JOIN "refunds" r ON r."payment_transaction_id" = p."id"
-      WHERE r."id" = ${refundId} FOR UPDATE OF p`;
+  async lockChargeOfRefund(tx: PrismaSession, refundId: string): Promise<void> {
+    await tx.query(
+      tx.raw.sql`SELECT p."id" FROM "payment_transactions" p
+        JOIN "refunds" r ON r."payment_transaction_id" = p."id"
+        WHERE r."id" = ${refundId} FOR UPDATE OF p`
+        .returnsRow({ id: 'pg/text@1' })
+        .build(),
+    );
   }
 
-  async findById(tx: Prisma.TransactionClient, id: string): Promise<RefundRecord> {
-    return tx.refund.findUniqueOrThrow({ where: { id } });
+  async findById(tx: PrismaSession, id: string): Promise<RefundRecord> {
+    return tx.orm.public.Refund.where({ id })
+      .first()
+      .then((row) => requireRow(row, 'Refund'));
   }
 
   async findByProviderRefundId(
     gateway: string,
     providerRefundId: string,
-    db: Prisma.TransactionClient = this.prisma,
+    db: PrismaSession = this.prisma,
   ): Promise<RefundRecord | null> {
-    return db.refund.findUnique({
-      where: { gateway_providerRefundId: { gateway, providerRefundId } },
-    });
+    return db.orm.public.Refund.where({ gateway, providerRefundId }).first();
   }
 
   /**
@@ -97,16 +105,19 @@ export class RefundRepository {
    */
   async findCapturedCharge(
     id: string,
-    db: Prisma.TransactionClient = this.prisma,
+    db: PrismaSession = this.prisma,
   ): Promise<RefundableCharge | null> {
-    const charge = await db.paymentTransaction.findFirst({
-      where: {
-        id,
-        type: { in: [...REFUNDABLE_CHARGE_TYPES] },
-        status: PaymentTransactionStatus.CAPTURED,
-        providerTransactionId: { not: null },
-      },
-    });
+    const charge = await db.orm.public.PaymentTransaction.where({
+      id,
+      status: PaymentTransactionStatus.CAPTURED,
+    })
+      .where((transaction) =>
+        and(
+          transaction.type.in([...REFUNDABLE_CHARGE_TYPES]),
+          transaction.providerTransactionId.isNotNull(),
+        ),
+      )
+      .first();
     const providerTransactionId = charge?.providerTransactionId ?? null;
     if (charge === null || providerTransactionId === null) {
       return null;
@@ -133,32 +144,8 @@ export class RefundRepository {
     // Charges with an unfinished automatic refund come on their own query: they must stay visible
     // however many newer payments there are.
     const [recent, unfinished] = await Promise.all([
-      this.findListedCharges({}),
-      this.findListedCharges({
-        AND: [
-          {
-            OR: [
-              {
-                refunds: {
-                  some: {
-                    automatic: true,
-                    status: { in: [RefundStatus.PENDING, RefundStatus.FAILED] },
-                  },
-                  none: { status: RefundStatus.SUCCEEDED },
-                },
-              },
-              {
-                refunds: {
-                  some: {
-                    status: RefundStatus.PENDING,
-                    failureCode: { in: [REFUND_ANSWER_UNKNOWN_CODE, REFUND_IN_FLIGHT_CODE] },
-                  },
-                },
-              },
-            ],
-          },
-        ],
-      }),
+      this.findListedCharges(false),
+      this.findListedCharges(true),
     ]);
     const rows = new Map([...unfinished, ...recent].map((row) => [row.id, row]));
     const staleBefore = this.staleCallBefore();
@@ -192,72 +179,93 @@ export class RefundRepository {
     });
   }
 
-  private async findListedCharges(
-    extra: Prisma.PaymentTransactionWhereInput,
-  ): Promise<ListedCharge[]> {
-    return this.prisma.paymentTransaction.findMany({
-      where: {
-        // A captured payment that bought nothing has no subscription and a failure code. It is
-        // listed too: it is the one an operator must be able to find and return.
-        OR: [
-          {
-            type: {
-              in: [
+  // A captured payment that bought nothing has no subscription and a failure code. It is listed
+  // too: it is the one an operator must be able to find and return.
+  private async findListedCharges(unfinishedOnly: boolean): Promise<ListedCharge[]> {
+    return this.prisma.orm.public.PaymentTransaction.where({
+      status: PaymentTransactionStatus.CAPTURED,
+    })
+      .where((charge) =>
+        and(
+          charge.capturedAt.isNotNull(),
+          or(
+            and(
+              charge.type.in([
                 PaymentTransactionType.CHARGE,
                 PaymentTransactionType.RENEWAL,
                 PaymentTransactionType.PRORATION_CHARGE,
-              ],
-            },
-            subscriptionId: { not: null },
-          },
-          {
-            type: PaymentTransactionType.CHARGE,
-            subscriptionId: null,
-            failureCode: { not: null },
-          },
-          // A top-up is listed only while a refund of it has no answer, so it can be closed.
-          {
-            type: PaymentTransactionType.CREDIT_TOPUP,
-            refunds: {
-              some: {
-                status: RefundStatus.PENDING,
-                providerRefundId: null,
-                failureCode: { in: [REFUND_ANSWER_UNKNOWN_CODE, REFUND_IN_FLIGHT_CODE] },
-              },
-            },
-          },
-        ],
-        status: PaymentTransactionStatus.CAPTURED,
-        capturedAt: { not: null },
-        ...extra,
-      },
-      orderBy: { capturedAt: 'desc' },
-      take: 50,
-      select: {
-        id: true,
-        userId: true,
-        subscriptionId: true,
-        gateway: true,
-        amountMinor: true,
-        currency: true,
-        providerAmountMinor: true,
-        providerCurrency: true,
-        capturedAt: true,
-        failureCode: true,
-        refunds: {
-          select: {
-            id: true,
-            amountMinor: true,
-            status: true,
-            automatic: true,
-            failureCode: true,
-            providerRefundId: true,
-            updatedAt: true,
-            createdAt: true,
-          },
-        },
-      },
-    });
+              ]),
+              charge.subscriptionId.isNotNull(),
+            ),
+            and(
+              charge.type.eq(PaymentTransactionType.CHARGE),
+              charge.subscriptionId.isNull(),
+              charge.failureCode.isNotNull(),
+            ),
+            // A top-up is listed only while a refund of it has no answer, so it can be closed.
+            and(
+              charge.type.eq(PaymentTransactionType.CREDIT_TOPUP),
+              charge.refunds.some((refund) =>
+                and(
+                  refund.status.eq(RefundStatus.PENDING),
+                  refund.providerRefundId.isNull(),
+                  refund.failureCode.in([REFUND_ANSWER_UNKNOWN_CODE, REFUND_IN_FLIGHT_CODE]),
+                ),
+              ),
+            ),
+          ),
+        ),
+      )
+      .with((query) =>
+        unfinishedOnly
+          ? query.where((charge) =>
+              or(
+                and(
+                  charge.refunds.some((refund) =>
+                    and(
+                      refund.automatic.eq(true),
+                      refund.status.in([RefundStatus.PENDING, RefundStatus.FAILED]),
+                    ),
+                  ),
+                  charge.refunds.none({ status: RefundStatus.SUCCEEDED }),
+                ),
+                charge.refunds.some((refund) =>
+                  and(
+                    refund.status.eq(RefundStatus.PENDING),
+                    refund.failureCode.in([REFUND_ANSWER_UNKNOWN_CODE, REFUND_IN_FLIGHT_CODE]),
+                  ),
+                ),
+              ),
+            )
+          : query,
+      )
+      .select(
+        'id',
+        'userId',
+        'subscriptionId',
+        'gateway',
+        'amountMinor',
+        'currency',
+        'providerAmountMinor',
+        'providerCurrency',
+        'capturedAt',
+        'failureCode',
+      )
+      .include('refunds', (refunds) =>
+        refunds.select(
+          'id',
+          'amountMinor',
+          'status',
+          'automatic',
+          'failureCode',
+          'providerRefundId',
+          'updatedAt',
+          'createdAt',
+        ),
+      )
+      .orderBy((charge) => charge.capturedAt.desc())
+      .limit(50)
+      .all();
   }
 
   // Our own refund of exactly this amount that the gateway has not answered for yet, automatic or
@@ -265,150 +273,152 @@ export class RefundRepository {
   async findUnaccepted(
     paymentTransactionId: string,
     amountMinor: number,
-    db: Prisma.TransactionClient = this.prisma,
+    db: PrismaSession = this.prisma,
   ): Promise<RefundRecord | null> {
-    return db.refund.findFirst({
-      where: {
-        paymentTransactionId,
-        amountMinor,
-        status: RefundStatus.PENDING,
-        providerRefundId: null,
-      },
-    });
+    return db.orm.public.Refund.where({
+      paymentTransactionId,
+      amountMinor,
+      status: RefundStatus.PENDING,
+      providerRefundId: null,
+    }).first();
   }
 
   async listReservedAmounts(
     paymentTransactionId: string,
-    db: Prisma.TransactionClient = this.prisma,
+    db: PrismaSession = this.prisma,
     excludingRefundId?: string,
   ): Promise<number[]> {
-    const rows = await db.refund.findMany({
-      where: {
-        paymentTransactionId,
-        ...(excludingRefundId === undefined ? {} : { id: { not: excludingRefundId } }),
-        status: { in: [RefundStatus.PENDING, RefundStatus.SUCCEEDED] },
-      },
-      select: { amountMinor: true },
-    });
+    const rows = await db.orm.public.Refund.where({ paymentTransactionId })
+      .where((refund) => refund.status.in([RefundStatus.PENDING, RefundStatus.SUCCEEDED]))
+      .with((query) =>
+        excludingRefundId === undefined
+          ? query
+          : query.where((refund) => refund.id.neq(excludingRefundId)),
+      )
+      .select('amountMinor')
+      .all();
     return rows.map((row) => row.amountMinor);
   }
 
   async listReservedProviderAmounts(paymentTransactionId: string): Promise<number[]> {
-    const rows = await this.prisma.refund.findMany({
-      where: {
-        paymentTransactionId,
-        status: { in: [RefundStatus.PENDING, RefundStatus.SUCCEEDED] },
-      },
-      select: { providerAmountMinor: true },
-    });
+    const rows = await this.prisma.orm.public.Refund.where({ paymentTransactionId })
+      .where((refund) => refund.status.in([RefundStatus.PENDING, RefundStatus.SUCCEEDED]))
+      .select('providerAmountMinor')
+      .all();
     return rows.map((row) => row.providerAmountMinor);
   }
 
-  async reserve(
-    input: ReserveRefundInput,
-    db: Prisma.TransactionClient = this.prisma,
-  ): Promise<RefundRecord> {
+  async reserve(input: ReserveRefundInput, db: PrismaSession = this.prisma): Promise<RefundRecord> {
     this.logger.log(`reserve: transaction=${input.paymentTransactionId}`);
-    return db.refund.create({
-      data: {
-        paymentTransactionId: input.paymentTransactionId,
-        subscriptionId: input.charge.subscriptionId,
-        invoiceId: null,
-        userId: input.charge.userId,
-        requestedByUserId: input.requestedByUserId,
-        gateway: input.charge.gateway,
-        status: RefundStatus.PENDING,
-        amountMinor: input.amountMinor,
-        currency: input.charge.currency,
-        providerAmountMinor: input.providerAmountMinor,
-        providerCurrency: input.providerCurrency,
-        idempotencyKey: input.idempotencyKey,
-        providerIdempotencyKey: input.providerIdempotencyKey,
-        reason: input.reason,
-        ...(input.failureCode === undefined ? {} : { failureCode: input.failureCode }),
-      },
+    return db.orm.public.Refund.create({
+      paymentTransactionId: input.paymentTransactionId,
+      subscriptionId: input.charge.subscriptionId,
+      invoiceId: null,
+      userId: input.charge.userId,
+      requestedByUserId: input.requestedByUserId,
+      gateway: input.charge.gateway,
+      status: RefundStatus.PENDING,
+      amountMinor: input.amountMinor,
+      currency: input.charge.currency,
+      providerAmountMinor: input.providerAmountMinor,
+      providerCurrency: input.providerCurrency,
+      idempotencyKey: input.idempotencyKey,
+      providerIdempotencyKey: input.providerIdempotencyKey,
+      reason: input.reason,
+      ...(input.failureCode === undefined ? {} : { failureCode: input.failureCode }),
     });
   }
 
   /** Reserves and marks the call open, unless this charge already has one open: then null. */
   async reserveForCall(
     input: ReserveRefundInput,
-    db?: Prisma.TransactionClient,
+    db?: PrismaSession,
   ): Promise<RefundRecord | null> {
-    const work = async (tx: Prisma.TransactionClient): Promise<RefundRecord | null> => {
+    const work = async (tx: PrismaSession): Promise<RefundRecord | null> => {
       await this.lockCharge(tx, input.paymentTransactionId);
       const open = await this.findOpenCall(input.paymentTransactionId, tx);
       return open === null
         ? this.reserve({ ...input, failureCode: REFUND_IN_FLIGHT_CODE }, tx)
         : null;
     };
-    return db === undefined ? this.prisma.$transaction(work) : work(db);
+    return db === undefined ? this.prisma.transaction(work) : work(db);
   }
 
   // Before an automatic Paymob call: one caller wins, and a crash leaves the mark behind.
   async claimAutomaticCall(id: string): Promise<boolean> {
-    const work = async (tx: Prisma.TransactionClient): Promise<boolean> => {
+    const work = async (tx: PrismaSession): Promise<boolean> => {
       await this.lockChargeOfRefund(tx, id);
-      const written = await tx.refund.updateMany({
-        where: {
-          id,
-          status: RefundStatus.PENDING,
-          providerRefundId: null,
-          OR: [
-            { failureCode: null },
-            { failureCode: { notIn: [REFUND_ANSWER_UNKNOWN_CODE, REFUND_IN_FLIGHT_CODE] } },
-          ],
-        },
-        data: { failureCode: REFUND_IN_FLIGHT_CODE, nextAttemptAt: null },
-      });
-      return written.count === 1;
+      const written = await tx.orm.public.Refund.where({
+        id,
+        status: RefundStatus.PENDING,
+        providerRefundId: null,
+      })
+        .where((refund) =>
+          or(
+            refund.failureCode.isNull(),
+            refund.failureCode.notIn([REFUND_ANSWER_UNKNOWN_CODE, REFUND_IN_FLIGHT_CODE]),
+          ),
+        )
+        .updateAndCount({ failureCode: REFUND_IN_FLIGHT_CODE, nextAttemptAt: null });
+      return written === 1;
     };
-    return this.prisma.$transaction(work);
+    return this.prisma.transaction(work);
   }
 
   // Before asking PayPal again: only an unanswered row, and only one asker.
-  async claimResend(id: string, db?: Prisma.TransactionClient): Promise<boolean> {
-    const work = async (tx: Prisma.TransactionClient): Promise<boolean> => {
+  async claimResend(id: string, db?: PrismaSession): Promise<boolean> {
+    const work = async (tx: PrismaSession): Promise<boolean> => {
       await this.lockChargeOfRefund(tx, id);
-      const written = await tx.refund.updateMany({
-        where: {
-          id,
-          status: RefundStatus.PENDING,
-          providerRefundId: null,
-          OR: [
-            { failureCode: REFUND_ANSWER_UNKNOWN_CODE },
-            { failureCode: REFUND_IN_FLIGHT_CODE, updatedAt: { lte: this.staleCallBefore() } },
-          ],
-        },
-        data: { failureCode: REFUND_IN_FLIGHT_CODE },
-      });
-      return written.count === 1;
+      const written = await tx.orm.public.Refund.where({
+        id,
+        status: RefundStatus.PENDING,
+        providerRefundId: null,
+      })
+        .where((refund) =>
+          or(
+            refund.failureCode.eq(REFUND_ANSWER_UNKNOWN_CODE),
+            and(
+              refund.failureCode.eq(REFUND_IN_FLIGHT_CODE),
+              refund.updatedAt.lte(this.staleCallBefore()),
+            ),
+          ),
+        )
+        .updateAndCount({ failureCode: REFUND_IN_FLIGHT_CODE });
+      return written === 1;
     };
-    return db === undefined ? this.prisma.$transaction(work) : work(db);
+    return db === undefined ? this.prisma.transaction(work) : work(db);
   }
 
-  async findForResolution(id: string, tx: Prisma.TransactionClient): Promise<RefundRecord | null> {
+  async findForResolution(id: string, tx: PrismaSession): Promise<RefundRecord | null> {
     // The row is locked too: nothing changes it between this read and the record.
-    await tx.$queryRaw`SELECT "id" FROM "refunds" WHERE "id" = ${id} FOR UPDATE`;
-    return tx.refund.findUnique({ where: { id } });
+    await tx.query(
+      tx.raw.sql`SELECT "id" FROM "refunds" WHERE "id" = ${id} FOR UPDATE`
+        .returnsRow({ id: 'pg/text@1' })
+        .build(),
+    );
+    return tx.orm.public.Refund.where({ id }).first();
   }
 
   async findWithCharge(
     id: string,
   ): Promise<(RefundRecord & { paymentTransaction: PaymentTransaction }) | null> {
-    return this.prisma.refund.findUnique({ where: { id }, include: { paymentTransaction: true } });
+    return this.prisma.orm.public.Refund.where({ id }).include('paymentTransaction').first();
   }
 
   // Frees the reserved amount. Nothing is reopened or resent by this.
-  async markConfirmedNotRefunded(id: string, tx: Prisma.TransactionClient): Promise<void> {
-    await tx.refund.update({
-      where: { id },
-      data: { status: RefundStatus.FAILED, failureCode: REFUND_NOT_PAID_CODE, nextAttemptAt: null },
-    });
+  async markConfirmedNotRefunded(id: string, tx: PrismaSession): Promise<void> {
+    requireRow(
+      await tx.orm.public.Refund.where({ id }).updateFirst({
+        status: RefundStatus.FAILED,
+        failureCode: REFUND_NOT_PAID_CODE,
+        nextAttemptAt: null,
+      }),
+      'Refund',
+    );
   }
 
-  async createResolution(data: NewRefundResolution, tx: Prisma.TransactionClient): Promise<void> {
-    await tx.refundResolution.create({ data });
+  async createResolution(data: NewRefundResolution, tx: PrismaSession): Promise<void> {
+    await tx.orm.public.RefundResolution.create(data);
   }
 
   /** A call older than this cannot still be running. */
@@ -420,20 +430,19 @@ export class RefundRepository {
   // A finished refund is left as it is. One marked FAILED meanwhile is open again, because the
   // gateway has accepted it.
   async markProviderAccepted(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     id: string,
     providerRefundId: string,
   ): Promise<RefundRecord> {
-    await tx.refund.updateMany({
-      where: { id, status: { not: RefundStatus.SUCCEEDED } },
-      data: {
+    await tx.orm.public.Refund.where({ id })
+      .where((refund) => refund.status.neq(RefundStatus.SUCCEEDED))
+      .updateAndCount((row, { fns }) => ({
         status: RefundStatus.PENDING,
         providerRefundId,
         failureCode: null,
         nextAttemptAt: null,
-        attempts: { increment: 1 },
-      },
-    });
+        attempts: fns.add(row.attempts, 1),
+      }));
     return this.findById(tx, id);
   }
 
@@ -441,96 +450,101 @@ export class RefundRepository {
   // refunds, crossed. The result moves to the call it belongs to, and `holder` is what it was before:
   // still waiting, or failed when its call already failed. The money rows do not change.
   async moveAnswer(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     holder: RefundRecord,
     own: RefundRecord,
   ): Promise<RefundRecord> {
     const holderFailed = holder.failureCode === HAND_CALL_FAILED_CODE;
-    await tx.refund.update({
-      where: { id: holder.id },
-      data: {
+    requireRow(
+      await tx.orm.public.Refund.where({ id: holder.id }).updateFirst({
         status: holderFailed ? RefundStatus.FAILED : RefundStatus.PENDING,
         providerRefundId: null,
         completedAt: null,
-      },
-    });
-    return tx.refund.update({
-      where: { id: own.id },
-      data: {
+      }),
+      'Refund',
+    );
+    return tx.orm.public.Refund.where({ id: own.id })
+      .updateFirst({
         status: holder.status,
         providerRefundId: holder.providerRefundId,
         completedAt: holder.completedAt,
         failureCode: null,
-      },
-    });
+      })
+      .then((row) => requireRow(row, 'Refund'));
   }
 
-  async lockUserCredit(tx: Prisma.TransactionClient, userId: string): Promise<void> {
-    await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${userId}, 0))`;
+  async lockUserCredit(tx: PrismaSession, userId: string): Promise<void> {
+    await tx.execute(
+      tx.raw.sql`SELECT pg_advisory_xact_lock(hashtextextended(${userId}, 0))`
+        .affectedCount()
+        .build(),
+    );
   }
 
-  async findPriceSnapshot(chargeId: string, db: Prisma.TransactionClient): Promise<unknown> {
-    const charge = await db.paymentTransaction.findUniqueOrThrow({
-      where: { id: chargeId },
-      select: { priceSnapshotJson: true },
-    });
+  async findPriceSnapshot(chargeId: string, db: PrismaSession): Promise<unknown> {
+    const charge = requireRow(
+      await db.orm.public.PaymentTransaction.where({ id: chargeId })
+        .select('priceSnapshotJson')
+        .first(),
+      'PaymentTransaction',
+    );
     return charge.priceSnapshotJson;
   }
 
   // Automatic refunds return credit that was never given, so only hand refunds are counted.
   async listOpenTopupRefunds(
     userId: string,
-    db: Prisma.TransactionClient,
+    db: PrismaSession,
     excludingRefundId?: string,
   ): Promise<OpenTopupRefund[]> {
-    const rows = await db.refund.findMany({
-      where: {
-        userId,
-        ...(excludingRefundId === undefined ? {} : { id: { not: excludingRefundId } }),
-        automatic: false,
-        status: RefundStatus.PENDING,
-        paymentTransaction: { type: PaymentTransactionType.CREDIT_TOPUP },
-      },
-      select: {
-        amountMinor: true,
-        paymentTransaction: { select: { amountMinor: true, priceSnapshotJson: true } },
-      },
-    });
-    return rows.map((row) => ({
-      amountMinor: row.amountMinor,
-      chargedMinor: row.paymentTransaction.amountMinor,
-      priceSnapshot: row.paymentTransaction.priceSnapshotJson,
-    }));
+    const rows = await db.orm.public.Refund.where({
+      userId,
+      automatic: false,
+      status: RefundStatus.PENDING,
+    })
+      .where((refund) =>
+        refund.paymentTransaction.some({ type: PaymentTransactionType.CREDIT_TOPUP }),
+      )
+      .with((query) =>
+        excludingRefundId === undefined
+          ? query
+          : query.where((refund) => refund.id.neq(excludingRefundId)),
+      )
+      .select('amountMinor')
+      .include('paymentTransaction', (paymentTransaction) =>
+        paymentTransaction.select('amountMinor', 'priceSnapshotJson'),
+      )
+      .all();
+    return rows
+      .map((found) => withRelation(found, 'paymentTransaction'))
+      .map((row) => ({
+        amountMinor: row.amountMinor,
+        chargedMinor: row.paymentTransaction.amountMinor,
+        priceSnapshot: row.paymentTransaction.priceSnapshotJson,
+      }));
   }
 
   async listUnsettledReversalCredits(
     userId: string,
     publishedSince: Date,
-    db: Prisma.TransactionClient,
+    db: PrismaSession,
   ): Promise<string[]> {
-    const events = await db.outboxEvent.findMany({
-      where: {
-        pattern: EventPattern.BILLING_CREDIT_TOPUP_REVERSED,
-        payloadJson: { path: ['userId'], equals: userId },
-        OR: [{ publishedAt: null }, { publishedAt: { gte: publishedSince } }],
-      },
-      select: { payloadJson: true },
-    });
+    const events = await outboxEventsOfUser(db.orm, userId)
+      .where({ pattern: EventPattern.BILLING_CREDIT_TOPUP_REVERSED })
+      .where((event) => or(event.publishedAt.isNull(), event.publishedAt.gte(publishedSince)))
+      .select('payloadJson')
+      .all();
     return events.map((event) => reversalEventSchema.parse(event.payloadJson).creditMicroUsd);
   }
 
   async prepareAutomaticCompensation(
     input: AutomaticCompensationInput,
   ): Promise<PreparedAutomaticCompensation | null> {
-    return this.prisma.$transaction(async (tx) => {
-      const existingCharge = await tx.paymentTransaction.findUnique({
-        where: {
-          gateway_providerTransactionId: {
-            gateway: input.gateway,
-            providerTransactionId: input.providerTransactionId,
-          },
-        },
-      });
+    return this.prisma.transaction(async (tx) => {
+      const existingCharge = await tx.orm.public.PaymentTransaction.where({
+        gateway: input.gateway,
+        providerTransactionId: input.providerTransactionId,
+      }).first();
       // Never refund by itself a payment that bought a plan or credit.
       if (
         existingCharge !== null &&
@@ -541,40 +555,36 @@ export class RefundRepository {
       }
       const charge =
         existingCharge ??
-        (await tx.paymentTransaction.create({
-          data: {
-            userId: input.userId,
-            subscriptionId: null,
-            checkoutSessionId: input.checkoutSessionId,
-            gateway: input.gateway,
-            type: PaymentTransactionType.CHARGE,
-            status: PaymentTransactionStatus.CAPTURED,
-            amountMinor: input.amountMinor,
-            currency: input.currency,
-            providerAmountMinor: input.amountMinor,
-            providerCurrency: input.currency,
-            providerTransactionId: input.providerTransactionId,
-            providerOrderId: input.providerOrderId,
-            idempotencyKey: `compensation-charge:${input.checkoutSessionId}:${input.providerTransactionId}`,
-            failureCode: input.failureCode,
-            capturedAt: new Date(),
-          },
+        (await tx.orm.public.PaymentTransaction.create({
+          userId: input.userId,
+          subscriptionId: null,
+          checkoutSessionId: input.checkoutSessionId,
+          gateway: input.gateway,
+          type: PaymentTransactionType.CHARGE,
+          status: PaymentTransactionStatus.CAPTURED,
+          amountMinor: input.amountMinor,
+          currency: input.currency,
+          providerAmountMinor: input.amountMinor,
+          providerCurrency: input.currency,
+          providerTransactionId: input.providerTransactionId,
+          providerOrderId: input.providerOrderId,
+          idempotencyKey: `compensation-charge:${input.checkoutSessionId}:${input.providerTransactionId}`,
+          failureCode: input.failureCode,
+          capturedAt: new Date(),
         }));
 
       // By charge, not by checkout: one checkout can take several payments.
-      const existingRefund = await tx.refund.findFirst({
-        where: { paymentTransactionId: charge.id, automatic: true },
-      });
+      const existingRefund = await tx.orm.public.Refund.where({
+        paymentTransactionId: charge.id,
+        automatic: true,
+      }).first();
       // A refund already open on this charge reserves the money; a second one would be rejected
       // by the database on every delivery, for ever.
       const otherRefund =
         existingRefund ??
-        (await tx.refund.findFirst({
-          where: {
-            paymentTransactionId: charge.id,
-            status: { in: [RefundStatus.PENDING, RefundStatus.SUCCEEDED] },
-          },
-        }));
+        (await tx.orm.public.Refund.where({ paymentTransactionId: charge.id })
+          .where((refund) => refund.status.in([RefundStatus.PENDING, RefundStatus.SUCCEEDED]))
+          .first());
       const refund =
         otherRefund ??
         (await this.createAutomaticRefund(tx, charge, {
@@ -594,30 +604,29 @@ export class RefundRepository {
   // opens nothing. When that hand refund fails, the automatic one is opened here for the sweep.
   async restoreAutomaticRefund(paymentTransactionId: string): Promise<void> {
     try {
-      await this.prisma.$transaction(async (tx) => {
-        const charge = await tx.paymentTransaction.findFirst({
-          where: {
-            id: paymentTransactionId,
-            type: PaymentTransactionType.CHARGE,
-            status: PaymentTransactionStatus.CAPTURED,
-            subscriptionId: null,
-            failureCode: { not: null },
-            checkoutSessionId: { not: null },
-          },
-        });
+      await this.prisma.transaction(async (tx) => {
+        const charge = await tx.orm.public.PaymentTransaction.where({
+          id: paymentTransactionId,
+          type: PaymentTransactionType.CHARGE,
+          status: PaymentTransactionStatus.CAPTURED,
+          subscriptionId: null,
+        })
+          .where((transaction) =>
+            and(transaction.failureCode.isNotNull(), transaction.checkoutSessionId.isNotNull()),
+          )
+          .first();
         const checkoutSessionId = charge?.checkoutSessionId ?? null;
         if (charge === null || checkoutSessionId === null) {
           return;
         }
-        const open = await tx.refund.findFirst({
-          where: {
-            paymentTransactionId,
-            OR: [
-              { automatic: true },
-              { status: { in: [RefundStatus.PENDING, RefundStatus.SUCCEEDED] } },
-            ],
-          },
-        });
+        const open = await tx.orm.public.Refund.where({ paymentTransactionId })
+          .where((refund) =>
+            or(
+              refund.automatic.eq(true),
+              refund.status.in([RefundStatus.PENDING, RefundStatus.SUCCEEDED]),
+            ),
+          )
+          .first();
         if (open === null) {
           await this.createAutomaticRefund(tx, charge, {
             checkoutSessionId,
@@ -634,40 +643,34 @@ export class RefundRepository {
   }
 
   private async createAutomaticRefund(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     charge: PaymentTransaction,
     source: AutomaticRefundSource,
   ): Promise<RefundRecord> {
     // The first return of a checkout keeps the short gateway key; a further payment adds its charge.
-    const first = await tx.refund.findUnique({
-      where: {
-        requestedByUserId_idempotencyKey: {
-          requestedByUserId: AUTOMATIC_REFUND_ACTOR,
-          idempotencyKey: `automatic:${source.checkoutSessionId}`,
-        },
-      },
-    });
+    const first = await tx.orm.public.Refund.where({
+      requestedByUserId: AUTOMATIC_REFUND_ACTOR,
+      idempotencyKey: `automatic:${source.checkoutSessionId}`,
+    }).first();
     const suffix = first === null ? '' : `:${charge.id}`;
-    return tx.refund.create({
-      data: {
-        paymentTransactionId: charge.id,
-        subscriptionId: charge.subscriptionId,
-        invoiceId: null,
-        userId: charge.userId,
-        requestedByUserId: AUTOMATIC_REFUND_ACTOR,
-        gateway: charge.gateway,
-        status: RefundStatus.PENDING,
-        amountMinor: charge.amountMinor,
-        currency: charge.currency,
-        providerAmountMinor: charge.providerAmountMinor ?? charge.amountMinor,
-        providerCurrency: charge.providerCurrency ?? charge.currency,
-        idempotencyKey: `automatic:${source.checkoutSessionId}${suffix}`,
-        providerIdempotencyKey: `auto-refund:${source.checkoutSessionId}${suffix}`,
-        reason: source.reason,
-        failureCode: source.failureCode,
-        automatic: true,
-        nextAttemptAt: new Date(),
-      },
+    return tx.orm.public.Refund.create({
+      paymentTransactionId: charge.id,
+      subscriptionId: charge.subscriptionId,
+      invoiceId: null,
+      userId: charge.userId,
+      requestedByUserId: AUTOMATIC_REFUND_ACTOR,
+      gateway: charge.gateway,
+      status: RefundStatus.PENDING,
+      amountMinor: charge.amountMinor,
+      currency: charge.currency,
+      providerAmountMinor: charge.providerAmountMinor ?? charge.amountMinor,
+      providerCurrency: charge.providerCurrency ?? charge.currency,
+      idempotencyKey: `automatic:${source.checkoutSessionId}${suffix}`,
+      providerIdempotencyKey: `auto-refund:${source.checkoutSessionId}${suffix}`,
+      reason: source.reason,
+      failureCode: source.failureCode,
+      automatic: true,
+      nextAttemptAt: new Date(),
     });
   }
 
@@ -675,17 +678,16 @@ export class RefundRepository {
     now: Date,
     limit: number,
   ): Promise<PreparedAutomaticCompensation[]> {
-    const rows = await this.prisma.refund.findMany({
-      where: {
-        automatic: true,
-        status: RefundStatus.PENDING,
-        providerRefundId: null,
-        nextAttemptAt: { lte: now },
-      },
-      include: { paymentTransaction: true },
-      orderBy: { nextAttemptAt: 'asc' },
-      take: limit,
-    });
+    const rows = await this.prisma.orm.public.Refund.where({
+      automatic: true,
+      status: RefundStatus.PENDING,
+      providerRefundId: null,
+    })
+      .where((refund) => refund.nextAttemptAt.lte(now))
+      .include('paymentTransaction')
+      .orderBy((refund) => refund.nextAttemptAt.asc())
+      .limit(limit)
+      .all();
     return rows.flatMap((row) => {
       const providerTransactionId = row.paymentTransaction.providerTransactionId;
       const checkoutSessionId = row.paymentTransaction.checkoutSessionId;
@@ -701,26 +703,27 @@ export class RefundRepository {
     id: string,
     failureCode: string,
   ): Promise<AutomaticAttemptOutcome> {
-    const refund = await this.prisma.refund.findUnique({ where: { id } });
+    const refund = await this.prisma.orm.public.Refund.where({ id }).first();
     const attempts = (refund?.attempts ?? 0) + 1;
     // Read outside any transaction: the values are settled first, then the row is written once.
     const limit = this.settings.get(paymentSettingsRegistry.settings.automaticRefundMaxAttempts);
     const baseMs = this.settings.get(paymentSettingsRegistry.settings.automaticRefundRetryBaseMs);
     const exhausted = attempts >= limit;
     const delayMs = baseMs * 2 ** Math.min(attempts - 1, 6);
-    const written = await this.prisma.$transaction(async (tx) => {
+    const written = await this.prisma.transaction(async (tx) => {
       await this.lockChargeOfRefund(tx, id);
-      return tx.refund.updateMany({
-        where: { id, status: RefundStatus.PENDING, providerRefundId: null },
-        data: {
-          status: exhausted ? RefundStatus.FAILED : RefundStatus.PENDING,
-          failureCode: exhausted ? AUTOMATIC_REFUND_EXHAUSTED_CODE : failureCode,
-          attempts: { increment: 1 },
-          nextAttemptAt: exhausted ? null : new Date(Date.now() + delayMs),
-        },
-      });
+      return tx.orm.public.Refund.where({
+        id,
+        status: RefundStatus.PENDING,
+        providerRefundId: null,
+      }).updateAndCount((row, { fns }) => ({
+        status: exhausted ? RefundStatus.FAILED : RefundStatus.PENDING,
+        failureCode: exhausted ? AUTOMATIC_REFUND_EXHAUSTED_CODE : failureCode,
+        attempts: fns.add(row.attempts, 1),
+        nextAttemptAt: exhausted ? null : new Date(Date.now() + delayMs),
+      }));
     });
-    if (written.count === 0) {
+    if (written === 0) {
       return AutomaticAttemptOutcome.SETTLED;
     }
     return exhausted ? AutomaticAttemptOutcome.EXHAUSTED : AutomaticAttemptOutcome.DEFERRED;
@@ -729,68 +732,64 @@ export class RefundRepository {
   /** The refund of this charge whose gateway call has no answer yet, or never got one. */
   async findOpenCall(
     chargeId: string,
-    db: Prisma.TransactionClient = this.prisma,
+    db: PrismaSession = this.prisma,
   ): Promise<RefundRecord | null> {
-    return db.refund.findFirst({
-      where: {
-        paymentTransactionId: chargeId,
-        status: RefundStatus.PENDING,
-        providerRefundId: null,
-        failureCode: { in: [REFUND_ANSWER_UNKNOWN_CODE, REFUND_IN_FLIGHT_CODE] },
-      },
-    });
+    return db.orm.public.Refund.where({
+      paymentTransactionId: chargeId,
+      status: RefundStatus.PENDING,
+      providerRefundId: null,
+    })
+      .where((refund) => refund.failureCode.in([REFUND_ANSWER_UNKNOWN_CODE, REFUND_IN_FLIGHT_CODE]))
+      .first();
   }
 
   // Kept PENDING, so the money stays reserved and no sweep resends it. False when a gateway event
   // finished the row while our call was open.
   async markAnswerUnknown(id: string): Promise<boolean> {
-    return this.prisma.$transaction(async (tx) => {
+    return this.prisma.transaction(async (tx) => {
       await this.lockChargeOfRefund(tx, id);
-      const written = await tx.refund.updateMany({
-        where: { id, status: RefundStatus.PENDING, providerRefundId: null },
-        data: {
+      const written = await tx.orm.public.Refund.where({
+        id,
+        status: RefundStatus.PENDING,
+        providerRefundId: null,
+      }).updateAndCount((row, { fns }) => ({
+        failureCode: REFUND_ANSWER_UNKNOWN_CODE,
+        nextAttemptAt: null,
+        attempts: fns.add(row.attempts, 1),
+      }));
+      if (written === 0) {
+        await tx.orm.public.Refund.where({ id, status: RefundStatus.SUCCEEDED }).updateAndCount({
           failureCode: REFUND_ANSWER_UNKNOWN_CODE,
-          nextAttemptAt: null,
-          attempts: { increment: 1 },
-        },
-      });
-      if (written.count === 0) {
-        await tx.refund.updateMany({
-          where: { id, status: RefundStatus.SUCCEEDED },
-          data: { failureCode: REFUND_ANSWER_UNKNOWN_CODE },
         });
       }
-      return written.count > 0;
+      return written > 0;
     });
   }
 
   // False when a gateway event finished the row while our call was failing. The failure is kept on
   // it, so a later answer for another equal refund knows this call is over.
   async markFailed(id: string, failureCode: string): Promise<boolean> {
-    return this.prisma.$transaction(async (tx) => {
+    return this.prisma.transaction(async (tx) => {
       await this.lockChargeOfRefund(tx, id);
-      const written = await tx.refund.updateMany({
-        where: { id, status: RefundStatus.PENDING, providerRefundId: null },
-        data: { status: RefundStatus.FAILED, failureCode },
-      });
-      if (written.count === 0) {
-        await tx.refund.updateMany({
-          where: { id, status: RefundStatus.SUCCEEDED },
-          data: { failureCode: HAND_CALL_FAILED_CODE },
+      const written = await tx.orm.public.Refund.where({
+        id,
+        status: RefundStatus.PENDING,
+        providerRefundId: null,
+      }).updateAndCount({ status: RefundStatus.FAILED, failureCode });
+      if (written === 0) {
+        await tx.orm.public.Refund.where({ id, status: RefundStatus.SUCCEEDED }).updateAndCount({
+          failureCode: HAND_CALL_FAILED_CODE,
         });
       }
-      return written.count > 0;
+      return written > 0;
     });
   }
 
-  async findForCompletion(
-    tx: Prisma.TransactionClient,
-    id: string,
-  ): Promise<RefundCompletionContext | null> {
-    const row = await tx.refund.findUnique({
-      where: { id },
-      include: { paymentTransaction: true, subscription: true },
-    });
+  async findForCompletion(tx: PrismaSession, id: string): Promise<RefundCompletionContext | null> {
+    const row = await tx.orm.public.Refund.where({ id })
+      .include('paymentTransaction')
+      .include('subscription')
+      .first();
     if (row === null) {
       return null;
     }
@@ -799,30 +798,26 @@ export class RefundRepository {
   }
 
   async markSucceeded(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     id: string,
     providerRefundId: string,
     completedAt: Date,
   ): Promise<RefundRecord> {
-    return tx.refund.update({
-      where: { id },
-      data: {
+    return tx.orm.public.Refund.where({ id })
+      .updateFirst({
         status: RefundStatus.SUCCEEDED,
         providerRefundId,
         failureCode: null,
         completedAt,
-      },
-    });
+      })
+      .then((row) => requireRow(row, 'Refund'));
   }
 
-  async sumSucceededAmount(
-    tx: Prisma.TransactionClient,
-    paymentTransactionId: string,
-  ): Promise<number> {
-    const aggregate = await tx.refund.aggregate({
-      where: { paymentTransactionId, status: RefundStatus.SUCCEEDED },
-      _sum: { amountMinor: true },
-    });
-    return aggregate._sum.amountMinor ?? 0;
+  async sumSucceededAmount(tx: PrismaSession, paymentTransactionId: string): Promise<number> {
+    const aggregate = await tx.orm.public.Refund.where({
+      paymentTransactionId,
+      status: RefundStatus.SUCCEEDED,
+    }).aggregate((agg) => ({ sumAmountMinor: agg.sum('amountMinor') }));
+    return aggregate.sumAmountMinor ?? 0;
   }
 }

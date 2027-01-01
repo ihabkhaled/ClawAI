@@ -1,0 +1,2029 @@
+[
+  {
+    "id": "schema.public",
+    "label": "Create schema \"public\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "Create schema \"public\"",
+        "sql": "CREATE SCHEMA IF NOT EXISTS \"public\"",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.ConnectorAuthType",
+    "label": "Create enum type \"ConnectorAuthType\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "ConnectorAuthType"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"ConnectorAuthType\"",
+        "sql": "CREATE TYPE \"public\".\"ConnectorAuthType\" AS ENUM ('API_KEY', 'OAUTH2', 'NONE')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.ConnectorModelEventType",
+    "label": "Create enum type \"ConnectorModelEventType\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "ConnectorModelEventType"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"ConnectorModelEventType\"",
+        "sql": "CREATE TYPE \"public\".\"ConnectorModelEventType\" AS ENUM ('KIND_CHANGED', 'UNEXPOSED_BY_SYNC')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.ConnectorProvider",
+    "label": "Create enum type \"ConnectorProvider\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "ConnectorProvider"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"ConnectorProvider\"",
+        "sql": "CREATE TYPE \"public\".\"ConnectorProvider\" AS ENUM ('OPENAI', 'ANTHROPIC', 'GEMINI', 'AWS_BEDROCK', 'DEEPSEEK', 'OLLAMA', 'GROK', 'LLAMACPP', 'OPENROUTER', 'GROQ', 'CEREBRAS', 'SAMBANOVA', 'DEEPINFRA', 'FIREWORKS', 'TOGETHER', 'MISTRAL', 'MOONSHOT', 'ZAI', 'QWEN', 'CLOUDFLARE', 'VERCEL_AI_GATEWAY', 'PERPLEXITY', 'COHERE', 'CUSTOM_OPENAI_COMPATIBLE')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.ConnectorStatus",
+    "label": "Create enum type \"ConnectorStatus\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "ConnectorStatus"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"ConnectorStatus\"",
+        "sql": "CREATE TYPE \"public\".\"ConnectorStatus\" AS ENUM ('HEALTHY', 'DEGRADED', 'DOWN', 'UNKNOWN')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.ModelExposure",
+    "label": "Create enum type \"ModelExposure\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "ModelExposure"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"ModelExposure\"",
+        "sql": "CREATE TYPE \"public\".\"ModelExposure\" AS ENUM ('UNEXPOSED', 'EXPOSED')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.ModelKind",
+    "label": "Create enum type \"ModelKind\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "ModelKind"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"ModelKind\"",
+        "sql": "CREATE TYPE \"public\".\"ModelKind\" AS ENUM ('CHAT', 'EMBEDDING', 'RERANKER', 'TOOL', 'AUDIO', 'IMAGE', 'VIDEO', 'TRANSCRIPTION', 'DECISION')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.ModelLifecycle",
+    "label": "Create enum type \"ModelLifecycle\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "ModelLifecycle"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"ModelLifecycle\"",
+        "sql": "CREATE TYPE \"public\".\"ModelLifecycle\" AS ENUM ('ACTIVE', 'DEPRECATED', 'SUNSET', 'REMOVED')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.ModelSyncStatus",
+    "label": "Create enum type \"ModelSyncStatus\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "ModelSyncStatus"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"ModelSyncStatus\"",
+        "sql": "CREATE TYPE \"public\".\"ModelSyncStatus\" AS ENUM ('RUNNING', 'COMPLETED', 'FAILED')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.ModelUsageTier",
+    "label": "Create enum type \"ModelUsageTier\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "ModelUsageTier"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"ModelUsageTier\"",
+        "sql": "CREATE TYPE \"public\".\"ModelUsageTier\" AS ENUM ('UNKNOWN', 'LOW', 'MEDIUM', 'HIGH', 'EXTRA_HIGH')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "createNativeEnumType.ProviderAdapterFamily",
+    "label": "Create enum type \"ProviderAdapterFamily\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "type",
+        "name": "ProviderAdapterFamily"
+      }
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "create enum type \"ProviderAdapterFamily\"",
+        "sql": "CREATE TYPE \"public\".\"ProviderAdapterFamily\" AS ENUM ('OPENAI_COMPATIBLE', 'CODE_MANAGED')",
+        "params": []
+      }
+    ],
+    "postcheck": []
+  },
+  {
+    "id": "table.connector_health_events",
+    "label": "Create table \"connector_health_events\"",
+    "summary": "Creates table \"connector_health_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "connector_health_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"connector_health_events\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"connector_health_events\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"connector_health_events\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"connector_health_events\"",
+        "sql": "CREATE TABLE \"public\".\"connector_health_events\" (\n  \"checked_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"connector_id\" text NOT NULL,\n  \"error_message\" text,\n  \"id\" text NOT NULL,\n  \"latency_ms\" int4,\n  \"status\" \"ConnectorStatus\" NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"connector_health_events\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"connector_health_events\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"connector_health_events\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.connector_model_events",
+    "label": "Create table \"connector_model_events\"",
+    "summary": "Creates table \"connector_model_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "connector_model_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"connector_model_events\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"connector_model_events\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"connector_model_events\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"connector_model_events\"",
+        "sql": "CREATE TABLE \"public\".\"connector_model_events\" (\n  \"after_exposure\" \"ModelExposure\",\n  \"after_kind\" \"ModelKind\",\n  \"before_exposure\" \"ModelExposure\",\n  \"before_kind\" \"ModelKind\",\n  \"connector_id\" text NOT NULL,\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"id\" text NOT NULL,\n  \"model_key\" text NOT NULL,\n  \"reason\" text,\n  \"type\" \"ConnectorModelEventType\" NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"connector_model_events\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"connector_model_events\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"connector_model_events\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.connector_models",
+    "label": "Create table \"connector_models\"",
+    "summary": "Creates table \"connector_models\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "connector_models"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"connector_models\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"connector_models\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"connector_models\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"connector_models\"",
+        "sql": "CREATE TABLE \"public\".\"connector_models\" (\n  \"audio_input_usd_per_million\" numeric(12,6),\n  \"cached_audio_input_usd_per_million\" numeric(12,6),\n  \"cached_input_usd_per_million\" numeric(12,6),\n  \"connector_id\" text NOT NULL,\n  \"display_name\" text NOT NULL,\n  \"effort_values\" text[] DEFAULT '{}' NOT NULL,\n  \"exposure\" \"ModelExposure\" DEFAULT 'UNEXPOSED'::\"ModelExposure\" NOT NULL,\n  \"id\" text NOT NULL,\n  \"image_output_usd_per_million\" numeric(12,6),\n  \"input_usd_per_million\" numeric(12,6),\n  \"kind\" \"ModelKind\" DEFAULT 'CHAT'::\"ModelKind\" NOT NULL,\n  \"kind_reason\" text,\n  \"last_seen_at\" timestamp(3),\n  \"learned_max_output_at\" timestamp(3),\n  \"learned_max_output_tokens\" int4,\n  \"lifecycle\" \"ModelLifecycle\" DEFAULT 'ACTIVE'::\"ModelLifecycle\" NOT NULL,\n  \"long_context_cached_input_usd_per_million\" numeric(12,6),\n  \"long_context_input_usd_per_million\" numeric(12,6),\n  \"long_context_output_usd_per_million\" numeric(12,6),\n  \"long_context_threshold_tokens\" int4,\n  \"max_context_tokens\" int4,\n  \"max_output_tokens\" int4,\n  \"model_key\" text NOT NULL,\n  \"output_usd_per_million\" numeric(12,6),\n  \"prompt_caching\" bool DEFAULT false NOT NULL,\n  \"provider\" \"ConnectorProvider\" NOT NULL,\n  \"supports_audio\" bool DEFAULT false NOT NULL,\n  \"supports_streaming\" bool DEFAULT false NOT NULL,\n  \"supports_structured_output\" bool DEFAULT false NOT NULL,\n  \"supports_tools\" bool DEFAULT false NOT NULL,\n  \"supports_video_input\" bool DEFAULT false NOT NULL,\n  \"supports_vision\" bool DEFAULT false NOT NULL,\n  \"synced_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"unavailable_at\" timestamp(3),\n  \"unavailable_count\" int4 DEFAULT 0 NOT NULL,\n  \"usage_tier\" \"ModelUsageTier\" DEFAULT 'UNKNOWN'::\"ModelUsageTier\" NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"connector_models\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"connector_models\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"connector_models\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.connector_provider_definitions",
+    "label": "Create table \"connector_provider_definitions\"",
+    "summary": "Creates table \"connector_provider_definitions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "connector_provider_definitions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"connector_provider_definitions\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"connector_provider_definitions\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"connector_provider_definitions\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"connector_provider_definitions\"",
+        "sql": "CREATE TABLE \"public\".\"connector_provider_definitions\" (\n  \"adapter_family\" \"ProviderAdapterFamily\" NOT NULL,\n  \"api_key_url\" text,\n  \"auth_header_name\" text DEFAULT 'Authorization' NOT NULL,\n  \"auth_header_scheme\" text DEFAULT 'Bearer' NOT NULL,\n  \"auth_type\" \"ConnectorAuthType\",\n  \"capability_defaults\" jsonb DEFAULT '{}'::jsonb NOT NULL,\n  \"chat_completions_path\" text DEFAULT '/chat/completions' NOT NULL,\n  \"connector_provider\" \"ConnectorProvider\",\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"created_by\" text,\n  \"default_base_url\" text,\n  \"default_is_pay_as_you_go\" bool DEFAULT false NOT NULL,\n  \"description\" text,\n  \"display_name\" text NOT NULL,\n  \"docs_url\" text,\n  \"ever_connected\" bool DEFAULT false NOT NULL,\n  \"has_free_tier\" bool DEFAULT false NOT NULL,\n  \"health_check_endpoint\" text,\n  \"id\" text NOT NULL,\n  \"is_active\" bool DEFAULT true NOT NULL,\n  \"is_built_in\" bool DEFAULT false NOT NULL,\n  \"key\" text NOT NULL,\n  \"models_endpoint\" text,\n  \"models_response_format\" text,\n  \"pricing_url\" text,\n  \"register_url\" text,\n  \"supports_native_tools\" bool DEFAULT false NOT NULL,\n  \"supports_vision\" bool DEFAULT false NOT NULL,\n  \"updated_at\" timestamp(3) NOT NULL,\n  \"updated_by\" text,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"connector_provider_definitions\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"connector_provider_definitions\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"connector_provider_definitions\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.connectors",
+    "label": "Create table \"connectors\"",
+    "summary": "Creates table \"connectors\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "connectors"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"connectors\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"connectors\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"connectors\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"connectors\"",
+        "sql": "CREATE TABLE \"public\".\"connectors\" (\n  \"account_id\" text,\n  \"auth_type\" \"ConnectorAuthType\" NOT NULL,\n  \"base_url\" text,\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"default_model_id\" text,\n  \"encrypted_config\" text,\n  \"encrypted_gateway_headers\" text,\n  \"id\" text NOT NULL,\n  \"is_enabled\" bool DEFAULT true NOT NULL,\n  \"is_pay_as_you_go\" bool DEFAULT false NOT NULL,\n  \"name\" text NOT NULL,\n  \"provider\" \"ConnectorProvider\" NOT NULL,\n  \"provider_definition_id\" text,\n  \"region\" text,\n  \"status\" \"ConnectorStatus\" DEFAULT 'UNKNOWN'::\"ConnectorStatus\" NOT NULL,\n  \"updated_at\" timestamp(3) NOT NULL,\n  \"workspace_id\" text,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"connectors\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"connectors\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"connectors\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.model_sync_runs",
+    "label": "Create table \"model_sync_runs\"",
+    "summary": "Creates table \"model_sync_runs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "model_sync_runs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"model_sync_runs\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"model_sync_runs\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"model_sync_runs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"model_sync_runs\"",
+        "sql": "CREATE TABLE \"public\".\"model_sync_runs\" (\n  \"completed_at\" timestamp(3),\n  \"connector_id\" text NOT NULL,\n  \"error_message\" text,\n  \"id\" text NOT NULL,\n  \"models_added\" int4 DEFAULT 0 NOT NULL,\n  \"models_found\" int4 DEFAULT 0 NOT NULL,\n  \"models_removed\" int4 DEFAULT 0 NOT NULL,\n  \"started_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"status\" \"ModelSyncStatus\" NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"model_sync_runs\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"model_sync_runs\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"model_sync_runs\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.tunable_setting_history",
+    "label": "Create table \"tunable_setting_history\"",
+    "summary": "Creates table \"tunable_setting_history\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "tunable_setting_history"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"tunable_setting_history\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_setting_history\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"tunable_setting_history\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"tunable_setting_history\"",
+        "sql": "CREATE TABLE \"public\".\"tunable_setting_history\" (\n  \"action\" character varying(16) NOT NULL,\n  \"actor_user_id\" text,\n  \"created_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"id\" text NOT NULL,\n  \"key\" character varying(128) NOT NULL,\n  \"new_value\" text,\n  \"old_value\" text,\n  \"reason\" character varying(500) NOT NULL,\n  \"version\" int4 NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"tunable_setting_history\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_setting_history\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"tunable_setting_history\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "table.tunable_settings",
+    "label": "Create table \"tunable_settings\"",
+    "summary": "Creates table \"tunable_settings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "table",
+        "name": "tunable_settings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure table \"tunable_settings\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_settings\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "table \"tunable_settings\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create table \"tunable_settings\"",
+        "sql": "CREATE TABLE \"public\".\"tunable_settings\" (\n  \"default_hash\" character varying(64),\n  \"id\" text NOT NULL,\n  \"key\" character varying(128) NOT NULL,\n  \"updated_at\" timestamp(3) DEFAULT (now()) NOT NULL,\n  \"updated_by_user_id\" text,\n  \"value\" text NOT NULL,\n  \"version\" int4 DEFAULT 1 NOT NULL,\n  PRIMARY KEY (\"id\")\n)",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify table \"tunable_settings\" exists",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3))) AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_settings\"",
+          "r",
+          "p"
+        ],
+        "expectation": {
+          "expects": "present",
+          "object": "table \"tunable_settings\""
+        }
+      }
+    ]
+  },
+  {
+    "id": "index.connector_health_events.connector_health_events_checked_at_idx",
+    "label": "Create index \"connector_health_events_checked_at_idx\" on \"connector_health_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "connector_health_events_checked_at_idx",
+        "table": "connector_health_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"connector_health_events_checked_at_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"connector_health_events_checked_at_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"connector_health_events_checked_at_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"connector_health_events_checked_at_idx\"",
+        "sql": "CREATE INDEX \"connector_health_events_checked_at_idx\" ON \"public\".\"connector_health_events\" (\"checked_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"connector_health_events_checked_at_idx\" exists on \"connector_health_events\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"connector_health_events_checked_at_idx\"",
+          "i",
+          "I",
+          "\"public\".\"connector_health_events\"",
+          "btree",
+          "[\"checked_at\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.connector_health_events.connector_health_events_connector_id_idx",
+    "label": "Create index \"connector_health_events_connector_id_idx\" on \"connector_health_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "connector_health_events_connector_id_idx",
+        "table": "connector_health_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"connector_health_events_connector_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"connector_health_events_connector_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"connector_health_events_connector_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"connector_health_events_connector_id_idx\"",
+        "sql": "CREATE INDEX \"connector_health_events_connector_id_idx\" ON \"public\".\"connector_health_events\" (\"connector_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"connector_health_events_connector_id_idx\" exists on \"connector_health_events\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"connector_health_events_connector_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"connector_health_events\"",
+          "btree",
+          "[\"connector_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.connector_model_events.connector_model_events_connector_id_model_key_created_at_idx",
+    "label": "Create index \"connector_model_events_connector_id_model_key_created_at_idx\" on \"connector_model_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "connector_model_events_connector_id_model_key_created_at_idx",
+        "table": "connector_model_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"connector_model_events_connector_id_model_key_created_at_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"connector_model_events_connector_id_model_key_created_at_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"connector_model_events_connector_id_model_key_created_at_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"connector_model_events_connector_id_model_key_created_at_idx\"",
+        "sql": "CREATE INDEX \"connector_model_events_connector_id_model_key_created_at_idx\" ON \"public\".\"connector_model_events\" (\"connector_id\", \"model_key\", \"created_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"connector_model_events_connector_id_model_key_created_at_idx\" exists on \"connector_model_events\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"connector_model_events_connector_id_model_key_created_at_idx\"",
+          "i",
+          "I",
+          "\"public\".\"connector_model_events\"",
+          "btree",
+          "[\"connector_id\",\"model_key\",\"created_at\"]",
+          "[0,0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.connector_models.connector_models_connector_id_idx",
+    "label": "Create index \"connector_models_connector_id_idx\" on \"connector_models\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "connector_models_connector_id_idx",
+        "table": "connector_models"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"connector_models_connector_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"connector_models_connector_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"connector_models_connector_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"connector_models_connector_id_idx\"",
+        "sql": "CREATE INDEX \"connector_models_connector_id_idx\" ON \"public\".\"connector_models\" (\"connector_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"connector_models_connector_id_idx\" exists on \"connector_models\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"connector_models_connector_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"connector_models\"",
+          "btree",
+          "[\"connector_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.connector_models.connector_models_connector_id_model_key_key",
+    "label": "Create index \"connector_models_connector_id_model_key_key\" on \"connector_models\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "connector_models_connector_id_model_key_key",
+        "table": "connector_models"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"connector_models_connector_id_model_key_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"connector_models_connector_id_model_key_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"connector_models_connector_id_model_key_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"connector_models_connector_id_model_key_key\"",
+        "sql": "CREATE UNIQUE INDEX \"connector_models_connector_id_model_key_key\" ON \"public\".\"connector_models\" (\"connector_id\", \"model_key\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"connector_models_connector_id_model_key_key\" exists on \"connector_models\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"connector_models_connector_id_model_key_key\"",
+          "i",
+          "I",
+          "\"public\".\"connector_models\"",
+          "btree",
+          "[\"connector_id\",\"model_key\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.connector_models.connector_models_exposure_idx",
+    "label": "Create index \"connector_models_exposure_idx\" on \"connector_models\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "connector_models_exposure_idx",
+        "table": "connector_models"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"connector_models_exposure_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"connector_models_exposure_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"connector_models_exposure_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"connector_models_exposure_idx\"",
+        "sql": "CREATE INDEX \"connector_models_exposure_idx\" ON \"public\".\"connector_models\" (\"exposure\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"connector_models_exposure_idx\" exists on \"connector_models\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"connector_models_exposure_idx\"",
+          "i",
+          "I",
+          "\"public\".\"connector_models\"",
+          "btree",
+          "[\"exposure\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.connector_models.connector_models_lifecycle_idx",
+    "label": "Create index \"connector_models_lifecycle_idx\" on \"connector_models\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "connector_models_lifecycle_idx",
+        "table": "connector_models"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"connector_models_lifecycle_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"connector_models_lifecycle_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"connector_models_lifecycle_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"connector_models_lifecycle_idx\"",
+        "sql": "CREATE INDEX \"connector_models_lifecycle_idx\" ON \"public\".\"connector_models\" (\"lifecycle\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"connector_models_lifecycle_idx\" exists on \"connector_models\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"connector_models_lifecycle_idx\"",
+          "i",
+          "I",
+          "\"public\".\"connector_models\"",
+          "btree",
+          "[\"lifecycle\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.connector_models.connector_models_provider_idx",
+    "label": "Create index \"connector_models_provider_idx\" on \"connector_models\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "connector_models_provider_idx",
+        "table": "connector_models"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"connector_models_provider_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"connector_models_provider_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"connector_models_provider_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"connector_models_provider_idx\"",
+        "sql": "CREATE INDEX \"connector_models_provider_idx\" ON \"public\".\"connector_models\" (\"provider\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"connector_models_provider_idx\" exists on \"connector_models\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"connector_models_provider_idx\"",
+          "i",
+          "I",
+          "\"public\".\"connector_models\"",
+          "btree",
+          "[\"provider\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.connector_provider_definitions.connector_provider_definitions_adapter_family_is_active_idx",
+    "label": "Create index \"connector_provider_definitions_adapter_family_is_active_idx\" on \"connector_provider_definitions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "connector_provider_definitions_adapter_family_is_active_idx",
+        "table": "connector_provider_definitions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"connector_provider_definitions_adapter_family_is_active_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"connector_provider_definitions_adapter_family_is_active_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"connector_provider_definitions_adapter_family_is_active_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"connector_provider_definitions_adapter_family_is_active_idx\"",
+        "sql": "CREATE INDEX \"connector_provider_definitions_adapter_family_is_active_idx\" ON \"public\".\"connector_provider_definitions\" (\"adapter_family\", \"is_active\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"connector_provider_definitions_adapter_family_is_active_idx\" exists on \"connector_provider_definitions\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"connector_provider_definitions_adapter_family_is_active_idx\"",
+          "i",
+          "I",
+          "\"public\".\"connector_provider_definitions\"",
+          "btree",
+          "[\"adapter_family\",\"is_active\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.connector_provider_definitions.connector_provider_definitions_connector_provider_key",
+    "label": "Create index \"connector_provider_definitions_connector_provider_key\" on \"connector_provider_definitions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "connector_provider_definitions_connector_provider_key",
+        "table": "connector_provider_definitions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"connector_provider_definitions_connector_provider_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"connector_provider_definitions_connector_provider_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"connector_provider_definitions_connector_provider_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"connector_provider_definitions_connector_provider_key\"",
+        "sql": "CREATE UNIQUE INDEX \"connector_provider_definitions_connector_provider_key\" ON \"public\".\"connector_provider_definitions\" (\"connector_provider\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"connector_provider_definitions_connector_provider_key\" exists on \"connector_provider_definitions\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"connector_provider_definitions_connector_provider_key\"",
+          "i",
+          "I",
+          "\"public\".\"connector_provider_definitions\"",
+          "btree",
+          "[\"connector_provider\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.connector_provider_definitions.connector_provider_definitions_is_active_updated_at_idx",
+    "label": "Create index \"connector_provider_definitions_is_active_updated_at_idx\" on \"connector_provider_definitions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "connector_provider_definitions_is_active_updated_at_idx",
+        "table": "connector_provider_definitions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"connector_provider_definitions_is_active_updated_at_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"connector_provider_definitions_is_active_updated_at_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"connector_provider_definitions_is_active_updated_at_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"connector_provider_definitions_is_active_updated_at_idx\"",
+        "sql": "CREATE INDEX \"connector_provider_definitions_is_active_updated_at_idx\" ON \"public\".\"connector_provider_definitions\" (\"is_active\", \"updated_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"connector_provider_definitions_is_active_updated_at_idx\" exists on \"connector_provider_definitions\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"connector_provider_definitions_is_active_updated_at_idx\"",
+          "i",
+          "I",
+          "\"public\".\"connector_provider_definitions\"",
+          "btree",
+          "[\"is_active\",\"updated_at\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.connector_provider_definitions.connector_provider_definitions_key_key",
+    "label": "Create index \"connector_provider_definitions_key_key\" on \"connector_provider_definitions\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "connector_provider_definitions_key_key",
+        "table": "connector_provider_definitions"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"connector_provider_definitions_key_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"connector_provider_definitions_key_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"connector_provider_definitions_key_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"connector_provider_definitions_key_key\"",
+        "sql": "CREATE UNIQUE INDEX \"connector_provider_definitions_key_key\" ON \"public\".\"connector_provider_definitions\" (\"key\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"connector_provider_definitions_key_key\" exists on \"connector_provider_definitions\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"connector_provider_definitions_key_key\"",
+          "i",
+          "I",
+          "\"public\".\"connector_provider_definitions\"",
+          "btree",
+          "[\"key\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.connectors.connectors_is_enabled_idx",
+    "label": "Create index \"connectors_is_enabled_idx\" on \"connectors\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "connectors_is_enabled_idx",
+        "table": "connectors"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"connectors_is_enabled_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"connectors_is_enabled_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"connectors_is_enabled_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"connectors_is_enabled_idx\"",
+        "sql": "CREATE INDEX \"connectors_is_enabled_idx\" ON \"public\".\"connectors\" (\"is_enabled\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"connectors_is_enabled_idx\" exists on \"connectors\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"connectors_is_enabled_idx\"",
+          "i",
+          "I",
+          "\"public\".\"connectors\"",
+          "btree",
+          "[\"is_enabled\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.connectors.connectors_provider_definition_id_idx",
+    "label": "Create index \"connectors_provider_definition_id_idx\" on \"connectors\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "connectors_provider_definition_id_idx",
+        "table": "connectors"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"connectors_provider_definition_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"connectors_provider_definition_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"connectors_provider_definition_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"connectors_provider_definition_id_idx\"",
+        "sql": "CREATE INDEX \"connectors_provider_definition_id_idx\" ON \"public\".\"connectors\" (\"provider_definition_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"connectors_provider_definition_id_idx\" exists on \"connectors\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"connectors_provider_definition_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"connectors\"",
+          "btree",
+          "[\"provider_definition_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.connectors.connectors_provider_idx",
+    "label": "Create index \"connectors_provider_idx\" on \"connectors\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "connectors_provider_idx",
+        "table": "connectors"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"connectors_provider_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"connectors_provider_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"connectors_provider_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"connectors_provider_idx\"",
+        "sql": "CREATE INDEX \"connectors_provider_idx\" ON \"public\".\"connectors\" (\"provider\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"connectors_provider_idx\" exists on \"connectors\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"connectors_provider_idx\"",
+          "i",
+          "I",
+          "\"public\".\"connectors\"",
+          "btree",
+          "[\"provider\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.connectors.connectors_status_idx",
+    "label": "Create index \"connectors_status_idx\" on \"connectors\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "connectors_status_idx",
+        "table": "connectors"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"connectors_status_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"connectors_status_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"connectors_status_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"connectors_status_idx\"",
+        "sql": "CREATE INDEX \"connectors_status_idx\" ON \"public\".\"connectors\" (\"status\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"connectors_status_idx\" exists on \"connectors\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"connectors_status_idx\"",
+          "i",
+          "I",
+          "\"public\".\"connectors\"",
+          "btree",
+          "[\"status\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.model_sync_runs.model_sync_runs_connector_id_idx",
+    "label": "Create index \"model_sync_runs_connector_id_idx\" on \"model_sync_runs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "model_sync_runs_connector_id_idx",
+        "table": "model_sync_runs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"model_sync_runs_connector_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"model_sync_runs_connector_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"model_sync_runs_connector_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"model_sync_runs_connector_id_idx\"",
+        "sql": "CREATE INDEX \"model_sync_runs_connector_id_idx\" ON \"public\".\"model_sync_runs\" (\"connector_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"model_sync_runs_connector_id_idx\" exists on \"model_sync_runs\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"model_sync_runs_connector_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"model_sync_runs\"",
+          "btree",
+          "[\"connector_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.model_sync_runs.model_sync_runs_status_idx",
+    "label": "Create index \"model_sync_runs_status_idx\" on \"model_sync_runs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "model_sync_runs_status_idx",
+        "table": "model_sync_runs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"model_sync_runs_status_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"model_sync_runs_status_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"model_sync_runs_status_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"model_sync_runs_status_idx\"",
+        "sql": "CREATE INDEX \"model_sync_runs_status_idx\" ON \"public\".\"model_sync_runs\" (\"status\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"model_sync_runs_status_idx\" exists on \"model_sync_runs\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"model_sync_runs_status_idx\"",
+          "i",
+          "I",
+          "\"public\".\"model_sync_runs\"",
+          "btree",
+          "[\"status\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.tunable_setting_history.tunable_setting_history_actor_user_id_idx",
+    "label": "Create index \"tunable_setting_history_actor_user_id_idx\" on \"tunable_setting_history\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "tunable_setting_history_actor_user_id_idx",
+        "table": "tunable_setting_history"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"tunable_setting_history_actor_user_id_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_setting_history_actor_user_id_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"tunable_setting_history_actor_user_id_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"tunable_setting_history_actor_user_id_idx\"",
+        "sql": "CREATE INDEX \"tunable_setting_history_actor_user_id_idx\" ON \"public\".\"tunable_setting_history\" (\"actor_user_id\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"tunable_setting_history_actor_user_id_idx\" exists on \"tunable_setting_history\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_setting_history_actor_user_id_idx\"",
+          "i",
+          "I",
+          "\"public\".\"tunable_setting_history\"",
+          "btree",
+          "[\"actor_user_id\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.tunable_setting_history.tunable_setting_history_key_created_at_idx",
+    "label": "Create index \"tunable_setting_history_key_created_at_idx\" on \"tunable_setting_history\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "tunable_setting_history_key_created_at_idx",
+        "table": "tunable_setting_history"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"tunable_setting_history_key_created_at_idx\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_setting_history_key_created_at_idx\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"tunable_setting_history_key_created_at_idx\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"tunable_setting_history_key_created_at_idx\"",
+        "sql": "CREATE INDEX \"tunable_setting_history_key_created_at_idx\" ON \"public\".\"tunable_setting_history\" (\"key\", \"created_at\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"tunable_setting_history_key_created_at_idx\" exists on \"tunable_setting_history\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND NOT (\"i\".\"indisunique\") AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_setting_history_key_created_at_idx\"",
+          "i",
+          "I",
+          "\"public\".\"tunable_setting_history\"",
+          "btree",
+          "[\"key\",\"created_at\"]",
+          "[0,0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "index.tunable_settings.tunable_settings_key_key",
+    "label": "Create index \"tunable_settings_key_key\" on \"tunable_settings\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "index",
+        "name": "tunable_settings_key_key",
+        "table": "tunable_settings"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure index \"tunable_settings_key_key\" does not exist",
+        "sql": "SELECT (to_regclass($1)) IS NULL AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_settings_key_key\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "index \"tunable_settings_key_key\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "create index \"tunable_settings_key_key\"",
+        "sql": "CREATE UNIQUE INDEX \"tunable_settings_key_key\" ON \"public\".\"tunable_settings\" (\"key\")",
+        "params": []
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify index \"tunable_settings_key_key\" exists on \"tunable_settings\" with the planned definition",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_class\" AS \"c\" INNER JOIN \"pg_index\" AS \"i\" ON \"i\".\"indexrelid\" = \"c\".\"oid\" INNER JOIN \"pg_am\" AS \"m\" ON \"m\".\"oid\" = \"c\".\"relam\" WHERE (\"c\".\"oid\" = to_regclass($1) AND (\"c\".\"relkind\" = $2 OR \"c\".\"relkind\" = $3) AND \"i\".\"indrelid\" = to_regclass($4) AND \"i\".\"indisunique\" AND \"m\".\"amname\" = $5 AND ((\"i\".\"indexprs\" IS NULL AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"i\".\"indkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"i\".\"indrelid\" AND key_attribute.attnum = key_column.attnum) = ($6)::jsonb) AND (SELECT coalesce(jsonb_agg(key_option.option ORDER BY key_option.position), '[]'::jsonb) FROM unnest(\"i\".\"indoption\"::int2[]) WITH ORDINALITY AS key_option(option, position)) = ($7)::jsonb) AND \"i\".\"indpred\" IS NULL)) AS \"result\"",
+        "params": [
+          "\"public\".\"tunable_settings_key_key\"",
+          "i",
+          "I",
+          "\"public\".\"tunable_settings\"",
+          "btree",
+          "[\"key\"]",
+          "[0]"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.connector_health_events.connector_health_events_connector_id_fkey",
+    "label": "Add foreign key \"connector_health_events_connector_id_fkey\" on \"connector_health_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "connector_health_events_connector_id_fkey",
+        "table": "connector_health_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"connector_health_events_connector_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "connector_health_events_connector_id_fkey",
+          "public",
+          "\"public\".\"connector_health_events\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"connector_health_events_connector_id_fkey\" on \"connector_health_events\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"connector_health_events_connector_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"connector_health_events\"\nADD CONSTRAINT \"connector_health_events_connector_id_fkey\"\nFOREIGN KEY (\"connector_id\")\nREFERENCES \"public\".\"connectors\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"connector_health_events_connector_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "connector_health_events_connector_id_fkey",
+          "public",
+          "\"public\".\"connector_health_events\"",
+          "f",
+          "[\"connector_id\"]",
+          "\"public\".\"connectors\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.connector_model_events.connector_model_events_connector_id_fkey",
+    "label": "Add foreign key \"connector_model_events_connector_id_fkey\" on \"connector_model_events\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "connector_model_events_connector_id_fkey",
+        "table": "connector_model_events"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"connector_model_events_connector_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "connector_model_events_connector_id_fkey",
+          "public",
+          "\"public\".\"connector_model_events\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"connector_model_events_connector_id_fkey\" on \"connector_model_events\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"connector_model_events_connector_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"connector_model_events\"\nADD CONSTRAINT \"connector_model_events_connector_id_fkey\"\nFOREIGN KEY (\"connector_id\")\nREFERENCES \"public\".\"connectors\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"connector_model_events_connector_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "connector_model_events_connector_id_fkey",
+          "public",
+          "\"public\".\"connector_model_events\"",
+          "f",
+          "[\"connector_id\"]",
+          "\"public\".\"connectors\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.connector_models.connector_models_connector_id_fkey",
+    "label": "Add foreign key \"connector_models_connector_id_fkey\" on \"connector_models\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "connector_models_connector_id_fkey",
+        "table": "connector_models"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"connector_models_connector_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "connector_models_connector_id_fkey",
+          "public",
+          "\"public\".\"connector_models\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"connector_models_connector_id_fkey\" on \"connector_models\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"connector_models_connector_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"connector_models\"\nADD CONSTRAINT \"connector_models_connector_id_fkey\"\nFOREIGN KEY (\"connector_id\")\nREFERENCES \"public\".\"connectors\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"connector_models_connector_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "connector_models_connector_id_fkey",
+          "public",
+          "\"public\".\"connector_models\"",
+          "f",
+          "[\"connector_id\"]",
+          "\"public\".\"connectors\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.connectors.connectors_provider_definition_id_fkey",
+    "label": "Add foreign key \"connectors_provider_definition_id_fkey\" on \"connectors\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "connectors_provider_definition_id_fkey",
+        "table": "connectors"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"connectors_provider_definition_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "connectors_provider_definition_id_fkey",
+          "public",
+          "\"public\".\"connectors\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"connectors_provider_definition_id_fkey\" on \"connectors\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"connectors_provider_definition_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"connectors\"\nADD CONSTRAINT \"connectors_provider_definition_id_fkey\"\nFOREIGN KEY (\"provider_definition_id\")\nREFERENCES \"public\".\"connector_provider_definitions\" (\"id\")\nON DELETE RESTRICT\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"connectors_provider_definition_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "connectors_provider_definition_id_fkey",
+          "public",
+          "\"public\".\"connectors\"",
+          "f",
+          "[\"provider_definition_id\"]",
+          "\"public\".\"connector_provider_definitions\"",
+          "[\"id\"]",
+          "r",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "foreignKey.model_sync_runs.model_sync_runs_connector_id_fkey",
+    "label": "Add foreign key \"model_sync_runs_connector_id_fkey\" on \"model_sync_runs\"",
+    "operationClass": "additive",
+    "target": {
+      "id": "postgres",
+      "details": {
+        "schema": "public",
+        "objectType": "foreignKey",
+        "name": "model_sync_runs_connector_id_fkey",
+        "table": "model_sync_runs"
+      }
+    },
+    "precheck": [
+      {
+        "description": "ensure FK \"model_sync_runs_connector_id_fkey\" does not exist",
+        "sql": "SELECT NOT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3))) AS \"result\"",
+        "params": [
+          "model_sync_runs_connector_id_fkey",
+          "public",
+          "\"public\".\"model_sync_runs\""
+        ],
+        "expectation": {
+          "expects": "absent",
+          "object": "FK \"model_sync_runs_connector_id_fkey\" on \"model_sync_runs\""
+        }
+      }
+    ],
+    "execute": [
+      {
+        "description": "add FK \"model_sync_runs_connector_id_fkey\"",
+        "sql": "ALTER TABLE \"public\".\"model_sync_runs\"\nADD CONSTRAINT \"model_sync_runs_connector_id_fkey\"\nFOREIGN KEY (\"connector_id\")\nREFERENCES \"public\".\"connectors\" (\"id\")\nON DELETE CASCADE\nON UPDATE CASCADE"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "verify FK \"model_sync_runs_connector_id_fkey\" exists with the planned columns, referenced table and actions",
+        "sql": "SELECT EXISTS (SELECT 1 AS \"one\" FROM \"pg_constraint\" AS \"c\" INNER JOIN \"pg_namespace\" AS \"n\" ON \"n\".\"oid\" = \"c\".\"connamespace\" WHERE (\"c\".\"conname\" = $1 AND \"n\".\"nspname\" = $2 AND \"c\".\"conrelid\" = to_regclass($3) AND \"c\".\"contype\" = $4 AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"conkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"conrelid\" AND key_attribute.attnum = key_column.attnum) = ($5)::jsonb AND \"c\".\"confrelid\" = to_regclass($6) AND (SELECT coalesce(jsonb_agg(key_attribute.attname ORDER BY key_column.position), '[]'::jsonb) FROM unnest(\"c\".\"confkey\"::int2[]) WITH ORDINALITY AS key_column(attnum, position) JOIN pg_attribute key_attribute ON key_attribute.attrelid = \"c\".\"confrelid\" AND key_attribute.attnum = key_column.attnum) = ($7)::jsonb AND \"c\".\"confdeltype\" = $8 AND \"c\".\"confupdtype\" = $9)) AS \"result\"",
+        "params": [
+          "model_sync_runs_connector_id_fkey",
+          "public",
+          "\"public\".\"model_sync_runs\"",
+          "f",
+          "[\"connector_id\"]",
+          "\"public\".\"connectors\"",
+          "[\"id\"]",
+          "c",
+          "c"
+        ]
+      }
+    ]
+  },
+  {
+    "id": "seed.connector_provider_definitions",
+    "label": "Insert the 23 built-in rows of \"connector_provider_definitions\"",
+    "operationClass": "data",
+    "target": {
+      "id": "postgres"
+    },
+    "precheck": [],
+    "execute": [
+      {
+        "description": "row 1",
+        "sql": "INSERT INTO connector_provider_definitions (id, key, display_name, description, adapter_family, default_base_url, models_endpoint, models_response_format, health_check_endpoint, auth_type, supports_native_tools, supports_vision, register_url, api_key_url, pricing_url, docs_url, default_is_pay_as_you_go, has_free_tier, is_active, is_built_in, ever_connected, capability_defaults, created_by, updated_by, created_at, updated_at, connector_provider, auth_header_name, auth_header_scheme, chat_completions_path) VALUES ('builtin-provider-openai', 'OPENAI', 'OpenAI', NULL, 'CODE_MANAGED', NULL, NULL, NULL, NULL, NULL, false, false, NULL, NULL, NULL, NULL, true, false, true, true, false, '{}', NULL, NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'OPENAI', 'Authorization', 'Bearer', '/chat/completions') ON CONFLICT DO NOTHING"
+      },
+      {
+        "description": "row 2",
+        "sql": "INSERT INTO connector_provider_definitions (id, key, display_name, description, adapter_family, default_base_url, models_endpoint, models_response_format, health_check_endpoint, auth_type, supports_native_tools, supports_vision, register_url, api_key_url, pricing_url, docs_url, default_is_pay_as_you_go, has_free_tier, is_active, is_built_in, ever_connected, capability_defaults, created_by, updated_by, created_at, updated_at, connector_provider, auth_header_name, auth_header_scheme, chat_completions_path) VALUES ('builtin-provider-anthropic', 'ANTHROPIC', 'Anthropic', NULL, 'CODE_MANAGED', NULL, NULL, NULL, NULL, NULL, false, false, NULL, NULL, NULL, NULL, true, false, true, true, false, '{}', NULL, NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'ANTHROPIC', 'Authorization', 'Bearer', '/chat/completions') ON CONFLICT DO NOTHING"
+      },
+      {
+        "description": "row 3",
+        "sql": "INSERT INTO connector_provider_definitions (id, key, display_name, description, adapter_family, default_base_url, models_endpoint, models_response_format, health_check_endpoint, auth_type, supports_native_tools, supports_vision, register_url, api_key_url, pricing_url, docs_url, default_is_pay_as_you_go, has_free_tier, is_active, is_built_in, ever_connected, capability_defaults, created_by, updated_by, created_at, updated_at, connector_provider, auth_header_name, auth_header_scheme, chat_completions_path) VALUES ('builtin-provider-gemini', 'GEMINI', 'Google Gemini', NULL, 'CODE_MANAGED', NULL, NULL, NULL, NULL, NULL, false, false, NULL, NULL, NULL, NULL, true, false, true, true, false, '{}', NULL, NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'GEMINI', 'Authorization', 'Bearer', '/chat/completions') ON CONFLICT DO NOTHING"
+      },
+      {
+        "description": "row 4",
+        "sql": "INSERT INTO connector_provider_definitions (id, key, display_name, description, adapter_family, default_base_url, models_endpoint, models_response_format, health_check_endpoint, auth_type, supports_native_tools, supports_vision, register_url, api_key_url, pricing_url, docs_url, default_is_pay_as_you_go, has_free_tier, is_active, is_built_in, ever_connected, capability_defaults, created_by, updated_by, created_at, updated_at, connector_provider, auth_header_name, auth_header_scheme, chat_completions_path) VALUES ('builtin-provider-aws-bedrock', 'AWS_BEDROCK', 'AWS Bedrock', NULL, 'CODE_MANAGED', NULL, NULL, NULL, NULL, NULL, false, false, NULL, NULL, NULL, NULL, true, false, true, true, false, '{}', NULL, NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'AWS_BEDROCK', 'Authorization', 'Bearer', '/chat/completions') ON CONFLICT DO NOTHING"
+      },
+      {
+        "description": "row 5",
+        "sql": "INSERT INTO connector_provider_definitions (id, key, display_name, description, adapter_family, default_base_url, models_endpoint, models_response_format, health_check_endpoint, auth_type, supports_native_tools, supports_vision, register_url, api_key_url, pricing_url, docs_url, default_is_pay_as_you_go, has_free_tier, is_active, is_built_in, ever_connected, capability_defaults, created_by, updated_by, created_at, updated_at, connector_provider, auth_header_name, auth_header_scheme, chat_completions_path) VALUES ('builtin-provider-deepseek', 'DEEPSEEK', 'DeepSeek', NULL, 'CODE_MANAGED', NULL, NULL, NULL, NULL, NULL, false, false, NULL, NULL, NULL, NULL, true, false, true, true, false, '{}', NULL, NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'DEEPSEEK', 'Authorization', 'Bearer', '/chat/completions') ON CONFLICT DO NOTHING"
+      },
+      {
+        "description": "row 6",
+        "sql": "INSERT INTO connector_provider_definitions (id, key, display_name, description, adapter_family, default_base_url, models_endpoint, models_response_format, health_check_endpoint, auth_type, supports_native_tools, supports_vision, register_url, api_key_url, pricing_url, docs_url, default_is_pay_as_you_go, has_free_tier, is_active, is_built_in, ever_connected, capability_defaults, created_by, updated_by, created_at, updated_at, connector_provider, auth_header_name, auth_header_scheme, chat_completions_path) VALUES ('builtin-provider-ollama', 'OLLAMA', 'Ollama', NULL, 'CODE_MANAGED', NULL, NULL, NULL, NULL, NULL, false, false, NULL, NULL, NULL, NULL, false, false, true, true, false, '{}', NULL, NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'OLLAMA', 'Authorization', 'Bearer', '/chat/completions') ON CONFLICT DO NOTHING"
+      },
+      {
+        "description": "row 7",
+        "sql": "INSERT INTO connector_provider_definitions (id, key, display_name, description, adapter_family, default_base_url, models_endpoint, models_response_format, health_check_endpoint, auth_type, supports_native_tools, supports_vision, register_url, api_key_url, pricing_url, docs_url, default_is_pay_as_you_go, has_free_tier, is_active, is_built_in, ever_connected, capability_defaults, created_by, updated_by, created_at, updated_at, connector_provider, auth_header_name, auth_header_scheme, chat_completions_path) VALUES ('builtin-provider-grok', 'GROK', 'Grok (xAI)', NULL, 'CODE_MANAGED', NULL, NULL, NULL, NULL, NULL, false, false, NULL, NULL, NULL, NULL, true, false, true, true, false, '{}', NULL, NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'GROK', 'Authorization', 'Bearer', '/chat/completions') ON CONFLICT DO NOTHING"
+      },
+      {
+        "description": "row 8",
+        "sql": "INSERT INTO connector_provider_definitions (id, key, display_name, description, adapter_family, default_base_url, models_endpoint, models_response_format, health_check_endpoint, auth_type, supports_native_tools, supports_vision, register_url, api_key_url, pricing_url, docs_url, default_is_pay_as_you_go, has_free_tier, is_active, is_built_in, ever_connected, capability_defaults, created_by, updated_by, created_at, updated_at, connector_provider, auth_header_name, auth_header_scheme, chat_completions_path) VALUES ('builtin-provider-llamacpp', 'LLAMACPP', 'llama.cpp', NULL, 'CODE_MANAGED', NULL, NULL, NULL, NULL, NULL, false, false, NULL, NULL, NULL, NULL, false, false, true, true, false, '{}', NULL, NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'LLAMACPP', 'Authorization', 'Bearer', '/chat/completions') ON CONFLICT DO NOTHING"
+      },
+      {
+        "description": "row 9",
+        "sql": "INSERT INTO connector_provider_definitions (id, key, display_name, description, adapter_family, default_base_url, models_endpoint, models_response_format, health_check_endpoint, auth_type, supports_native_tools, supports_vision, register_url, api_key_url, pricing_url, docs_url, default_is_pay_as_you_go, has_free_tier, is_active, is_built_in, ever_connected, capability_defaults, created_by, updated_by, created_at, updated_at, connector_provider, auth_header_name, auth_header_scheme, chat_completions_path) VALUES ('builtin-provider-openrouter', 'OPENROUTER', 'OpenRouter', NULL, 'OPENAI_COMPATIBLE', 'https://openrouter.ai/api/v1', 'https://openrouter.ai/api/v1/models', 'OPENAI_LIST', 'https://openrouter.ai/api/v1/key', 'API_KEY', true, false, 'https://openrouter.ai/sign-up', 'https://openrouter.ai/settings/keys', 'https://openrouter.ai/models', 'https://openrouter.ai/docs', true, true, true, true, false, '{}', NULL, NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'OPENROUTER', 'Authorization', 'Bearer', '/chat/completions') ON CONFLICT DO NOTHING"
+      },
+      {
+        "description": "row 10",
+        "sql": "INSERT INTO connector_provider_definitions (id, key, display_name, description, adapter_family, default_base_url, models_endpoint, models_response_format, health_check_endpoint, auth_type, supports_native_tools, supports_vision, register_url, api_key_url, pricing_url, docs_url, default_is_pay_as_you_go, has_free_tier, is_active, is_built_in, ever_connected, capability_defaults, created_by, updated_by, created_at, updated_at, connector_provider, auth_header_name, auth_header_scheme, chat_completions_path) VALUES ('builtin-provider-groq', 'GROQ', 'Groq', NULL, 'OPENAI_COMPATIBLE', 'https://api.groq.com/openai/v1', '/models', 'OPENAI_LIST', '/models', 'API_KEY', true, false, 'https://console.groq.com', 'https://console.groq.com/keys', 'https://groq.com/pricing', 'https://console.groq.com/docs', true, true, true, true, false, '{}', NULL, NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'GROQ', 'Authorization', 'Bearer', '/chat/completions') ON CONFLICT DO NOTHING"
+      },
+      {
+        "description": "row 11",
+        "sql": "INSERT INTO connector_provider_definitions (id, key, display_name, description, adapter_family, default_base_url, models_endpoint, models_response_format, health_check_endpoint, auth_type, supports_native_tools, supports_vision, register_url, api_key_url, pricing_url, docs_url, default_is_pay_as_you_go, has_free_tier, is_active, is_built_in, ever_connected, capability_defaults, created_by, updated_by, created_at, updated_at, connector_provider, auth_header_name, auth_header_scheme, chat_completions_path) VALUES ('builtin-provider-cerebras', 'CEREBRAS', 'Cerebras Inference', NULL, 'OPENAI_COMPATIBLE', 'https://api.cerebras.ai/v1', '/models', 'OPENAI_LIST', '/models', 'API_KEY', true, false, 'https://cloud.cerebras.ai', 'https://cloud.cerebras.ai', 'https://www.cerebras.ai/pricing', 'https://inference-docs.cerebras.ai', true, false, true, true, false, '{}', NULL, NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'CEREBRAS', 'Authorization', 'Bearer', '/chat/completions') ON CONFLICT DO NOTHING"
+      },
+      {
+        "description": "row 12",
+        "sql": "INSERT INTO connector_provider_definitions (id, key, display_name, description, adapter_family, default_base_url, models_endpoint, models_response_format, health_check_endpoint, auth_type, supports_native_tools, supports_vision, register_url, api_key_url, pricing_url, docs_url, default_is_pay_as_you_go, has_free_tier, is_active, is_built_in, ever_connected, capability_defaults, created_by, updated_by, created_at, updated_at, connector_provider, auth_header_name, auth_header_scheme, chat_completions_path) VALUES ('builtin-provider-sambanova', 'SAMBANOVA', 'SambaNova Cloud', NULL, 'OPENAI_COMPATIBLE', 'https://api.sambanova.ai/v1', '/models', 'OPENAI_LIST', '/models', 'API_KEY', true, false, 'https://cloud.sambanova.ai', 'https://cloud.sambanova.ai/apis', 'https://cloud.sambanova.ai/plans/pricing', 'https://docs.sambanova.ai', true, true, true, true, false, '{}', NULL, NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'SAMBANOVA', 'Authorization', 'Bearer', '/chat/completions') ON CONFLICT DO NOTHING"
+      },
+      {
+        "description": "row 13",
+        "sql": "INSERT INTO connector_provider_definitions (id, key, display_name, description, adapter_family, default_base_url, models_endpoint, models_response_format, health_check_endpoint, auth_type, supports_native_tools, supports_vision, register_url, api_key_url, pricing_url, docs_url, default_is_pay_as_you_go, has_free_tier, is_active, is_built_in, ever_connected, capability_defaults, created_by, updated_by, created_at, updated_at, connector_provider, auth_header_name, auth_header_scheme, chat_completions_path) VALUES ('builtin-provider-deepinfra', 'DEEPINFRA', 'DeepInfra', NULL, 'OPENAI_COMPATIBLE', 'https://api.deepinfra.com/v1/openai', '/models', 'OPENAI_LIST', '/models', 'API_KEY', true, false, 'https://deepinfra.com/login', 'https://deepinfra.com/dash/api_keys', 'https://deepinfra.com/pricing', 'https://deepinfra.com/docs', true, false, true, true, false, '{}', NULL, NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'DEEPINFRA', 'Authorization', 'Bearer', '/chat/completions') ON CONFLICT DO NOTHING"
+      },
+      {
+        "description": "row 14",
+        "sql": "INSERT INTO connector_provider_definitions (id, key, display_name, description, adapter_family, default_base_url, models_endpoint, models_response_format, health_check_endpoint, auth_type, supports_native_tools, supports_vision, register_url, api_key_url, pricing_url, docs_url, default_is_pay_as_you_go, has_free_tier, is_active, is_built_in, ever_connected, capability_defaults, created_by, updated_by, created_at, updated_at, connector_provider, auth_header_name, auth_header_scheme, chat_completions_path) VALUES ('builtin-provider-fireworks', 'FIREWORKS', 'Fireworks AI', NULL, 'OPENAI_COMPATIBLE', 'https://api.fireworks.ai/inference/v1', '/models', 'OPENAI_LIST', '/models', 'API_KEY', true, false, 'https://fireworks.ai/login', 'https://app.fireworks.ai/settings/users/api-keys', 'https://fireworks.ai/pricing', 'https://docs.fireworks.ai', true, false, true, true, false, '{}', NULL, NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'FIREWORKS', 'Authorization', 'Bearer', '/chat/completions') ON CONFLICT DO NOTHING"
+      },
+      {
+        "description": "row 15",
+        "sql": "INSERT INTO connector_provider_definitions (id, key, display_name, description, adapter_family, default_base_url, models_endpoint, models_response_format, health_check_endpoint, auth_type, supports_native_tools, supports_vision, register_url, api_key_url, pricing_url, docs_url, default_is_pay_as_you_go, has_free_tier, is_active, is_built_in, ever_connected, capability_defaults, created_by, updated_by, created_at, updated_at, connector_provider, auth_header_name, auth_header_scheme, chat_completions_path) VALUES ('builtin-provider-together', 'TOGETHER', 'Together AI', NULL, 'OPENAI_COMPATIBLE', 'https://api.together.xyz/v1', '/models', 'BARE_ARRAY', '/models', 'API_KEY', true, false, 'https://api.together.ai/signup', 'https://api.together.ai/settings/api-keys', 'https://www.together.ai/pricing', 'https://docs.together.ai', true, false, true, true, false, '{}', NULL, NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'TOGETHER', 'Authorization', 'Bearer', '/chat/completions') ON CONFLICT DO NOTHING"
+      },
+      {
+        "description": "row 16",
+        "sql": "INSERT INTO connector_provider_definitions (id, key, display_name, description, adapter_family, default_base_url, models_endpoint, models_response_format, health_check_endpoint, auth_type, supports_native_tools, supports_vision, register_url, api_key_url, pricing_url, docs_url, default_is_pay_as_you_go, has_free_tier, is_active, is_built_in, ever_connected, capability_defaults, created_by, updated_by, created_at, updated_at, connector_provider, auth_header_name, auth_header_scheme, chat_completions_path) VALUES ('builtin-provider-mistral', 'MISTRAL', 'Mistral AI', NULL, 'OPENAI_COMPATIBLE', 'https://api.mistral.ai/v1', '/models', 'OPENAI_LIST', '/models', 'API_KEY', true, false, 'https://console.mistral.ai', 'https://console.mistral.ai/api-keys', 'https://mistral.ai/pricing', 'https://docs.mistral.ai', true, true, true, true, false, '{}', NULL, NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'MISTRAL', 'Authorization', 'Bearer', '/chat/completions') ON CONFLICT DO NOTHING"
+      },
+      {
+        "description": "row 17",
+        "sql": "INSERT INTO connector_provider_definitions (id, key, display_name, description, adapter_family, default_base_url, models_endpoint, models_response_format, health_check_endpoint, auth_type, supports_native_tools, supports_vision, register_url, api_key_url, pricing_url, docs_url, default_is_pay_as_you_go, has_free_tier, is_active, is_built_in, ever_connected, capability_defaults, created_by, updated_by, created_at, updated_at, connector_provider, auth_header_name, auth_header_scheme, chat_completions_path) VALUES ('builtin-provider-moonshot', 'MOONSHOT', 'Moonshot AI (Kimi)', NULL, 'OPENAI_COMPATIBLE', 'https://api.moonshot.ai/v1', '/models', 'OPENAI_LIST', '/models', 'API_KEY', true, false, 'https://platform.moonshot.ai', 'https://platform.moonshot.ai/console/api-keys', 'https://platform.moonshot.ai/docs/pricing/chat', 'https://platform.moonshot.ai/docs', true, false, true, true, false, '{}', NULL, NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'MOONSHOT', 'Authorization', 'Bearer', '/chat/completions') ON CONFLICT DO NOTHING"
+      },
+      {
+        "description": "row 18",
+        "sql": "INSERT INTO connector_provider_definitions (id, key, display_name, description, adapter_family, default_base_url, models_endpoint, models_response_format, health_check_endpoint, auth_type, supports_native_tools, supports_vision, register_url, api_key_url, pricing_url, docs_url, default_is_pay_as_you_go, has_free_tier, is_active, is_built_in, ever_connected, capability_defaults, created_by, updated_by, created_at, updated_at, connector_provider, auth_header_name, auth_header_scheme, chat_completions_path) VALUES ('builtin-provider-zai', 'ZAI', 'Z.ai (Zhipu GLM)', NULL, 'OPENAI_COMPATIBLE', 'https://api.z.ai/api/paas/v4', NULL, 'OPENAI_LIST', '/models', 'API_KEY', true, false, 'https://z.ai/model-api', 'https://z.ai/manage-apikey/apikey-list', 'https://docs.z.ai/guides/overview/pricing', 'https://docs.z.ai', true, false, true, true, false, '{}', NULL, NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'ZAI', 'Authorization', 'Bearer', '/chat/completions') ON CONFLICT DO NOTHING"
+      },
+      {
+        "description": "row 19",
+        "sql": "INSERT INTO connector_provider_definitions (id, key, display_name, description, adapter_family, default_base_url, models_endpoint, models_response_format, health_check_endpoint, auth_type, supports_native_tools, supports_vision, register_url, api_key_url, pricing_url, docs_url, default_is_pay_as_you_go, has_free_tier, is_active, is_built_in, ever_connected, capability_defaults, created_by, updated_by, created_at, updated_at, connector_provider, auth_header_name, auth_header_scheme, chat_completions_path) VALUES ('builtin-provider-qwen', 'QWEN', 'Alibaba Cloud Model Studio (Qwen)', NULL, 'OPENAI_COMPATIBLE', 'https://dashscope-intl.aliyuncs.com/compatible-mode/v1', '/models', 'OPENAI_LIST', '/models', 'API_KEY', true, false, 'https://www.alibabacloud.com/product/model-studio', 'https://modelstudio.console.alibabacloud.com', 'https://www.alibabacloud.com/help/en/model-studio/models', 'https://www.alibabacloud.com/help/en/model-studio', true, false, true, true, false, '{}', NULL, NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'QWEN', 'Authorization', 'Bearer', '/chat/completions') ON CONFLICT DO NOTHING"
+      },
+      {
+        "description": "row 20",
+        "sql": "INSERT INTO connector_provider_definitions (id, key, display_name, description, adapter_family, default_base_url, models_endpoint, models_response_format, health_check_endpoint, auth_type, supports_native_tools, supports_vision, register_url, api_key_url, pricing_url, docs_url, default_is_pay_as_you_go, has_free_tier, is_active, is_built_in, ever_connected, capability_defaults, created_by, updated_by, created_at, updated_at, connector_provider, auth_header_name, auth_header_scheme, chat_completions_path) VALUES ('builtin-provider-cloudflare', 'CLOUDFLARE', 'Cloudflare Workers AI', NULL, 'OPENAI_COMPATIBLE', 'https://api.cloudflare.com/client/v4/accounts/{ACCOUNT_ID}/ai/v1', 'https://api.cloudflare.com/client/v4/accounts/{ACCOUNT_ID}/ai/models/search?task=Text%20Generation&per_page=100', 'CLOUDFLARE_SEARCH', 'https://api.cloudflare.com/client/v4/accounts/{ACCOUNT_ID}/ai/models/search?per_page=1', 'API_KEY', false, false, 'https://dash.cloudflare.com/sign-up', 'https://dash.cloudflare.com/profile/api-tokens', 'https://developers.cloudflare.com/workers-ai/platform/pricing/', 'https://developers.cloudflare.com/workers-ai/', true, true, true, true, false, '{}', NULL, NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'CLOUDFLARE', 'Authorization', 'Bearer', '/chat/completions') ON CONFLICT DO NOTHING"
+      },
+      {
+        "description": "row 21",
+        "sql": "INSERT INTO connector_provider_definitions (id, key, display_name, description, adapter_family, default_base_url, models_endpoint, models_response_format, health_check_endpoint, auth_type, supports_native_tools, supports_vision, register_url, api_key_url, pricing_url, docs_url, default_is_pay_as_you_go, has_free_tier, is_active, is_built_in, ever_connected, capability_defaults, created_by, updated_by, created_at, updated_at, connector_provider, auth_header_name, auth_header_scheme, chat_completions_path) VALUES ('builtin-provider-vercel-ai-gateway', 'VERCEL_AI_GATEWAY', 'Vercel AI Gateway', NULL, 'OPENAI_COMPATIBLE', 'https://ai-gateway.vercel.sh/v1', '/models', 'OPENAI_LIST', '/models', 'API_KEY', true, false, 'https://vercel.com/signup', 'https://vercel.com/dashboard', 'https://vercel.com/docs/ai-gateway/pricing', 'https://vercel.com/docs/ai-gateway', true, true, true, true, false, '{}', NULL, NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'VERCEL_AI_GATEWAY', 'Authorization', 'Bearer', '/chat/completions') ON CONFLICT DO NOTHING"
+      },
+      {
+        "description": "row 22",
+        "sql": "INSERT INTO connector_provider_definitions (id, key, display_name, description, adapter_family, default_base_url, models_endpoint, models_response_format, health_check_endpoint, auth_type, supports_native_tools, supports_vision, register_url, api_key_url, pricing_url, docs_url, default_is_pay_as_you_go, has_free_tier, is_active, is_built_in, ever_connected, capability_defaults, created_by, updated_by, created_at, updated_at, connector_provider, auth_header_name, auth_header_scheme, chat_completions_path) VALUES ('builtin-provider-perplexity', 'PERPLEXITY', 'Perplexity Sonar', NULL, 'OPENAI_COMPATIBLE', 'https://api.perplexity.ai', NULL, 'OPENAI_LIST', NULL, 'API_KEY', false, false, 'https://www.perplexity.ai', 'https://www.perplexity.ai/account/api', 'https://docs.perplexity.ai/getting-started/pricing', 'https://docs.perplexity.ai', true, false, true, true, false, '{}', NULL, NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'PERPLEXITY', 'Authorization', 'Bearer', '/chat/completions') ON CONFLICT DO NOTHING"
+      },
+      {
+        "description": "row 23",
+        "sql": "INSERT INTO connector_provider_definitions (id, key, display_name, description, adapter_family, default_base_url, models_endpoint, models_response_format, health_check_endpoint, auth_type, supports_native_tools, supports_vision, register_url, api_key_url, pricing_url, docs_url, default_is_pay_as_you_go, has_free_tier, is_active, is_built_in, ever_connected, capability_defaults, created_by, updated_by, created_at, updated_at, connector_provider, auth_header_name, auth_header_scheme, chat_completions_path) VALUES ('builtin-provider-cohere', 'COHERE', 'Cohere', NULL, 'OPENAI_COMPATIBLE', 'https://api.cohere.ai/compatibility/v1', 'https://api.cohere.com/v1/models?endpoint=chat&page_size=1000', 'COHERE_MODELS', 'https://api.cohere.com/v1/models?endpoint=chat&page_size=1', 'API_KEY', true, false, 'https://dashboard.cohere.com/welcome/register', 'https://dashboard.cohere.com/api-keys', 'https://cohere.com/pricing', 'https://docs.cohere.com', true, false, true, true, false, '{}', NULL, NULL, CURRENT_TIMESTAMP, CURRENT_TIMESTAMP, 'COHERE', 'Authorization', 'Bearer', '/chat/completions') ON CONFLICT DO NOTHING"
+      }
+    ],
+    "postcheck": [
+      {
+        "description": "all rows there",
+        "sql": "SELECT count(*) >= 23 FROM \"connector_provider_definitions\""
+      }
+    ]
+  }
+]

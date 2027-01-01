@@ -3,8 +3,9 @@ import { BillingErrorCode, EventPattern, PaymentTransactionType } from '@claw/sh
 
 import { CreditTopupLifecycleService } from '../credit-topup-lifecycle.service';
 import type { BillingRecordService } from '../billing-record.service';
-import type { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
 import type { OutboxRepository } from '../../../outbox/repositories/outbox.repository';
+import type { PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 
 const ACTIVATION = {
   paymentVerified: true,
@@ -48,6 +49,9 @@ describe('CreditTopupLifecycleService', () => {
   let outbox: { enqueue: Mock };
   let records: { recordCharge: Mock; recordReversal: Mock };
   let service: CreditTopupLifecycleService;
+  let db: PrismaService;
+  // A write must get the transaction's own client, never the service's.
+  const inTransaction = (): unknown => expect.toSatisfy((session: unknown) => session !== db);
 
   beforeEach(() => {
     tx = {
@@ -66,8 +70,9 @@ describe('CreditTopupLifecycleService', () => {
         .mockResolvedValue({ transactionId: 'txn-1', invoiceId: 'inv-1', invoiceNumber: 'CLAW-1' }),
       recordReversal: vi.fn().mockResolvedValue('rev-1'),
     };
+    db = prismaDouble(prisma);
     service = new CreditTopupLifecycleService(
-      prisma as unknown as PrismaService,
+      db,
       outbox as unknown as OutboxRepository,
       records as unknown as BillingRecordService,
     );
@@ -87,15 +92,16 @@ describe('CreditTopupLifecycleService', () => {
     expect(prisma.$transaction).toHaveBeenCalledTimes(1);
     // Every write received the SAME transaction client. A grant published
     // outside the transaction is a customer who paid and got nothing.
-    expect(records.recordCharge).toHaveBeenCalledWith(tx, expect.anything());
-    expect(outbox.enqueue).toHaveBeenCalledWith(tx, expect.anything());
+    const session: unknown = records.recordCharge.mock.calls[0]?.[0];
+    expect(records.recordCharge).toHaveBeenCalledWith(inTransaction(), expect.anything());
+    expect(outbox.enqueue.mock.calls[0]?.[0]).toBe(session);
   });
 
   it('records the money as CREDIT_TOPUP with no subscription', async () => {
     await service.activateFromVerifiedPayment(ACTIVATION);
 
     expect(records.recordCharge).toHaveBeenCalledWith(
-      tx,
+      inTransaction(),
       expect.objectContaining({
         type: PaymentTransactionType.CREDIT_TOPUP,
         subscriptionId: null,
@@ -113,7 +119,7 @@ describe('CreditTopupLifecycleService', () => {
     // The (userId, idempotencyKey) unique index is what makes a replayed
     // activation collide instead of double-billing and double-crediting.
     expect(records.recordCharge).toHaveBeenCalledWith(
-      tx,
+      inTransaction(),
       expect.objectContaining({ idempotencyKey: 'credit-topup:sess-1' }),
     );
   });
@@ -122,7 +128,7 @@ describe('CreditTopupLifecycleService', () => {
     await service.activateFromVerifiedPayment(ACTIVATION);
 
     expect(records.recordCharge).toHaveBeenCalledWith(
-      tx,
+      inTransaction(),
       expect.objectContaining({
         priceSnapshot: {
           packageId: 'pkg-25',
@@ -140,7 +146,7 @@ describe('CreditTopupLifecycleService', () => {
     await service.activateFromVerifiedPayment(ACTIVATION);
 
     expect(outbox.enqueue).toHaveBeenCalledWith(
-      tx,
+      inTransaction(),
       expect.objectContaining({
         pattern: EventPattern.BILLING_CREDIT_TOPUP_SUCCEEDED,
         aggregateType: 'CreditTopup',
@@ -186,7 +192,7 @@ describe('CreditTopupLifecycleService', () => {
     // separately would be theft in the other direction.
     expect(tx.subscription.update).not.toHaveBeenCalled();
     expect(records.recordReversal).toHaveBeenCalledWith(
-      tx,
+      inTransaction(),
       expect.objectContaining({
         subscriptionId: null,
         type: PaymentTransactionType.CHARGEBACK,
@@ -199,7 +205,7 @@ describe('CreditTopupLifecycleService', () => {
     await service.reverseCreditTopup(REVERSAL);
 
     expect(outbox.enqueue).toHaveBeenCalledWith(
-      tx,
+      inTransaction(),
       expect.objectContaining({
         pattern: EventPattern.BILLING_CREDIT_TOPUP_REVERSED,
         aggregateId: 'txn-1',
@@ -228,7 +234,7 @@ describe('CreditTopupLifecycleService', () => {
     await service.reverseCreditTopup({ ...REVERSAL, type: PaymentTransactionType.REFUND });
 
     expect(outbox.enqueue).toHaveBeenCalledWith(
-      tx,
+      inTransaction(),
       expect.objectContaining({
         payloadJson: expect.objectContaining({ isChargeback: false }),
       }),

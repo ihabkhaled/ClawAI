@@ -1,5 +1,8 @@
+import { requireRow } from '@claw/shared-utilities';
 import { Injectable, Logger } from '@nestjs/common';
-import { ModelLifecycle, Prisma } from '../../../generated/prisma';
+import { ModelLifecycle } from '../../../generated/prisma';
+import { acquireTransactionLock } from '../../../common/utilities/advisory-lock.utility';
+import { toDecimal } from '../../../common/utilities/decimal.utility';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { SeedApplyOutcome } from '../../../common/enums';
 import {
@@ -38,14 +41,13 @@ export class ModelParameterSeedRepository {
   async applyOnce(input: ModelParameterSeedInput): Promise<ModelParameterSeedResult> {
     this.logger.debug(`applyOnce: name=${input.name} version=${String(input.version)}`);
 
-    return this.prisma.$transaction(async (transaction) => {
-      await transaction.$queryRaw(
-        Prisma.sql`SELECT pg_advisory_xact_lock(${MODEL_PARAMETER_SEED_LOCK_ID})::text`,
-      );
+    return this.prisma.transaction(async (transaction) => {
+      await acquireTransactionLock(transaction, MODEL_PARAMETER_SEED_LOCK_ID);
 
-      const execution = await transaction.seedExecution.findUnique({
-        where: { name_version: { name: input.name, version: input.version } },
-      });
+      const execution = await transaction.orm.public.SeedExecution.where({
+        name: input.name,
+        version: input.version,
+      }).first();
       if (execution?.status === SEED_STATUS_COMPLETED) {
         const outcome =
           execution.checksum === input.checksum
@@ -54,8 +56,7 @@ export class ModelParameterSeedRepository {
         return { outcome, filled: 0, skipped: 0 };
       }
 
-      await transaction.seedExecution.upsert({
-        where: { name_version: { name: input.name, version: input.version } },
+      await transaction.orm.public.SeedExecution.upsert({
         create: {
           name: input.name,
           version: input.version,
@@ -63,21 +64,22 @@ export class ModelParameterSeedRepository {
           status: SEED_STATUS_RUNNING,
         },
         update: { checksum: input.checksum, status: SEED_STATUS_RUNNING, error: null },
+        conflictOn: ['name', 'version'],
       });
 
-      const empty = await transaction.routerModelRegistry.findMany({
-        where: {
-          parameterCountBillions: null,
-          lifecycle: { not: ModelLifecycle.REMOVED },
-          // A local file's size is what its runtime reports, which the sync writes.
-          isLocal: false,
-        },
-        select: { id: true, modelKey: true },
-      });
-      const pinned = await transaction.routerAdminOverride.findMany({
-        where: { fieldName: PARAMETER_COUNT_PINNED_FIELD, isActive: true },
-        select: { profileId: true },
-      });
+      const empty = await transaction.orm.public.RouterModelRegistry.where({
+        parameterCountBillions: null,
+        isLocal: false,
+      })
+        .where((registry) => registry.lifecycle.neq(ModelLifecycle.REMOVED))
+        .select('id', 'modelKey')
+        .all();
+      const pinned = await transaction.orm.public.RouterAdminOverride.where({
+        fieldName: PARAMETER_COUNT_PINNED_FIELD,
+        isActive: true,
+      })
+        .select('profileId')
+        .all();
       const pinnedIds = new Set(pinned.map((override) => override.profileId));
 
       let filled = 0;
@@ -86,20 +88,23 @@ export class ModelParameterSeedRepository {
         if (count === null) {
           continue;
         }
-        await transaction.routerModelRegistry.update({
-          where: { id: row.id },
-          data: {
-            parameterCountBillions: count.totalBillions,
-            activeParameterCountBillions: count.activeBillions,
-          },
-        });
+        requireRow(
+          await transaction.orm.public.RouterModelRegistry.where({ id: row.id }).updateFirst({
+            parameterCountBillions: toDecimal(count.totalBillions),
+            activeParameterCountBillions: toDecimal(count.activeBillions),
+          }),
+          'RouterModelRegistry',
+        );
         filled += 1;
       }
 
-      await transaction.seedExecution.update({
-        where: { name_version: { name: input.name, version: input.version } },
-        data: { status: SEED_STATUS_COMPLETED, completedAt: new Date(), error: null },
-      });
+      requireRow(
+        await transaction.orm.public.SeedExecution.where({
+          name: input.name,
+          version: input.version,
+        }).updateFirst({ status: SEED_STATUS_COMPLETED, completedAt: new Date(), error: null }),
+        'SeedExecution',
+      );
 
       this.logger.log(
         `applyOnce: filled ${String(filled)} of ${String(empty.length)} rows without a count for ${input.name} v${String(input.version)}`,

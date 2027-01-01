@@ -1,12 +1,15 @@
 # Service Guide: claw-routing-service
 
+> Migrations named here with a 14-digit date are Prisma 7 history, in `apps/claw-routing-service/deprecated-prisma7-migrations/`: reference
+> only, never run, edit or add to it. The schema is `prisma/contract.prisma` ([ADR-360](../13-adr/adr-360-every-service-runs-on-prisma-8.md)).
+
 ## Overview
 
 | Property    | Value                       |
 | ----------- | --------------------------- |
 | Port        | 4004                        |
 | Database    | PostgreSQL (`claw_routing`) |
-| ORM         | Prisma 5.20                 |
+| ORM         | Prisma 8                    |
 | Env prefix  | `ROUTING_`                  |
 | Nginx route | `/api/v1/routing/*`         |
 

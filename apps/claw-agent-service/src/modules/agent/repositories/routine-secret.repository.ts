@@ -1,10 +1,7 @@
+import { isTransactionConflict, isUniqueViolation } from '@claw/shared-utilities';
 import { Injectable } from '@nestjs/common';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
-import { Prisma } from '../../../generated/prisma';
-import {
-  ROUTINE_SECRET_CONTENTION_CODES,
-  ROUTINE_SECRET_METADATA_SELECT,
-} from '../constants/routine-secret.constants';
+import { ROUTINE_SECRET_METADATA_COLUMNS } from '../constants/routine-secret.constants';
 import type {
   RoutineSecretMetadata,
   RoutineSecretRow,
@@ -22,18 +19,16 @@ export class RoutineSecretRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async listMetadata(routineId: string, userId: string): Promise<RoutineSecretMetadata[]> {
-    return this.prisma.routineSecret.findMany({
-      where: { routineId, userId },
-      select: ROUTINE_SECRET_METADATA_SELECT,
-      orderBy: { name: 'asc' },
-    });
+    return this.prisma.orm.public.RoutineSecret.where({ routineId, userId })
+      .select(...ROUTINE_SECRET_METADATA_COLUMNS)
+      .orderBy((secret) => secret.name.asc())
+      .all();
   }
 
   async listSealed(routineId: string, userId: string): Promise<RoutineSecretRow[]> {
-    return this.prisma.routineSecret.findMany({
-      where: { routineId, userId },
-      orderBy: { name: 'asc' },
-    });
+    return this.prisma.orm.public.RoutineSecret.where({ routineId, userId })
+      .orderBy((secret) => secret.name.asc())
+      .all();
   }
 
   /**
@@ -47,47 +42,57 @@ export class RoutineSecretRepository {
     limit: number,
   ): Promise<RoutineSecretWriteOutcome> {
     return this.prisma
-      .$transaction(
+      .transaction(
         async (tx): Promise<RoutineSecretWriteOutcome> => {
-          const taken = await tx.routineSecret.findFirst({
-            where: { routineId: data.routineId, name: data.name },
-            select: { id: true },
-          });
+          const taken = await tx.orm.public.RoutineSecret.where({
+            routineId: data.routineId,
+            name: data.name,
+          })
+            .select('id')
+            .first();
           if (taken !== null) return { status: 'exists' };
-          const count = await tx.routineSecret.count({
-            where: { routineId: data.routineId, userId: data.userId },
-          });
+          const count = (
+            await tx.orm.public.RoutineSecret.where({
+              routineId: data.routineId,
+              userId: data.userId,
+            }).aggregate((agg) => ({ total: agg.count() }))
+          ).total;
           if (count >= limit) return { status: 'limit' };
-          const secret = await tx.routineSecret.create({
-            data,
-            select: ROUTINE_SECRET_METADATA_SELECT,
-          });
+          const secret = await tx.orm.public.RoutineSecret.select(
+            ...ROUTINE_SECRET_METADATA_COLUMNS,
+          ).create(data);
           return { status: 'ok', secret };
         },
-        { isolationLevel: Prisma.TransactionIsolationLevel.Serializable },
+        { isolationLevel: 'Serializable' },
       )
       .catch((error: unknown) => this.onWriteFailure(error));
   }
 
   /** Replaces the ciphertext of an existing secret; `missing` when there is none to replace. */
   async replace(data: SealedRoutineSecret): Promise<RoutineSecretWriteOutcome> {
-    const updated = await this.prisma.routineSecret.updateMany({
-      where: { routineId: data.routineId, userId: data.userId, name: data.name },
-      data: { ciphertext: data.ciphertext },
-    });
-    if (updated.count === 0) return { status: 'missing' };
-    const secret = await this.prisma.routineSecret.findFirst({
-      where: { routineId: data.routineId, userId: data.userId, name: data.name },
-      select: ROUTINE_SECRET_METADATA_SELECT,
-    });
+    const updated = await this.prisma.orm.public.RoutineSecret.where({
+      routineId: data.routineId,
+      userId: data.userId,
+      name: data.name,
+    }).updateAndCount({ ciphertext: data.ciphertext });
+    if (updated === 0) return { status: 'missing' };
+    const secret = await this.prisma.orm.public.RoutineSecret.where({
+      routineId: data.routineId,
+      userId: data.userId,
+      name: data.name,
+    })
+      .select(...ROUTINE_SECRET_METADATA_COLUMNS)
+      .first();
     return secret === null ? { status: 'missing' } : { status: 'ok', secret };
   }
 
   async remove(routineId: string, userId: string, name: string): Promise<boolean> {
-    const removed = await this.prisma.routineSecret.deleteMany({
-      where: { routineId, userId, name },
-    });
-    return removed.count > 0;
+    const removed = await this.prisma.orm.public.RoutineSecret.where({
+      routineId,
+      userId,
+      name,
+    }).deleteAndCount();
+    return removed > 0;
   }
 
   /** Contention means another writer won: report it. Anything else is not ours to hide. */
@@ -97,13 +102,8 @@ export class RoutineSecretRepository {
       : Promise.reject(error instanceof Error ? error : new Error('routine secret write failed'));
   }
 
+  /** A unique violation or a serialization failure. */
   private isContention(error: unknown): boolean {
-    return (
-      typeof error === 'object' &&
-      error !== null &&
-      'code' in error &&
-      typeof error.code === 'string' &&
-      ROUTINE_SECRET_CONTENTION_CODES.includes(error.code)
-    );
+    return isUniqueViolation(error) || isTransactionConflict(error);
   }
 }

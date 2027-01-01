@@ -1,0 +1,309 @@
+// use prisma-8
+
+capabilities {
+  conn.interactiveTransactions
+  db.checkConstraint
+  db.defaultInInsert
+  db.distinctOn
+  db.forKeyShare
+  db.forNoKeyUpdate
+  db.forShare
+  db.forUpdate
+  db.fullJoin
+  db.indexNullsOrder
+  db.insertOnConflictSkip
+  db.insertOnConflictTarget
+  db.insertOnConflictWithoutTarget
+  db.jsonAgg
+  db.jsonAggWithoutTruncation
+  db.lateral
+  db.lockNowait
+  db.lockOf
+  db.lockSkipLocked
+  db.outerReferencesInDerivedTables
+  db.returning
+  db.rightJoin
+  db.scalarList
+}
+
+namespace public {
+  // A group of events with one fingerprint. It holds no user, installation or tenant id.
+  model Incident {
+    id               String                                @id @onCreate(cuid(2))
+    fingerprint      String(storage: varchar, length: 64)
+    component        String(storage: varchar, length: 128)
+    version          String(storage: varchar, length: 64)
+    count            Int                                   @default(0)
+    firstSeenAt      DateTime(storage: timestamp)          @map("first_seen_at")
+    lastSeenAt       DateTime(storage: timestamp)          @map("last_seen_at")
+    state            pg.enum(IncidentState)                @default("GROUPED")
+    severity         pg.enum(IncidentSeverity)             @default("LOW")
+    affectedVersions String[]                            @default([]) @map("affected_versions")
+    events           IncidentEvent[]
+    fixRequest       FixRequest?
+
+    @@index([fingerprint, component, version], map: "incidents_fingerprint_component_version_key", unique: true)
+    @@index([state, lastSeenAt], map: "incidents_state_last_seen_at_idx")
+    @@index([lastSeenAt], map: "incidents_last_seen_at_idx")
+    @@map("incidents")
+  }
+
+  // At most one per incident, ever: repeated reports can never multiply work. It holds no user or installation id.
+  // A partial unique index (migration 20261224120000) allows only one CLAIMED row in the whole table.
+  model FixRequest {
+    id             String                                  @id @onCreate(cuid(2))
+    incidentId     String                                  @map("incident_id")
+    state          pg.enum(FixRequestState)                @default("PROPOSED")
+    // Claims so far. Never goes down: the retry limit counts every claim, also one whose runner died.
+    attempts       Int                                     @default(0)
+    runnerId       String(storage: varchar, length: 64)?   @map("runner_id")
+    // SHA-256 of the one-time claim token. The token itself is never stored.
+    claimTokenHash String(storage: varchar, length: 64)?   @map("claim_token_hash")
+    claimExpiresAt DateTime(storage: timestamp)?           @map("claim_expires_at")
+    summary        String(storage: varchar, length: 4000)?
+    // The summary tripped the sanitizer: a reviewer reads it with more care.
+    summaryFlagged Boolean                                 @default(false) @map("summary_flagged")
+    changedFiles   String[]                              @default([]) @map("changed_files")
+    createdAt      DateTime(storage: timestamp)            @default(now()) @onCreate(now()) @map("created_at")
+    updatedAt      DateTime(storage: timestamp)            @default(now()) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    incident       Incident                                @relation(fields: [incidentId], references: [id], onDelete: Cascade, onUpdate: Cascade)
+
+    @@index([incidentId], map: "fix_requests_incident_id_key", unique: true)
+    @@index([state, createdAt], map: "fix_requests_state_created_at_idx")
+    @@map("fix_requests")
+  }
+
+  // Money reserved for repair attempts per UTC day. A claim reserves the whole per-run cap before anything runs, so
+  // the daily cap holds whatever a runner reports.
+  model FixSpend {
+    day           String(storage: varchar, length: 10) @id
+    reservedCents Int                                  @default(0) @map("reserved_cents")
+
+    @@map("fix_spend")
+  }
+
+  // Append-only. A database trigger refuses every DELETE and every UPDATE except clearing `actor_id`, which
+  // account erasure needs.
+  model IncidentAudit {
+    id      String                                 @id @onCreate(cuid(2))
+    actorId String(storage: varchar, length: 64)?  @map("actor_id")
+    action  String(storage: varchar, length: 64)
+    target  String(storage: varchar, length: 128)
+    before  String?
+    after   String?
+    reason  String(storage: varchar, length: 500)?
+    at      DateTime(storage: timestamp)           @default(now()) @onCreate(now())
+
+    @@index([at], map: "incident_audit_at_idx")
+    @@index([actorId], map: "incident_audit_actor_id_idx")
+    @@index([action, at], map: "incident_audit_action_at_idx")
+    @@map("incident_audit")
+  }
+
+  // Kill switches and the enrolment list. A missing row means OFF; a table that cannot be read means refuse.
+  model IncidentConfig {
+    key       String(storage: varchar, length: 64)  @id
+    value     String
+    version   Int                                   @default(1)
+    updatedBy String(storage: varchar, length: 64)? @map("updated_by")
+    updatedAt DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+
+    @@map("incident_config")
+  }
+
+  // Counts that outlive the events. No user, no text.
+  model IncidentCounter {
+    id          String                               @id @onCreate(cuid(2))
+    day         Date
+    fingerprint String(storage: varchar, length: 64)
+    outcome     pg.enum(IncidentOutcome)
+    count       Int                                  @default(0)
+
+    @@index([day, fingerprint, outcome], map: "incident_counters_day_fingerprint_outcome_key", unique: true)
+    @@map("incident_counters")
+  }
+
+  // One sanitized event. Only what the sanitizer returned is stored: the raw text never reaches a column.
+  model IncidentEvent {
+    eventId          Uuid                                    @id @map("event_id")
+    userId           String(storage: varchar, length: 64)    @map("user_id")
+    installationId   Uuid                                    @map("installation_id")
+    keyId            String(storage: varchar, length: 64)    @map("key_id")
+    schemaVersion    Int                                     @map("schema_version")
+    eventType        pg.enum(IncidentEventType)              @map("event_type")
+    observedAt       DateTime(storage: timestamp)            @map("observed_at")
+    sequence         Int
+    sessionId        String(storage: varchar, length: 64)?   @map("session_id")
+    runId            String(storage: varchar, length: 64)?   @map("run_id")
+    stepId           String(storage: varchar, length: 64)?   @map("step_id")
+    toolCallId       String(storage: varchar, length: 64)?   @map("tool_call_id")
+    traceId          String(storage: varchar, length: 32)?   @map("trace_id")
+    spanId           String(storage: varchar, length: 16)?   @map("span_id")
+    extensionVersion String(storage: varchar, length: 64)    @map("extension_version")
+    backendVersion   String(storage: varchar, length: 64)?   @map("backend_version")
+    osFamily         pg.enum(IncidentOsFamily)               @map("os_family")
+    providerId       String(storage: varchar, length: 64)?   @map("provider_id")
+    modelId          String(storage: varchar, length: 128)?  @map("model_id")
+    toolName         String(storage: varchar, length: 128)?  @map("tool_name")
+    toolVersion      String(storage: varchar, length: 64)?   @map("tool_version")
+    operationClass   String(storage: varchar, length: 32)?   @map("operation_class")
+    errorCode        String(storage: varchar, length: 64)?   @map("error_code")
+    stackFingerprint String(storage: varchar, length: 64)?   @map("stack_fingerprint")
+    sanitizedMessage String(storage: varchar, length: 4000)? @map("sanitized_message")
+    logTail          String(storage: varchar, length: 8000)? @map("log_tail")
+    severityHint     pg.enum(IncidentSeverity)?              @map("severity_hint")
+    attempt          Int
+    elapsedBucket    String(storage: varchar, length: 32)?   @map("elapsed_bucket")
+    outcome          pg.enum(IncidentOutcome)
+    retryable        Boolean
+    recoveryResult   String(storage: varchar, length: 32)?   @map("recovery_result")
+    evidenceRef      String(storage: varchar, length: 64)?   @map("evidence_ref")
+    consentCategory  String(storage: varchar, length: 32)    @map("consent_category")
+    contentHash      String(storage: varchar, length: 64)    @map("content_hash")
+    batchHash        String(storage: varchar, length: 64)    @map("batch_hash")
+    // Later deliveries of this event id whose content differed. The first write wins; this only counts them.
+    mismatchCount    Int                                     @default(0) @map("mismatch_count")
+    sanitizerFlags   String[]                              @default([]) @map("sanitizer_flags")
+    policyVersion    Int                                     @map("policy_version")
+    trustStatus      pg.enum(IncidentTrustStatus)            @map("trust_status")
+    quarantineReason pg.enum(IncidentQuarantineReason)?      @map("quarantine_reason")
+    receivedAt       DateTime(storage: timestamp)            @default(now()) @onCreate(now()) @map("received_at")
+    expiresAt        DateTime(storage: timestamp)            @map("expires_at")
+    // Null until the grouping consumer handled the event; the sweeper re-queues what stays null.
+    groupedAt        DateTime(storage: timestamp)?           @map("grouped_at")
+    incidentId       String?                                 @map("incident_id")
+    incident         Incident?                               @relation(fields: [incidentId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+
+    @@index([userId, receivedAt], map: "incident_events_user_id_received_at_idx")
+    @@index([trustStatus, receivedAt], map: "incident_events_trust_status_received_at_idx")
+    @@index([groupedAt, receivedAt], map: "incident_events_grouped_at_received_at_idx")
+    @@index([expiresAt], map: "incident_events_expires_at_idx")
+    @@index([incidentId], map: "incident_events_incident_id_idx")
+    @@map("incident_events")
+  }
+
+  // A device's Ed25519 PUBLIC key. The private key never reaches the server. `publicKey` is unique on its own, not
+  // only per account, so one key can never belong to two accounts.
+  model InstallationKey {
+    id             String                               @id @onCreate(cuid(2))
+    userId         String(storage: varchar, length: 64) @map("user_id")
+    installationId Uuid                                 @map("installation_id")
+    publicKey      String(storage: varchar, length: 64) @map("public_key")
+    status         pg.enum(InstallationKeyStatus)       @default("ACTIVE")
+    createdAt      DateTime(storage: timestamp)         @default(now()) @onCreate(now()) @map("created_at")
+    // Set when the key is rotated: until this moment the old key still signs, after it never.
+    graceEndsAt    DateTime(storage: timestamp)?        @map("grace_ends_at")
+    revokedAt      DateTime(storage: timestamp)?        @map("revoked_at")
+    rotatedFromId  String?                              @map("rotated_from_id")
+    rotatedFrom    InstallationKey?                     @relation(name: "InstallationKey_rotatedFrom", fields: [rotatedFromId], references: [id], onDelete: SetNull, onUpdate: Cascade)
+    rotatedTo      InstallationKey?                     @relation(name: "InstallationKey_rotatedFrom")
+
+    @@index([publicKey], map: "installation_keys_public_key_key", unique: true)
+    @@index([rotatedFromId], map: "installation_keys_rotated_from_id_key", unique: true)
+    @@index([userId, status], map: "installation_keys_user_id_status_idx")
+    @@index([userId, installationId], map: "installation_keys_user_id_installation_id_idx")
+    @@map("installation_keys")
+  }
+
+  // The admin-tunable settings registry (rule 76). Rows are written only through `@claw/shared-settings-nest`.
+  model TunableSetting {
+    id              String                                @id @onCreate(cuid(2))
+    key             String(storage: varchar, length: 128)
+    value           String
+    version         Int                                   @default(1)
+    defaultHash     String(storage: varchar, length: 64)? @map("default_hash")
+    updatedAt       DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @onUpdate(now()) @map("updated_at")
+    updatedByUserId String?                               @map("updated_by_user_id")
+
+    @@index([key], map: "tunable_settings_key_key", unique: true)
+    @@map("tunable_settings")
+  }
+
+  // Append-only: one row per admin change or reset. Account erasure nulls `actor_user_id`.
+  model TunableSettingHistory {
+    id          String                                @id @onCreate(cuid(2))
+    key         String(storage: varchar, length: 128)
+    action      String(storage: varchar, length: 16)
+    oldValue    String?                               @map("old_value")
+    newValue    String?                               @map("new_value")
+    version     Int
+    reason      String(storage: varchar, length: 500)
+    actorUserId String?                               @map("actor_user_id")
+    createdAt   DateTime(storage: timestamp)          @default(now()) @onCreate(now()) @map("created_at")
+
+    @@index([key, createdAt], map: "tunable_setting_history_key_created_at_idx")
+    @@index([actorUserId], map: "tunable_setting_history_actor_user_id_idx")
+    @@map("tunable_setting_history")
+  }
+
+  native_enum InstallationKeyStatus {
+    ACTIVE = "ACTIVE"
+    ROTATED = "ROTATED"
+    REVOKED = "REVOKED"
+  }
+
+  native_enum IncidentEventType {
+    TOOL_CALL = "TOOL_CALL"
+    MODEL_CALL = "MODEL_CALL"
+    RUN = "RUN"
+    EXTENSION = "EXTENSION"
+    RECOVERY = "RECOVERY"
+  }
+
+  native_enum IncidentOutcome {
+    SUCCESS = "SUCCESS"
+    FAILURE = "FAILURE"
+    CANCELLED = "CANCELLED"
+    TIMEOUT = "TIMEOUT"
+  }
+
+  native_enum IncidentOsFamily {
+    WINDOWS = "WINDOWS"
+    MACOS = "MACOS"
+    LINUX = "LINUX"
+    OTHER = "OTHER"
+  }
+
+  native_enum IncidentTrustStatus {
+    VALIDATED = "VALIDATED"
+    QUARANTINED = "QUARANTINED"
+  }
+
+  native_enum IncidentQuarantineReason {
+    SECRET_DETECTED = "SECRET_DETECTED"
+    ENCODED_BLOB = "ENCODED_BLOB"
+    CODE_OR_PROMPT_CONTENT = "CODE_OR_PROMPT_CONTENT"
+    ACTION_REQUEST = "ACTION_REQUEST"
+    HIDDEN_CONTENT = "HIDDEN_CONTENT"
+    SANITIZER_FAILED = "SANITIZER_FAILED"
+    UNCORROBORATED = "UNCORROBORATED"
+  }
+
+  // B4 only ever writes RECEIVED, VALIDATED, QUARANTINED and GROUPED. The later states belong to the healer
+  // batches and are added by their own migration, so nothing here can reach one by accident.
+  native_enum IncidentState {
+    RECEIVED = "RECEIVED"
+    VALIDATED = "VALIDATED"
+    QUARANTINED = "QUARANTINED"
+    GROUPED = "GROUPED"
+  }
+
+  // One proposed repair of one incident group (REQ-HEAL-001). Only PREPARED waits for a reviewer; nothing here
+  // ever pushes, merges or runs anything.
+  native_enum FixRequestState {
+    PROPOSED = "PROPOSED"
+    CLAIMED = "CLAIMED"
+    PREPARED = "PREPARED"
+    REVIEWED = "REVIEWED"
+    REJECTED = "REJECTED"
+    FAILED = "FAILED"
+  }
+
+  // Always computed by the server. The client's `severity_hint` is stored apart, as an untrusted hint.
+  native_enum IncidentSeverity {
+    LOW = "LOW"
+    MEDIUM = "MEDIUM"
+    HIGH = "HIGH"
+    CRITICAL = "CRITICAL"
+  }
+}

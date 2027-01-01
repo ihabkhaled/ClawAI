@@ -48,9 +48,6 @@ RUN --mount=type=cache,id=claw-npm,target=/root/.npm \
     --workspace=packages/shared-settings-nest \
     --workspace=packages/shared-types \
     --workspace=packages/shared-utilities
-# --ignore-scripts skips Prisma's download, and the runtime user must never have to fetch an engine.
-RUN node node_modules/@prisma/engines/scripts/postinstall.js \
-  && ls node_modules/@prisma/engines/schema-engine-* >/dev/null
 # onnxruntime-node (Highlight word timing, ADR-247) ships every platform's library and the image runs
 # Linux only. Its install script stays skipped: the Linux CPU library is in the package, and the script
 # only downloads GPU ones. The `ls` fails the build if the Linux library ever leaves the package.
@@ -62,6 +59,7 @@ RUN mkdir -p apps/claw-live-service/node_modules
 FROM base AS builder
 COPY --from=deps /app /app
 COPY tools/typescript/ /app/tools/typescript/
+COPY tools/prisma/ /app/tools/prisma/
 COPY packages/ /app/packages/
 COPY apps/claw-live-service/ ./apps/claw-live-service/
 # A dist/ from the build host must never reach the image: every package is compiled here.
@@ -143,9 +141,11 @@ COPY --from=builder --chown=nestjs:nestjs /app/apps/claw-live-service/prisma ./p
 # The QA fixture stream (real speech, ADR-221); read relative to WORKDIR /app.
 COPY --from=builder --chown=nestjs:nestjs /app/apps/claw-live-service/fixtures ./fixtures
 COPY --from=builder --chown=nestjs:nestjs /app/apps/claw-live-service/prisma.config.ts ./prisma.config.ts
+# The migration step reads the emitted contract where prisma.config.ts says it is.
+COPY --from=builder /app/apps/claw-live-service/src/generated/prisma/contract.json ./src/generated/prisma/
+COPY tools/prisma/migrate-service.mjs tools/prisma/orm-cli.mjs ./tools/prisma/
 COPY --from=prod-deps /app/node_modules ./node_modules
 COPY --from=prod-deps /app/apps/claw-live-service/node_modules ./dist/node_modules
-RUN chown -R nestjs:nestjs /app/node_modules/@prisma/engines
 COPY --from=prod-deps /app/packages /app/packages
 COPY --from=builder /app/packages /app/packages
 # Fails the build if any shipped import (lazy ones too) has no package in this production-only tree.

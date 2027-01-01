@@ -52,7 +52,12 @@ export const EMPTY_REGISTRATION_ORIGIN: { readonly ip: null; readonly countryCod
   countryCode: null,
 };
 
-/** The presence rows an admin user view reads. */
-export const CLIENT_PRESENCE_INCLUDE = {
-  clientPresences: { select: { client: true, lastSeenAt: true } },
-} as const;
+/** The columns the admin list may be ordered by; the query DTO offers the same ones. */
+export const USER_SORT_FIELDS = [
+  'createdAt',
+  'email',
+  'username',
+  'role',
+  'status',
+  'lastSeenAt',
+] as const;

@@ -1,15 +1,14 @@
 import { randomInt } from 'node:crypto';
 
+import { isTransactionConflict, isUniqueViolation } from '@claw/shared-utilities';
 import { ServiceUnavailableException } from '@nestjs/common';
 
-import { RETRYABLE_PRISMA_CODES } from '../constants/write-conflict.constants';
-import { Prisma } from '../../generated/prisma';
-
+/**
+ * The transaction lost a write conflict (serialization failure or deadlock), or an upsert raced
+ * another insert of the same row.
+ */
 export function isWriteConflict(error: unknown): boolean {
-  return (
-    error instanceof Prisma.PrismaClientKnownRequestError &&
-    RETRYABLE_PRISMA_CODES.includes(error.code)
-  );
+  return isTransactionConflict(error) || isUniqueViolation(error);
 }
 
 function pause(milliseconds: number): Promise<void> {

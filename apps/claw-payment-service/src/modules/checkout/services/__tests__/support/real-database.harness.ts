@@ -1,5 +1,4 @@
 import { randomUUID } from 'node:crypto';
-import { PrismaPg } from '@prisma/adapter-pg';
 import { type Mock, vi } from 'vitest';
 import {
   BillingGateway,
@@ -7,8 +6,14 @@ import {
   CheckoutSessionStatus,
   SubscriptionStatus,
 } from '@claw/shared-types';
+import { requireRow } from '@claw/shared-utilities';
 
-import { CheckoutSessionPurpose, type Prisma, PrismaClient } from '../../../../../generated/prisma';
+import {
+  type CheckoutSessionCreateInput,
+  CheckoutSessionPurpose,
+  type SubscriptionCreateInput,
+} from '../../../../../generated/prisma';
+import { createPrismaDatabase, type PrismaDatabase } from '../../../../../generated/prisma/client';
 import { CheckoutSessionRepository } from '../../../../billing/repositories/checkout-session.repository';
 import { InvoiceWriteRepository } from '../../../../billing/repositories/invoice-write.repository';
 import { PaymentTransactionRepository } from '../../../../billing/repositories/payment-transaction.repository';
@@ -39,7 +44,7 @@ export const DAY_MS = 86_400_000;
 export const PRICE_MINOR = 1999;
 
 export async function buildRealWorld(url: string): Promise<RealWorld> {
-  const prisma = new PrismaClient({ adapter: new PrismaPg({ connectionString: url, max: 20 }) });
+  const prisma = createPrismaDatabase(url, { poolOptions: { max: 20 } });
   const db = prisma as never;
   const settings = await createLoadedSettingsReader();
   const paypal = {
@@ -135,7 +140,7 @@ export async function buildRealWorld(url: string): Promise<RealWorld> {
 }
 
 export type RealWorld = {
-  prisma: PrismaClient;
+  prisma: PrismaDatabase;
   wallet: { read: Mock };
   paypal: {
     captureOrder: Mock;
@@ -158,35 +163,36 @@ export type RealWorld = {
   paypalWebhook: PaypalWebhookService;
 };
 
+export const must = async <Row>(found: Promise<Row | null>): Promise<Row> =>
+  requireRow(await found, 'fixture');
+
 export const newUser = (): string => `race-${randomUUID()}`;
 
 export async function insertSession(
   world: RealWorld,
   userId: string,
-  overrides: Partial<Prisma.CheckoutSessionCreateInput> = {},
+  overrides: Partial<CheckoutSessionCreateInput> = {},
 ): Promise<{ id: string; orderId: string }> {
   const orderId = `order-${randomUUID()}`;
-  const row = await world.prisma.checkoutSession.create({
-    data: {
-      userId,
-      billingEmail: 'buyer@example.com',
-      purpose: CheckoutSessionPurpose.NEW_SUBSCRIPTION,
-      status: CheckoutSessionStatus.AWAITING_PAYMENT,
-      gateway: BillingGateway.PAYPAL,
-      planId: 'plan-pro',
-      planSlug: 'pro',
-      planPriceVersionId: 'ppv-1',
-      billingInterval: BillingInterval.MONTHLY,
-      baseAmountMinor: PRICE_MINOR,
-      baseCurrency: 'USD',
-      chargeAmountMinor: PRICE_MINOR,
-      chargeCurrency: 'USD',
-      providerOrderId: orderId,
-      idempotencyKey: `idem-${randomUUID()}`,
-      stateNonce: 'nonce',
-      expiresAt: new Date(Date.now() + DAY_MS),
-      ...overrides,
-    },
+  const row = await world.prisma.orm.public.CheckoutSession.create({
+    userId,
+    billingEmail: 'buyer@example.com',
+    purpose: CheckoutSessionPurpose.NEW_SUBSCRIPTION,
+    status: CheckoutSessionStatus.AWAITING_PAYMENT,
+    gateway: BillingGateway.PAYPAL,
+    planId: 'plan-pro',
+    planSlug: 'pro',
+    planPriceVersionId: 'ppv-1',
+    billingInterval: BillingInterval.MONTHLY,
+    baseAmountMinor: PRICE_MINOR,
+    baseCurrency: 'USD',
+    chargeAmountMinor: PRICE_MINOR,
+    chargeCurrency: 'USD',
+    providerOrderId: orderId,
+    idempotencyKey: `idem-${randomUUID()}`,
+    stateNonce: 'nonce',
+    expiresAt: new Date(Date.now() + DAY_MS),
+    ...overrides,
   });
   return { id: row.id, orderId };
 }
@@ -210,31 +216,29 @@ export async function insertTopupSession(
 export async function insertSubscription(
   world: RealWorld,
   userId: string,
-  overrides: Partial<Prisma.SubscriptionUncheckedCreateInput> = {},
+  overrides: Partial<SubscriptionCreateInput> = {},
 ): Promise<string> {
-  const customer = await world.prisma.billingCustomer.upsert({
-    where: { userId_gateway: { userId, gateway: BillingGateway.PAYPAL } },
+  const customer = await world.prisma.orm.public.BillingCustomer.upsert({
+    conflictOn: ['userId', 'gateway'],
     update: {},
     create: { userId, gateway: BillingGateway.PAYPAL },
   });
-  const row = await world.prisma.subscription.create({
-    data: {
-      userId,
-      billingCustomerId: customer.id,
-      planId: 'plan-max',
-      planSlug: 'max',
-      planPriceVersionId: 'ppv-max',
-      gateway: BillingGateway.PAYPAL,
-      status: SubscriptionStatus.ACTIVE,
-      billingInterval: BillingInterval.MONTHLY,
-      currency: 'USD',
-      amountMinor: 4999,
-      currentPeriodStart: new Date(Date.now() - 31 * DAY_MS),
-      currentPeriodEnd: new Date(Date.now() - DAY_MS),
-      entitlementValidUntil: new Date(Date.now() + 2 * DAY_MS),
-      uniqueActiveKey: userId,
-      ...overrides,
-    },
+  const row = await world.prisma.orm.public.Subscription.create({
+    userId,
+    billingCustomerId: customer.id,
+    planId: 'plan-max',
+    planSlug: 'max',
+    planPriceVersionId: 'ppv-max',
+    gateway: BillingGateway.PAYPAL,
+    status: SubscriptionStatus.ACTIVE,
+    billingInterval: BillingInterval.MONTHLY,
+    currency: 'USD',
+    amountMinor: 4999,
+    currentPeriodStart: new Date(Date.now() - 31 * DAY_MS),
+    currentPeriodEnd: new Date(Date.now() - DAY_MS),
+    entitlementValidUntil: new Date(Date.now() + 2 * DAY_MS),
+    uniqueActiveKey: userId,
+    ...overrides,
   });
   return row.id;
 }

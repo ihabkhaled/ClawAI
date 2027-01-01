@@ -1,11 +1,12 @@
 import { Injectable, Logger } from '@nestjs/common';
 
+import { toInputJson } from '../../../common/utilities/prisma-json.utility';
+import type { JsonValue } from '../../../common/types/json.types';
 import { describeErrorForLog } from '../../../common/utilities/describe-fetch-failure.utility';
 import { PROVIDER_CORRECTIONS } from '../seeds/search-provider-corrections';
 import { correctedRow } from '../utilities/provider-correction.utility';
 import { SearchProviderRepository } from '../repositories/search-provider.repository';
 import { SearchProviderTemplateRepository } from '../repositories/search-provider-template.repository';
-import type { Prisma } from '../../../generated/prisma';
 
 /**
  * Applies the corrections table to the vendor rows production already holds, after the seed (see
@@ -47,11 +48,11 @@ export class SearchProviderCorrectionService {
           continue;
         }
         await this.providers.update(row.id, {
-          publicConfig: next.publicConfig as Prisma.InputJsonValue,
+          publicConfig: toInputJson(next.publicConfig),
           timeoutMs: next.timeoutMs,
         });
         // Later corrections of the same row must see what this one wrote.
-        row.publicConfig = next.publicConfig as Prisma.JsonValue;
+        row.publicConfig = next.publicConfig as JsonValue;
         row.timeoutMs = next.timeoutMs;
         corrected += 1;
         this.logger.log(`search_provider.corrected ${correction.id} row=${row.name}`);
@@ -82,10 +83,10 @@ export class SearchProviderCorrectionService {
         }
         const nextConfig = { ...config, publicConfig: next.publicConfig };
         await this.templates.update(template.id, {
-          config: nextConfig as Prisma.InputJsonValue,
+          config: toInputJson(nextConfig),
           timeoutMs: next.timeoutMs,
         });
-        template.config = nextConfig as Prisma.JsonValue;
+        template.config = nextConfig as JsonValue;
         template.timeoutMs = next.timeoutMs;
         corrected += 1;
         this.logger.log(

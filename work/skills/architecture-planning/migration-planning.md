@@ -26,7 +26,7 @@ A bad migration takes down a service or loses data. Migrations must be additive,
 
 1. Design the change additively: add columns with defaults, never drop columns in the same migration.
 2. If renaming, split into two migrations: (1) add new column, backfill, (2) drop old column after all callers updated.
-3. Run `npx prisma migrate dev --name <name>` locally against a non-prod DB.
+3. Edit `prisma/contract.prisma`, run `npm run migrate:dev -- --name <name>`, then `npm run migrate` against a non-prod DB.
 4. Verify migration applied via `docker exec … psql -tAc "SELECT column_name FROM information_schema.columns WHERE table_name='…';"`.
 5. Test the code with the new schema.
 6. Test that the OLD code still works with the new schema (during rolling deploy).
@@ -34,7 +34,7 @@ A bad migration takes down a service or loses data. Migrations must be additive,
 
 ## Strict rules
 
-- **MUST** use `prisma migrate dev` — never hand-write migrations unless unavoidable.
+- **MUST** plan with `npm run migrate:dev` — hand-write `rawSql` only for what the contract cannot say.
 - **MUST** make additive changes only; split renames into two migrations.
 - **MUST** verify migration applies locally before committing.
 - **MUST NOT** drop columns with data without an explicit migration plan approved by the owner.
@@ -71,8 +71,8 @@ A bad migration takes down a service or loses data. Migrations must be additive,
 
 ## Examples
 
-- `apps/claw-ollama-service/prisma/migrations/20260419155106_ollama_dynamic_discovery/migration.sql` — additive only: 3 new tables, 5 new columns on existing table.
+- `apps/claw-connector-service/prisma/migrations/app/*_lists_never_null/migration.ts` — planned operations with hand-written `rawSql` data clean-up.
 
 ## References
 
-- `CLAUDE.md` — Phase 3 (Prisma schema)
+- `CLAUDE.md` — Phase 3 (Prisma contract)

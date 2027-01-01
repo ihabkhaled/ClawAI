@@ -4,7 +4,7 @@ import { BillingErrorCode, BillingGateway } from '@claw/shared-types';
 import { BillingException } from '../../../common/errors';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { PaymobAdapter } from '../../gateways/paymob/paymob.adapter';
-import { type Prisma } from '../../../generated/prisma';
+import { type PrismaSession } from '../../../generated/prisma/client';
 import { type RefundResolutionDto } from '../dto/refund-resolution.dto';
 import { GatewayRefundState } from '../enums/gateway-refund-state.enum';
 import { RefundResolutionOutcome } from '../enums/refund-resolution-outcome.enum';
@@ -36,7 +36,7 @@ export class RefundResolutionService {
     input: RefundResolutionDto,
   ): Promise<{ refundId: string; outcome: RefundResolutionOutcome }> {
     const reference = input.providerReference ?? null;
-    await this.prisma.$transaction(async (tx) => {
+    await this.prisma.transaction(async (tx) => {
       // The charge's lock: of two admins the second reads what the first wrote.
       await this.refunds.lockChargeOfRefund(tx, refundId);
       const refund = await this.requireUnanswered(refundId, tx);
@@ -92,10 +92,7 @@ export class RefundResolutionService {
     }
   }
 
-  private async requireUnanswered(
-    refundId: string,
-    tx: Prisma.TransactionClient,
-  ): Promise<RefundRecord> {
+  private async requireUnanswered(refundId: string, tx: PrismaSession): Promise<RefundRecord> {
     const refund = await this.refunds.findForResolution(refundId, tx);
     if (refund === null) {
       throw new BillingException(BillingErrorCode.REFUND_NOT_FOUND, HttpStatus.NOT_FOUND);
@@ -107,11 +104,7 @@ export class RefundResolutionService {
   }
 
   // Booked exactly as if the gateway's answer had arrived.
-  private async book(
-    tx: Prisma.TransactionClient,
-    refund: RefundRecord,
-    reference: string,
-  ): Promise<void> {
+  private async book(tx: PrismaSession, refund: RefundRecord, reference: string): Promise<void> {
     const holder = await this.refunds.findByProviderRefundId(refund.gateway, reference, tx);
     if (holder !== null) {
       throw new BillingException(BillingErrorCode.REFUND_REFERENCE_IN_USE, HttpStatus.CONFLICT);

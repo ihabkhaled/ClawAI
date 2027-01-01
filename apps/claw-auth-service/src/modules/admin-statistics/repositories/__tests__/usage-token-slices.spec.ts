@@ -8,9 +8,10 @@ import {
 } from '../../constants/admin-usage-explorer.constants';
 import { OBS_SORT_SQL, OBS_SUMS_SQL } from '../../constants/admin-observability.constants';
 import { UsageAttributionRepository } from '../../../usage-attribution/repositories/usage-attribution.repository';
-import { type PrismaService } from '../../../../infrastructure/database/prisma/prisma.service';
+import { prismaDouble } from '../../../../infrastructure/database/prisma/__tests__/support/prisma-double.helper';
 import { WeightedUsageRepository } from '../../../quota/repositories/weighted-usage.repository';
 import { WeightedUsageState } from '../../../../generated/prisma';
+import { renderSql } from './support/render-sql.helper';
 
 /**
  * One usage row per metered call (shared-meter plan M1.4) means the credit
@@ -22,7 +23,7 @@ import { WeightedUsageState } from '../../../../generated/prisma';
  * right for both kinds.
  */
 describe('usage statistics add every token slice back', () => {
-  const sql = USAGE_SUMS_SQL.strings.join(' ').replaceAll(/\s+/gu, ' ');
+  const sql = renderSql(USAGE_SUMS_SQL).text.replaceAll(/\s+/gu, ' ');
 
   it('admin usage analytics: input is the whole prompt', () => {
     expect(sql).toContain(
@@ -51,9 +52,7 @@ describe('usage statistics add every token slice back', () => {
         },
       },
     ]);
-    const repo = new UsageAttributionRepository({
-      weightedUsageRecord: { groupBy },
-    } as unknown as PrismaService);
+    const repo = new UsageAttributionRepository(prismaDouble({ weightedUsageRecord: { groupBy } }));
 
     const rows = await repo.sumByWorkflow(['u1'], { from: new Date(0), to: new Date() });
 
@@ -67,9 +66,7 @@ describe('usage statistics add every token slice back', () => {
 });
 
 describe('the usage explorer and observability pages count the same whole tokens', () => {
-  // Prisma flattens nested fragments, so the strings are the whole statement.
-  const text = (fragment: { strings: readonly string[] }): string =>
-    fragment.strings.join(' ').replaceAll(/\s+/gu, ' ');
+  const text = (fragment: unknown): string => renderSql(fragment).text.replaceAll(/\s+/gu, ' ');
   const wholeInput = 'w.raw_input_tokens + w.raw_cached_tokens + w.raw_cache_write_tokens';
   const wholeOutput = 'w.raw_output_tokens + w.raw_reasoning_tokens';
 
@@ -91,7 +88,7 @@ describe('the usage explorer and observability pages count the same whole tokens
     ['explorer row sort', EXPLORER_ROW_SORT_SQL['tokens']],
     ['observability tokens sort', OBS_SORT_SQL['tokens']],
   ])('%s orders by the whole count', (_name, sql) => {
-    const rendered = text(sql as never);
+    const rendered = text(sql);
 
     expect(rendered).toContain(wholeInput);
     expect(rendered).toContain(wholeOutput);
@@ -101,9 +98,7 @@ describe('the usage explorer and observability pages count the same whole tokens
 describe('WeightedUsageRepository.countSettledHolds', () => {
   it('counts only FINALIZED rows of this user, platform-paid holds included', async () => {
     const count = vi.fn().mockResolvedValue(2);
-    const repo = new WeightedUsageRepository({
-      weightedUsageRecord: { count },
-    } as unknown as PrismaService);
+    const repo = new WeightedUsageRepository(prismaDouble({ weightedUsageRecord: { count } }));
 
     await expect(repo.countSettledHolds('u1', ['a', 'b'])).resolves.toBe(2);
 

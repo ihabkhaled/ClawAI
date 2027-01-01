@@ -1,5 +1,6 @@
 import { Injectable, Logger } from '@nestjs/common';
-import { type DomainTag, type Prisma } from '../../../generated/prisma';
+import { optionalFilters, or } from '@prisma/orm-postgres/orm-client';
+import { type DomainTag, type TaxonomyRoleCreateInput } from '../../../generated/prisma';
 import { PrismaService } from '../../../infrastructure/database/prisma/prisma.service';
 import { type TaxonomyRoleRecord } from '../types/taxonomy.types';
 
@@ -10,12 +11,12 @@ export class TaxonomyRoleRepository {
   constructor(private readonly prisma: PrismaService) {}
 
   async findById(id: string): Promise<TaxonomyRoleRecord | null> {
-    const row = await this.prisma.taxonomyRole.findUnique({ where: { id } });
+    const row = await this.prisma.orm.public.TaxonomyRole.where({ id }).first();
     return row;
   }
 
   async findByKey(roleKey: string): Promise<TaxonomyRoleRecord | null> {
-    const row = await this.prisma.taxonomyRole.findUnique({ where: { roleKey } });
+    const row = await this.prisma.orm.public.TaxonomyRole.where({ roleKey }).first();
     return row;
   }
 
@@ -26,42 +27,43 @@ export class TaxonomyRoleRepository {
     skip: number;
     take: number;
   }): Promise<{ items: TaxonomyRoleRecord[]; total: number }> {
-    const where: Prisma.TaxonomyRoleWhereInput = {};
-    if (filters.industry !== undefined) where.industryKey = filters.industry;
-    if (filters.domain !== undefined) where.domainKey = filters.domain;
-    if (filters.search !== undefined && filters.search.length > 0) {
-      where.OR = [
-        { displayName: { contains: filters.search, mode: 'insensitive' } },
-        { roleKey: { contains: filters.search, mode: 'insensitive' } },
-      ];
-    }
-    const [rows, total] = await this.prisma.$transaction([
-      this.prisma.taxonomyRole.findMany({
-        where,
-        orderBy: { roleKey: 'asc' },
-        skip: filters.skip,
-        take: filters.take,
-      }),
-      this.prisma.taxonomyRole.count({ where }),
-    ]);
+    const [rows, total] = await this.prisma.transaction(async (tx) => {
+      const { search } = filters;
+      const matching = tx.orm.public.TaxonomyRole.with(
+        optionalFilters({ industryKey: filters.industry, domainKey: filters.domain }),
+      ).with((query) =>
+        search
+          ? query.where((role) =>
+              or(role.displayName.ilike(`%${search}%`), role.roleKey.ilike(`%${search}%`)),
+            )
+          : query,
+      );
+      const page = await matching
+        .orderBy((role) => role.roleKey.asc())
+        .offset(filters.skip)
+        .limit(filters.take)
+        .all();
+      const counted = await matching.aggregate((agg) => ({ total: agg.count() }));
+      return [page, counted.total] as const;
+    });
     this.logger.debug(`list total=${total} returned=${rows.length}`);
     return { items: rows, total };
   }
 
-  async create(data: Prisma.TaxonomyRoleCreateInput): Promise<TaxonomyRoleRecord> {
+  async create(data: TaxonomyRoleCreateInput): Promise<TaxonomyRoleRecord> {
     this.logger.log(`create roleKey=${data.roleKey}`);
-    return this.prisma.taxonomyRole.create({ data });
+    return this.prisma.orm.public.TaxonomyRole.create(data);
   }
 
   async upsertByKey(
     roleKey: string,
-    create: Prisma.TaxonomyRoleCreateInput,
-    update: Prisma.TaxonomyRoleUpdateInput,
+    create: TaxonomyRoleCreateInput,
+    update: Partial<TaxonomyRoleCreateInput>,
   ): Promise<TaxonomyRoleRecord> {
-    return this.prisma.taxonomyRole.upsert({
-      where: { roleKey },
-      create,
-      update,
+    return this.prisma.orm.public.TaxonomyRole.upsert({
+      create: { ...create, roleKey },
+      update: update,
+      conflictOn: ['roleKey'],
     });
   }
 }

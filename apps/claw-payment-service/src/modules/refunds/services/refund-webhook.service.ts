@@ -2,7 +2,8 @@ import { HttpStatus, Injectable } from '@nestjs/common';
 import { BillingErrorCode } from '@claw/shared-types';
 
 import { BillingException } from '../../../common/errors';
-import { type Prisma, RefundStatus } from '../../../generated/prisma';
+import { type PrismaSession } from '../../../generated/prisma/client';
+import { RefundStatus } from '../../../generated/prisma';
 import { type ReversalRequest } from '../../webhooks/types/reversal.types';
 import { RefundRepository } from '../repositories/refund.repository';
 import { RefundCompletionService } from './refund-completion.service';
@@ -28,7 +29,7 @@ export class RefundWebhookService {
 
   // Looked up and written under the charge's lock, so our own call's answer cannot land between.
   private async applyLocked(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     providerRefundId: string,
     request: ReversalRequest,
   ): Promise<boolean> {
@@ -53,7 +54,7 @@ export class RefundWebhookService {
   // Our own refund can still be waiting (its call is open, failed or lost its answer). It already
   // reserves this money, so the gateway's event completes it instead of recording a second one.
   private async rowForEvent(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     providerRefundId: string,
     request: ReversalRequest,
   ): Promise<string> {
@@ -80,7 +81,7 @@ export class RefundWebhookService {
   }
 
   private async requireMatchingCharge(
-    tx: Prisma.TransactionClient,
+    tx: PrismaSession,
     request: ReversalRequest,
   ): Promise<RefundableCharge> {
     const charge = await this.refunds.findCapturedCharge(request.originalTransactionId, tx);

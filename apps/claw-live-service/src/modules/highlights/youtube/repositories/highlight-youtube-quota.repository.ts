@@ -18,36 +18,38 @@ export class HighlightYoutubeQuotaRepository {
   async reserve(request: HighlightQuotaRequest): Promise<HighlightQuotaReservation> {
     const { userId, day, projectCap, userCap } = request;
     await this.ensureRows(userId, day);
-    return this.prisma.$transaction(async (tx) => {
-      const project = await tx.highlightYoutubeQuotaDay.updateMany({
-        where: { day, insertCount: { lt: projectCap } },
-        data: { insertCount: { increment: 1 } },
-      });
-      if (project.count !== 1) return HighlightQuotaReservation.PROJECT_FULL;
-      const user = await tx.highlightYoutubeUserQuotaDay.updateMany({
-        where: { userId, day, insertCount: { lt: userCap } },
-        data: { insertCount: { increment: 1 } },
-      });
-      if (user.count === 1) return HighlightQuotaReservation.RESERVED;
+    return this.prisma.transaction(async (tx) => {
+      const project = await tx.orm.public.HighlightYoutubeQuotaDay.where({ day })
+        .where((row) => row.insertCount.lt(projectCap))
+        .updateAndCount((row, { fns }) => ({
+          insertCount: fns.add(row.insertCount, 1),
+        }));
+      if (project !== 1) return HighlightQuotaReservation.PROJECT_FULL;
+      const user = await tx.orm.public.HighlightYoutubeUserQuotaDay.where({ userId, day })
+        .where((row) => row.insertCount.lt(userCap))
+        .updateAndCount((row, { fns }) => ({
+          insertCount: fns.add(row.insertCount, 1),
+        }));
+      if (user === 1) return HighlightQuotaReservation.RESERVED;
       // No call was made: the project count taken above goes back in the same transaction.
-      await tx.highlightYoutubeQuotaDay.updateMany({
-        where: { day },
-        data: { insertCount: { decrement: 1 } },
-      });
+      await tx.orm.public.HighlightYoutubeQuotaDay.where({ day }).updateAndCount(
+        (row, { fns }) => ({
+          insertCount: fns.subtract(row.insertCount, 1),
+        }),
+      );
       return HighlightQuotaReservation.USER_FULL;
     });
   }
 
   /** Google said the day's quota is gone: nothing else starts until the reset. */
   async exhaustProject(day: string, projectCap: number): Promise<void> {
-    await this.prisma.highlightYoutubeQuotaDay.createMany({
-      data: [{ day, insertCount: 0 }],
-      skipDuplicates: true,
-    });
-    await this.prisma.highlightYoutubeQuotaDay.updateMany({
-      where: { day, insertCount: { lt: projectCap } },
-      data: { insertCount: projectCap },
-    });
+    await this.prisma.orm.public.HighlightYoutubeQuotaDay.createAndCount(
+      [{ day, insertCount: 0 }],
+      { onConflict: 'skip' },
+    );
+    await this.prisma.orm.public.HighlightYoutubeQuotaDay.where({ day })
+      .where((row) => row.insertCount.lt(projectCap))
+      .updateAndCount({ insertCount: projectCap });
   }
 
   /** Today's count and last start of each of these users; a user with no row is absent. */
@@ -55,9 +57,9 @@ export class HighlightYoutubeQuotaRepository {
     day: string,
     userIds: readonly string[],
   ): Promise<Map<string, HighlightUserUploadUsage>> {
-    const rows = await this.prisma.highlightYoutubeUserQuotaDay.findMany({
-      where: { day, userId: { in: [...userIds] } },
-    });
+    const rows = await this.prisma.orm.public.HighlightYoutubeUserQuotaDay.where({ day })
+      .where((row) => row.userId.in([...userIds]))
+      .all();
     return new Map(
       rows.map((row) => [
         row.userId,
@@ -67,13 +69,13 @@ export class HighlightYoutubeQuotaRepository {
   }
 
   private async ensureRows(userId: string, day: string): Promise<void> {
-    await this.prisma.highlightYoutubeQuotaDay.createMany({
-      data: [{ day, insertCount: 0 }],
-      skipDuplicates: true,
-    });
-    await this.prisma.highlightYoutubeUserQuotaDay.createMany({
-      data: [{ userId, day, insertCount: 0 }],
-      skipDuplicates: true,
-    });
+    await this.prisma.orm.public.HighlightYoutubeQuotaDay.createAndCount(
+      [{ day, insertCount: 0 }],
+      { onConflict: 'skip' },
+    );
+    await this.prisma.orm.public.HighlightYoutubeUserQuotaDay.createAndCount(
+      [{ userId, day, insertCount: 0 }],
+      { onConflict: 'skip' },
+    );
   }
 }
