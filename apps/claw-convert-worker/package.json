@@ -1,6 +1,6 @@
 {
   "name": "claw-convert-worker",
-  "version": "1.367.7",
+  "version": "1.368.0",
   "private": true,
   "description": "Claw Convert Worker - isolated file conversion (no database, no secrets, no internet)",
   "license": "UNLICENSED",

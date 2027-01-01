@@ -1,6 +1,6 @@
 {
   "name": "@claw/shared-convert",
-  "version": "1.367.7",
+  "version": "1.368.0",
   "private": true,
   "main": "dist/index.js",
   "types": "dist/index.d.ts",
