@@ -12,7 +12,10 @@ import {
   storedRow,
 } from '../../tunable-settings/__tests__/support/settings-reader.helper';
 import { IMAGE_MASK_REFUSAL_TEXT_BY_CODE } from '../constants/image-mask-refusal.constants';
-import { MEDIA_TOOL_NAME } from '../constants/media-tools.constants';
+import {
+  MEDIA_AUDIO_OPENAI_CLOSES_AT_MS,
+  MEDIA_TOOL_NAME,
+} from '../constants/media-tools.constants';
 import { MediaKind } from '../enums/media-kind.enum';
 import { MediaToolLoopManager } from '../managers/media-tool-loop.manager';
 import type { VideoProjectDispatchManager } from '../managers/video-project-dispatch.manager';
@@ -1228,6 +1231,8 @@ describe('MediaToolLoopManager', () => {
     });
 
     it('honors an audio model the user named, resolved by the catalog', async () => {
+      // Only the date is fixed: OpenAI speech closes on a real day.
+      vi.useFakeTimers({ toFake: ['Date'], now: MEDIA_AUDIO_OPENAI_CLOSES_AT_MS - 1 });
       const loop = manager(
         catalogOf([{ provider: 'AUDIO_GEMINI', model: 'other' }], {
           provider: 'AUDIO_OPENAI',
@@ -1238,12 +1243,16 @@ describe('MediaToolLoopManager', () => {
         response('', [call(MediaKind.AUDIO, 'c1', { prompt: 'hello', model: 'gpt-4o-mini-tts' })]),
         response('ok'),
       );
-      await loop.run({
-        context: contextSaying('use gpt-4o-mini-tts to say hello as audio'),
-        executionOptions: undefined,
-        callModel,
-        planRefusal: vi.fn(),
-      });
+      try {
+        await loop.run({
+          context: contextSaying('use gpt-4o-mini-tts to say hello as audio'),
+          executionOptions: undefined,
+          callModel,
+          planRefusal: vi.fn(),
+        });
+      } finally {
+        vi.useRealTimers();
+      }
       expect(providers()).toEqual(['AUDIO_OPENAI']);
       expect(gateway.startMedia.mock.calls[0]?.[0]).toMatchObject({ model: 'gpt-4o-mini-tts' });
     });

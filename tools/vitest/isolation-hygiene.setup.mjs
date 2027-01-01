@@ -51,6 +51,29 @@ function restoreGlobals() {
   }
 }
 
+/**
+ * Real timers this file's own code starts. One left running fires inside a later file, where its mocks are gone.
+ * Timers of node_modules are left alone: those packages stay loaded for the next file.
+ */
+const stopTimers = ['setInterval', 'setTimeout'].map((name) => {
+  const real = globalThis[name];
+  const started = new Set();
+  const tracked = (...args) => {
+    const timer = real(...args);
+    const caller = new Error('caller').stack?.split('\n')[2] ?? '';
+    if (!caller.includes('node_modules')) started.add(timer);
+    return timer;
+  };
+  // Keeps util.promisify(setTimeout) working.
+  for (const key of Object.getOwnPropertySymbols(real)) {
+    Object.defineProperty(tracked, key, Object.getOwnPropertyDescriptor(real, key));
+  }
+  globalThis[name] = tracked;
+  return () => {
+    for (const timer of started) clearTimeout(timer);
+  };
+});
+
 /** Undo direct writes such as `process.env.X = '1'`. */
 function restoreEnv() {
   for (const key of Object.keys(process.env)) if (!(key in env)) delete process.env[key];
@@ -59,6 +82,7 @@ function restoreEnv() {
 
 afterAll(() => {
   vi.useRealTimers();
+  for (const stop of stopTimers) stop();
   vi.restoreAllMocks();
   vi.unstubAllEnvs();
   vi.unstubAllGlobals();

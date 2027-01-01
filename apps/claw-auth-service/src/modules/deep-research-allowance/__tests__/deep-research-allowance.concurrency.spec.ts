@@ -555,13 +555,19 @@ describe('DeepResearchAllowanceService.snapshot and usageRow', () => {
     const h = buildHarness({ plan: { limit: 5 } });
     await h.service.admit(ask('a'), NOW);
 
-    expect(await h.service.usageRow('u1')).toEqual({
-      feature: 'DEEP_RESEARCH',
-      allowed: true,
-      limit: 5,
-      used: 1,
-      remaining: 4,
-      window: 'MONTH',
-    });
+    // usageRow reads the real clock: without this the count is looked up in the month the suite happens to run in.
+    vi.useFakeTimers().setSystemTime(NOW);
+    try {
+      expect(await h.service.usageRow('u1')).toEqual({
+        feature: 'DEEP_RESEARCH',
+        allowed: true,
+        limit: 5,
+        used: 1,
+        remaining: 4,
+        window: 'MONTH',
+      });
+    } finally {
+      vi.useRealTimers();
+    }
   });
 });

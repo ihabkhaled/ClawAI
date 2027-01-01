@@ -81,6 +81,13 @@ now the ordinary Prisma 8 migration `20261231T2238_deep_job_expiry_notice`. All 
   (`address already in use`), which lies in the range Linux gives to outgoing connections; it is now 15432. `Test (image)`:
   every test passed, but one video test left a job unfinished, and its 10 s heartbeat then threw in a later spec file.
   The test now ends its job; its assertion is unchanged. The leak is in `main` too.
+- **Two more red CI jobs when the UTC year turned to 2027, same failures possible on `main`.** `Test (auth)`: a test wrote at a fixed
+  December date and read at the real clock; it now uses one clock. `Test (security-watchdog)`: a product bug. Syslog lines
+  carry no year, and a December line read in January was dated 11 months ahead, which can raise false log alerts. The
+  parser now takes the latest year that is not in the future (5 new tests). The shared Vitest hygiene file now also
+  stops real timers that a spec file leaves running; its new test fails without the change.
+- **Every suite was also run with the clock moved 45 days ahead** (PostgreSQL too): three chat tests would have failed from
+  2027-01-06, when OpenAI closes its speech models. They now fix their date.
 - Not run: `v1.367.5` as a running service on an upgraded database, rows in the other 18 databases, a browser, the full stack.
 
 ## Open gaps
