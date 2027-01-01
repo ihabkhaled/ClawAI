@@ -5,10 +5,12 @@ One row per commit. `app` is this repository, `agent` the coding agent. "yes" me
 document (QA evidence and generated files do not count). Rule: [rules/63](../../rules/63-docs-move-with-code.md).
 Newer than this file: `npm run record`.
 
-453 changes since 2026-12-20: 367 documented, 86 with no document.
+455 changes since 2026-12-20: 368 documented, 87 with no document.
 
 ## 2027-01-01
 
+- NO `app` `22d69a675d` fix(security): drop the expired audit exception, the dependency is fixed | docs: none (the entry itself asked to be removed once fixed)
+- yes `app` `2a17f607c5` fix(watchdog): date New Year syslog lines right, and unbreak date-bound tests | docs: apps/claw-security-watchdog/CLAUDE.md, rules/22-testing-and-coverage.md
 - yes `app` `ff61d3ba52` fix: never use a model an administrator switched off on a plan | docs: docs/04-backend/service-guide-auth.md, docs/04-backend/service-guide-chat.md, docs/04-backend/service-guide-routing.md, docs/06-data/plan-and-quota-specification.md, +4 more
 
 ## 2026-12-31
