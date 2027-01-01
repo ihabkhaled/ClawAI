@@ -32,7 +32,11 @@ const MONTHS: Record<string, number> = {
   Dec: 11,
 };
 
-function parseSyslogTimestamp(value: string, referenceYear: number): Date | null {
+// invariant(unit): one day in milliseconds
+const MS_PER_DAY = 24 * 60 * 60 * 1000;
+
+/** The latest year that does not put the line in the future, so a `Dec 31` line read on 1 January stays in the old year. */
+function parseSyslogTimestamp(value: string, now: Date): Date | null {
   const match = /^(\w{3})\s+(\d{1,2}) (\d{2}):(\d{2}):(\d{2})$/.exec(value);
   if (!match) return null;
   const [, monthName, day, hour, minute, second] = match;
@@ -51,16 +55,21 @@ function parseSyslogTimestamp(value: string, referenceYear: number): Date | null
   // eslint-disable-next-line security/detect-object-injection
   const month = MONTHS[monthName];
   if (month === undefined) return null;
-  return new Date(
-    Date.UTC(
-      referenceYear,
-      month,
-      Number.parseInt(day, 10),
-      Number.parseInt(hour, 10),
-      Number.parseInt(minute, 10),
-      Number.parseInt(second, 10),
-    ),
-  );
+  const inYear = (year: number): Date =>
+    new Date(
+      Date.UTC(
+        year,
+        month,
+        Number.parseInt(day, 10),
+        Number.parseInt(hour, 10),
+        Number.parseInt(minute, 10),
+        Number.parseInt(second, 10),
+      ),
+    );
+  // A day of slack: the host may write local time ahead of UTC.
+  const latest = now.getTime() + MS_PER_DAY;
+  const year = now.getUTCFullYear();
+  return [inYear(year + 1), inYear(year)].find((at) => at.getTime() <= latest) ?? inYear(year - 1);
 }
 
 const FAILED_PASSWORD_RE = /^Failed password for (?:invalid user )?(\S+) from (\S+) port \d+/;
@@ -334,8 +343,7 @@ export function parseOsAuthLine(line: string, now: Date = new Date()): ParsedOsA
     host = h;
     programName = p;
     message = m;
-    timeValue =
-      timestamp === undefined ? null : parseSyslogTimestamp(timestamp, now.getUTCFullYear());
+    timeValue = timestamp === undefined ? null : parseSyslogTimestamp(timestamp, now);
     if (timestamp === undefined) return null;
   } else {
     const isoMatch = ISO_PREFIX_RE.exec(line);

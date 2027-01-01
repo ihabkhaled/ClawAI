@@ -189,6 +189,7 @@ in `src/catalog/` (a test fails without it), then regenerate the document:
   a rename-style rotation is followed (the old file is read until the new one has content) and a file missing at start is read when it
   appears. Never go back to `fs.watch` on the file: it stays on the renamed one.
 - It reads 256 KiB at a time and cuts a line at 64 KiB. Never read "everything new" into one buffer or string.
+- Classic syslog lines carry no year. `auth-log.parser.ts` takes the latest year that is not more than a day ahead, so a December line read in January keeps the old year.
 - Production reads `auth.log` as the host collector's copy (`/host-collector/auth.log`). Never mount the file itself (a single-file
   mount keeps the old file after logrotate, so sign-ins stop being seen) and never all of `/var/log` (other logs there hold
   secrets). A file in `WATCHDOG_HOST_COLLECTOR_DIR` older than 120 s is stale: the watcher goes idle `host-collector-stale`.

@@ -2,6 +2,7 @@ import { describe, expect, it } from 'vitest';
 
 import { SpeechProvider } from '../../../../common/enums';
 import { SpeechProviderError } from '../../../../common/errors';
+import { SPEECH_OPENAI_CLOSES_AT_MS } from '../../constants/speech.constants';
 import {
   geminiSpeechOutputTokens,
   isPerCharacterPriced,
@@ -22,14 +23,20 @@ const row = (provider: string, modelAlias: string, timeoutMs = 60_000) => ({
   maxTokens: 16_384,
 });
 
+/** OpenAI speech is still open: the real clock passes its closing day. */
+const OPENAI_OPEN = SPEECH_OPENAI_CLOSES_AT_MS - 1;
+
 describe('toSpeechCandidates', () => {
   it('keeps Gemini -tts models and OpenAI per-character models, in order', () => {
     expect(
-      toSpeechCandidates([
-        row('GEMINI', 'gemini-2.5-flash-preview-tts'),
-        row('OPENAI', 'tts-1'),
-        row('OPENAI', 'tts-1-hd'),
-      ]).map((candidate) => [candidate.provider, candidate.model]),
+      toSpeechCandidates(
+        [
+          row('GEMINI', 'gemini-2.5-flash-preview-tts'),
+          row('OPENAI', 'tts-1'),
+          row('OPENAI', 'tts-1-hd'),
+        ],
+        OPENAI_OPEN,
+      ).map((candidate) => [candidate.provider, candidate.model]),
     ).toEqual([
       [SpeechProvider.GEMINI, 'gemini-2.5-flash-preview-tts'],
       [SpeechProvider.OPENAI, 'tts-1'],
@@ -43,14 +50,14 @@ describe('toSpeechCandidates', () => {
     ['a Gemini text model', row('GEMINI', 'gemini-2.5-flash')],
     ['a local provider', row('OLLAMA', 'piper-tts')],
   ])('skips %s', (_label, wire) => {
-    expect(toSpeechCandidates([wire])).toEqual([]);
+    expect(toSpeechCandidates([wire], OPENAI_OPEN)).toEqual([]);
   });
 
   it('clamps an over-long timeout and defaults a missing one', () => {
-    const [long, missing] = toSpeechCandidates([
-      row('OPENAI', 'tts-1', 900_000),
-      row('OPENAI', 'tts-1', 0),
-    ]);
+    const [long, missing] = toSpeechCandidates(
+      [row('OPENAI', 'tts-1', 900_000), row('OPENAI', 'tts-1', 0)],
+      OPENAI_OPEN,
+    );
     // Both land on the provider window: nginx 60 s - 10 s headroom - 10 s store
     // reserve - 5 s settlement reserve (the hold is settled after the store).
     expect(long?.timeoutMs).toBe(40_000);

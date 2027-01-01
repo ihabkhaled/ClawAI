@@ -96,6 +96,35 @@ describe('parseOsAuthLine', () => {
     expect(account?.target).toBe('eve');
   });
 
+  it.each([
+    [
+      'a December line read after New Year',
+      'Dec 31 23:59:58',
+      '2027-01-01T00:00:05Z',
+      '2026-12-31',
+    ],
+    [
+      'an old December line read in January',
+      'Dec  5 13:45:01',
+      '2027-01-20T00:00:00Z',
+      '2026-12-05',
+    ],
+    ['a January line read in January', 'Jan  1 00:00:02', '2027-01-01T00:00:05Z', '2027-01-01'],
+    [
+      'a January line from a host ahead of UTC',
+      'Jan  1 01:00:00',
+      '2026-12-31T23:00:00Z',
+      '2027-01-01',
+    ],
+    ['a line of today', 'Dec  5 13:45:01', '2026-12-05T13:45:02Z', '2026-12-05'],
+  ])('dates %s in the right year, though syslog writes none', (_name, stamp, now, day) => {
+    const parsed = parseOsAuthLine(
+      `${stamp} prod-host sshd[1]: Accepted password for deploy from 10.0.0.5 port 22 ssh2`,
+      new Date(now),
+    );
+    expect(parsed?.time?.toISOString().slice(0, 10)).toBe(day);
+  });
+
   it('returns null for a line that is not syslog-shaped', () => {
     expect(parseOsAuthLine('totally unrelated line', REFERENCE_NOW)).toBeNull();
   });

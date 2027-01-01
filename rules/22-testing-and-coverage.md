@@ -87,8 +87,10 @@ qa/test-memory-service.sh   # auth → endpoints → psql verify → log scan �
   sharing gained nothing): a worker runs many spec files, and `isolation-hygiene.setup.mjs` puts environment, globals, timers, mocks and modules back after each (not the globals that pdf.js and the Prisma client install once when they load).
   The frontend uses the same file and also gives every spec file a new jsdom window (`tests/jsdom-environment.ts`).
   A spec that passes alone and fails in the suite leaks something else: fix the leak or the hygiene file, never
-  the assertion. The hygiene file does not stop real timers: an object that repeats work later (a credit meter, a retry
-  queue, a poller) is stopped by the spec that made it, as `testPaygMeter` in claw-live-service does. After a change to the shared setup, prove each suite unchanged with
+  the assertion. The hygiene file also stops the real timers a spec file's own code left running (not those of packages). Inside one
+  file the spec still stops what it starts, as `testPaygMeter` in claw-live-service does, and finishes a fake job that never ends.
+  **One clock per test:** a fixed `NOW` with code that reads the real clock breaks when the month or year turns. Pass `NOW` to both,
+  or `vi.useFakeTimers().setSystemTime(NOW)`. After a change to the shared setup, prove each suite unchanged with
   `node tools/vitest/verify-suite.mjs --ws=<dir> --ref=<commit before>`.
 - **Tests** — `tools/__tests__/ci-gates.test.mjs`.
 - **Boot wiring** — every workspace with an `AppModule` has `src/app/__tests__/app-di.spec.ts`, which compiles the
